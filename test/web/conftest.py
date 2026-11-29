@@ -1,0 +1,302 @@
+"""Shared fixtures for WebSIL browser tests (run with `make webtest`).
+
+A session builds one small library with `sil`, serves it over HTTP from
+127.0.0.1, and drives a headless browser through Selenium. The page is
+served rather than opened from file:// because snap browsers (Firefox and
+Chromium on stock Ubuntu) can't read the host's /tmp, where pytest puts the
+library.
+
+The browser is found on PATH: chromedriver (Mint's chromium deb), then
+geckodriver, then the snap commands firefox.geckodriver and
+chromium.chromedriver. chromedriver is given the chromium beside it, as
+left to itself it prefers Google Chrome, whose version may not match.
+Override with environment variables:
+  WEBTEST_DRIVER  - path to a chromedriver or geckodriver
+  WEBTEST_BROWSER - path to the browser binary that driver should start
+"""
+
+import functools
+import http.server
+import os
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+import pytest
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+IMAGES = PROJECT_ROOT / "test" / "data" / "images"
+
+# The test library: tag tree Animal/{Cat,Dog} and Meme, with
+#   plasma.png       Animal/Dog
+#   animated.gif     Meme
+#   transparent.png  Animal/Cat, Meme
+MANIFEST = f"""\
+TAG=Animal/Dog
+{IMAGES}/plasma.png
+TAG=Meme
+{IMAGES}/animated.gif
+TAG=Animal/Cat,Meme
+{IMAGES}/transparent.png
+"""
+
+# Driver commands to look for, in order: the kind of browser each drives,
+# and the browser command to start, or None for the driver's own choice
+DRIVERS = [
+    ("chromedriver", "chrome", "chromium"),
+    ("geckodriver", "firefox", None),
+    ("firefox.geckodriver", "firefox", None),
+    ("chromium.chromedriver", "chrome", None),
+]
+
+INSTALL_HINT = (
+    "No WebDriver found for the WebSIL tests. Install one of:\n"
+    "  Linux Mint:   sudo apt install chromium   (includes chromedriver)\n"
+    "  Ubuntu:       the firefox or chromium snap (includes its driver)\n"
+    "or set WEBTEST_DRIVER (and WEBTEST_BROWSER) to a driver and browser."
+)
+
+
+@pytest.fixture(scope="session")
+def site(tmp_path_factory):
+    """Build the test library, plus one whose page data was never built.
+
+    Args:
+        tmp_path_factory: pytest's session temporary folder factory.
+
+    Returns:
+        Path: The folder served to the browser, holding `lib/` (the test
+        library) and `unbuilt/` (lib's page without web/imageData.js).
+    """
+    root = tmp_path_factory.mktemp("websil")
+    home = root / "home"
+    home.mkdir()
+    manifest = root / "m.txt"
+    manifest.write_text(MANIFEST)
+    # HOME in the sandbox keeps the user's ~/.sil.conf out of the build
+    env = dict(os.environ, HOME=str(home))
+    subprocess.run(
+        [PROJECT_ROOT / "sil", f"LIBRARY={root / 'lib'}", "BUILDWEB", manifest],
+        cwd=root, env=env, check=True, capture_output=True,
+    )
+    unbuilt = root / "unbuilt"
+    (unbuilt / "web").mkdir(parents=True)
+    shutil.copy(root / "lib" / "WebSIL.html", unbuilt)
+    for name in ("websil.js", "websil.css"):
+        shutil.copy(root / "lib" / "web" / name, unbuilt / "web")
+    return root
+
+
+@pytest.fixture(scope="session")
+def server(site):
+    """Serve the site folder over HTTP on a free local port.
+
+    Args:
+        site: The folder from the `site` fixture.
+
+    Yields:
+        str: The base URL, eg 'http://127.0.0.1:41234'.
+    """
+
+    class QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    handler = functools.partial(QuietHandler, directory=str(site))
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{httpd.server_port}"
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def find_driver():
+    """Choose the WebDriver and browser to test with.
+
+    Returns:
+        tuple[str, str, str | None]: (driver path, 'chrome' or 'firefox',
+        browser binary path or None for the driver's default).
+        Ends the session with INSTALL_HINT if no driver is found.
+    """
+    binary = os.environ.get("WEBTEST_BROWSER") or None
+    forced = os.environ.get("WEBTEST_DRIVER")
+    if forced:
+        kind = "firefox" if "gecko" in Path(forced).name else "chrome"
+        return forced, kind, binary
+    for command, kind, browser in DRIVERS:
+        path = shutil.which(command)
+        if path:
+            return path, kind, binary or (browser and shutil.which(browser))
+    pytest.exit(INSTALL_HINT, returncode=1)
+
+
+@pytest.fixture(scope="session")
+def driver():
+    """Start one headless browser for the whole session.
+
+    Yields:
+        selenium.webdriver.Remote: The browser, at a 1280x900 window.
+    """
+    path, kind, binary = find_driver()
+    if kind == "firefox":
+        opts = webdriver.FirefoxOptions()
+        opts.add_argument("-headless")
+        if binary:
+            opts.binary_location = binary
+        browser = webdriver.Firefox(
+            options=opts, service=webdriver.FirefoxService(executable_path=path))
+    else:
+        opts = webdriver.ChromeOptions()
+        opts.add_argument("--headless=new")
+        if binary:
+            opts.binary_location = binary
+        browser = webdriver.Chrome(
+            options=opts, service=webdriver.ChromeService(executable_path=path))
+    browser.set_window_size(1280, 900)
+    yield browser
+    browser.quit()
+
+
+class WebSIL:
+    """The WebSIL page in the test browser, with helpers for the tests.
+
+    Attributes:
+        driver: The Selenium browser.
+        base: The server's base URL.
+    """
+
+    def __init__(self, driver, base):
+        """Wrap a browser for one test.
+
+        Args:
+            driver: The Selenium browser.
+            base: The server's base URL.
+        """
+        self.driver = driver
+        self.base = base
+
+    def open(self, settings="", library="lib"):
+        """Load a library's page afresh, with settings in its address.
+
+        Args:
+            settings: Address fragment without '#', eg 'tag=Animal'.
+            library: Folder under the site, eg 'lib' or 'unbuilt'.
+
+        Returns:
+            WebSIL: self, once the page has started.
+        """
+        # A change of fragment alone doesn't reload a page
+        self.driver.get("about:blank")
+        url = f"{self.base}/{library}/WebSIL.html" + (f"#{settings}" if settings else "")
+        self.driver.get(url)
+        self.wait(lambda d: d.execute_script(
+            "return document.readyState === 'complete'"))
+        return self
+
+    def wait(self, condition, timeout=5):
+        """Wait for a condition on the browser.
+
+        Args:
+            condition: Function of the driver, true when done.
+            timeout: Seconds before failing.
+
+        Returns:
+            The condition's final value.
+        """
+        return WebDriverWait(self.driver, timeout).until(condition)
+
+    def el(self, css):
+        """The first element matching a CSS selector.
+
+        Args:
+            css: CSS selector, eg '#count'.
+
+        Returns:
+            selenium.webdriver.remote.webelement.WebElement
+        """
+        return self.driver.find_element(By.CSS_SELECTOR, css)
+
+    def all(self, css):
+        """Every element matching a CSS selector.
+
+        Args:
+            css: CSS selector, eg '#grid .tile'.
+
+        Returns:
+            list[WebElement]
+        """
+        return self.driver.find_elements(By.CSS_SELECTOR, css)
+
+    def count(self):
+        """The image count beside the filter box.
+
+        Returns:
+            str: eg '3', or '2 / 3' while filters hide some.
+        """
+        return self.el("#count").text
+
+    def wait_count(self, expected):
+        """Wait for the image count to read a value.
+
+        Args:
+            expected: eg '2 / 3'.
+
+        Returns:
+            None. Fails with the last count seen on timeout.
+        """
+        try:
+            self.wait(lambda d: self.count() == expected)
+        except Exception:
+            assert self.count() == expected
+
+    def chips(self):
+        """The filter chips' text, in order.
+
+        Returns:
+            list[str]: eg ['Animal', '!Meme'].
+        """
+        # The chip's own text node, without its remove button's ×
+        return self.driver.execute_script(
+            "return [...document.querySelectorAll('#filterChips .chip')]"
+            ".map((c) => c.firstChild.textContent)")
+
+    def visible(self, css):
+        """Whether an element is shown, ie has no hidden attribute.
+
+        Args:
+            css: CSS selector.
+
+        Returns:
+            bool
+        """
+        return self.el(css).get_attribute("hidden") is None
+
+    def errors(self):
+        """Errors the page's JavaScript caught, from window.SIL_ERRORS.
+
+        Returns:
+            list[str]
+        """
+        return self.driver.execute_script("return window.SIL_ERRORS || []")
+
+
+@pytest.fixture
+def page(driver, server):
+    """The WebSIL page, with a clean slate for each test.
+
+    Clears the browser's storage (theme, tile fit, queued changes) first,
+    and fails the test afterwards if the page raised any JavaScript error.
+
+    Yields:
+        WebSIL: Not yet opened; call page.open().
+    """
+    driver.get(f"{server}/lib/WebSIL.html")
+    driver.execute_script("localStorage.clear(); sessionStorage.clear();")
+    sil = WebSIL(driver, server)
+    yield sil
+    assert sil.errors() == []

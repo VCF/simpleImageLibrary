@@ -23,6 +23,7 @@ You are assisting a human programmer with a goal to:
   method, and the return value.
   * For bash, use the Google Shell Style Guide
   * For javascript, use JSDoc
+  * For python (browser tests only), use Google-style docstrings
 
 * Follow implementation conventions in `docs/conventions.md`
 
@@ -35,3 +36,6 @@ You are assisting a human programmer with a goal to:
   `test/libs/bats-assert`. Always load `test_helper` in `.bats` files.
 * Sandbox Isolation: Use `setup_sandbox` inside tests to create a
   safe, dynamic folder context for scripts that modify disk state.
+* Web Testing: WebSIL is tested in a headless browser with pytest and
+  Selenium (`python3-pytest`, `python3-selenium`) in `./test/web`. Run
+  `make webtest`. Use the `page` fixture in `test/web/conftest.py`.

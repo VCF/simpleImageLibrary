@@ -12,6 +12,7 @@ live in [requirements.md](./requirements.md); parameter specs in
 | `src/<name>.sh`      | Function libraries, loaded with `srcLib "<name>"`   |
 | `test/<name>.bats`   | Tests for `src/<name>.sh`. `report.sh` is tested in `manifest.bats`, as it only serves manifests; `fetch.bats` covers what `ingest.bats` can't test with real downloads |
 | `test/test_helper.bash` | Shared test setup (`load test_helper`)           |
+| `test/web/`          | WebSIL browser tests (pytest + Selenium); fixtures in `conftest.py` |
 | `templates/`         | Files copied when creating a new library            |
 | `templates/web/`     | The WebSIL page, copied into a library by `BUILDWEB`. Plain JavaScript (JSDoc) and CSS, no libraries, as it must run from `file://` with nothing outside the library |
 | `.shellcheckrc`      | Lint settings for `make lint`                       |
@@ -144,3 +145,25 @@ Google Shell Style Guide header, omitting sections that don't apply:
 * `make test-spaces` runs the whole suite under a folder with a space in its
   name. Run it after changing how paths reach external tools
 * Use `run` to test failures and `msgError`, since `msgError` exits the shell
+
+## Web page tests
+
+`make webtest` runs `test/web/` with pytest, driving a headless browser
+through Selenium. It is separate from `make test`, as it needs a WebDriver:
+`sudo apt install chromium` on Mint (it includes chromedriver), or the
+firefox or chromium snap on Ubuntu (each includes its driver). Set
+`WEBTEST_DRIVER`, and if needed `WEBTEST_BROWSER`, to use another.
+
+* Run `make webtest` after changing anything in `templates/web/` or the data
+  `src/web.sh` writes
+* The session builds one library with `sil` (see `MANIFEST` in `conftest.py`)
+  and serves it from `127.0.0.1`. Serving, not `file://`, lets snap browsers
+  read it, and keeps tests off the network
+* Use the `page` fixture: `page.open('tag=Animal')` loads the page with
+  settings in its address. Each test starts with empty browser storage, and
+  fails if the page raised a JavaScript error (`window.SIL_ERRORS`)
+* Wait for the page rather than sleeping: `page.wait_count('2 / 3')`, or
+  `page.wait(condition)`
+* Find elements by the ids and classes `websil.js` already uses; don't add
+  markup only for tests
+* Python is only used here. Document functions with Google-style docstrings

@@ -1,0 +1,127 @@
+"""WebSIL in a real browser: loading, tag filters, the address and views.
+
+The library (see conftest.py) holds three images:
+  plasma.png       Animal/Dog
+  animated.gif     Meme
+  transparent.png  Animal/Cat, Meme
+"""
+
+import pytest
+from selenium.webdriver.common.action_chains import ActionChains
+from selenium.webdriver.common.keys import Keys
+
+
+def test_page_shows_every_image(page):
+    page.open()
+    assert page.driver.title == "WebSIL · lib"
+    page.wait_count("3")
+    assert len(page.all("#grid .tile")) == 3
+    assert not page.visible("#empty")
+
+
+@pytest.mark.parametrize("settings, count", [
+    ("tag=Animal", "2 / 3"),
+    ("tag=animal/dog", "1 / 3"),
+    ("tag=Meme&tag=!Animal", "1 / 3"),
+    ("tag=Animal/*", "2 / 3"),
+    ("tag=*cat*", "1 / 3"),
+    ("tag=Animal%0AMeme", "1 / 3"),
+])
+def test_tag_filters_in_the_address(page, settings, count):
+    page.open(settings)
+    page.wait_count(count)
+    assert len(page.all("#grid .tile")) == int(count.split()[0])
+
+
+def test_exact_filter_leaves_out_tags_below(page):
+    # No image is tagged Animal itself, only Animal/Cat and Animal/Dog
+    page.open("tag=%3DAnimal")
+    page.wait_count("0 / 3")
+    assert page.visible("#empty")
+    assert "No images match" in page.el("#empty").text
+
+
+def test_unusable_address_settings_are_listed(page):
+    page.open("colour=red&sort=sideways&tag=Meme")
+    page.wait_count("2 / 3")
+    assert page.visible("#urlNote")
+    rows = [r.text for r in page.all("#urlNoteBody tr")]
+    assert rows == ["colour=red unknown setting",
+                    "sort=sideways sort is one of newest, oldest, largest, smallest, random"]
+    page.el("#urlNote").click()
+    assert not page.visible("#urlNote")
+
+
+def test_filter_box_adds_and_backspace_removes(page):
+    page.open()
+    box = page.el("#filterInput")
+    box.send_keys("meme")
+    page.wait(lambda d: page.visible("#complete"))
+    box.send_keys(Keys.ENTER)
+    page.wait_count("2 / 3")
+    assert page.chips() == ["Meme"]
+    box.send_keys(Keys.BACKSPACE)
+    page.wait_count("3")
+    assert page.chips() == []
+
+
+def test_tag_tree_requires_and_excludes(page):
+    page.open()
+    page.el("#treeBtn").click()
+    assert page.visible("#tree")
+    page.el('#treeBody button.tn[data-tag="animal"]').click()
+    page.wait_count("2 / 3")
+    meme = page.el('#treeBody button.tn[data-tag="meme"]')
+    ActionChains(page.driver).key_down(Keys.SHIFT).click(meme).key_up(Keys.SHIFT).perform()
+    page.wait_count("1 / 3")
+    assert page.chips() == ["Animal", "!Meme"]
+    # A plain click on a tag in the filter removes it
+    page.el('#treeBody button.tn[data-tag="animal"]').click()
+    page.wait_count("1 / 3")
+    assert page.chips() == ["!Meme"]
+
+
+def test_bookmark_button_round_trip(page):
+    page.open()
+    page.el("#treeBtn").click()
+    page.el('#treeBody button.tn[data-tag="animal"]').click()
+    page.el("#filterBtn").click()
+    page.el('#sortSel option[value="date-asc"]').click()
+    page.el("#urlBtn").click()
+    page.wait(lambda d: page.visible("#toast"))
+    assert "URL updated" in page.el("#toast").text
+    url = page.driver.current_url
+    assert url.endswith("#tag=Animal&sort=oldest&tree=open")
+    # The same address, loaded afresh, gives the same view
+    page.open(url.split("#", 1)[1])
+    page.wait_count("2 / 3")
+    assert page.chips() == ["Animal"]
+    assert page.el("#sortSel").get_attribute("value") == "date-asc"
+    assert page.visible("#tree")
+
+
+def test_editing_the_address_refilters(page):
+    page.open("tag=Animal")
+    page.wait_count("2 / 3")
+    page.driver.execute_script("location.hash = 'tag=Meme&tag=!Animal'")
+    page.wait_count("1 / 3")
+    assert page.chips() == ["Meme", "!Animal"]
+
+
+def test_lightbox_opens_on_click_and_closes_on_escape(page):
+    page.open()
+    page.wait_count("3")
+    page.el("#grid .tile").click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    assert page.all("#lbMedia img, #lbMedia video")
+    page.el("body").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#lightbox"))
+
+
+def test_unbuilt_library_says_how_to_build(page):
+    page.open(library="unbuilt")
+    page.wait(lambda d: page.visible("#empty"))
+    text = page.el("#empty").text
+    assert "has not been built yet" in text
+    assert "BUILDWEB" in text
+    assert not page.el("#filterInput").is_enabled()
