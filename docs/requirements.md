@@ -753,6 +753,27 @@ changes in a web browser. `BUILDWEB` builds it (see
     images it matches
   * A `?` button in the filter box (or `?` when not typing) shows this syntax,
     the tag tree's clicks, and examples
+* The page's address can hold its settings, after a `#` so changing it
+  never reloads the page. The bookmark button in the filter box, between
+  the image count and `?`, ("Update URL with SIL settings") writes them,
+  replacing the address without adding to the browser's history, and says
+  "URL updated, copy or bookmark". Only settings differing from their
+  defaults are written, as `name=value` joined by `&`, readable and
+  editable by hand: `tag` once per filter, as typed in the filter box
+  (`!`, `=` and `*` included); `from`, `to`; `min`, `max` as typed;
+  `type`; `sort` as `newest`, `oldest`, `largest`, `smallest` or `random`;
+  `tiles` (`fill`, or `fit` if this browser keeps Fill); `tree=open`.
+  Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except
+  `/ ! *`, which are legal in a fragment and have no meaning in its syntax
+* The page applies its address on loading, and whenever it changes (eg
+  edited by hand, or Back), leaving the full window view first. Settings
+  left out return to their defaults; `tiles` doesn't change the browser's
+  saved choice. Names are any case, `+` is a space, and a `tag` value may
+  hold several tags, one per line. Settings it can't use (unknown names,
+  bad values, types no image has) are ignored and listed, with why, in a
+  note under the toolbar that a click closes
+* A toolbar button, between Queued changes and Library statistics, opens
+  the full window view on the first image shown and starts the slideshow
 * The full window view has a slideshow, off whenever the view opens. Space
   starts or pauses it. It moves on every 5 seconds; while it runs, Up and Down
   step the delay through 1, 3, 5, 10, 15, 30 and 60 seconds, without wrapping.

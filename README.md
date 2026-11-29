@@ -205,7 +205,8 @@ not even a network connection.
   are shown too, in green, and their × unqueues them. The image's name is
   shortened to the start of its hash: enough characters to tell it from every
   other image in the library, plus two, eg `0060d...`
-* **Slideshow**: in the full window view, Space starts or pauses a slideshow,
+* **Slideshow**: the projector button in the toolbar starts a slideshow from
+  the first image shown. In the full window view, Space starts or pauses it,
   moving on every 5 seconds. While it runs, Up and Down make it slower or
   faster (1, 3, 5, 10, 15, 30 or 60 seconds), and Left, Right or Page Up/Down
   return to moving by hand. It stops at the last image, and is always off when
@@ -225,6 +226,17 @@ not even a network connection.
   with examples. Images
   can also be filtered by the date added, size and type, and sorted by date,
   size or at random, from the filter button beside the tag box
+* **Bookmark** a view: the bookmark button in the filter box puts the
+  filters, sort, tiles and tag tree in the page's address, after a `#`, to
+  copy or bookmark. Only settings changed from their defaults are written,
+  readably, so they can be edited by hand, eg
+  `WebSIL.html#tag=Animal&tag=!Animal/Dog&sort=random&tiles=fill`. Opening
+  such an address, or editing it, sets the page up to match, without
+  reloading; anything it can't use is listed in a note that a click closes.
+  The settings are `tag` (once per filter, as typed in the filter box),
+  `from` and `to` (YYYY-MM-DD), `min` and `max` (eg `200kb`), `type`, `sort`
+  (`newest`, `oldest`, `largest`, `smallest`, `random`), `tiles` (`fit`,
+  `fill`) and `tree` (`open`)
 * **Look**: the toolbar's buttons are icons; hover one for its name. The theme
   button switches between the system's light or dark setting, Dark and Light.
   Each library's page can have its own accent color, set with `WEBACCENT`

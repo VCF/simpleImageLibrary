@@ -45,6 +45,8 @@
   <symbol id="i-tagminus" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Z"/><path d="M9 14h6"/></symbol>
   <symbol id="i-all" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="m5 6.5 1.2 1.2L8.5 5.3M16 6.5l1.2 1.2 2.3-2.4M5 17.5l1.2 1.2 2.3-2.4M16 17.5l1.2 1.2 2.3-2.4"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-slides" viewBox="0 0 24 24"><path d="M2 4h20M12 2v2"/><rect x="4" y="4" width="16" height="10" rx="1"/><path d="M12 14v8M12 18l-5 4M12 18l5 4"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.5L6 21V4a1 1 0 0 1 1-1Z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 
@@ -60,6 +62,7 @@
       <input id="filterInput" autocomplete="off" spellcheck="false"
              placeholder="Filter by tag, ! to exclude">
       <span id="count" class="tally" aria-live="polite"></span>
+      <button type="button" id="urlBtn" class="ib hb tipr" data-tip="Update URL with SIL settings" aria-label="Update URL with SIL settings"><svg class="i sm"><use href="#i-bookmark"/></svg></button>
       <button type="button" id="filterHelpBtn" class="ib hb tipr" aria-expanded="false" aria-controls="filterHelp" data-tip="Filter help (?); / to filter" aria-label="Filter help">?</button>
     </div>
     <button type="button" id="filterBtn" class="ib" aria-expanded="false" data-tip="Dates, size, type, sort and tiles" aria-label="Dates, size, type, sort and tiles"><svg class="i"><use href="#i-filter"/></svg><span class="dot" id="filterDot" hidden></span></button>
@@ -67,6 +70,7 @@
     <span class="sep"></span>
     <button type="button" id="selectBtn" class="ib" aria-pressed="false" data-tip="Select images" aria-label="Select images"><svg class="i"><use href="#i-select"/></svg></button>
     <button type="button" id="pendingBtn" class="ib" data-tip="Queued changes" aria-label="Queued changes"><svg class="i"><use href="#i-changes"/></svg><span class="count" id="pendingCount">0</span></button>
+    <button type="button" id="slideBtn" class="ib" data-tip="Slideshow of the images shown" aria-label="Slideshow"><svg class="i"><use href="#i-slides"/></svg></button>
     <button type="button" id="infoBtn" class="ib" data-tip="Library statistics" aria-label="Library statistics"><svg class="i"><use href="#i-library"/></svg></button>
     <button type="button" id="themeBtn" class="ib tipr" data-tip="Theme: System" aria-label="Theme"><svg class="i"><use href="#i-auto"/></svg></button>
   </div>
@@ -102,6 +106,7 @@
       <tr><th>*</th><td>Any characters, across levels: Animal/* is every tag below Animal</td></tr>
       <tr><th>Several</th><td>Every filter must match</td></tr>
       <tr><th>Tag tree</th><td>Click to require, Shift+click to exclude, Alt+click to match exactly. Click again to remove</td></tr>
+      <tr><th>Bookmark icon</th><td>Put the filters, sort and view in the page's address (URL), to bookmark or share. Settings left at their defaults are left out</td></tr>
       <tr><th>/</th><td>Type a filter</td></tr>
       <tr><th>Backspace</th><td>In an empty filter box, remove the last filter</td></tr>
       <tr><th>? Esc</th><td>Show / hide this help</td></tr>
@@ -132,6 +137,11 @@
     <button type="button" id="selNoneBtn" class="ib tipr" data-tip="Clear selection" aria-label="Clear selection"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
   <div id="notice" class="notice" hidden></div>
+  <div id="urlNote" class="keyhelp" role="alert" title="Click to close" hidden>
+    <h3>Ignored in this page's address (URL)</h3>
+    <table id="urlNoteBody"></table>
+    <p class="muted">Click to close</p>
+  </div>
 </header>
 
 <div id="layout">

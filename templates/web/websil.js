@@ -1814,6 +1814,16 @@
    * @returns {void}
    */
   function readFilterInputs() {
+    syncFilterInputs();
+    applyFilters();
+  }
+
+  /**
+   * Read the date, size, type and sort controls into the state, marking a
+   * size that can't be read. Doesn't refilter.
+   * @returns {void}
+   */
+  function syncFilterInputs() {
     state.dateFrom = $('dateFrom').value;
     state.dateTo = $('dateTo').value;
     state.sizeMin = parseSize($('sizeMin').value);
@@ -1823,7 +1833,199 @@
     for (const id of ['sizeMin', 'sizeMax']) {
       $(id).style.borderColor = $(id).value && parseSize($(id).value) === null ? 'var(--exclude)' : '';
     }
+  }
+
+  // --------------------------------------------------------- page address
+
+  /** Sort orders as named in the page's address, by their sortSel value. */
+  const SORT_NAMES = {
+    'date-desc': 'newest', 'date-asc': 'oldest', 'size-desc': 'largest', 'size-asc': 'smallest', random: 'random',
+  };
+  /** The address fragment the page last wrote or read, so the hashchange it may cause is ignored. */
+  let urlSeen = null;
+
+  /**
+   * Percent-encode a setting's value for the address, so = and & in it
+   * can't be read as the setting's syntax. / is left readable, being legal
+   * in a fragment and meaningless to readUrl (encodeURIComponent already
+   * leaves ! and *).
+   * @param {string} s
+   * @returns {string} eg '%3DAnimal/Dog' for '=Animal/Dog'
+   */
+  function urlEncode(s) {
+    return encodeURIComponent(s).replace(/%2F/gi, '/');
+  }
+
+  /**
+   * The filters, sort and view that differ from their defaults, as an
+   * address fragment of name=value settings joined by &. Each tag filter is
+   * its own tag= setting, written as it would be typed in the filter box.
+   * @returns {string} eg 'tag=Animal&tag=!Animal/Dog&sort=random', or '' if
+   *     all are defaults
+   */
+  function settingsHash() {
+    const out = [];
+    const add = (key, value) => out.push(key + '=' + urlEncode(value));
+    for (const t of state.include) add('tag', termLabel(t));
+    for (const t of state.exclude) add('tag', '!' + termLabel(t));
+    if (state.dateFrom) add('from', state.dateFrom);
+    if (state.dateTo) add('to', state.dateTo);
+    // Sizes as typed, eg 1.5mb, rather than in bytes
+    if (state.sizeMin !== null) add('min', $('sizeMin').value.trim());
+    if (state.sizeMax !== null) add('max', $('sizeMax').value.trim());
+    if (state.type) add('type', state.type);
+    if (state.sort !== 'date-desc') add('sort', SORT_NAMES[state.sort]);
+    // Fit is the default, but this browser may keep Fill instead
+    const fill = document.body.classList.contains('fill');
+    if (fill || prefs.fit === 'fill') add('tiles', fill ? 'fill' : 'fit');
+    if (!$('tree').hidden) add('tree', 'open');
+    return out.join('&');
+  }
+
+  /**
+   * Put the current settings in the page's address, without reloading it,
+   * for the user to copy or bookmark.
+   * @returns {void}
+   */
+  function writeUrl() {
+    const hash = settingsHash();
+    urlSeen = hash;
+    try {
+      history.replaceState(history.state, '', location.href.replace(/#.*$/, '') + (hash ? '#' + hash : ''));
+    } catch (e) {
+      // Some browsers refuse replaceState for file:// pages; this adds a
+      // history entry instead
+      location.hash = hash;
+    }
+    toast('URL updated, copy or bookmark');
+  }
+
+  /**
+   * Set the filters, sort and view from an address fragment, as
+   * settingsHash writes it. Settings it leaves out return to their
+   * defaults. Names are any case; a tag= value may hold several tags, one
+   * per line (%0A or %0D), and + is a space. The caller refilters.
+   * @param {string} hash - eg location.hash, with or without its '#'
+   * @returns {string[][]} [setting, why] for each setting that couldn't be used
+   */
+  function readUrl(hash) {
+    const bad = [];
+    const inc = [], exc = [];
+    const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', fit: prefs.fit, tree: false };
+    const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' '));
+    for (const part of hash.replace(/^#/, '').split('&')) {
+      if (!part) continue;
+      const eq = part.indexOf('=');
+      let key, value;
+      try {
+        key = dec(eq < 0 ? part : part.slice(0, eq)).trim().toLowerCase();
+        value = eq < 0 ? '' : dec(part.slice(eq + 1)).trim();
+      } catch (e) {
+        bad.push([part, 'bad % encoding']);
+        continue;
+      }
+      const no = (why) => bad.push([part, why]);
+      switch (key) {
+        case 'tag':
+          for (const t of value.split(/[\r\n]+/).map((x) => x.trim()).filter(Boolean)) {
+            const [, prefix, rest] = /^([!=]*)(.*)$/.exec(t);
+            const levels = rest.split(/[/:]/).map((l) => l.trim());
+            if (!rest || levels.some((l) => !l || ![...l].every((c) => c === '*' || TAG_LEVEL_RE.test(c)))) {
+              bad.push(['tag=' + t, 'not a tag or pattern']);
+              continue;
+            }
+            const path = levels.join('/').toLowerCase();
+            const term = (prefix.includes('=') ? '=' : '') + path;
+            const list = prefix.includes('!') ? exc : inc;
+            // A later filter for the same tag replaces an earlier one, as in the filter box
+            for (const l of [inc, exc]) {
+              const i = l.findIndex((x) => termParts(x).path === path);
+              if (i >= 0) l.splice(i, 1);
+            }
+            list.push(term);
+          }
+          if (!value) no('no tag given');
+          break;
+        case 'from': case 'to':
+          if (/^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value)) &&
+              new Date(value).toISOString().slice(0, 10) === value) set[key] = value;
+          else no('not a date, as YYYY-MM-DD');
+          break;
+        case 'min': case 'max':
+          if (parseSize(value) !== null) set[key] = value;
+          else no('not a size, eg 200kb or 1.5mb');
+          break;
+        case 'type':
+          if ([...$('typeSel').options].some((o) => o.value && o.value === value.toLowerCase())) set.type = value.toLowerCase();
+          else no('no images of this type');
+          break;
+        case 'sort': {
+          const sort = Object.keys(SORT_NAMES).find((k) => SORT_NAMES[k] === value.toLowerCase());
+          if (sort) set.sort = sort;
+          else no('sort is one of ' + Object.values(SORT_NAMES).join(', '));
+          break;
+        }
+        case 'tiles':
+          if (/^(fit|fill)$/i.test(value)) set.fit = value.toLowerCase();
+          else no('tiles is fit or fill');
+          break;
+        case 'tree':
+          if (/^(open|on|yes|1|)$/i.test(value)) set.tree = true;
+          else if (/^(closed?|off|no|0)$/i.test(value)) set.tree = false;
+          else no('tree is open or closed');
+          break;
+        default:
+          no('unknown setting');
+      }
+    }
+    state.include = inc;
+    state.exclude = exc;
+    $('dateFrom').value = set.from;
+    $('dateTo').value = set.to;
+    $('sizeMin').value = set.min;
+    $('sizeMax').value = set.max;
+    $('typeSel').value = set.type;
+    $('sortSel').value = set.sort;
+    if (set.sort === 'random') shuffle();
+    syncFilterInputs();
+    setFit(set.fit);
+    setTree(set.tree);
+    return bad;
+  }
+
+  /**
+   * Apply the page's address, eg one edited by the user, unless it is the
+   * one last written or read. Leaves the full window view first, as its
+   * images may be filtered out.
+   * @returns {void}
+   */
+  function followUrl() {
+    const hash = location.hash.replace(/^#/, '');
+    if (hash === urlSeen) return;
+    urlSeen = hash;
+    if (!$('lightbox').hidden) closeLightbox();
+    const bad = readUrl(hash);
     applyFilters();
+    showUrlNote(bad);
+  }
+
+  /**
+   * List the address's settings that couldn't be used, in a note that a
+   * click closes; or hide the note if there are none.
+   * @param {string[][]} bad - [setting, why] pairs, from readUrl
+   * @returns {void}
+   */
+  function showUrlNote(bad) {
+    $('urlNoteBody').replaceChildren(...bad.map(([part, why]) => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      const td = document.createElement('td');
+      th.textContent = part;
+      td.textContent = why;
+      tr.append(th, td);
+      return tr;
+    }));
+    $('urlNote').hidden = !bad.length;
   }
 
   // ---------------------------------------------------------- appearance
@@ -1847,6 +2049,27 @@
     else document.documentElement.dataset.theme = theme;
     $('themeBtn').dataset.tip = 'Theme: ' + THEMES[theme].name;
     $('themeBtn').querySelector('use').setAttribute('href', '#' + THEMES[theme].icon);
+  }
+
+  /**
+   * Show grid tiles with the whole image fitted in, or filling the tile.
+   * Doesn't save the choice: the caller does, if it was the user's.
+   * @param {string} [fit] - 'fill', else fit
+   * @returns {void}
+   */
+  function setFit(fit) {
+    for (const b of $('fitSeg').children) b.setAttribute('aria-pressed', b.dataset.fit === (fit === 'fill' ? 'fill' : 'fit'));
+    document.body.classList.toggle('fill', fit === 'fill');
+  }
+
+  /**
+   * Show or hide the tag tree.
+   * @param {boolean} open
+   * @returns {void}
+   */
+  function setTree(open) {
+    $('tree').hidden = !open;
+    $('treeBtn').setAttribute('aria-expanded', open);
   }
 
   /**
@@ -1958,10 +2181,6 @@
     });
     $('shuffleBtn').addEventListener('click', () => { shuffle(); applyFilters(); });
 
-    const setFit = (fit) => {
-      for (const b of $('fitSeg').children) b.setAttribute('aria-pressed', b.dataset.fit === (fit === 'fill' ? 'fill' : 'fit'));
-      document.body.classList.toggle('fill', fit === 'fill');
-    };
     setFit(prefs.fit);
     $('fitSeg').addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -2014,11 +2233,7 @@
       $('typeSel').append(new Option(ext, ext));
     }
 
-    $('treeBtn').addEventListener('click', () => {
-      const tree = $('tree');
-      tree.hidden = !tree.hidden;
-      $('treeBtn').setAttribute('aria-expanded', !tree.hidden);
-    });
+    $('treeBtn').addEventListener('click', () => setTree($('tree').hidden));
     $('selectBtn').addEventListener('click', () => { selecting = !selecting; updateSelBar(); });
     $('selAllBtn').addEventListener('click', () => { view.forEach((im) => selected.add(im.hash)); refreshTiles(); });
     $('selNoneBtn').addEventListener('click', () => {
@@ -2035,6 +2250,19 @@
     $('untagBtn').addEventListener('click', () => queueChange('UNTAG'));
     $('pendingBtn').addEventListener('click', showPending);
     $('infoBtn').addEventListener('click', showInfo);
+    // From the first image shown, whatever the grid's scroll
+    $('slideBtn').addEventListener('click', () => {
+      if (!view.length) { toast('No images to show'); return; }
+      openLightbox(0);
+      toggleSlideshow();
+    });
+    // Inside the filter box, which would take the click to focus its input
+    $('urlBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      writeUrl();
+    });
+    $('urlNote').addEventListener('click', () => { $('urlNote').hidden = true; });
+    window.addEventListener('hashchange', followUrl);
 
     $('grid').addEventListener('click', (e) => {
       const tile = e.target.closest('.tile');
@@ -2254,7 +2482,10 @@
     loadPending();
     loadRecent();
     updateSelBar();
+    urlSeen = location.hash.replace(/^#/, '');
+    const bad = readUrl(urlSeen);
     applyFilters();
+    showUrlNote(bad);
     checkStale();
   }
 
