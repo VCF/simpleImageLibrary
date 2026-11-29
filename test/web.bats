@@ -34,6 +34,7 @@ function imageRow {
   grep "^\[\"$1\"" "$SIL_LIBRARY/web/imageData.js"
 }
 
+# bats file_tags=WEB-01
 @test "jsonEscape escapes quotes and backslashes, and blanks control characters" {
   run jsonEscape $'a"b\\c\nd'
   assert_output 'a\"b\\c d'
@@ -74,6 +75,7 @@ function imageRow {
   grep -q '"pixelRatio":1.25,' "$SIL_LIBRARY/web/imageData.js"
 }
 
+# bats test_tags=REQ-06
 @test "WEBPIXELRATIO in a manifest is ignored with a warning" {
   printf '%s\n' "WEBPIXELRATIO=1" "$plasma" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" m.txt
@@ -152,6 +154,7 @@ function imageRow {
   assert_output "$odd 2"
 }
 
+# bats test_tags=REQ-10
 @test "buildWeb keeps the page out of git, once" {
   grep -v '^/web/$' "$SIL_LIBRARY/.gitignore" > gi && mv gi "$SIL_LIBRARY/.gitignore"
   buildWeb 2> /dev/null
@@ -185,6 +188,9 @@ function imageRow {
 }
 
 @test "sil runs update the stamp only when they change the library" {
+  ## Dated, so CHECK finds nothing to fix (setup leaves it undated, for the
+  ## null date test)
+  dateTagImage "$anim"
   buildWeb 2> /dev/null
   local stamp="$SIL_LIBRARY/web/silStamp.js"
   sed -i 's/"changed":[0-9]*/"changed":1/' "$stamp"
@@ -229,6 +235,7 @@ function imageRow {
   assert_file_contains "$SIL_LIBRARY/web/imageData.js" '"Space Ships"'
 }
 
+# bats test_tags=REQ-06
 @test "BUILDWEB in a manifest is ignored with a warning" {
   printf '%s\n' "BUILDWEB" "$plasma" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" m.txt
@@ -237,6 +244,7 @@ function imageRow {
   assert_not_exists "$SIL_LIBRARY/web"
 }
 
+# bats test_tags=REQ-06
 @test "WEBACCENT in a manifest is ignored with a warning" {
   printf '%s\n' "WEBACCENT=rose" "$plasma" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" m.txt
@@ -285,6 +293,7 @@ function stampGitweb {
   assert_output "false true"
 }
 
+# bats test_tags=REQ-10
 @test "GITWEB on lets git share the page, and is kept by later runs" {
   SIL_GITWEB=1
   run buildWeb
@@ -303,6 +312,7 @@ function stampGitweb {
   assert_file_not_contains "$SIL_LIBRARY/.gitignore" '^/web/$'
 }
 
+# bats test_tags=REQ-10
 @test "GITWEB off ignores the page again, and says how to remove committed copies" {
   command -v git > /dev/null || skip "git is not installed"
   SIL_GITWEB=1
@@ -321,6 +331,7 @@ function stampGitweb {
   refute_output --partial "cached"
 }
 
+# bats test_tags=REQ-10
 @test "sil GITWEB without BUILDWEB records it for the next build" {
   buildWeb 2> /dev/null
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" WEBGIT
@@ -334,6 +345,7 @@ function stampGitweb {
   assert_file_not_contains "$SIL_LIBRARY/.gitignore" '^/web/$'
 }
 
+# bats test_tags=REQ-10
 @test "sil GITWEB is ignored with a warning for a library without a web page" {
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" GITWEB=on
   assert_success
@@ -341,6 +353,7 @@ function stampGitweb {
   assert_not_exists "$SIL_LIBRARY/web"
 }
 
+# bats test_tags=REQ-06
 @test "GITWEB in a manifest is kept after the manifest ends" {
   buildWeb 2> /dev/null
   printf '%s\n' "GITWEB" "$plasma" > m.txt
@@ -354,6 +367,7 @@ function stampGitweb {
   assert_file_not_contains "$SIL_LIBRARY/.gitignore" '^/web/$'
 }
 
+# bats test_tags=REQ-06
 @test "GITWEB=off in a manifest with BUILDWEB applies to that build" {
   SIL_GITWEB=1
   buildWeb 2> /dev/null

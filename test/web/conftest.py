@@ -61,6 +61,20 @@ INSTALL_HINT = (
 )
 
 
+def pytest_configure(config):
+    """Register the req marker, so pytest doesn't warn about it.
+
+    Tests name the requirements they cover with eg
+    `@pytest.mark.req("WEB-01")`, or a module's `pytestmark`. `make trace`
+    reads them from the source; pytest itself only needs them registered.
+
+    Args:
+        config: The pytest configuration.
+    """
+    config.addinivalue_line(
+        "markers", "req(*ids): requirement IDs from docs/requirements.md")
+
+
 @pytest.fixture(scope="session")
 def site(tmp_path_factory):
     """Build the test library, plus one whose page data was never built.

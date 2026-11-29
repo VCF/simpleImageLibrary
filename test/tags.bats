@@ -23,6 +23,7 @@ teardown() {
   teardown_sandbox
 }
 
+# bats file_tags=TAG-01
 @test "parseTags splits on commas and nests on / or :" {
   run parseTags " Humor , Animal:Mammal/ Dog ,,Meme/ "
   assert_success
@@ -39,6 +40,7 @@ Meme"
   assert_output --partial "Tag 'a/./b' ignored"
 }
 
+# bats test_tags=TAG-03
 @test "parseTags keeps letters, digits, space, _ and -, renaming others" {
   run parseTags "Fun!, Café Crème/Ñandú, snake_case-x, v1.5 , Ā漢x"
   assert_success
@@ -53,6 +55,7 @@ Meme"
   refute_output --partial "renamed to 'snake"
 }
 
+# bats test_tags=TAG-03
 @test "accented tags match whatever their case, in any locale" {
   export LC_ALL=C
   tagImage "$hash" "Café"
@@ -109,6 +112,7 @@ lib/tags/Animal/Dog"
 }
 
 # --- date tags (TAG-02) ----------------------------------------------
+# bats file_tags=TAG-02
 
 ## Store a fresh image and date-tag it on a given day; sets $hash
 storeOn() {
@@ -184,6 +188,7 @@ storeOn() {
 }
 
 # --- Untagged (TAG-03) -----------------------------------------------
+# bats file_tags=TAG-03
 
 @test "Untagged is reserved: TAG=Untagged is ignored with a hint" {
   SIL_TAG="Dog, untagged/Sub"
@@ -194,6 +199,7 @@ storeOn() {
   assert_not_exists lib/tags/untagged
 }
 
+# bats test_tags=REQ-14,WEB-01
 @test "SILCOPY and SILMOVE are reserved, but fine below another tag" {
   SIL_TAG="silcopy, SILMOVE/Sub, Misc/SilCopy"
   run applyTags "$hash"
@@ -205,6 +211,7 @@ storeOn() {
   assert_not_exists lib/tags/SILMOVE
 }
 
+# bats test_tags=WEB-01
 @test "SILREMOVE and SILREFETCH are reserved too" {
   SIL_TAG="SilRemove, silrefetch/Sub"
   run applyTags "$hash"
@@ -237,6 +244,7 @@ storeOn() {
   assert_link_exists "lib/tags/Untagged/$hash.png"
 }
 
+# bats test_tags=REQ-11
 @test "UNTAG of the last tag gives Untagged; UNTAG=Untagged is ignored" {
   tagImage "$hash" Animal/Dog
   tagImage "$hash" Cat
@@ -252,6 +260,7 @@ storeOn() {
   assert_not_exists lib/tags/Animal
 }
 
+# bats test_tags=REQ-11
 @test "UNTAG=* removes every tag but the date tag, giving Untagged" {
   dateTagImage "$hash" 2> /dev/null
   tagImage "$hash" Animal/Dog
@@ -277,6 +286,7 @@ storeOn() {
 }
 
 # --- UNTAG -----------------------------------------------------------
+# bats file_tags=REQ-11
 
 @test "untagImage removes the link and prunes emptied folders" {
   tagImage "$hash" Animal/Dog
@@ -323,6 +333,7 @@ storeOn() {
   assert_dir_exists lib/tags/Meme/Politics
 }
 
+# bats test_tags=TAG-02
 @test "pruneTagFolder removes an emptied day and relinks its neighbours" {
   local day
   for day in 2026-01-01 2026-01-02 2026-01-03; do
@@ -337,6 +348,7 @@ storeOn() {
 }
 
 # --- LINK ------------------------------------------------------------
+# bats file_tags=REQ-11
 
 @test "LINK makes a new source tag a link to the target" {
   linkTag "Politics -> Meme/Politics"
@@ -447,6 +459,7 @@ linkAtTerminal() {
 }
 
 # --- REMAP -----------------------------------------------------------
+# bats file_tags=REQ-11
 
 ## Read the remap file again, as the next run of sil would
 nextRun() {
@@ -759,6 +772,7 @@ EOF
 }
 
 # --- REMOVE ----------------------------------------------------------
+# bats file_tags=REQ-11
 
 @test "removeImage removes the file, its tags, index and sources lines" {
   tagImage "$hash" Animal/Dog
@@ -782,6 +796,23 @@ EOF
   [[ "${hash:0:2}" == "${other:0:2}" ]] || assert_not_exists "lib/images/${hash:0:2}"
 }
 
+@test "removeImage changes nothing if the stored file can't be removed" {
+  (( EUID != 0 )) || skip "root can write to any folder"
+  tagImage "$hash" Animal/Dog
+  dateTagImage "$hash" 2> /dev/null
+  sourceAdd "$hash" https://example.com/a.png
+  chmod 555 "lib/images/${hash:0:2}"
+  run removeImage "$hash"
+  chmod 755 "lib/images/${hash:0:2}"
+  assert_failure
+  findStoredImage "$hash"
+  run find lib/tags -name "$hash.*"
+  assert_line --partial "lib/tags/Animal/Dog/$hash.png"
+  assert_line --regexp "lib/tags/Date/.*/$hash\.png$"
+  grep -q "^$hash " lib/images/fingerprints.txt
+  grep -q "^$hash " lib/images/sources.txt
+}
+
 @test "removeImage keeps other images in shared tag folders" {
   storeImage "$PROJECT_ROOT/test/data/images/animated.gif" other
   tagImage "$hash" Shared
@@ -790,6 +821,7 @@ EOF
   assert_link_exists "lib/tags/Shared/$other.gif"
 }
 
+# bats file_tags=TAG-01
 @test "redundantTagLinks picks parents of another tag, not siblings or prefixes" {
   run redundantTagLinks <<'LINKS'
 /t/Animal/a.png

@@ -225,18 +225,20 @@ function linkDays {
 
 #######################################
 # Give a newly stored image its date tag (TAG-02): a link in
-# tags/Date/YYYY/YYYY-MM-DD/ for today. A new day folder is linked into
-# the chain of days, between the nearest earlier and later days.
+# tags/Date/YYYY/YYYY-MM-DD/, for today unless a day is given. A new day
+# folder is linked into the chain of days, between the nearest earlier
+# and later days.
 # Globals:
 #   SIL_LIBRARY, _silDateTag
 # Arguments:
 #   $1 - Image hash
+#   $2 - Day as YYYY-MM-DD (optional, default today)
 # Returns:
 #   0 on success, 1 if the link can't be made
 #######################################
 function dateTagImage {
     local day dir d prev="" next=""
-    day="$(todayDate)"
+    day="${2:-$(todayDate)}"
     dir="$SIL_LIBRARY/tags/$_silDateTag/${day:0:4}/$day"
     if [[ ! -d "$dir" ]]; then
         mkdir -p -- "$dir" || return 1
@@ -269,6 +271,55 @@ function expectedDayLinks {
         fi
         prev="$d"
     done < <(dateDayFolders)
+}
+
+#######################################
+# Test whether a stored image has a date tag (TAG-02).
+# Globals:
+#   SIL_LIBRARY, _silDateTag
+# Arguments:
+#   $1 - Image hash
+# Returns:
+#   0 if it has, 1 if not or the image isn't stored
+#######################################
+function hasDateTag {
+    local image root
+    image="$(findStoredImage "$1")" || return 1
+    root="$SIL_LIBRARY/tags/$_silDateTag"
+    [[ -d "$root" ]] || return 1
+    [[ -n "$(find "$(realpath -- "$root")" -mindepth 3 -maxdepth 3 -type l \
+        -name "${image##*/}" -print -quit)" ]]
+}
+
+#######################################
+# Date a stored image found again (eg a DUPE) that has no date tag, as
+# the run that stored it failed before dating it: today's date tag, and
+# Untagged (TAG-03) if it has no user tags. Without this, a retry would
+# leave it undated, as a DUPE is never dated.
+# Globals:
+#   _silUntaggedTag
+# Arguments:
+#   $1 - Image hash
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success or if it was dated already, 1 if a tag can't be made
+#######################################
+function dateIfUndated {
+    local day
+    hasDateTag "$1" && return 0
+    day="$(todayDate)"
+    if ! dateTagImage "$1" "$day"; then
+        msgWarn "[!] Could not apply the date tag"
+        return 1
+    fi
+    msgInfo "  Dated $day, as it had no date tag"
+    hasUserTags "$1" && return 0
+    if ! markUntagged "$1"; then
+        msgWarn "[!] Could not apply the $_silUntaggedTag tag"
+        return 1
+    fi
+    msgInfo "  Tagged: $_silUntaggedTag"
 }
 
 #######################################
@@ -1222,9 +1273,10 @@ function remapAdd {
 }
 
 #######################################
-# Remove a stored image from the library (REMOVE): every tag link to it
-# (including its date tag), the image file, and its lines in the
+# Remove a stored image from the library (REMOVE): the image file, every
+# tag link to it (including its date tag), and its lines in the
 # fingerprint index and sources file. Folders left empty are removed.
+# The file goes first, so if it can't be removed, nothing has changed.
 # Globals:
 #   SIL_LIBRARY
 # Arguments:
@@ -1237,13 +1289,13 @@ function removeImage {
     local -a links
     image="$(findStoredImage "$hash")" || return 1
     image="$(realpath -- "$image")"
+    rm -f -- "$image" || return 1
     mapfile -t links < <(find "$SIL_LIBRARY/tags" -type l -name "${image##*/}")
     for link in "${links[@]}"; do
         [[ "$(realpath -m -- "$link")" == "$image" ]] || continue
         rm -f -- "$link"
         pruneTagFolder "$(realpath -- "$(dirname -- "$link")")"
     done
-    rm -f -- "$image" || return 1
     find "$SIL_LIBRARY/images" -mindepth 1 -type d -empty -delete
     indexRemove "$hash" && sourcesRemove "$hash"
 }

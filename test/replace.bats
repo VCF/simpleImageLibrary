@@ -40,6 +40,7 @@ upgrade() {
 }
 
 # --- when it replaces ------------------------------------------------
+# bats file_tags=REQ-05
 
 @test "without KEEPLARGER a larger duplicate is a DUPE, changing nothing" {
   processURI small.png 2> /dev/null
@@ -84,6 +85,7 @@ upgrade() {
 
 # --- what moves ------------------------------------------------------
 
+# bats test_tags=TAG-02
 @test "tags move to the replacement, which keeps the old date" {
   SIL_TAG=Animal/Dog
   processURI small.png 2> /dev/null
@@ -98,6 +100,7 @@ upgrade() {
   assert_dir_not_exists lib/tags/Date/2026/2026-11-06
 }
 
+# bats test_tags=TAG-03
 @test "an Untagged image stays Untagged, unless now given a tag" {
   upgrade
   [[ -e "lib/tags/Untagged/$BIG.png" ]]
@@ -232,6 +235,7 @@ file:again.png"
   assert_success
 }
 
+# bats test_tags=REQ-08
 @test "a replacement that stops part way is STOREFAIL, pointing to CHECK" {
   processURI small.png 2> /dev/null
   # shellcheck disable=SC2317 # stand-in, called by replaceStored
@@ -245,6 +249,7 @@ file:again.png"
   assert_files_equal "lib/replacedWithHigherRes/$SMALL.png" small.png
 }
 
+# bats test_tags=REQ-07
 @test "a larger duplicate is shrunk before it replaces the stored image" {
   processURI small.png 2> /dev/null
   SIL_KEEPLARGER=1
@@ -277,6 +282,7 @@ file:again.png"
 }
 
 # --- REFETCH of a hash -------------------------------------------------
+# bats file_tags=REQ-05,REQ-08
 
 ## Replace downloads with a stand-in: each URL serves the file named after
 ## its last part, eg https://example.com/small.png serves small.png; a URL
@@ -396,6 +402,7 @@ https://example.com/old/small.png"
   assert_not_exists lib/replacedWithHigherRes
 }
 
+# bats test_tags=REQ-11
 @test "a hash with REMOVE and REFETCH is removed, not downloaded" {
   stubFetch
   processURI https://example.com/small.png 2> /dev/null
@@ -417,11 +424,13 @@ https://example.com/old/small.png"
   [[ -n "${_silOutcomeMeaning[NOMATCH]}" ]]
 }
 
+# bats test_tags=REQ-10
 @test "new libraries already ignore the replaced folder" {
   assert_file_contains lib/.gitignore '^replacedWithHigherRes/$'
   assert_file_contains lib/.gitattributes '^ReplacedImages.tsv merge=union$'
 }
 
+# bats test_tags=REQ-10
 @test "older libraries gain the git settings at their first replacement" {
   printf '.tmp/' > lib/.gitignore
   : > lib/.gitattributes

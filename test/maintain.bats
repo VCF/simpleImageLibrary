@@ -20,6 +20,8 @@ setup() {
   storeImage "$DATA/animated.gif" anim
   markUntagged "$plasma"
   markUntagged "$anim"
+  dateTagImage "$plasma"
+  dateTagImage "$anim"
   PLASMA="lib/images/${plasma:0:2}/$plasma.png"
 }
 
@@ -27,6 +29,7 @@ teardown() {
   teardown_sandbox
 }
 
+# bats file_tags=REQ-09
 @test "a healthy library passes CHECK" {
   run libraryCheck
   assert_success
@@ -109,6 +112,7 @@ teardown() {
   assert_output ""
 }
 
+# bats test_tags=REQ-10
 @test "CHECK reports missing library files; REBUILD restores them" {
   rm lib/.gitignore lib/tags/.gitkeep
   run libraryCheck
@@ -221,6 +225,7 @@ $plasma https://example.com/second.gif"
   assert_failure 1
 }
 
+# bats test_tags=REQ-05
 @test "REBUILD keeps sources when it renames an image" {
   sourceAdd "$plasma" https://example.com/p.png
   sourceAdd "$plasma" https://example.com/p2.png
@@ -235,6 +240,7 @@ $new https://example.com/p2.png"
   assert_success
 }
 
+# bats test_tags=REQ-05
 @test "CHECK reports sources for images that aren't stored" {
   sourceAdd 0123456789abcdef0123456789abcdef01234567 https://example.com/gone.png
   run libraryCheck
@@ -243,6 +249,7 @@ $new https://example.com/p2.png"
   assert_output --partial "Fix: if the image was removed on purpose"
 }
 
+# bats test_tags=REQ-05
 @test "CHECK reports malformed sources lines, with a fix" {
   echo "garbage" >> lib/images/sources.txt
   run libraryCheck
@@ -310,6 +317,7 @@ makeStoredFormat() {
     makeStoredFormat "$suffix" "sample.$suffix"
     storeImage "sample.$suffix" hash
     markUntagged "$hash"
+    dateTagImage "$hash"
     assert_file_exists "$(storedImagePath "$hash" "$suffix")"
     n=$(( n + 1 ))
   done
@@ -323,12 +331,29 @@ makeStoredFormat() {
   assert_success
 }
 
+# bats test_tags=TAG-02
 @test "CHECK reports, and REBUILD fixes, out of date day links" {
   mkdir -p lib/tags/Date/2026/2026-10-30 lib/tags/Date/2026/2026-10-31
   run libraryCheck
   assert_failure
   assert_output --partial "Date tag next/previous links are out of date"
   libraryRebuild
+  run libraryCheck
+  assert_success
+}
+
+# bats test_tags=TAG-03
+# bats test_tags=TAG-02
+@test "CHECK reports, and REBUILD dates by when stored, images with no date tag" {
+  find lib/tags/Date -name "$anim.gif" -delete
+  touch -d '2025-03-04 12:00' "lib/images/${anim:0:2}/$anim.gif"
+  run libraryCheck
+  assert_failure
+  assert_output --partial "1 images have no date tag"
+  run libraryRebuild
+  assert_success
+  assert_output --partial "Dated 1 images with no date tag, by when they were stored"
+  assert_link_exists "lib/tags/Date/2025/2025-03-04/$anim.gif"
   run libraryCheck
   assert_success
 }
@@ -351,6 +376,7 @@ makeStoredFormat() {
 }
 
 # --- SHARED (REQ-13) ----------------------------------------------------
+# bats file_tags=REQ-09,REQ-13
 
 @test "REBUILD makes everything match SHARED, keeping execute bits and links" {
   mkdir -p lib/.git/hooks
@@ -392,6 +418,7 @@ makeStoredFormat() {
 }
 
 # --- Image layout (REQ-05) ----------------------------------------------
+# bats file_tags=REQ-05,REQ-09
 
 ## Tags as in everyday use, settled by a REBUILD: nested tags, several per
 ## image, a LINK alias, Untagged, and two date tag days with their links
@@ -591,6 +618,7 @@ layoutSnapshot() {
   assert_output --partial "Fix: remove the link"
 }
 
+# bats test_tags=WEB-01
 @test "REBUILD rebuilds the web page of a library it moves" {
   srcLib "web"
   buildWeb 2> /dev/null

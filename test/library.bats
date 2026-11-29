@@ -20,6 +20,7 @@ teardown() {
   teardown_sandbox
 }
 
+# bats file_tags=REQ-02
 @test "isLibrary requires both images and tags" {
   mkdir -p lib/images
   run isLibrary lib
@@ -40,6 +41,7 @@ teardown() {
   assert_failure
 }
 
+# bats test_tags=REQ-10
 @test "initLibrary creates folders and copies the templates" {
   initLibrary "$TEST_SANDBOX/new"
   assert_dir_exists new/images
@@ -57,6 +59,7 @@ gitq() {
     -c init.defaultBranch=main "$@" > /dev/null 2>&1
 }
 
+# bats test_tags=REQ-10
 @test "a cloned library is still a library; temp files and logs are ignored" {
   initLibrary "$TEST_SANDBOX/lib"
   gitq -C lib init
@@ -70,6 +73,7 @@ gitq() {
   assert_output ""
 }
 
+# bats test_tags=REQ-10
 @test "files that two people add to are merged by union" {
   initLibrary "$TEST_SANDBOX/lib"
   git -C lib init -q
@@ -153,6 +157,7 @@ gitq() {
 }
 
 # --- locking (REQ-12) ---------------------------------------------------
+# bats file_tags=REQ-12
 
 ## Hold a library's lock from this shell's own open file, as another process
 ## would. The next sil, having its own open file, is refused

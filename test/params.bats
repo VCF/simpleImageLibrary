@@ -19,6 +19,7 @@ teardown() {
 }
 
 # --- helpers ---------------------------------------------------------
+# bats file_tags=UI-03
 
 @test "trim strips surrounding whitespace only" {
   run trim $'  \tMeme / Politics \t '
@@ -53,6 +54,8 @@ teardown() {
   assert_output "REMAP"
   run paramCanonical webgit
   assert_output "GITWEB"
+  run paramCanonical UnTags
+  assert_output "UNTAG"
 }
 
 @test "GITWEB has no default, so an unset value means not given" {
@@ -246,6 +249,7 @@ teardown() {
   assert_equal "$SIL_WEBACCENT" blue
 }
 
+# bats test_tags=REQ-13
 @test "SHARED defaults to off; only false-like values keep it off" {
   run flagIsSet SHARED
   assert_failure
@@ -263,6 +267,7 @@ teardown() {
   flagIsSet SHARED
 }
 
+# bats test_tags=REQ-13
 @test "the umask follows SHARED through each stage of loading settings" {
   loadParams
   assert_equal "$(umask)" 0077
@@ -283,6 +288,7 @@ teardown() {
   assert_equal "$(umask)" 0022
 }
 
+# bats test_tags=REQ-02,REQ-13
 @test "the command line overrides SHARED from a library's sil.conf" {
   mkdir lib
   echo "SHARED=on" > lib/sil.conf
@@ -373,6 +379,7 @@ teardown() {
 }
 
 # --- files and precedence --------------------------------------------
+# bats file_tags=REQ-02,UI-03
 
 @test "parseParamFile skips comments and blanks, warns on junk" {
   cat > conf <<'EOF'

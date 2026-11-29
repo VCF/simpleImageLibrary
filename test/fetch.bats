@@ -45,6 +45,7 @@ torsocks() {
 }
 
 # --- what is sent (REQ-04) ---------------------------------------------
+# bats file_tags=REQ-04
 
 @test "requests send the generic User-Agent, and time limits" {
   run processURI https://example.com/a.jpg
@@ -108,6 +109,7 @@ torsocks() {
 }
 
 # --- how failures are reported (REQ-08) --------------------------------
+# bats file_tags=REQ-08
 
 @test "HTTP errors have their own reasons" {
   local code expected
@@ -148,6 +150,7 @@ END
   assert_output --partial "[TIMEOUT]"
 }
 
+# bats test_tags=REQ-04
 @test "failed downloads leave no temp files" {
   run processURI https://example.com/a.jpg
   run find lib/.tmp -type f

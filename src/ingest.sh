@@ -374,6 +374,8 @@ function processURI {
             msgWarn "[!] Could not apply the $_silUntaggedTag tag"
             rv=1
         fi
+    elif [[ "$_silOutcome" == DUPE ]]; then
+        dateIfUndated "$_silOutcomeHash" || rv=1
     fi
     return "$rv"
 }

@@ -290,6 +290,8 @@ function copyStored {
     applyTags "$newHash" || rv=1
     if (( isNew && _silTagsApplied == 0 )); then
         markUntagged "$newHash" || { msgWarn "[!] Could not apply the $_silUntaggedTag tag"; rv=1; }
+    elif [[ "$outcome" == DUPE ]]; then
+        dateIfUndated "$newHash" || rv=1
     fi
 
     detail="$tgt: $outcome $detail"

@@ -11,6 +11,7 @@ teardown() {
   teardown_sandbox
 }
 
+# bats file_tags=REQ-01
 @test "sil runs through a chain of symlinks" {
   mkdir bin other
   ln -s "$PROJECT_ROOT/sil" other/sil
@@ -20,6 +21,7 @@ teardown() {
   assert_output --partial "Simple Image Library"
 }
 
+# bats test_tags=REQ-02
 @test "sil creates a library from LIBRARY alone and reports settings" {
   run "$PROJECT_ROOT/sil" LIBRARY=newlib SHRINK=500kb
   assert_success
@@ -46,6 +48,7 @@ startHolder() {
   timeout 10 bash -c 'until [[ -e ready ]]; do sleep 0.1; done'
 }
 
+# bats test_tags=REQ-12
 @test "a second sil is refused while one runs, and works once it is killed" {
   mkdir -p lib/images lib/tags
   startHolder lib
@@ -63,6 +66,7 @@ startHolder() {
   assert_output --partial "nothing more to do"
 }
 
+# bats test_tags=REQ-12
 @test "sil notes its command line for any run it refuses" {
   mkdir -p lib/images lib/tags
   run "$PROJECT_ROOT/sil" LIBRARY=lib
@@ -71,6 +75,7 @@ startHolder() {
   assert_line --index 3 "sil LIBRARY=lib"
 }
 
+# bats test_tags=REQ-12
 @test "help needs no lock" {
   mkdir -p lib/images lib/tags
   startHolder lib
@@ -79,6 +84,7 @@ startHolder() {
   assert_success
 }
 
+# bats test_tags=REQ-12
 @test "running the same manifest twice leaves the first run's logs alone" {
   mkdir -p lib/images lib/tags work
   cp "$PROJECT_ROOT/test/data/images/plasma.png" work/
@@ -95,6 +101,7 @@ startHolder() {
   assert_output "from the first run"
 }
 
+# bats test_tags=REQ-12
 @test "a manifest inside a locked library leaves its logs alone" {
   mkdir -p lib/images lib/tags
   cp "$PROJECT_ROOT/test/data/images/plasma.png" lib/
@@ -115,6 +122,7 @@ libModes() {
   find "$1" -path "$1/.tmp" -prune -o \( -type f -o -type d \) -printf '%y %m\n' | sort -u
 }
 
+# bats test_tags=REQ-13
 @test "a library is readable only by its owner by default" {
   run "$PROJECT_ROOT/sil" LIBRARY=lib TAG=Dog "$PROJECT_ROOT/test/data/images/plasma.png"
   assert_success
@@ -123,6 +131,7 @@ libModes() {
 f 600"
 }
 
+# bats test_tags=REQ-13
 @test "SHARED makes a new library readable by everyone" {
   run "$PROJECT_ROOT/sil" LIBRARY=lib SHARED TAG=Dog "$PROJECT_ROOT/test/data/images/plasma.png"
   assert_success
@@ -131,6 +140,7 @@ f 600"
 f 644"
 }
 
+# bats test_tags=REQ-13
 @test "SHARED in a library's sil.conf applies to images added later" {
   run "$PROJECT_ROOT/sil" LIBRARY=lib
   chmod -R go+rX lib
@@ -142,6 +152,7 @@ f 644"
 f 644"
 }
 
+# bats test_tags=REQ-06,REQ-13
 @test "a manifest can't set SHARED, or write it to a retry file" {
   mkdir -p lib/images lib/tags
   printf 'SHARED=on\nno-such-file.png\n' > lib/m.txt
@@ -153,12 +164,14 @@ f 644"
   assert_output 0
 }
 
+# bats test_tags=UI-01
 @test "sil halts with instructions when no library is known" {
   run "$PROJECT_ROOT/sil" https://example.com/a.jpg
   assert_failure
   assert_output --partial "No image library found"
 }
 
+# bats test_tags=REQ-08
 @test "sil adds images inside a library, summarizes, and fails if any fail" {
   mkdir -p lib/images lib/tags
   cd lib
@@ -170,6 +183,7 @@ f 644"
   assert_output --partial "1 failed: 1 NOFILE"
 }
 
+# bats test_tags=REQ-06
 @test "sil runs a manifest" {
   mkdir -p lib/images lib/tags
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
@@ -181,6 +195,7 @@ f 644"
   assert_output --regexp '\.png$'
 }
 
+# bats test_tags=REQ-06
 @test "sil takes the library from a manifest when none is given" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   printf 'LIBRARY=%s\nTAG=Fine\nplasma.png\n' "$TEST_SANDBOX/fromManifest" > m.txt
@@ -191,6 +206,7 @@ f 644"
   assert_dir_exists fromManifest/tags/Fine
 }
 
+# bats test_tags=REQ-06
 @test "sil takes the library from the manifest's location when none is given" {
   mkdir -p lib/images lib/tags lib/lists
   cp "$PROJECT_ROOT/test/data/images/plasma.png" lib/lists/
@@ -201,6 +217,7 @@ f 644"
   assert_dir_exists lib/tags/Fine
 }
 
+# bats test_tags=REQ-02,REQ-06
 @test "the manifest's location beats ~/.sil.conf, but not the command line" {
   mkdir -p lib/images lib/tags conf/images conf/tags cli/images cli/tags
   cp "$PROJECT_ROOT/test/data/images/plasma.png" lib/
@@ -217,6 +234,7 @@ f 644"
   assert_output --partial "cli/images/"
 }
 
+# bats test_tags=REQ-06
 @test "sil still needs a library for URIs outside manifests" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   printf 'LIBRARY=%s\nplasma.png\n' "$TEST_SANDBOX/fromManifest" > m.txt
@@ -228,6 +246,7 @@ f 644"
   assert_output --partial "No image library found"
 }
 
+# bats test_tags=REQ-11
 @test "sil LINK makes a tag alias without any URIs" {
   run "$PROJECT_ROOT/sil" LIBRARY=lib 'LINK=Politics -> Meme/Politics'
   assert_success
@@ -236,6 +255,7 @@ f 644"
   assert_link_exists lib/tags/Politics
 }
 
+# bats test_tags=REQ-11
 @test "sil REMAP works without any URIs, and applies before URIs given with it" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   run "$PROJECT_ROOT/sil" LIBRARY=lib 'REMAP=Dog -> Animal/Canine'
@@ -248,6 +268,7 @@ f 644"
   assert_not_exists lib/tags/cat
 }
 
+# bats test_tags=REQ-11
 @test "sil acts on a hand-edited remap file with nothing else to do" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   "$PROJECT_ROOT/sil" LIBRARY=lib TAG=Dog plasma.png 2> /dev/null
@@ -258,6 +279,7 @@ f 644"
   assert_not_exists lib/tags/Dog
 }
 
+# bats test_tags=REQ-11
 @test "sil REMOVE and UNTAG act on stored images" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   "$PROJECT_ROOT/sil" LIBRARY=lib TAG=A,B plasma.png 2> /dev/null
@@ -271,6 +293,7 @@ f 644"
   assert_not_exists lib/tags/B
 }
 
+# bats test_tags=UI-02
 @test "sil writes nothing to STDOUT when processing images" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   printf 'plasma.png\nmissing.png\n' > m.txt
@@ -279,6 +302,7 @@ f 644"
   assert_file_empty out.txt
 }
 
+# bats test_tags=REQ-06
 @test "manifests given together don't share settings" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   convert -size 64x64 -seed 3 plasma:fractal other.png
@@ -292,6 +316,7 @@ f 644"
   assert_line --regexp "Untagged/"
 }
 
+# bats test_tags=REQ-02
 @test "the command line beats the sil.conf of a library named by a manifest" {
   mkdir -p other/images other/tags
   printf 'THRESHOLD=70\n' > other/sil.conf
@@ -300,6 +325,7 @@ f 644"
   assert_output --partial "THRESHOLD = 90, was 55"
 }
 
+# bats test_tags=REQ-08,REQ-11
 @test "with no terminal to ask at, a manifest's LINK halts but still reports" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   printf 'TAG=Old\nplasma.png\nLINK=Old -> New/Old\nmissing.png\n' > m.txt
@@ -313,6 +339,7 @@ f 644"
 }
 
 # --- sharing a library with git (REQ-10) -------------------------------
+# bats file_tags=REQ-10
 
 ## Commit everything in a library
 commitAll() {
@@ -353,6 +380,7 @@ commitAll() {
 }
 
 # --- Image layout (REQ-05) ----------------------------------------------
+# bats file_tags=REQ-05
 
 ## A library of one tagged image, in image layout 1
 oldLibrary() {
@@ -421,6 +449,7 @@ assertUnchanged() {
   assertUnchanged
 }
 
+# bats file_tags=REQ-01,TAG-01
 @test "CLEANTREE on the command line cleans the library's tags" {
   local plasma="$PROJECT_ROOT/test/data/images/plasma.png"
   "$PROJECT_ROOT/sil" LIBRARY=lib TAG=Animal,Animal/Dog "$plasma" 2> /dev/null
@@ -432,6 +461,7 @@ assertUnchanged() {
   [[ -z "$(find lib/tags/Animal -maxdepth 1 -type l)" ]]
 }
 
+# bats test_tags=REQ-06
 @test "CLEANTREE in a manifest is ignored with a warning" {
   printf '%s\n' "CLEANTREE" "$PROJECT_ROOT/test/data/images/plasma.png" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY=lib m.txt

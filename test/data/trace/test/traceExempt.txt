@@ -1,0 +1,2 @@
+# Fixture exemptions
+REQ-03 Not testable here

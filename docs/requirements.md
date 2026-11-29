@@ -488,6 +488,7 @@ stored images. Run as action parameters, eg `sil CHECK` (see
   * A malformed sources line, or a source for an image that isn't stored
   * A tag symlink whose target no longer exists. If its image is stored
     elsewhere, `REBUILD` is given as the fix
+  * A stored image with no date tag (`TAG-02`)
   * Date tag next/previous links that are missing or out of date (`TAG-02`)
   * A missing standard library file (`REQ-10`)
 * `REBUILD` repairs what can be derived from the stored images, keeping tags
@@ -505,6 +506,9 @@ stored images. Run as action parameters, eg `sil CHECK` (see
     extra copy is removed and its tags moved to the remaining one
   * Files not named like stored images, or not readable as images, are left
     alone and reported
+  * Dates any image with no date tag by the day its file was stored (its
+    modification time, which storing sets and moves keep). A library cloned
+    with git has its files' times set by the clone, so is dated then
   * Remakes the date tag's next/previous links between days (`TAG-02`)
   * Finally regenerates the fingerprint index, replacing the existing index
     only once the new one is complete
@@ -554,9 +558,11 @@ replaced by another (`REMAP`). See [parameters.md](./parameters.md) for each
     differs from its original, so the original file doesn't identify it
   * Anything else is `NOTSTORED` (`REQ-08`). Images are never matched by
     fingerprint here, which could act on a similar but different image
-* Removing an image removes, in one step: every tag link to it, including its
-  date tag (`TAG-02`); the stored file; its fingerprint index line; and its
+* Removing an image removes, in one step: the stored file; every tag link to
+  it, including its date tag (`TAG-02`); its fingerprint index line; and its
   source lines. Adding one of its sources later adds it again as new
+  * The stored file goes first, so if it can't be removed (`STOREFAIL`, or
+    `NOTMOVED` for a `MOVE`) the image is left as it was, with its tags
 * A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents
   left empty, except a folder that a `LINK` points to. A date tag's day left
   empty is removed and the chain of days relinked around it
@@ -656,6 +662,9 @@ the library browsable by date
 * When an image is first stored (`ADDED` or `SHRINK`, `REQ-08`), it is linked
   into `tags/Date/YYYY/YYYY-MM-DD/` for the current local date, with folders
   created as needed. A `DUPE` gets no new date tag
+  * Unless it has none, as the run that stored it failed before dating it.
+    Retrying finds it as a `DUPE`, and dates it that day; with no other tags,
+    it is also tagged `Untagged` (`TAG-03`)
 * Each day folder links to its neighbouring days, for browsing:
   * `previous-YYYY-MM-DD` - links to the most recent earlier day folder
   * `next-YYYY-MM-DD` - links to the next later day folder

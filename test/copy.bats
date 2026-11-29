@@ -29,6 +29,7 @@ storedHash() {
   find "$1/images" -name "*.$2" -printf '%f\n' | cut -c1-40
 }
 
+# bats file_tags=REQ-14
 @test "copyBlockLine recognizes COPY and MOVE and their aliases, in any case" {
   copyBlockLine 'COPY a -> b' . mode value
   assert_equal "$mode $value" "COPY a -> b"
@@ -80,6 +81,7 @@ storedHash() {
   assert_file_exists "b/images/${avif:0:2}/$avif.avif"
 }
 
+# bats test_tags=WEB-01
 @test "COPY updates the web page stamp of the target, not the source" {
   "$sil" LIBRARY=a BUILDWEB 2> /dev/null
   "$sil" LIBRARY=b BUILDWEB 2> /dev/null
@@ -112,6 +114,53 @@ storedHash() {
   assert_output --partial "sources.txt:0"
 }
 
+# bats test_tags=REQ-08
+@test "a MOVE whose copy is incomplete is NOTMOVED, and a retry finishes it" {
+  (( EUID != 0 )) || skip "root can write to any folder"
+  chmod 555 b/tags
+  printf 'MOVE a -> b\n%s\n' "$gif" > m.txt
+  run "$sil" m.txt
+  chmod 755 b/tags
+  assert_failure
+  assert_output --partial "[NOTMOVED]"
+  assert_output --partial "kept in the source, as the copy is incomplete"
+  assert_file_exists "a/images/${gif:0:2}/$gif.gif"
+  assert_link_exists "a/tags/Fun/$gif.gif"
+  cp m.txt.err retry.txt
+  run "$sil" retry.txt
+  assert_success
+  assert_output --partial "[MOVED]"
+  assert_link_exists "b/tags/Fun/$gif.gif"
+  local today
+  today="$(date +%F)"
+  assert_link_exists "b/tags/Date/${today:0:4}/$today/$gif.gif"
+  run find a -name "$gif.*"
+  assert_output ""
+}
+
+# bats test_tags=REQ-08
+@test "a MOVE that can't remove the original is NOTMOVED, and a retry finishes it" {
+  (( EUID != 0 )) || skip "root can write to any folder"
+  chmod 555 "a/images/${gif:0:2}"
+  printf 'MOVE a -> b\n%s\n' "$gif" > m.txt
+  run "$sil" m.txt
+  chmod 755 "a/images/${gif:0:2}"
+  assert_failure
+  assert_output --partial "[NOTMOVED]"
+  assert_output --partial "could not be removed from the source"
+  assert_file_exists "a/images/${gif:0:2}/$gif.gif"
+  run grep -c "^$gif " a/images/fingerprints.txt
+  assert_output "1"
+  assert_link_exists "a/tags/Fun/$gif.gif"
+  assert_link_exists "b/tags/Fun/$gif.gif"
+  cp m.txt.err retry.txt
+  run "$sil" retry.txt
+  assert_success
+  assert_output --partial "[MOVED]"
+  run find a -name "$gif.*"
+  assert_output ""
+}
+
 @test "without a source, the library in use is copied from; '>' is an arrow" {
   mkdir a/lists
   printf 'COPY ../../b\n%s\nMOVE %s > ../../b\n%s\n' "$png" "$TEST_SANDBOX/a" "$gif" > a/lists/m.txt
@@ -136,6 +185,7 @@ storedHash() {
   assert_output ""
 }
 
+# bats test_tags=REQ-11
 @test "copied tags follow the target's remaps" {
   "$sil" LIBRARY=b 'REMAP=Fun -> Humor' 2> /dev/null
   printf 'COPY a -> b\n%s\n' "$png" > m.txt
@@ -144,6 +194,7 @@ storedHash() {
   assert_not_exists b/tags/Fun
 }
 
+# bats test_tags=TAG-03
 @test "TAG doesn't apply to copies; an image without tags is Untagged" {
   "$sil" LIBRARY=a UNTAG='*' "$png" 2> /dev/null
   printf 'TAG=Extra\nCOPY a -> b\n%s\n' "$png" > m.txt
@@ -177,6 +228,7 @@ storedHash() {
   assert_output --partial "No library for the URIs from line 4 - rest of manifest skipped"
 }
 
+# bats test_tags=REQ-08
 @test "a hash not in the source fails as NOHASH" {
   printf 'COPY a -> b\n%s\n' 0123456789abcdef0123456789abcdef01234567 > m.txt
   run "$sil" m.txt
@@ -184,6 +236,7 @@ storedHash() {
   assert_output --partial "[NOHASH]"
 }
 
+# bats test_tags=REQ-08
 @test "a missing target fails the block as NOLIBRARY, creating nothing" {
   printf 'COPY a -> nowhere\n%s\n%s\n' "$png" "$gif" > m.txt
   run "$sil" m.txt
@@ -195,6 +248,7 @@ storedHash() {
   assert_not_exists nowhere
 }
 
+# bats test_tags=REQ-08,WEB-01
 @test "WebSIL's placeholder target, a non-library and the same library are refused" {
   mkdir plain
   touch plain/file
@@ -208,6 +262,7 @@ storedHash() {
   assert_not_exists update
 }
 
+# bats test_tags=REQ-08
 @test "a block's failures can be retried from the error log once corrected" {
   printf 'LIBRARY=a\nTAG=Fun\nhttp://127.0.0.1:1/x.jpg\nCOPY a -> later\n%s\nSTOPCOPY\nhttp://127.0.0.1:1/y.jpg\n' "$png" > m.txt
   "$sil" m.txt 2> /dev/null || :
@@ -222,6 +277,7 @@ storedHash() {
   assert_output --partial "[COPIED] $TEST_SANDBOX/later"
 }
 
+# bats test_tags=REQ-08
 @test "the error log writes a block's line again after another setting" {
   _silErrWritten=([COPY]="a -> b" [TAG]=x)
   run logSettingsChanged $'TAG=y\nCOPY=a -> b'
@@ -231,6 +287,7 @@ storedHash() {
   assert_output ""
 }
 
+# bats test_tags=REQ-12
 @test "a target locked by another sil fails the block without halting" {
   exec {fd}>> b/.tmp/library.lock
   flock -n "$fd"
@@ -260,6 +317,7 @@ storedHash() {
   assert_output --partial "STOPCOPY only applies in a manifest - ignored"
 }
 
+# bats test_tags=REQ-05
 @test "COPY refuses a target library in an older image layout" {
   "$sil" LIBRARY=b "$PROJECT_ROOT/test/data/images/transparent.png" 2> /dev/null
   toLayout1 b

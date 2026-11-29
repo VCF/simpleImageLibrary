@@ -22,6 +22,7 @@ teardown() {
   teardown_sandbox
 }
 
+# bats file_tags=REQ-05
 @test "storeImage stores under the file hash and indexes it" {
   storeImage "$DATA/plasma.png" hash
   assert_equal "$hash" "$(sha1sum "$DATA/plasma.png" | cut -c1-40)"
@@ -46,6 +47,7 @@ teardown() {
   assert_output 1
 }
 
+# bats test_tags=REQ-12
 @test "a copy that fails part way leaves nothing under the stored name" {
   # shellcheck disable=SC2317,SC2329  # Called by storeImage
   cp() { head -c 10 "$2" > "$3"; return 1; }
@@ -55,6 +57,7 @@ teardown() {
   assert_output ""
 }
 
+# bats test_tags=REQ-12
 @test "an image is only in place once complete" {
   ## The stored name must not exist until the copy has finished
   local real
@@ -69,6 +72,7 @@ teardown() {
   assert_file_exists "lib/images/${hash:0:2}/$hash.png"
 }
 
+# bats test_tags=REQ-13
 @test "SHARED sets a stored image's permissions, whatever its source's" {
   local mode
   for mode in 600 644 777; do
@@ -89,6 +93,7 @@ teardown() {
   done
 }
 
+# bats test_tags=REQ-13
 @test "SHARED sets the index and sources file permissions" {
   SIL_SHARED=1
   indexAdd "$(printf 'a%.0s' {1..40})" "$(imageFingerprint "$DATA/plasma.png")"
@@ -121,6 +126,7 @@ teardown() {
   assert_success
 }
 
+# bats test_tags=REQ-04
 @test "temp files go in the library's .tmp folder" {
   ## An unusable system temp folder proves it isn't used
   export TMPDIR="$TEST_SANDBOX/no-such-dir"

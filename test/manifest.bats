@@ -25,6 +25,7 @@ teardown() {
   teardown_sandbox
 }
 
+# bats file_tags=REQ-06
 @test "parameters apply to the URIs after them; paths are manifest-relative" {
   cat > work/m.txt <<'EOF'
 # comment
@@ -202,6 +203,7 @@ EOF
   assert_output 0
 }
 
+# bats test_tags=REQ-11
 @test "REMAP before any URI acts on the library containing the manifest" {
   unset SIL_LIBRARY
   printf 'REMAP=Dog -> Animal/Canine\n' > lib/m.txt
@@ -218,6 +220,7 @@ EOF
   assert_output --partial "[ADDED]"
 }
 
+# bats test_tags=REQ-08
 @test "a failed URI fails the manifest, but later URIs still run" {
   printf 'missing.png\nplasma.png\n' > work/m.txt
   run parseManifest work/m.txt
@@ -227,6 +230,7 @@ EOF
 }
 
 # --- logs (REQ-08) ---------------------------------------------------
+# bats file_tags=REQ-08
 
 @test "the error log lists failures with reasons, as a manifest" {
   printf 'TAG=Before\nmissing-a.png\nplasma.png\nTAG=After\nmissing-b.png\n' > work/m.txt
@@ -437,6 +441,7 @@ work/m.txt.md:0"
   assert_file_contains work/m.txt.md 'a\\|b.png'
 }
 
+# bats test_tags=REQ-07
 @test "a shrink that fails its check is SHRINKFAIL, logged for retry" {
   convert -size 320x240 -seed 9 plasma:fractal other.png
   ## Stand-in convert whose JPEG encoding produces a different picture
@@ -459,6 +464,7 @@ work/m.txt.md:0"
   assert_file_contains work/m.txt.md 'SHRINKFAIL'
 }
 
+# bats test_tags=REQ-11
 @test "LINK runs at its line in a manifest, and isn't logged for retry" {
   cat > work/m.txt <<'EOF2'
 LINK=Politics -> Meme/Politics
@@ -478,6 +484,7 @@ EOF2
   assert_output --partial "# NOTSTORED"
 }
 
+# bats test_tags=REQ-11
 @test "REMAP runs at its line in a manifest, and isn't logged for retry" {
   cp "$PROJECT_ROOT/test/data/images/transparent.png" work/
   cat > work/m.txt <<'EOF2'
@@ -501,6 +508,7 @@ EOF2
 }
 
 # --- what a manifest may hold (REQ-06) ---------------------------------
+# bats file_tags=REQ-06
 
 @test "a manifest can't name another manifest: it is a file like any other" {
   printf 'TAG=Inner\nplasma.png\n' > work/inner.txt
@@ -552,6 +560,7 @@ EOF2
   assert_file_contains work/m.txt.err '^http://127.0.0.1:1/a.jpg#part$'
 }
 
+# bats test_tags=REQ-11
 @test "REMOVE=off and UNTAG= in a manifest end those operations" {
   processURI work/plasma.png 2> /dev/null
   printf 'REMOVE\nplasma.png\nREMOVE=off\nplasma.png\nUNTAG=Foo\nplasma.png\nUNTAG=\nanimated.gif\n' > work/m.txt
@@ -583,6 +592,7 @@ EOF2
   assert_output --partial "SHRINK = 307200 (300.0 KB), restored; was 2097152 (2.0 MB) (line 3)"
 }
 
+# bats test_tags=WEB-01
 @test "WebSIL blocks end REFETCH and REMOVE for the lines after them" {
   processURI work/plasma.png 2> /dev/null
   processURI work/animated.gif 2> /dev/null
@@ -599,6 +609,7 @@ EOF2
   assert_output 2
 }
 
+# bats test_tags=REQ-11
 @test "LINK and REMAP before any library are reported and ignored" {
   unset SIL_LIBRARY
   printf 'LINK=A -> B\nREMAP=C -> D\n' > work/m.txt
@@ -619,6 +630,7 @@ EOF2
 }
 
 # --- logs: other cases (REQ-08) ----------------------------------------
+# bats file_tags=REQ-08
 
 @test "every outcome is documented, within the length limit" {
   local tags
@@ -632,6 +644,7 @@ EOF2
   done
 }
 
+# bats test_tags=REQ-05
 @test "an upgrade is listed in the report with its new hash" {
   convert work/plasma.png -resize 200% work/big.png
   printf 'plasma.png\nKEEPLARGER\nbig.png\n' > work/m.txt
@@ -656,7 +669,9 @@ EOF2
 }
 
 # --- halting part way (REQ-08) -----------------------------------------
+# bats file_tags=REQ-08
 
+# bats test_tags=REQ-11
 @test "declining a LINK halts, with the results so far in the logs" {
   # shellcheck disable=SC2317 # stand-in answer, called by linkTag
   askYesNo() { return 1; }

@@ -10,6 +10,8 @@ import pytest
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
+pytestmark = pytest.mark.req("WEB-01")
+
 
 def test_page_shows_every_image(page):
     page.open()

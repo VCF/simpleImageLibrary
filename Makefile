@@ -1,4 +1,4 @@
-.PHONY: test test-spaces webtest lint
+.PHONY: test test-spaces webtest lint trace
 
 test:
 	./test/libs/bats-core/bin/bats test/
@@ -15,7 +15,12 @@ test-spaces:
 webtest:
 	PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider test/web
 
+# Which requirements, parameters and outcomes the tests cover. The report is
+# kept in git, so its diffs show coverage changing; the gaps are also shown
+trace:
+	./test/traceability.sh > docs/traceability.md
+
 lint:
-	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash
+	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash test/traceability.sh
 	flake8 test/web
 	pydocstyle --convention=google test/web

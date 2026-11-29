@@ -15,6 +15,7 @@ teardown() {
   teardown_sandbox
 }
 
+# bats file_tags=REQ-01,UI-03
 @test "sil shows help and succeeds with no arguments, -h and --help" {
   local args
   for args in "" "-h" "--help"; do

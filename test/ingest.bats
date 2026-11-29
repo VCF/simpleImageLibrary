@@ -50,6 +50,7 @@ assert_no_temp_files() {
 }
 
 # --- classification --------------------------------------------------
+# bats file_tags=REQ-03
 
 @test "uriKind tells URLs, hashes and paths apart" {
   run uriKind https://example.com/a.jpg
@@ -64,6 +65,7 @@ assert_no_temp_files() {
 }
 
 # --- local files -----------------------------------------------------
+# bats file_tags=REQ-03,REQ-08
 
 @test "a local image is ADDED and tagged; no temp files remain" {
   SIL_TAG=Test
@@ -78,6 +80,7 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+# bats test_tags=REQ-07
 @test "a large image is shrunk (SHRINK)" {
   SIL_SHRINK=51200
   run processURI "$DATA/plasma.png"
@@ -88,6 +91,7 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+# bats test_tags=REQ-07
 @test "a shrunk image is a normal new image, known only by its stored file" {
   _silToday=2026-10-31
   SIL_SHRINK=51200
@@ -111,6 +115,7 @@ assert_no_temp_files() {
   assert_output --partial "[REMOVED]"
 }
 
+# bats test_tags=REQ-05
 @test "a video URL is ADDED and stored with its own suffix" {
   startServer
   ffmpeg -v error -f lavfi -i testsrc=size=160x120:rate=10:duration=1 \
@@ -123,6 +128,7 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+# bats test_tags=REQ-04
 @test "a .gifv URL fetches its .mp4 video, and records the .gifv source" {
   startServer
   ffmpeg -v error -f lavfi -i testsrc=size=160x120:rate=10:duration=1 \
@@ -139,6 +145,7 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+# bats test_tags=REQ-05
 @test "the same image again is a DUPE, and new tags go to the original" {
   processURI "$DATA/plasma.png" 2> /dev/null
   SIL_TAG=Again
@@ -153,6 +160,7 @@ assert_no_temp_files() {
   assert_output --regexp '\.png$'
 }
 
+# bats test_tags=REQ-05
 @test "a resized copy is a DUPE of the original" {
   processURI "$DATA/plasma.png" 2> /dev/null
   convert "$DATA/plasma.png" -resize 50% half.png
@@ -202,6 +210,7 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+# bats test_tags=REQ-05
 @test "an image that can't be fingerprinted is BADIMAGE, leaving nothing behind" {
   # shellcheck disable=SC2317 # stand-in, called by ingestFile
   imageFingerprint() { return 1; }
@@ -254,6 +263,7 @@ assert_no_temp_files() {
 }
 
 # --- URLs ------------------------------------------------------------
+# bats file_tags=REQ-03,REQ-04,REQ-08
 
 @test "a URL image is ADDED, whatever its URL looks like" {
   startServer
@@ -282,6 +292,7 @@ assert_no_temp_files() {
 }
 
 # --- summary ---------------------------------------------------------
+# bats file_tags=REQ-08
 
 @test "outcomeSummary counts successes and failures" {
   processURI "$DATA/plasma.png" 2> /dev/null || true
@@ -311,7 +322,9 @@ assert_no_temp_files() {
 }
 
 # --- sources and date tags -------------------------------------------
+# bats file_tags=REQ-05
 
+# bats test_tags=TAG-02
 @test "a new image gets today's date tag; a DUPE does not" {
   _silToday=2026-10-31
   processURI "$DATA/plasma.png" 2> /dev/null
@@ -320,6 +333,27 @@ assert_no_temp_files() {
   _silToday=2026-11-01
   processURI "$DATA/plasma.png" 2> /dev/null
   assert_dir_not_exists lib/tags/Date/2026/2026-11-01
+}
+
+# bats test_tags=TAG-02,TAG-03
+@test "a DUPE of an image left with no date tag is dated, and Untagged without tags" {
+  ## As if the run that stored it failed before tagging it
+  _silToday=2026-10-31
+  processURI "$DATA/plasma.png" 2> /dev/null
+  find lib/tags -type l -name '*.png' -delete
+  find lib/tags -mindepth 1 -type d -empty -delete
+  _silToday=2026-11-01
+  run processURI "$DATA/plasma.png"
+  assert_success
+  assert_output --partial "[DUPE]"
+  assert_output --partial "Dated 2026-11-01, as it had no date tag"
+  run find lib/tags -type l -name '*.png'
+  assert_line --regexp '/Date/2026/2026-11-01/[0-9a-f]{40}\.png$'
+  assert_line --regexp '/Untagged/[0-9a-f]{40}\.png$'
+  ## Dated once: a further DUPE leaves it alone
+  _silToday=2026-11-02
+  run processURI "$DATA/plasma.png"
+  refute_output --partial "Dated"
 }
 
 @test "sources: one line per distinct source, local files without folders" {
@@ -351,6 +385,7 @@ $hash file:other.png"
 }
 
 # --- known sources (REFETCH) -----------------------------------------
+# bats file_tags=REQ-05
 
 @test "a URL already recorded is a DUPE without downloading" {
   startServer
@@ -416,6 +451,7 @@ $hash file:other.png"
 }
 
 # --- REMOVE and UNTAG --------------------------------------------------
+# bats file_tags=REQ-11
 
 @test "REMOVE by hash removes the image: REMOVED" {
   processURI "$DATA/plasma.png" 2> /dev/null
@@ -503,6 +539,7 @@ $hash file:other.png"
   assert_output 1
 }
 
+# bats test_tags=TAG-03
 @test "a new image without tags is Untagged; tagging it later removes that" {
   run processURI "$DATA/plasma.png"
   assert_output --partial "Tagged: Untagged"
@@ -521,6 +558,7 @@ $hash file:other.png"
   assert_link_exists "lib/tags/Dog/$hash.png"
 }
 
+# bats test_tags=TAG-03
 @test "TAG=New UNTAG=* replaces every tag" {
   SIL_TAG="Old, Older"
   processURI "$DATA/plasma.png" 2> /dev/null

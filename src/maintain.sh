@@ -301,6 +301,55 @@ function untaggedMismatches {
 }
 
 #######################################
+# Find stored images with no date tag (TAG-02), eg stored by a run that
+# failed before dating them. One pass over the date tag, for large
+# libraries.
+# Globals:
+#   SIL_LIBRARY, _silDateTag, _silStoredNameRe
+# Outputs:
+#   One stored image path per line to STDOUT
+#######################################
+function undatedImages {
+    local root f
+    local -A dated=()
+    root="$SIL_LIBRARY/tags/$_silDateTag"
+    if [[ -d "$root" ]]; then
+        root="$(realpath -- "$root")"
+        while IFS= read -r f; do
+            dated[$f]=1
+        done < <(find "$root" -mindepth 3 -maxdepth 3 -type l -printf '%f\n')
+    fi
+    while IFS= read -r f; do
+        [[ "${f##*/}" =~ $_silStoredNameRe ]] || continue
+        [[ -n "${dated[${f##*/}]:-}" ]] || printf '%s\n' "$f"
+    done < <(listImageFiles)
+}
+
+#######################################
+# Date every image with no date tag (undatedImages) by the day its file
+# was stored: its modification time, which storing sets and REBUILD keeps.
+# Outputs:
+#   How many images were dated, and problems, to STDERR
+# Returns:
+#   0 on success, 1 if any image could not be dated
+#######################################
+function repairDateTags {
+    local f hash dated=0 rv=0
+    while IFS= read -r f; do
+        [[ "${f##*/}" =~ $_silStoredNameRe ]] || continue
+        hash="${BASH_REMATCH[1]}"
+        if dateTagImage "$hash" "$(date -r "$f" '+%Y-%m-%d')"; then
+            dated=$(( dated + 1 ))
+        else
+            rv=1
+        fi
+    done < <(undatedImages)
+    (( dated )) && msgInfo "  Dated $dated images with no date tag, by when they were stored"
+    (( rv )) && msgWarn "[!] Some images could not be given a date tag"
+    return "$rv"
+}
+
+#######################################
 # Correct every stored image's Untagged tag (untaggedMismatches).
 # Outputs:
 #   How many images were changed, and problems, to STDERR
@@ -451,6 +500,7 @@ function libraryRebuild {
     repairStoredImages || rv=1
     retargetTagLinks
     retargetSources || rv=1
+    repairDateTags || rv=1
     repairUntagged || rv=1
     relinkDays
     indexRebuild || rv=1
@@ -480,6 +530,7 @@ function libraryCheck {
     local -A stored=() indexed=()
     local f rel name hash dir expected actual fix
     local index line lineNum=0 action added=0 dropped=0
+    local -a undated
 
     msgInfo "Checking library: $SIL_LIBRARY"
 
@@ -616,6 +667,13 @@ function libraryCheck {
     if (( dropped )); then
         msgWarn "[!] $dropped images are tagged $_silUntaggedTag, but have other tags too
     Fix: sil REBUILD"
+        problems=$(( problems + 1 ))
+    fi
+
+    mapfile -t undated < <(undatedImages)
+    if (( ${#undated[@]} )); then
+        msgWarn "[!] ${#undated[@]} images have no date tag (TAG-02)
+    Fix: sil REBUILD dates them by when they were stored"
         problems=$(( problems + 1 ))
     fi
 

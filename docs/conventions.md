@@ -16,6 +16,7 @@ live in [requirements.md](./requirements.md); parameter specs in
 | `templates/`         | Files copied when creating a new library            |
 | `templates/web/`     | The WebSIL page, copied into a library by `BUILDWEB`. Plain JavaScript (JSDoc) and CSS, no libraries, as it must run from `file://` with nothing outside the library |
 | `.shellcheckrc`      | Lint settings for `make lint`                       |
+| `test/traceability.sh` | `make trace`: the requirement coverage report, `docs/traceability.md` |
 
 ## Naming
 
@@ -145,6 +146,31 @@ Google Shell Style Guide header, omitting sections that don't apply:
 * `make test-spaces` runs the whole suite under a folder with a space in its
   name. Run it after changing how paths reach external tools
 * Use `run` to test failures and `msgError`, since `msgError` exits the shell
+
+## Requirement tags and `make trace`
+
+Tests carry the IDs of the requirements (`docs/requirements.md` headings)
+they check, so `make trace` can show what is and isn't covered. It writes
+`docs/traceability.md`, kept in git so its diffs show coverage changing, and
+prints the gaps.
+
+* `# bats file_tags=REQ-05` applies to every test after it in the file, until
+  the next `file_tags` (an empty one clears them). Put one after each section
+  header (`# --- ...`)
+* `# bats test_tags=REQ-12` just before an `@test` adds to that test only,
+  for a test that also covers something outside its section
+* In `test/web`, `pytestmark = pytest.mark.req("WEB-01")` tags a module, and
+  `@pytest.mark.req("REQ-14")` one test
+* Run one requirement's BATS tests with
+  `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`
+* Parameters, aliases and REQ-08 outcome tags need no tagging: a test covers
+  one by naming it in upper case (`SHRINK=`, `SIL_SHRINK`, `NOFILE`). Lower
+  or mixed case counts only after `=`, as mixed case (`TaGs`), or passed to a
+  `*param*` function, as `cp` and `tags` are also commands and folders
+* Something no test could sensibly cover goes in `test/traceExempt.txt`, with
+  why, rather than staying a gap
+* After adding a requirement, parameter or outcome, or tests for one, run
+  `make trace` and commit the updated report
 
 ## Web page tests
 

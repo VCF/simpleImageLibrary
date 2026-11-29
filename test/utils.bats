@@ -36,12 +36,14 @@ setup() {
   assert_output "../../../images/f1/d2/f1d2.jpg"
 }
 
+# bats test_tags=UI-02
 @test "msgError halts with status 1" {
   run msgError "boom"
   assert_failure 1
   assert_output --partial "boom"
 }
 
+# bats test_tags=UI-02
 @test "messages have their colors, and go to STDERR only" {
   local fn code
   while read -r fn code; do
@@ -57,6 +59,7 @@ msgDebug $BgCyan;$FgMagenta
 EOF
 }
 
+# bats test_tags=UI-02
 @test "msgError runs the halt hook once, with its message, before halting" {
   # shellcheck disable=SC2317 # called by msgError
   noteHalt() { echo "hook saw: $1 [${_silHaltHook}]"; }
@@ -66,6 +69,7 @@ EOF
   assert_output --partial "hook saw: boom []"
 }
 
+# bats test_tags=UI-01
 @test "requireTool passes for present tools, halts with install hint" {
   requireTool bash bash "test"
   run requireTool no-such-tool-xyz some-pkg "do things"
@@ -74,6 +78,7 @@ EOF
   assert_output --partial "do things"
 }
 
+# bats test_tags=UI-01
 @test "humanSize formats bytes" {
   run humanSize 500
   assert_output "500 B"
@@ -85,6 +90,7 @@ EOF
   assert_output "2.0 TB"
 }
 
+# bats test_tags=UI-01
 @test "elapsedText gives seconds under a minute, then minutes to a tenth" {
   run elapsedText 0 400000
   assert_output "0 seconds"
@@ -100,6 +106,7 @@ EOF
   assert_output "8.3 minutes"
 }
 
+# bats test_tags=UI-01
 @test "clockMark gives microseconds, and elapsedText measures from it" {
   local mark
   mark="$(clockMark)"
@@ -108,6 +115,7 @@ EOF
   assert_output "0 seconds"
 }
 
+# bats test_tags=UI-01
 @test "msgStatus shows only on a terminal; the next message overwrites it" {
   _silStatusTty=0
   run msgStatus "Working"

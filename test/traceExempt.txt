@@ -1,0 +1,4 @@
+# Items `make trace` (test/traceability.sh) should not list as gaps, as no
+# test could sensibly cover them. One per line: the requirement ID, parameter,
+# alias or outcome tag, then why
+TECH-01 A design principle (keep it simple), checked in review, not by tests

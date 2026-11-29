@@ -21,6 +21,7 @@ fakeFingerprint() {
 }
 
 # --- format ----------------------------------------------------------
+# bats file_tags=REQ-05
 
 @test "imageFormat recognizes supported formats by content" {
   run imageFormat "$DATA/plasma.png"

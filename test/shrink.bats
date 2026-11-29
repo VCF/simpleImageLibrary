@@ -40,6 +40,7 @@ assert_no_temp_files() {
   assert_output ""
 }
 
+# bats file_tags=REQ-07
 @test "SHRINK of 0 keeps the original untouched" {
   SIL_SHRINK=0
   shrinkImage big.png kept
