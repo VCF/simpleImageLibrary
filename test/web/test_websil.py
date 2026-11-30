@@ -127,3 +127,55 @@ def test_unbuilt_library_says_how_to_build(page):
     assert "has not been built yet" in text
     assert "BUILDWEB" in text
     assert not page.el("#filterInput").is_enabled()
+
+
+def saved_queue_manifest(page, queue):
+    """Load the page with a saved queue of changes, and read its manifest.
+
+    Args:
+        page: The WebSIL fixture.
+        queue: Queue entries without hashes; each is given the hash of
+            an image tagged Meme.
+
+    Returns:
+        str: The manifest the queued changes dialog shows, or '' if
+        nothing is queued.
+    """
+    page.open()
+    page.wait_count("3")
+    h = page.driver.execute_script(
+        "const d = window.SIL_DATA, n = d.tags.indexOf('Meme');"
+        "return d.images.find((i) => i[4].includes(n))[0];")
+    for p in queue:
+        p["hashes"] = [h]
+    page.driver.execute_script(
+        "localStorage.setItem('websil:' + window.SIL_DATA.library,"
+        " JSON.stringify({pending: arguments[0]}));", queue)
+    page.open()
+    page.wait_count("3")
+    page.el("#pendingBtn").click()
+    boxes = page.all("#manifestText")
+    text = boxes[0].get_attribute("value") if boxes else ""
+    page.driver.execute_script("localStorage.clear()")
+    return text
+
+
+def test_tag_after_untag_leaves_no_stale_untag(page):
+    # As left after a manifest ran: Meme removed, then added back. The
+    # image has Meme, so the old UNTAG must not survive to the next manifest
+    text = saved_queue_manifest(page, [
+        {"op": "UNTAG", "tags": ["Meme"]},
+        {"op": "TAG", "tags": ["Meme"]},
+    ])
+    assert text == ""
+
+
+def test_untag_after_tag_is_kept(page):
+    text = saved_queue_manifest(page, [
+        {"op": "TAG", "tags": ["Meme", "Fun"]},
+        {"op": "UNTAG", "tags": ["Meme"]},
+    ])
+    lines = text.splitlines()
+    assert "UNTAG=Meme" in lines
+    assert "TAG=Fun" in lines
+    assert "TAG=Meme" not in lines

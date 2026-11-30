@@ -723,7 +723,9 @@ changes in a web browser. `BUILDWEB` builds it (see
 * A page can't write files, so tag changes are queued and given to the user as
   a manifest, by download or the clipboard, naming images by hash and giving
   `LIBRARY`, so it can be run from any folder. Queued changes are kept in the
-  browser until the data shows them done
+  browser until the data shows them done. Adding or removing a tag takes any
+  queued opposite change for that image and tag off the queue, so a removal
+  queued before an addition can't outlive it and undo it in a later manifest
 * WebSIL offers reserved tags that queue a SIL operation on the images
   rather than a tag. The autocomplete and the tags typed show them in their
   own color, described as `SIL:` operations: `SILCOPY`, `SILMOVE`,

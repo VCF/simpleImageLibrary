@@ -1017,6 +1017,23 @@
   }
 
   /**
+   * Take off the queue the opposite of a change about to be queued: for
+   * each image and tag, any queued removal when adding, or addition when
+   * removing. The latest change wins, and the queue holds only that. An
+   * opposite left queued would be dropped as done or kept by loadPending
+   * by the data alone, and a kept UNTAG would then undo the TAG after it
+   * in the next manifest.
+   * @param {('TAG'|'UNTAG')} op - The change about to be queued
+   * @param {string[]} hashes
+   * @param {string[]} tags
+   * @returns {void}
+   */
+  function cancelOpposite(op, hashes, tags) {
+    const other = op === 'TAG' ? 'UNTAG' : 'TAG';
+    for (const h of hashes) for (const t of tags) unqueueTag(other, h, t);
+  }
+
+  /**
    * Queue adding or removing one tag on some images. Joins the last queue
    * entry if it does the same with just that tag, so stepping through
    * images with the same change makes one manifest block. The caller saves.
@@ -1026,6 +1043,7 @@
    * @returns {void}
    */
   function queueTag(op, hashes, tag) {
+    cancelOpposite(op, hashes, [tag]);
     const last = pending[pending.length - 1];
     if (last && last.op === op && last.tags.length === 1 && last.tags[0] === tag) {
       for (const h of hashes) if (!last.hashes.includes(h)) last.hashes.push(h);
@@ -1391,10 +1409,19 @@
   /**
    * Restore queued changes saved by savePending, dropping any the library
    * data already shows as done (the manifest was run and BUILDWEB since).
+   * The queue is first replayed through cancelOpposite, so a change
+   * undone by a later one, saved by a page without it, is dropped too.
    * @returns {void}
    */
   function loadPending() {
-    try { pending = JSON.parse(localStorage.getItem(storeKey) || '{}').pending || []; } catch (e) { pending = []; }
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(storeKey) || '{}').pending || []; } catch (e) { saved = []; }
+    pending = [];
+    for (const p of saved) {
+      if (p.op === 'TAG' || p.op === 'UNTAG') cancelOpposite(p.op, p.hashes, p.tags);
+      pending.push(p);
+    }
+    pending = pending.filter((p) => p.hashes.length);
     const has = (im, t) => im.tags.some((x) => x.toLowerCase() === t.toLowerCase());
     // A copy leaves no mark in the data, so is taken as done once the data
     // is rebuilt after it was queued, as running the manifest does. So is a
@@ -1435,6 +1462,7 @@
     askShrink(ops.length ? OP_TAGS[ops[0]].op : '', hashes.length, (shrink) => {
       const done = [];
       if (tags.length) {
+        cancelOpposite(op, hashes, tags);
         pending.push({ op, tags, hashes });
         if (op === 'TAG') noteRecent(tags);
         done.push(`${op === 'TAG' ? 'add' : 'remove'} ${tags.join(', ')}`);
