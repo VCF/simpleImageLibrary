@@ -711,7 +711,7 @@ changes in a web browser. `BUILDWEB` builds it (see
 * The page loads its data with `<script src>`, as browsers refuse `fetch()` of
   `file://` URLs:
   * `web/imageData.js` - every image's hash, suffix, size, date added and tag
-    numbers, plus the tag folders, `LINK` aliases, and how many leading hash
+    numbers, plus the tag folders, `LINK` aliases, `REMAP`s, and how many leading hash
     characters tell every image apart. Rebuilt only by
     `BUILDWEB`, as a large library takes a while
   * `web/silStamp.js` - when a run last changed the library, its command line,
@@ -723,9 +723,11 @@ changes in a web browser. `BUILDWEB` builds it (see
 * A page can't write files, so tag changes are queued and given to the user as
   a manifest, by download or the clipboard, naming images by hash and giving
   `LIBRARY`, so it can be run from any folder. Queued changes are kept in the
-  browser until the data shows them done. Adding or removing a tag takes any
-  queued opposite change for that image and tag off the queue, so a removal
-  queued before an addition can't outlive it and undo it in a later manifest
+  browser until the data shows them done. A tag queued by a `LINK` alias or
+  `REMAP` source is done once the image has the tag it stands for. Adding or
+  removing a tag takes any queued opposite change for that image and tag off
+  the queue, so a removal queued before an addition can't outlive it and undo
+  it in a later manifest
 * WebSIL offers reserved tags that queue a SIL operation on the images
   rather than a tag. The autocomplete and the tags typed show them in their
   own color, described as `SIL:` operations: `SILCOPY`, `SILMOVE`,

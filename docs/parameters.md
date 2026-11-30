@@ -560,7 +560,7 @@ with its scripts, styles and data in `web/`. The page runs from the library
 folder in any web browser, with no server or network. See WebSIL in the README
 
 * `web/imageData.js` holds every image's hash, suffix, size, date added and
-  tags, and the tag folders and `LINK` aliases. Also how many leading hash
+  tags, the tag folders, `LINK` aliases and `REMAP`s. Also how many leading hash
   characters tell every image apart, so the page can show short names (the full
   hash is used everywhere else, eg in manifests). It is JavaScript rather than
   JSON as browsers won't let a page read a local JSON file, but will run a

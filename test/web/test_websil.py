@@ -129,13 +129,14 @@ def test_unbuilt_library_says_how_to_build(page):
     assert not page.el("#filterInput").is_enabled()
 
 
-def saved_queue_manifest(page, queue):
+def saved_queue_manifest(page, queue, tag="Meme"):
     """Load the page with a saved queue of changes, and read its manifest.
 
     Args:
         page: The WebSIL fixture.
         queue: Queue entries without hashes; each is given the hash of
-            an image tagged Meme.
+            an image having the tag.
+        tag: The tag the image has, as the data spells it.
 
     Returns:
         str: The manifest the queued changes dialog shows, or '' if
@@ -144,8 +145,8 @@ def saved_queue_manifest(page, queue):
     page.open()
     page.wait_count("3")
     h = page.driver.execute_script(
-        "const d = window.SIL_DATA, n = d.tags.indexOf('Meme');"
-        "return d.images.find((i) => i[4].includes(n))[0];")
+        "const d = window.SIL_DATA, n = d.tags.indexOf(arguments[0]);"
+        "return d.images.find((i) => i[4].includes(n))[0];", tag)
     for p in queue:
         p["hashes"] = [h]
     page.driver.execute_script(
@@ -179,3 +180,24 @@ def test_untag_after_tag_is_kept(page):
     assert "UNTAG=Meme" in lines
     assert "TAG=Fun" in lines
     assert "TAG=Meme" not in lines
+
+
+@pytest.mark.parametrize("tag, queued", [
+    ("Meme", "Funny"),          # LINK alias of Meme
+    ("Meme", "funny"),
+    ("Animal/Dog", "Doge"),     # REMAPped to Animal/Dog
+    ("Animal/Dog", "DOGE"),
+])
+def test_tag_by_alias_or_remap_is_done(page, tag, queued):
+    assert saved_queue_manifest(page, [{"op": "TAG", "tags": [queued]}], tag) == ""
+
+
+def test_untag_cancels_tag_queued_by_alias(page):
+    # Without this, TAG=Funny stays queued, and adds Meme back next time
+    text = saved_queue_manifest(page, [
+        {"op": "TAG", "tags": ["Funny"]},
+        {"op": "UNTAG", "tags": ["Meme"]},
+    ])
+    lines = text.splitlines()
+    assert "UNTAG=Meme" in lines
+    assert "TAG=Funny" not in lines

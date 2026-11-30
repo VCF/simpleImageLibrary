@@ -100,6 +100,12 @@
   const ownCount = new Map();
   /** Lowercased tag path -> the path as the library spells it. */
   const tagSpelling = new Map();
+  /** Lowercased LINK alias path -> the tag path it points to. */
+  const aliasTarget = new Map();
+  /** Lowercased REMAP source -> the tag path it is applied as. */
+  const remapTarget = new Map();
+  /** Lowercased tag path as typed -> tagKey's answer, as it is asked often. */
+  const tagKeys = new Map();
 
   const state = {
     include: [], exclude: [], dateFrom: '', dateTo: '',
@@ -198,6 +204,9 @@
   function loadData() {
     const names = data.tags;
     data.tags.forEach((t) => tagSpelling.set(t.toLowerCase(), t));
+    data.aliases.forEach(([a, target]) => aliasTarget.set(a.toLowerCase(), target));
+    // Data built before remaps were recorded has none
+    (data.remaps || []).forEach(([src, target]) => remapTarget.set(src.toLowerCase(), target));
     images = data.images.map(([hash, ext, bytes, date, tagNums]) => {
       const tags = tagNums.map((n) => names[n]);
       const anc = new Set();
@@ -292,6 +301,49 @@
       .filter(Boolean);
     const path = levels.join('/');
     return tagSpelling.get(path.toLowerCase()) || path;
+  }
+
+  /**
+   * The tag folder SIL would use for a tag path, lowercased, to compare a
+   * queued tag with an image's tags: REMAPs applied first, as SIL does when
+   * reading TAG and UNTAG (the longest source matching the path or its
+   * leading levels, repeated until none applies), then LINK aliases
+   * followed level by level, as SIL finds tag folders.
+   *   'Politics/Local', with LINK 'Politics -> Meme/Politics',
+   *   -> 'meme/politics/local'
+   * @param {string} tag - Tag path, eg 'Dog/Puppy'
+   * @returns {string}
+   */
+  function tagKey(tag) {
+    const typed = tag.toLowerCase();
+    if (tagKeys.has(typed)) return tagKeys.get(typed);
+    let path = tag;
+    // A chain that doesn't loop uses each remap at most once
+    for (let hops = 0; hops <= remapTarget.size; hops++) {
+      const levels = path.split('/');
+      let n = levels.length;
+      while (n && !remapTarget.has(levels.slice(0, n).join('/').toLowerCase())) n--;
+      if (!n) break;
+      path = [remapTarget.get(levels.slice(0, n).join('/').toLowerCase()), ...levels.slice(n)].join('/');
+    }
+    let out = '';
+    for (const level of path.split('/')) {
+      out = out ? `${out}/${level}` : level;
+      out = aliasTarget.get(out.toLowerCase()) || out;
+    }
+    tagKeys.set(typed, out.toLowerCase());
+    return out.toLowerCase();
+  }
+
+  /**
+   * Whether a list of tags holds a tag, once both are resolved by tagKey.
+   * @param {string[]} list - eg an image's tags
+   * @param {string} tag
+   * @returns {boolean}
+   */
+  function hasTag(list, tag) {
+    const k = tagKey(tag);
+    return list.some((x) => tagKey(x) === k);
   }
 
   /**
@@ -974,18 +1026,18 @@
    * @returns {string[]}
    */
   function queuedTags(im) {
-    const has = (list, t) => list.some((x) => x.toLowerCase() === t.toLowerCase());
     const out = [];
     for (const p of pending) {
       if (p.op !== 'TAG' || !p.hashes.includes(im.hash)) continue;
-      for (const t of p.tags) if (!has(im.tags, t) && !has(out, t)) out.push(t);
+      for (const t of p.tags) if (!hasTag(im.tags, t) && !hasTag(out, t)) out.push(t);
     }
     return out;
   }
 
   /**
    * Take one tag off the queue for one image, from each TAG or UNTAG entry
-   * naming both. Other tags of an entry stay queued for the image, as an
+   * naming both (by tagKey, so an alias or remapped name matches the tag it
+   * stands for). Other tags of an entry stay queued for the image, as an
    * entry of their own just after it, so the manifest order holds.
    * @param {('TAG'|'UNTAG')} op
    * @param {string} hash
@@ -993,12 +1045,12 @@
    * @returns {void}
    */
   function unqueueTag(op, hash, tag) {
-    const t = tag.toLowerCase();
+    const t = tagKey(tag);
     const hits = pending.filter((p) => p.op === op && p.hashes.includes(hash) &&
-      p.tags.some((x) => x.toLowerCase() === t));
+      p.tags.some((x) => tagKey(x) === t));
     for (const p of hits) {
       p.hashes = p.hashes.filter((h) => h !== hash);
-      const rest = p.tags.filter((x) => x.toLowerCase() !== t);
+      const rest = p.tags.filter((x) => tagKey(x) !== t);
       if (rest.length) pending.splice(pending.indexOf(p) + 1, 0, { op, tags: rest, hashes: [hash] });
     }
     pending = pending.filter((p) => p.hashes.length);
@@ -1011,9 +1063,9 @@
    * @returns {?{op: string, tags: string[], hashes: string[]}} The queue entry
    */
   function untagEntry(hash, tag) {
-    const t = tag.toLowerCase();
+    const t = tagKey(tag);
     return pending.find((p) => p.op === 'UNTAG' && p.hashes.includes(hash) &&
-      p.tags.some((x) => x.toLowerCase() === t)) || null;
+      p.tags.some((x) => tagKey(x) === t)) || null;
   }
 
   /**
@@ -1165,11 +1217,11 @@
    * @returns {boolean}
    */
   function menuHasTag(tag) {
-    const t = tag.toLowerCase();
-    const queued = pending.filter((p) => p.op === 'TAG' && p.tags.some((x) => x.toLowerCase() === t));
+    const t = tagKey(tag);
+    const queued = pending.filter((p) => p.op === 'TAG' && p.tags.some((x) => tagKey(x) === t));
     return menuHashes.every((h) => {
       const im = imageByHash.get(h);
-      return (im && im.tags.some((x) => x.toLowerCase() === t)) || queued.some((p) => p.hashes.includes(h));
+      return (im && hasTag(im.tags, tag)) || queued.some((p) => p.hashes.includes(h));
     });
   }
 
@@ -1408,7 +1460,9 @@
 
   /**
    * Restore queued changes saved by savePending, dropping any the library
-   * data already shows as done (the manifest was run and BUILDWEB since).
+   * data already shows as done (the manifest was run and BUILDWEB since),
+   * comparing tags by tagKey, so a tag queued by an alias or remapped name
+   * is done once the image has the tag it stands for.
    * The queue is first replayed through cancelOpposite, so a change
    * undone by a later one, saved by a page without it, is dropped too.
    * @returns {void}
@@ -1422,7 +1476,6 @@
       pending.push(p);
     }
     pending = pending.filter((p) => p.hashes.length);
-    const has = (im, t) => im.tags.some((x) => x.toLowerCase() === t.toLowerCase());
     // A copy leaves no mark in the data, so is taken as done once the data
     // is rebuilt after it was queued, as running the manifest does. So is a
     // refetch: one that replaced its image has no hash left in the data,
@@ -1434,7 +1487,7 @@
         const im = imageByHash.get(h);
         if (!im) return false;
         if (OP_ORDER.includes(p.op)) return true;
-        return p.op === 'TAG' ? !p.tags.every((t) => has(im, t)) : p.tags.some((t) => has(im, t));
+        return p.op === 'TAG' ? !p.tags.every((t) => hasTag(im.tags, t)) : p.tags.some((t) => hasTag(im.tags, t));
       }),
     })).filter((p) => p.hashes.length);
     savePending();

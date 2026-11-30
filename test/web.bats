@@ -142,6 +142,20 @@ function imageRow {
   refute_output --partial "Funny"
 }
 
+@test "buildWeb records REMAPs, each to its final target" {
+  remapAdd 'Pup -> Dog' 2> /dev/null
+  remapAdd 'Dog -> Animal/Canine' 2> /dev/null
+  buildWeb 2> /dev/null
+  run grep '^"remaps":' "$SIL_LIBRARY/web/imageData.js"
+  assert_output '"remaps":[["Dog","Animal/Canine"],["Pup","Animal/Canine"]],'
+}
+
+@test "buildWeb records no REMAPs for a library without them" {
+  buildWeb 2> /dev/null
+  run grep '^"remaps":' "$SIL_LIBRARY/web/imageData.js"
+  assert_output '"remaps":[],'
+}
+
 @test "buildWeb data is valid JavaScript, even for an awkward library path" {
   command -v node > /dev/null || skip "node is not installed"
   local odd="$TEST_SANDBOX/it's \"odd\" \\ here"

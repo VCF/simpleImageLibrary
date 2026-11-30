@@ -35,7 +35,10 @@ IMAGES = PROJECT_ROOT / "test" / "data" / "images"
 #   plasma.png       Animal/Dog
 #   animated.gif     Meme
 #   transparent.png  Animal/Cat, Meme
+# plus the LINK alias Funny -> Meme, and the REMAP Doge -> Animal/Dog
 MANIFEST = f"""\
+LINK=Funny -> Meme
+REMAP=Doge -> Animal/Dog
 TAG=Animal/Dog
 {IMAGES}/plasma.png
 TAG=Meme
