@@ -21,3 +21,6 @@ tmp
 
 # Local one-off helper scripts
 hacks/
+
+# Python bytecode (browser tests)
+__pycache__/
