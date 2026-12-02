@@ -643,6 +643,24 @@ from a manifest. See [parameters.md](./parameters.md) for both
   blocks. It can't know the target library, so writes a placeholder that SIL
   refuses until it is replaced
 
+# REQ-15 Exporting as GIF
+
+Any stored image can be exported as an animated GIF (`MAKEGIF`), to help
+tools and frameworks that can't show AVIF or other video formats. See
+[parameters.md](./parameters.md) for `MAKEGIF` and `GIFFOLDER`, and
+[videoCompatibility.md](./videoCompatibility.md) for which tools need it
+
+* The image is named by its hash, or the first characters of it. No match, or
+  several, is an error, and nothing is exported
+* The export is written to `GIFFOLDER` (default `gifexport/` in the library),
+  named by the full hash. A folder in the library is kept out of git (`REQ-10`)
+* A GIF is copied; anything else is converted, keeping its frame times
+* Success reports the file, its size against the source (eg `8.7x larger than
+  AVIF`), and the fingerprint bits that differ from the source. A poor match
+  is warned of but never rejected, as exports are used and then discarded
+* The library itself is not changed
+* `WEB-01`: WebSIL offers the reserved tag `SILMAKEGIF` to queue exports
+
 # TAG-01 Tagging
 
 Tags are the core of SIL. Core image storage is not conducive for browsing, as
@@ -737,14 +755,16 @@ changes in a web browser. `BUILDWEB` builds it (see
 * WebSIL offers reserved tags that queue a SIL operation on the images
   rather than a tag. The autocomplete and the tags typed show them in their
   own color, described as `SIL:` operations: `SILCOPY`, `SILMOVE`,
-  `SILREMOVE` and `SILREFETCH`. Only one can be added at a time, and none
+  `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF`. Only one can be added at a time, and none
   removed. Adding one to image after image joins one queue entry, as for
   tags. In the manifest, every tag change comes first, then ends (`TAG=`,
-  `UNTAG=`), so no operation tags an image again; then copies and moves,
+  `UNTAG=`), so no operation tags an image again; then GIF exports, copies and moves,
   refetches (which give images new hashes, so follow anything naming the old
   ones), and removals. Each operation is a block preceded by comments saying
   what it does, which turns its setting off where it ends, so it never
   reaches the lines after it
+* `SILMAKEGIF` queues a `MAKEGIF=<hash>` line per image (`REQ-15`). It is
+  done, as a copy is, once the data is rebuilt after it was queued
 * `SILREMOVE` queues a `REMOVE` block: `REMOVE`, the hashes, `REMOVE=off`. It
   is done once the data no longer has its images
 * `SILREFETCH` first asks "Refetching ... optionally change SHRINK to [ ] KB".

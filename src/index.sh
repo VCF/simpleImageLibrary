@@ -147,6 +147,49 @@ function findStoredImage {
 }
 
 #######################################
+# Find the one stored image whose hash starts with a given fragment, as
+# people may abbreviate a hash, eg 106b9886c90. A full hash is a fragment
+# too. Fails with a warning if no image or several images match.
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - Hash, or its first characters (case-insensitive)
+#   $2 - Name of the variable to receive the stored image's path
+# Outputs:
+#   A warning to STDERR when it fails
+# Returns:
+#   0 if exactly one image matches, 1 otherwise
+#######################################
+function findStoredPrefix {
+    local _frag="${1,,}" _resultVar="$2" _f _name
+    local -a _found=() _files
+    if [[ ! "$_frag" =~ ^[0-9a-f]{1,40}$ ]]; then
+        msgWarn "[?] Not an image hash or the start of one: '$1'"
+        return 1
+    fi
+    ## Images are kept in folders named by their hash's first 2 characters
+    if (( ${#_frag} == 1 )); then
+        _files=("$SIL_LIBRARY/images/$_frag"?/"$_frag"*)
+    else
+        _files=("$SIL_LIBRARY/images/${_frag:0:2}/$_frag"*)
+    fi
+    for _f in "${_files[@]}"; do
+        _name="${_f##*/}"
+        [[ -f "$_f" && "$_name" =~ $_silStoredNameRe ]] && _found+=("$_f")
+    done
+    if (( ${#_found[@]} == 0 )); then
+        msgWarn "[!] No image in the library has a hash starting '$_frag'"
+        return 1
+    fi
+    if (( ${#_found[@]} > 1 )); then
+        msgWarn "[?] ${#_found[@]} images have a hash starting '$_frag'; give more of it:
+$(printf '    %s\n' "${_found[@]##*/}" | head -n 10)"
+        return 1
+    fi
+    printf -v "$_resultVar" '%s' "${_found[0]}"
+}
+
+#######################################
 # Test whether an image hash is in the fingerprint index.
 # Arguments:
 #   $1 - Image hash

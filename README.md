@@ -122,7 +122,7 @@ The two differ in these ways:
 | Lasts for | The whole run | The URIs after it, up to the end of the manifest. Settings are then restored |
 | Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
-| `LINK`, `REMAP` | One of each, before any URIs | Any number, each carried out at its line |
+| `LINK`, `REMAP`, `MAKEGIF` | One of each, before any URIs | Any number, each carried out at its line |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
 | Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun |
 
@@ -157,7 +157,7 @@ types are:
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
-| `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE` and `SILREFETCH` are reserved |
+| `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF` are reserved |
 | `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
@@ -182,6 +182,8 @@ types are:
 | `SHRINKMINQUAL` | `0`-`100` | `40` | G L C M | Lowest JPEG quality `SHRINK` may use. If the target can't be met at this quality, the image's resolution is reduced until it can. `0` never reduces resolution |
 | `SHRINKVID` | `HIGH`, `MEDIUM`, `LOW`, `OFF` | `OFF` | G L C M | Convert animated GIF and WebP images, and videos, to animated AVIF at this quality. Removes transparency and sound |
 | `FLATTEN` | Flag | Off | G L C M | Allow `SHRINK` to shrink images with transparency, by placing them on white |
+| `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the size against the source, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
+| `GIFFOLDER` | Path | `gifexport` | G L C M | Where `MAKEGIF` writes. Relative paths are inside the library, and kept out of git by its `.gitignore` |
 
 ### WebSIL configuration and building
 
@@ -274,6 +276,8 @@ not even a network connection.
   `SILREFETCH` offers to change `SHRINK` for the images, then downloads each
   again from its recorded web source, replacing it if it still matches.
   Each is its own block in the manifest, which ends where its images do
+* **Export as GIF**: Add the tag `SILMAKEGIF`, for a `MAKEGIF=<hash>` line per
+  image. For tools that can't show AVIF or other video formats
 
 * **Summary**: counts and sizes of images by type, and a histogram of sizes
 

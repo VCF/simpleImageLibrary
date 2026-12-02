@@ -45,6 +45,8 @@ declare -gA _silParamType=(
     [MOVE]=value
     [STOPCOPY]=flag
     [STOPMOVE]=flag
+    [MAKEGIF]=value
+    [GIFFOLDER]=value
 )
 
 ## Alias -> canonical name
@@ -61,6 +63,9 @@ declare -gA _silParamAlias=(
     [SILCOPY]=COPY
     [MV]=MOVE
     [SILMOVE]=MOVE
+    [SILMAKEGIF]=MAKEGIF
+    [EXPORTGIF]=MAKEGIF
+    [GIFEXPORT]=MAKEGIF
 )
 
 ## Values applied by resetParams before any source is read
@@ -79,6 +84,7 @@ declare -gA _silParamDefault=(
     [THRESHOLD]=90
     [TOR]=0
     [WEBACCENT]=blue
+    [GIFFOLDER]=gifexport
 )
 
 ## Accent colors WEBACCENT knows by name. WebSIL holds a dark and a light
@@ -126,6 +132,7 @@ declare -gA _silParamScope=(
     [MOVE]=image
     [STOPCOPY]=action
     [STOPMOVE]=action
+    [MAKEGIF]=action
     [LIBRARY]=global
 )
 

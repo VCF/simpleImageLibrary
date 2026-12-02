@@ -5,6 +5,7 @@ srcLib "ingest"
 srcLib "report"
 srcLib "library"
 srcLib "copy"
+srcLib "gif"
 
 ## Parameters that can't change within a manifest
 declare -gA _silManifestBlocked=(
@@ -31,6 +32,7 @@ declare -gA _silManifestBase=()
 # restores what it was before the manifest changed it. LINK and REMAP
 # are carried out at their line, LINK waiting for the user if it must ask.
 # GITWEB is recorded in the web page's stamp at its line, so it lasts.
+# MAKEGIF exports its image at its line.
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
 # A COPY or MOVE line starts a block: the hashes on the lines after it are
 # copied or moved to another library (copyStored), until any other line
@@ -148,6 +150,18 @@ function parseManifest {
                     remapAdd "$SIL_REMAP" || rv=1
                 fi
                 syncCleanTree || rv=1
+                continue
+            fi
+            if [[ "$canon" == MAKEGIF ]]; then
+                if [[ -z "${SIL_LIBRARY:-}" ]]; then
+                    msgWarn "[!] MAKEGIF needs a library - ignored
+    Found in: $path line $lineNum"
+                    rv=1
+                    continue
+                fi
+                setParamToken "$line" "$path line $lineNum"
+                msgInfo "  MAKEGIF $SIL_MAKEGIF (line $lineNum)"
+                makeGif "$SIL_MAKEGIF" || rv=1
                 continue
             fi
             ## Kept in the web page's stamp at once, as manifest settings

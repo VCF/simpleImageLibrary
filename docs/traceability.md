@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-548 tests (525 BATS, 23 browser), 12 without a requirement tag. Requirements 21/22 tagged, parameters and aliases 41/41 named, outcomes 28/28 named.
+573 tests (548 BATS, 25 browser), 12 without a requirement tag. Requirements 22/23 tagged, parameters and aliases 46/46 named, outcomes 28/28 named.
 
 ## Gaps
 
@@ -25,25 +25,26 @@ Exempt (test/traceExempt.txt):
 | TECH-01 | Keep it simple | 0 |  |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
-| UI-03 | Parameters and command line usage | 57 | help 7, params 50 |
+| UI-03 | Parameters and command line usage | 58 | help 7, params 51 |
 | REQ-01 | Command line operation | 35 | help 7, sil 28 |
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 18 | ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
 | REQ-05 | Image hashing, fingerprints and storage | 116 | copy 1, image 33, index 17, ingest 13, maintain 15, manifest 1, replace 31, sil 5 |
-| REQ-06 | Manifest files | 43 | manifest 30, sil 8, web 5 |
+| REQ-06 | Manifest files | 45 | gif 2, manifest 30, sil 8, web 5 |
 | REQ-07 | Image shrinking | 34 | ingest 2, manifest 1, replace 1, shrink 30 |
 | REQ-08 | Handling issues and problems during image processing | 71 | copy 7, fetch 4, ingest 19, manifest 26, replace 13, sil 2 |
 | REQ-09 | Library maintenance | 41 | maintain 41 |
-| REQ-10 | Git-friendly libraries | 13 | library 3, maintain 1, replace 2, sil 2, web 5 |
+| REQ-10 | Git-friendly libraries | 15 | gif 2, library 3, maintain 1, replace 2, sil 2, web 5 |
 | REQ-11 | Changing and removing images | 67 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 45 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
-| REQ-13 | File permissions | 11 | index 2, maintain 2, params 3, sil 4 |
+| REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 25 | copy 24, tags 1 |
+| REQ-15 | Exporting as GIF | 24 | gif 17, index 4, tags 1, web/test_websil 2 |
 | TAG-01 | Tagging | 18 | sil 2, tags 16 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
-| TAG-03 | Untagged images and tag names | 14 | copy 1, ingest 3, replace 1, tags 9 |
-| WEB-01 | WebSIL web page | 64 | copy 2, maintain 1, manifest 1, tags 2, web 35, web/test_websil 23 |
+| TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
+| WEB-01 | WebSIL web page | 67 | copy 2, maintain 1, manifest 1, tags 3, web 35, web/test_websil 25 |
 
 ## Parameters
 
@@ -54,16 +55,18 @@ Exempt (test/traceExempt.txt):
 | CLEANTREE | 8 |  |
 | COPY | 20 | CP (2), SILCOPY (3) |
 | FLATTEN | 6 |  |
+| GIFFOLDER | 4 |  |
 | GITWEB | 9 | WEBGIT (2) |
 | KEEPLARGER | 15 |  |
-| LIBRARY | 111 |  |
+| LIBRARY | 118 |  |
 | LINK | 23 |  |
+| MAKEGIF | 17 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
 | MOVE | 9 | MV (1), SILMOVE (2) |
 | REBUILD | 33 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 13 |  |
-| SHARED | 10 |  |
+| REMOVE | 14 |  |
+| SHARED | 11 |  |
 | SHRINK | 34 |  |
 | SHRINKMINQUAL | 4 |  |
 | SHRINKMINSAVE | 5 |  |
@@ -72,8 +75,8 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 100 | TAGS (5) |
-| THRESHOLD | 15 |  |
+| TAG | 102 | TAGS (5) |
+| THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 19 | UNTAGS (1) |
 | WEBACCENT | 5 |  |

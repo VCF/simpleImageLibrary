@@ -25,7 +25,8 @@
   const VIDEO_EXT = new Set(['mp4', 'webm', 'mov']);
   /**
    * Reserved tags that queue a SIL operation on the images, rather than a
-   * tag: a COPY or MOVE block (REQ-14), REMOVE, or REFETCH. Each has what
+   * tag: a COPY or MOVE block (REQ-14), REMOVE, REFETCH, or MAKEGIF lines
+   * (REQ-15). Each has what
    * the autocomplete says of it, and what a toast says was queued.
    */
   const OP_TAGS = {
@@ -33,11 +34,16 @@
     SILMOVE: { op: 'MOVE', note: 'SIL: move to another library', verb: 'move {n} to another library' },
     SILREMOVE: { op: 'REMOVE', note: 'SIL: remove from the library', verb: 'remove {n} from the library' },
     SILREFETCH: { op: 'REFETCH', note: 'SIL: download again from source', verb: 'download {n} again from source' },
+    SILMAKEGIF: { op: 'MAKEGIF', note: 'SIL: export as animated GIF', verb: 'export {n} as GIF' },
   };
   /** Queue operations that are COPY or MOVE blocks, which need a target library. */
   const SEND_OPS = new Set(['COPY', 'MOVE']);
-  /** Order of operation blocks in a manifest, after every tag change. */
-  const OP_ORDER = ['COPY', 'MOVE', 'REFETCH', 'REMOVE'];
+  /**
+   * Order of operation blocks in a manifest, after every tag change. GIF
+   * exports come first, while every image is still in the library under
+   * the hash queued.
+   */
+  const OP_ORDER = ['MAKEGIF', 'COPY', 'MOVE', 'REFETCH', 'REMOVE'];
   /** Target written in COPY and MOVE blocks, for the user to replace. SIL refuses it. */
   const SEND_PLACEHOLDER = 'update/this/path/to/your/desired/destination/library';
   /** Upper edges of the size histogram's bins, in bytes; the last is open. */
@@ -1428,7 +1434,7 @@
    * Queue a SIL operation (OP_TAGS) on some images. Joins the last queue
    * entry if it is the same operation (and SHRINK), so stepping through
    * images makes one manifest block. The caller saves.
-   * @param {('COPY'|'MOVE'|'REMOVE'|'REFETCH')} op
+   * @param {('COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF')} op
    * @param {string[]} hashes
    * @param {string} [shrink=''] - REFETCH only: SHRINK in KB, '' for the library's
    * @returns {void}
@@ -1593,11 +1599,12 @@
       pending.push(p);
     }
     pending = pending.filter((p) => p.hashes.length);
-    // A copy leaves no mark in the data, so is taken as done once the data
-    // is rebuilt after it was queued, as running the manifest does. So is a
-    // refetch: one that replaced its image has no hash left in the data,
-    // but one that didn't (eg no web source) leaves no mark
-    pending = pending.filter((p) => (p.op !== 'COPY' && p.op !== 'REFETCH') || !(data.built > p.at));
+    // A copy or GIF export leaves no mark in the data, so is taken as done
+    // once the data is rebuilt after it was queued, as running the manifest
+    // does. So is a refetch: one that replaced its image has no hash left
+    // in the data, but one that didn't (eg no web source) leaves no mark
+    const unmarked = new Set(['COPY', 'REFETCH', 'MAKEGIF']);
+    pending = pending.filter((p) => !unmarked.has(p.op) || !(data.built > p.at));
     pending = pending.map((p) => ({
       ...p,
       hashes: p.hashes.filter((h) => {
@@ -1687,14 +1694,23 @@
   }
 
   /**
-   * A queued REMOVE or REFETCH as a manifest block, with comments
-   * explaining it. The block turns its flag off, and restores SHRINK if it
-   * set one, so nothing after it is affected.
-   * @param {{op: ('REMOVE'|'REFETCH'), hashes: string[], shrink: ?string}} p
+   * A queued REMOVE, REFETCH or MAKEGIF as a manifest block, with comments
+   * explaining it. A REMOVE or REFETCH block turns its flag off, and
+   * restores SHRINK if it set one, so nothing after it is affected. MAKEGIF
+   * is one line per image, each acted on at once.
+   * @param {{op: ('REMOVE'|'REFETCH'|'MAKEGIF'), hashes: string[], shrink: ?string}} p
    * @returns {string[]} The block's lines
    */
   function opBlock(p) {
     const n = p.hashes.length;
+    if (p.op === 'MAKEGIF') {
+      return [
+        `# Export ${n} image(s) as animated GIF, for tools that can't show other`,
+        '# video formats. Written to the GIFFOLDER folder (gifexport/ in the',
+        '# library unless set), named by hash. The library is not changed.',
+        ...p.hashes.map((h) => 'MAKEGIF=' + h),
+      ];
+    }
     if (p.op === 'REMOVE') {
       return [
         `# Remove ${n} image(s) from this library: each file, its tags, and its`,
@@ -1723,7 +1739,7 @@
    * The queued changes as a SIL manifest. LIBRARY is given, so it works
    * from any folder, eg Downloads. Operations come after every tag change,
    * which then ends, so that images are tagged before they are sent, and
-   * nothing is tagged twice: copies and moves, then refetches (which give
+   * nothing is tagged twice: GIF exports, copies and moves, then refetches (which give
    * images new hashes, so must follow anything naming the old ones), then
    * removals.
    * @returns {string}
@@ -1781,7 +1797,7 @@
     body.replaceChildren();
     if (!pending.length) {
       body.innerHTML = '<p class="muted">Nothing queued. Select images, type tags in the bar that appears, and use Add tags or Remove tags. ' +
-        'To have SIL copy, move, remove or refetch images, add the tag SILCOPY, SILMOVE, SILREMOVE or SILREFETCH.</p>';
+        'To have SIL copy, move, remove, refetch or export them as GIF, add the tag SILCOPY, SILMOVE, SILREMOVE, SILREFETCH or SILMAKEGIF.</p>';
       $('pendingDlg').showModal();
       return;
     }

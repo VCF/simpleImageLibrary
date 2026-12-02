@@ -203,6 +203,30 @@ def test_untag_cancels_tag_queued_by_alias(page):
     assert "TAG=Funny" not in lines
 
 
+@pytest.mark.req("REQ-15")
+def test_queued_gif_export_is_a_makegif_line(page):
+    text = saved_queue_manifest(page, [
+        {"op": "TAG", "tags": ["Fun"]},
+        {"op": "MAKEGIF", "tags": []},
+        {"op": "REMOVE", "tags": []},
+    ])
+    lines = text.splitlines()
+    h = lines[lines.index("TAG=Fun") + 1]
+    # After the tag changes end, and before a removal of the same image
+    assert lines.index("TAG=") < lines.index("MAKEGIF=" + h) < lines.index("REMOVE")
+    assert any(ln.startswith("# Export 1 image(s) as animated GIF") for ln in lines)
+
+
+@pytest.mark.req("REQ-15")
+def test_silmakegif_is_offered_as_an_operation(page):
+    page.open()
+    page.wait_count("3")
+    ActionChains(page.driver).context_click(page.all("#grid .tile")[0]).perform()
+    page.wait(lambda d: page.el("#tmInput").is_displayed())
+    rows = complete_rows(page, "#tmInput", "silmake")
+    assert ["SILMAKEGIF", "SIL: export as animated GIF"] in rows
+
+
 def complete_rows(page, box, text):
     """Type into a tag box and read the autocomplete list it opens.
 

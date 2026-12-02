@@ -230,3 +230,56 @@ $c https://example.com/w"
   run sourcesOf "$h"
   assert_output $'file:cat.jpg\nhttps://example.com/cat.jpg'
 }
+
+# --- finding an image by the start of its hash -----------------------
+# bats file_tags=REQ-15
+
+## Make stand-in stored images, named by the hashes given
+fakeStored() {
+  local h
+  for h in "$@"; do
+    mkdir -p "lib/images/${h:0:2}"
+    : > "lib/images/${h:0:2}/$h.avif"
+  done
+}
+
+@test "findStoredPrefix finds an image by a fragment or full hash, any case" {
+  local a=106b9886c901a515505b1ede4cc08c91c2ab3ff8 b=106c000000000000000000000000000000000000
+  fakeStored "$a" "$b"
+  findStoredPrefix 106B9886C90 found
+  assert_equal "$found" "$SIL_LIBRARY/images/10/$a.avif"
+  findStoredPrefix "$b" found
+  assert_equal "$found" "$SIL_LIBRARY/images/10/$b.avif"
+}
+
+@test "findStoredPrefix fails when several images match, listing them" {
+  local a=106b9886c901a515505b1ede4cc08c91c2ab3ff8 b=106c000000000000000000000000000000000000
+  fakeStored "$a" "$b"
+  run findStoredPrefix 106
+  assert_failure
+  assert_output --partial "2 images have a hash starting '106'"
+  assert_output --partial "$a.avif"
+  assert_output --partial "$b.avif"
+  run findStoredPrefix 1
+  assert_failure
+  assert_output --partial "2 images have a hash starting '1'"
+}
+
+@test "findStoredPrefix fails when nothing matches, or the fragment isn't hex" {
+  fakeStored 106b9886c901a515505b1ede4cc08c91c2ab3ff8
+  run findStoredPrefix 107
+  assert_failure
+  assert_output --partial "No image in the library has a hash starting '107'"
+  run findStoredPrefix 10x
+  assert_failure
+  assert_output --partial "Not an image hash or the start of one: '10x'"
+  run findStoredPrefix 106b9886c901a515505b1ede4cc08c91c2ab3ff80
+  assert_failure
+}
+
+@test "findStoredPrefix finds images stored by storeImage, ignoring other files" {
+  storeImage "$DATA/plasma.png" hash
+  : > "lib/images/${hash:0:2}/${hash:0:6}-notes.txt"
+  findStoredPrefix "${hash:0:6}" found
+  assert_equal "$found" "$SIL_LIBRARY/images/${hash:0:2}/$hash.png"
+}

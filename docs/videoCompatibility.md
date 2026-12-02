@@ -147,6 +147,10 @@ Suggested export set for SIL: **MP4/H.264** by default, with **GIF** and
 animated AVIF, so all three need only ffmpeg (plus gifski, optionally, for
 better GIFs).
 
+GIF export is available now as `MAKEGIF` (`REQ-15`, see
+[parameters.md](./parameters.md#makegif)), using ffmpeg's
+`palettegen`/`paletteuse`. MP4 and WebM exports are not yet written.
+
 ## Verifying a cell
 
 To fill in a `?`, send a test set to a private channel or to yourself.

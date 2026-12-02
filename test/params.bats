@@ -56,6 +56,10 @@ teardown() {
   assert_output "GITWEB"
   run paramCanonical UnTags
   assert_output "UNTAG"
+  for name in makegif SilMakeGif EXPORTGIF gifexport; do
+    run paramCanonical "$name"
+    assert_output "MAKEGIF"
+  done
 }
 
 @test "GITWEB has no default, so an unset value means not given" {
@@ -307,6 +311,13 @@ teardown() {
 
 @test "SHRINKVID defaults to OFF" {
   assert_equal "$SIL_SHRINKVID" OFF
+}
+
+@test "GIFFOLDER defaults to gifexport; MAKEGIF has no default" {
+  assert_equal "$SIL_GIFFOLDER" gifexport
+  assert_equal "${SIL_MAKEGIF:-unset}" unset
+  setParamToken EXPORTGIF=106b9886c90
+  assert_equal "$SIL_MAKEGIF" 106b9886c90
 }
 
 @test "invalid size halts with examples and source" {

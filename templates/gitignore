@@ -11,6 +11,9 @@
 # Images replaced by larger copies (KEEPLARGER)
 replacedWithHigherRes/
 
+# Animated GIFs exported by MAKEGIF (GIFFOLDER)
+/gifexport/
+
 # The web page and its data, built by each copy of the library (BUILDWEB).
 # sil GITWEB=on BUILDWEB removes these lines, to share them through git
 /web/

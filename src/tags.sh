@@ -17,6 +17,7 @@ declare -gA _silOpTags=(
     [SILMOVE]="move images to another library|put 'MOVE <source library> -> <target library>' in a manifest, followed by their hashes"
     [SILREMOVE]="remove images from the library|use REMOVE with their hashes"
     [SILREFETCH]="download images again from their sources|use REFETCH with their hashes"
+    [SILMAKEGIF]="export images as animated GIF|use MAKEGIF with each hash"
 )
 
 ## Letters allowed in tags beyond ASCII (TAG-03): the accented letters of

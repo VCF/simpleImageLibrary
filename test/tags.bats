@@ -223,6 +223,16 @@ storeOn() {
   assert_not_exists lib/tags/silrefetch
 }
 
+# bats test_tags=WEB-01,REQ-15
+@test "SILMAKEGIF is reserved too" {
+  SIL_TAG="SilMakeGif"
+  run applyTags "$hash"
+  assert_failure
+  assert_output --partial "'SILMAKEGIF' is reserved for WebSIL, to export images as animated GIF - ignored: SilMakeGif"
+  assert_output --partial "Otherwise, use MAKEGIF with each hash"
+  assert_not_exists lib/tags/SilMakeGif
+}
+
 @test "a tag removes Untagged; a tag that existed does too" {
   markUntagged "$hash"
   assert_link_exists "lib/tags/Untagged/$hash.png"

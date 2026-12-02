@@ -124,10 +124,10 @@ The tag parameter defines one or more tags within the library
   * `Untagged`, for images with no other tags (`TAG-03`). `TAG=Untagged` warns
     that to remove all tags from an image, use `UNTAG=*`. Other tags in the same
     value are still applied
-  * `SILCOPY`, `SILMOVE`, `SILREMOVE` and `SILREFETCH`, which WebSIL offers
-    as tags to queue SIL operations on images: copying or moving them to
-    another library (`COPY`, `MOVE`), removing them (`REMOVE`), or downloading
-    them again (`REFETCH`). The warning says how to do it instead. Below
+  * `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF`, which
+    WebSIL offers as tags to queue SIL operations on images: copying or moving
+    them to another library (`COPY`, `MOVE`), removing them (`REMOVE`),
+    downloading them again (`REFETCH`), or exporting them as GIF (`MAKEGIF`). The warning says how to do it instead. Below
     another tag they are ordinary tags, eg `Misc/SilCopy`
 * A new image given no tags is tagged `Untagged`; giving an image any tag
   removes its `Untagged` tag (`TAG-03`)
@@ -413,6 +413,72 @@ re-encoding them as animated AVIF (AV1), an open, royalty-free format (see
   with the command to install it
 * Animated AVIF plays in current browsers (Chrome, Edge, Firefox, Safari 16.4+).
   Some desktop image viewers show only its first frame
+
+## MAKEGIF
+
+* ALIAS: `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT`
+* Default: none
+* Value parameter: an image's hash, or its first characters
+* Can't be set in configuration files: it is a one-time action on one image
+
+Exports a stored image as an animated GIF, in the `GIFFOLDER` folder (see
+`REQ-15`). SIL stores animations as AVIF (`SHRINKVID`), and keeps videos as
+MP4, WebM or MOV, which many tools, chat apps and frameworks can't show. GIF
+plays almost everywhere, so an export gives those tools a copy they can use.
+Exports are meant to be used and then discarded: they are not part of the
+library, and the library is not changed
+
+* `MAKEGIF=106b9886c90` exports the image whose hash starts `106b9886c90`. A
+  full hash works too. Any case
+  * If no image matches, or several do, nothing is exported and SIL reports
+    the problem (listing up to 10 matches), and exits with status 1
+* Carried out once: on the command line, before any URIs; in a manifest, at
+  its line (`REQ-06`). Only one `MAKEGIF` can be given on a command line; a
+  manifest may have several, eg one per image
+* The GIF is named by the image's full hash, eg
+  `gifexport/106b9886c901a515505b1ede4cc08c91c2ab3ff8.gif`, replacing any
+  earlier export of the image
+* A GIF is copied as it is. Anything else, animated AVIF, MP4, WebM or MOV,
+  is converted with ffmpeg; WebP, which ffmpeg can't decode when animated,
+  with ImageMagick. A still image becomes a one-frame GIF
+  * ffmpeg chooses one palette of 256 colors from every frame, and dithers
+    colors outside it. ImageMagick chooses a palette for each frame
+  * Frame times are kept, except that frames shorter than 0.02 seconds (eg a
+    60 fps video) are merged to 50 per second, as browsers slow a GIF frame
+    shorter than that to 0.1 seconds
+  * Transparency is kept, as fully on or off. Sound is dropped, with a note
+  * The GIF loops forever
+* SIL reports where the GIF was written, and its size against the source:
+
+  ```text
+    [MAKEGIF] gifexport/106b9886c901a515505b1ede4cc08c91c2ab3ff8.gif (8.7x larger than AVIF)
+      Fingerprint: 96.9% similar to its source (8 of 256 bits differ)
+  ```
+
+* The GIF's fingerprint is compared with its source's (`REQ-05`), and the bits
+  that differ are reported. A GIF less similar than `THRESHOLD` is reported
+  with a warning, but kept: exports are short-lived, and the GIF may still be
+  good enough for its purpose. Copies of a GIF are not compared
+* Expect GIFs to be large: often 5-50 times the size of an AVIF, as GIF
+  compresses video poorly
+* WebSIL offers the reserved tag `SILMAKEGIF` to queue exports, written to its
+  manifest as one `MAKEGIF=<hash>` line per image
+* Requires ffmpeg, ImageMagick and findimagedupes. If ffmpeg is missing, SIL
+  halts with the command to install it
+
+### GIFFOLDER
+
+* Default: `gifexport`
+* Value parameter: a folder
+
+The folder `MAKEGIF` writes GIFs to, created if needed
+
+* A relative path is inside the library, whatever the current folder or the
+  manifest's folder. It is added to the library's `.gitignore` the first time
+  it is used, so exports are never shared through git (`REQ-10`). New
+  libraries already ignore `gifexport/`
+* An absolute path, or one starting `~/`, is used as is, eg to put exports
+  somewhere a chat app's file picker opens
 
 ## REFETCH
 

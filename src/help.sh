@@ -81,6 +81,13 @@ Web page:
   WEBPIXELRATIO=N      Screen pixels per page pixel for the page's 1:1 zoom,
                        for browsers that hide it, eg Tor (default: browser's)
 
+Exporting:
+  MAKEGIF=HASH         Export an image or video as an animated GIF, for tools
+                       that can't show other video formats. HASH may be
+                       shortened (alias SILMAKEGIF, EXPORTGIF, GIFEXPORT)
+  GIFFOLDER=PATH       Where MAKEGIF writes, inside the library unless
+                       absolute (default gifexport)
+
 Manifests only:
   STOPSIL              Stop reading the manifest at this line (alias SILSTOP)
   COPY SRC -> DEST     Copy the images whose hashes follow to library DEST
