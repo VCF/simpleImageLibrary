@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-533 tests (523 BATS, 10 browser), 12 without a requirement tag. Requirements 21/22 tagged, parameters and aliases 41/41 named, outcomes 28/28 named.
+542 tests (525 BATS, 17 browser), 12 without a requirement tag. Requirements 21/22 tagged, parameters and aliases 41/41 named, outcomes 28/28 named.
 
 ## Gaps
 
@@ -43,20 +43,20 @@ Exempt (test/traceExempt.txt):
 | TAG-01 | Tagging | 18 | sil 2, tags 16 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 14 | copy 1, ingest 3, replace 1, tags 9 |
-| WEB-01 | WebSIL web page | 49 | copy 2, maintain 1, manifest 1, tags 2, web 33, web/test_websil 10 |
+| WEB-01 | WebSIL web page | 58 | copy 2, maintain 1, manifest 1, tags 2, web 35, web/test_websil 17 |
 
 ## Parameters
 
 | Parameter | Tests | Aliases (tests) |
 | --- | ---: | --- |
-| BUILDWEB | 27 |  |
+| BUILDWEB | 29 |  |
 | CHECK | 27 |  |
 | CLEANTREE | 8 |  |
 | COPY | 20 | CP (2), SILCOPY (3) |
 | FLATTEN | 6 |  |
 | GITWEB | 9 | WEBGIT (2) |
 | KEEPLARGER | 15 |  |
-| LIBRARY | 109 |  |
+| LIBRARY | 111 |  |
 | LINK | 23 |  |
 | MOVE | 9 | MV (1), SILMOVE (2) |
 | REBUILD | 33 |  |
@@ -72,10 +72,10 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 95 | TAGS (5) |
+| TAG | 99 | TAGS (5) |
 | THRESHOLD | 15 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 16 | UNTAGS (1) |
+| UNTAG | 19 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 2 |  |
 

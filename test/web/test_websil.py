@@ -201,3 +201,56 @@ def test_untag_cancels_tag_queued_by_alias(page):
     lines = text.splitlines()
     assert "UNTAG=Meme" in lines
     assert "TAG=Funny" not in lines
+
+
+def complete_rows(page, box, text):
+    """Type into a tag box and read the autocomplete list it opens.
+
+    Args:
+        page: The WebSIL fixture, with the box shown.
+        box: CSS selector of the input, eg '#filterInput'.
+        text: What to type.
+
+    Returns:
+        list[list[str]]: Each row's [tag, note], eg [['Animal/Dog', '← Doge']].
+    """
+    page.el(box).send_keys(text)
+    page.wait(lambda d: page.visible("#complete"))
+    return page.driver.execute_script(
+        "return [...document.querySelectorAll('#complete > div')]"
+        ".map((r) => [...r.children].map((s) => s.textContent))")
+
+
+@pytest.mark.parametrize("typed", ["doge", "DOG", "anim"])
+def test_autocomplete_offers_remap_target_once(page, typed):
+    # REMAP Doge -> Animal/Dog: the tag is found by the source's name, but
+    # never listed twice when both names match
+    page.open()
+    page.wait_count("3")
+    tags = [t for t, _ in complete_rows(page, "#filterInput", typed)]
+    assert tags.count("Animal/Dog") == 1
+    assert "Doge" not in tags
+
+
+def test_autocomplete_names_the_remap_source_matched(page):
+    page.open()
+    page.wait_count("3")
+    assert complete_rows(page, "#filterInput", "doge") == [["Animal/Dog", "← Doge"]]
+
+
+@pytest.mark.parametrize("typed", ["dog", "DOG"])
+def test_autocomplete_names_no_source_when_the_tag_matches(page, typed):
+    # 'Doge' matches 'dog' better than 'Animal/Dog' does, but the tag's own
+    # name would have found it, so it shows its count
+    page.open()
+    page.wait_count("3")
+    assert complete_rows(page, "#filterInput", typed) == [["Animal/Dog", "1"]]
+
+
+def test_remap_source_is_not_offered_as_a_new_tag(page):
+    page.open()
+    page.wait_count("3")
+    ActionChains(page.driver).context_click(page.all("#grid .tile")[0]).perform()
+    page.wait(lambda d: page.el("#tmInput").is_displayed())
+    rows = complete_rows(page, "#tmInput", "Doge")
+    assert rows == [["Animal/Dog", "← Doge"]]

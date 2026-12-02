@@ -230,6 +230,34 @@
     for (const [alias, target] of data.aliases) {
       libraryVocab.push({ label: alias, target, alias: true, count: tagCount.get(target.toLowerCase()) || 0 });
     }
+    addRemapSources();
+  }
+
+  /**
+   * Let autocomplete find a tag by the REMAP sources that become it: with
+   * REMAP 'Animal/Bunny -> Animal/Rabbit', typing 'bun' offers
+   * Animal/Rabbit. A source is given (as 'via') to the entry for the tag it
+   * resolves to by tagKey, and, with its levels in place of the target's,
+   * to the tags below that, eg Animal/Bunny/Lop to Animal/Rabbit/Lop. A
+   * target no image has yet gets an entry, so it can be offered too; either
+   * way each tag stays one entry, however many sources lead to it.
+   * @returns {void}
+   */
+  function addRemapSources() {
+    const byKey = new Map();
+    libraryVocab.forEach((v) => { if (!v.alias) byKey.set(v.label.toLowerCase(), v); });
+    for (const [src, target] of data.remaps || []) {
+      const key = tagKey(src);
+      if (!byKey.has(key)) {
+        const label = tagSpelling.get(key) || target;
+        const v = { label, target: label, count: tagCount.get(key) || 0 };
+        libraryVocab.push(v);
+        byKey.set(key, v);
+      }
+      for (const [k, v] of byKey) {
+        if (k === key || k.startsWith(key + '/')) (v.via ||= []).push(src + v.label.slice(key.length));
+      }
+    }
   }
 
   /**
@@ -238,7 +266,8 @@
    * @returns {void}
    */
   function refreshVocab() {
-    const known = new Set(libraryVocab.map((v) => v.label.toLowerCase()));
+    // A queued REMAP source is offered already, as the tag it becomes
+    const known = new Set(libraryVocab.flatMap((v) => [v.label, ...(v.via || [])]).map((n) => n.toLowerCase()));
     const queued = [];
     for (const p of pending) {
       if (p.op !== 'TAG') continue;
@@ -567,21 +596,34 @@
         const note = `pattern, ${n.toLocaleString()} image${n === 1 ? '' : 's'}`;
         items = [{ label: typedText, target: q, note, count: n, negate, exact }];
       } else {
+        // Lower is better, -1 no match
+        const score = (name) => {
+          const l = name.toLowerCase();
+          return l === q ? 0 : l.startsWith(q) ? 1 : l.includes('/' + q) ? 2 : l.includes(q) ? 3 : -1;
+        };
         const scored = [];
         for (const v of choices()) {
-          const l = v.label.toLowerCase();
-          let score = l === q ? 0 : l.startsWith(q) ? 1 : l.includes('/' + q) ? 2 : l.includes(q) ? 3 : -1;
-          if (score >= 0) scored.push([score, v]);
+          // A REMAP source can match where the tag's own name doesn't, or
+          // better; it is named only if the tag's own name doesn't match
+          const own = score(v.label);
+          let best = own, from;
+          for (const src of v.via || []) {
+            const s = score(src);
+            if (s >= 0 && (best < 0 || s < best)) { best = s; from = own < 0 ? src : undefined; }
+          }
+          if (best >= 0) scored.push([best, v, from]);
         }
         scored.sort((a, b) => a[0] - b[0] || b[1].count - a[1].count || a[1].label.localeCompare(b[1].label));
         // An exact filter counts images with the tag itself
-        items = scored.slice(0, 12).map(([, v]) => ({
-          ...v, negate, exact,
+        items = scored.slice(0, 12).map(([, v, from]) => ({
+          ...v, from, negate, exact,
           count: exact && !v.note ? ownCount.get(v.target.toLowerCase()) || 0 : v.count,
         }));
       }
       const typed = cleanTag(typedText);
-      if (opts.allowNew && typed && !choices().some((v) => v.label.toLowerCase() === typed.toLowerCase())) {
+      // A REMAP source typed in full is already offered as the tag it becomes
+      const known = (v) => [v.label, ...(v.via || [])].some((n) => n.toLowerCase() === typed.toLowerCase());
+      if (opts.allowNew && typed && !choices().some(known)) {
         items.push({ label: typed, target: typed, isNew: true, count: 0 });
       }
       if (!items.length) { close(); return; }
@@ -595,6 +637,7 @@
         if (it.isNew) { note.textContent = 'new tag'; note.className = 'alias'; }
         else if (it.note) { note.textContent = it.note; note.className = it.op ? 'alias op' : 'alias'; }
         else if (it.alias) { note.textContent = '→ ' + it.target; note.className = 'alias'; }
+        else if (it.from) { note.textContent = '← ' + it.from; note.className = 'alias'; }
         else { note.textContent = it.count.toLocaleString(); note.className = 'n'; }
         row.append(name, note);
         row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(i); });

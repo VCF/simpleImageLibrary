@@ -728,6 +728,12 @@ changes in a web browser. `BUILDWEB` builds it (see
   removing a tag takes any queued opposite change for that image and tag off
   the queue, so a removal queued before an addition can't outlive it and undo
   it in a later manifest
+* Tag autocomplete offers `LINK` aliases as entries of their own, marked
+  `→ target`. A `REMAP` source is not an entry: typing it finds the tag it
+  becomes (and the tags below, by the source's levels), marked `← source`
+  when the tag's own name doesn't match what was typed, so eg `bun` offers `Animal/Rabbit` given `REMAP=Animal/Bunny ->
+  Animal/Rabbit`. Each tag is listed once however many of its names match,
+  and a source typed in full is not offered as a new tag
 * WebSIL offers reserved tags that queue a SIL operation on the images
   rather than a tag. The autocomplete and the tags typed show them in their
   own color, described as `SIL:` operations: `SILCOPY`, `SILMOVE`,
