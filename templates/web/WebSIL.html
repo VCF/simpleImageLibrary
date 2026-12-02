@@ -33,6 +33,8 @@
   <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="8" width="10" height="8" rx="1"/></symbol>
   <symbol id="i-fill" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></symbol>
+  <symbol id="i-bytag" viewBox="0 0 24 24"><path d="M3 2h6.5l2 2-2 2H3Z"/><rect x="3" y="8" width="5" height="4" rx="1"/><rect x="9.5" y="8" width="5" height="4" rx="1"/><rect x="16" y="8" width="5" height="4" rx="1"/><path d="M3 15h6.5"/><rect x="3" y="18" width="5" height="4" rx="1"/><rect x="9.5" y="18" width="5" height="4" rx="1"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
   <symbol id="i-weight" viewBox="0 0 24 24"><path d="M6 8h12l2 12H4L6 8Z"/><circle cx="12" cy="5" r="2"/></symbol>
@@ -67,7 +69,7 @@
       <button type="button" id="urlBtn" class="ib hb tipr" data-tip="Update URL with SIL settings" aria-label="Update URL with SIL settings"><svg class="i sm"><use href="#i-bookmark"/></svg></button>
       <button type="button" id="filterHelpBtn" class="ib hb tipr" aria-expanded="false" aria-controls="filterHelp" data-tip="Filter help (?); / to filter" aria-label="Filter help">?</button>
     </div>
-    <button type="button" id="filterBtn" class="ib" aria-expanded="false" data-tip="Dates, size, type, sort and tiles" aria-label="Dates, size, type, sort and tiles"><svg class="i"><use href="#i-filter"/></svg><span class="dot" id="filterDot" hidden></span></button>
+    <button type="button" id="filterBtn" class="ib" aria-expanded="false" data-tip="Dates, size, type, sort, tiles and layout" aria-label="Dates, size, type, sort, tiles and layout"><svg class="i"><use href="#i-filter"/></svg><span class="dot" id="filterDot" hidden></span></button>
     <button type="button" id="shuffleBtn" class="ib" hidden data-tip="Shuffle: a new random order" aria-label="Shuffle"><svg class="i"><use href="#i-shuffle"/></svg></button>
     <span class="sep"></span>
     <button type="button" id="selectBtn" class="ib" aria-pressed="false" data-tip="Select images" aria-label="Select images"><svg class="i"><use href="#i-select"/></svg></button>
@@ -96,6 +98,11 @@
     <div class="seg" id="fitSeg">
       <button type="button" data-fit="fit" aria-pressed="true" title="The whole image in its tile"><svg class="i sm"><use href="#i-fit"/></svg>Fit</button>
       <button type="button" data-fit="fill" aria-pressed="false" title="The tile filled, cropping the image"><svg class="i sm"><use href="#i-fill"/></svg>Fill</button>
+    </div>
+    <span class="lbl"><svg class="i sm"><use href="#i-grid"/></svg>Layout</span>
+    <div class="seg" id="layoutSeg">
+      <button type="button" data-layout="grid" aria-pressed="true" title="Every image once, in one grid"><svg class="i sm"><use href="#i-grid"/></svg>Grid</button>
+      <button type="button" data-layout="tags" aria-pressed="false" title="Under each tag the image has, in tag tree order"><svg class="i sm"><use href="#i-bytag"/></svg>By Tag</button>
     </div>
     <div class="foot"><span id="filterSummary" class="muted"></span><button type="button" id="resetBtn" class="linkbtn"><svg class="i sm"><use href="#i-reset"/></svg>Reset filters</button></div>
   </div>

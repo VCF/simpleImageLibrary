@@ -275,3 +275,65 @@ def test_tag_tree_tools_are_icons_pinned_at_the_top(page):
         "document.getElementById('tree').scrollTop = 500;")
     assert page.driver.execute_script("return document.getElementById('tree').scrollTop") > 0
     assert page.driver.execute_script(top) == before
+
+
+def section_headers(page):
+    """The By Tag section headers' text, in order.
+
+    Args:
+        page: The WebSIL page fixture.
+
+    Returns:
+        list[str]: eg ['Animal/Cat (1)', 'Meme (2)'].
+    """
+    return [h.text for h in page.all("#grid > .section")]
+
+
+def test_by_tag_layout_repeats_images_under_each_tag(page):
+    page.open("layout=tags")
+    page.wait_count("3")
+    # Depth first, alphabetical; transparent.png is under Animal/Cat and Meme
+    assert section_headers(page) == ["Animal/Cat (1)", "Animal/Dog (1)", "Meme (2)"]
+    assert len(page.all("#grid .tile")) == 4
+    # Selecting all counts each image once
+    page.el("#selectBtn").click()
+    page.el("#selAllBtn").click()
+    assert page.el("#selCount").text == "3 selected"
+    assert len(page.all("#grid .tile.sel")) == 4
+
+
+def test_by_tag_layout_keeps_the_filters(page):
+    page.open("layout=tags&tag=Animal")
+    page.wait_count("2 / 3")
+    # Meme's section holds only the image that passes the filter
+    assert section_headers(page) == ["Animal/Cat (1)", "Animal/Dog (1)", "Meme (1)"]
+    assert len(page.all("#grid .tile")) == 3
+
+
+def test_layout_toggle_switches_and_is_kept(page):
+    page.open()
+    page.wait_count("3")
+    assert section_headers(page) == []
+    page.el("#filterBtn").click()
+    page.el('#layoutSeg button[data-layout="tags"]').click()
+    page.wait(lambda d: len(section_headers(page)) == 3)
+    assert page.el('#layoutSeg button[data-layout="tags"]').get_attribute("aria-pressed") == "true"
+    page.el("#urlBtn").click()
+    assert page.driver.current_url.endswith("#layout=tags")
+    # The browser keeps the choice; an address can still ask for Grid
+    page.open()
+    page.wait(lambda d: len(section_headers(page)) == 3)
+    page.open("layout=grid")
+    page.wait_count("3")
+    assert section_headers(page) == []
+    assert len(page.all("#grid .tile")) == 3
+
+
+def test_lightbox_steps_through_by_tag_order(page):
+    page.open("layout=tags")
+    page.wait_count("3")
+    page.all("#grid .tile")[3].click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    # The fourth of four places, though only three images
+    page.el("body").send_keys("i")
+    page.wait(lambda d: "4 / 4" in page.el("#lbCaption").text)

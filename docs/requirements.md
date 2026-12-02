@@ -781,16 +781,28 @@ changes in a web browser. `BUILDWEB` builds it (see
   editable by hand: `tag` once per filter, as typed in the filter box
   (`!`, `=` and `*` included); `from`, `to`; `min`, `max` as typed;
   `type`; `sort` as `newest`, `oldest`, `largest`, `smallest` or `random`;
-  `tiles` (`fill`, or `fit` if this browser keeps Fill); `tree=open`.
+  `tiles` (`fill`, or `fit` if this browser keeps Fill); `layout` (`tags`,
+  or `grid` if this browser keeps By Tag); `tree=open`.
   Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except
   `/ ! *`, which are legal in a fragment and have no meaning in its syntax
 * The page applies its address on loading, and whenever it changes (eg
   edited by hand, or Back), leaving the full window view first. Settings
-  left out return to their defaults; `tiles` doesn't change the browser's
-  saved choice. Names are any case, `+` is a space, and a `tag` value may
+  left out return to their defaults; `tiles` and `layout` don't change the
+  browser's saved choices. Names are any case, `+` is a space, and a `tag` value may
   hold several tags, one per line. Settings it can't use (unknown names,
   bad values, types no image has) are ignored and listed, with why, in a
   note under the toolbar that a click closes
+* Layout, under the filter button beside Tiles, is Grid (the default: each
+  image once) or By Tag, kept per browser like Tiles. By Tag gives each tag
+  a header, `Tag/Path (n)`, over the images having that tag itself, laid out
+  as in Grid; `n` leaves out images only tagged below it. Headers run depth
+  first through the tag tree, tags at each level sorted alphabetically,
+  ignoring case. An image is shown under every tag it has itself, so may
+  appear more than once; tags with no images of their own have no header,
+  `LINK` aliases none at all, and untagged images come last, under
+  `Untagged`. The filters and sort apply as in Grid. The image count, Select
+  all and statistics count each image once; the full window view steps
+  through the images as laid out
 * A toolbar button, between Queued changes and Library statistics, opens
   the full window view on the first image shown and starts the slideshow
 * The full window view has a slideshow, off whenever the view opens. Space

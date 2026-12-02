@@ -205,6 +205,12 @@ not even a network connection.
   are shown too, in green, and their × unqueues them. The image's name is
   shortened to the start of its hash: enough characters to tell it from every
   other image in the library, plus two, eg `0060d...`
+* **By Tag**: the Layout setting under the filter button switches from one Grid
+  to By Tag, which shows each tag as a header, with the number of images it
+  has itself (not the tags below it), over those images. Tags run depth first
+  down the tag tree, alphabetically at each level, so an image with several
+  tags is shown under each. `LINK` aliases are not shown, nor tags with no
+  images of their own; untagged images come last. The filters still apply
 * **Slideshow**: the projector button in the toolbar starts a slideshow from
   the first image shown. In the full window view, Space starts or pauses it,
   moving on every 5 seconds. While it runs, Up and Down make it slower or
@@ -227,7 +233,7 @@ not even a network connection.
   can also be filtered by the date added, size and type, and sorted by date,
   size or at random, from the filter button beside the tag box
 * **Bookmark** a view: the bookmark button in the filter box puts the
-  filters, sort, tiles and tag tree in the page's address, after a `#`, to
+  filters, sort, tiles, layout and tag tree in the page's address, after a `#`, to
   copy or bookmark. Only settings changed from their defaults are written,
   readably, so they can be edited by hand, eg
   `WebSIL.html#tag=Animal&tag=!Animal/Dog&sort=random&tiles=fill`. Opening
@@ -236,7 +242,7 @@ not even a network connection.
   The settings are `tag` (once per filter, as typed in the filter box),
   `from` and `to` (YYYY-MM-DD), `min` and `max` (eg `200kb`), `type`, `sort`
   (`newest`, `oldest`, `largest`, `smallest`, `random`), `tiles` (`fit`,
-  `fill`) and `tree` (`open`)
+  `fill`), `layout` (`grid`, `tags`) and `tree` (`open`)
 * **Look**: the toolbar's buttons are icons; hover one for its name. The theme
   button switches between the system's light or dark setting, Dark and Light.
   Each library's page can have its own accent color, set with `WEBACCENT`

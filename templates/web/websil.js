@@ -87,8 +87,20 @@
   let images = [];
   /** @type {Map<string, Img>} Images by hash. */
   const imageByHash = new Map();
-  /** @type {Img[]} Images passing the filters, in sort order. */
+  /** @type {Img[]} Images passing the filters, in sort order, each once. */
+  let matched = [];
+  /**
+   * @type {Img[]} Images as laid out: matched, or in By Tag layout, matched
+   * under each tag, so an image may appear more than once. Tiles, the
+   * selection range and the full window view count positions in this.
+   */
   let view = [];
+  /**
+   * @type {Map<number, {label: string, n: number, none: boolean}>} By Tag
+   * headers, by the view position they come before: the tag, the images it
+   * has itself, and whether it stands for untagged images.
+   */
+  let sections = new Map();
   let rendered = 0;
   /** The library's tags and aliases, with their image counts. */
   let libraryVocab = [];
@@ -113,7 +125,7 @@
   };
   /** Where per-browser display settings are kept, for every library. */
   const PREFS_KEY = 'websil:prefs';
-  /** Per-browser display settings: fit (tiles) and theme. */
+  /** Per-browser display settings: fit (tiles), layout and theme. */
   let prefs = {};
   /** Themes the theme button steps through, with its icon and name for each. */
   const THEMES = {
@@ -402,7 +414,7 @@
   function applyFilters() {
     const s = state;
     const inc = s.include.map(termMatcher), exc = s.exclude.map(termMatcher);
-    view = images.filter((im) =>
+    const view = images.filter((im) =>
       inc.every((m) => m(im)) &&
       !exc.some((m) => m(im)) &&
       (!s.dateFrom || (im.date && im.date >= s.dateFrom)) &&
@@ -420,10 +432,12 @@
       case 'size-desc': view.sort((a, b) => b.bytes - a.bytes || byHash(a, b)); break;
       default: view.sort((a, b) => a.rand - b.rand);
     }
-    $('count').textContent = view.length === images.length
+    matched = view;
+    layOut();
+    $('count').textContent = matched.length === images.length
       ? images.length.toLocaleString()
-      : `${view.length.toLocaleString()} / ${images.length.toLocaleString()}`;
-    $('count').title = `${view.length.toLocaleString()} of ${images.length.toLocaleString()} images shown`;
+      : `${matched.length.toLocaleString()} / ${images.length.toLocaleString()}`;
+    $('count').title = `${matched.length.toLocaleString()} of ${images.length.toLocaleString()} images shown`;
     $('shuffleBtn').hidden = s.sort !== 'random';
     // The filter button shows a dot while any filter under it is set
     const set = [s.dateFrom || s.dateTo, s.sizeMin !== null || s.sizeMax !== null, s.type].filter(Boolean).length;
@@ -432,6 +446,47 @@
     renderChips();
     renderTreeMarks();
     resetGrid();
+  }
+
+  /**
+   * Lay the matched images out as the layout setting asks, into view and
+   * sections. Grid shows each once. By Tag gives each tag an image has
+   * itself (not those above it) a section, holding its images in sort
+   * order. Sections run depth first through the tag tree, each level's
+   * tags sorted alphabetically ignoring case, so Animal comes before
+   * Animal/Dog and Animal/Dog/Puppy before Animal/Zebra. A tag with no
+   * images of its own has no section; untagged images come last.
+   * @returns {void}
+   */
+  function layOut() {
+    sections = new Map();
+    if ($('layoutSeg').dataset.layout !== 'tags') { view = matched; return; }
+    /** @type {Map<string, {label: string, ims: Img[]}>} Sections by lowercased tag. */
+    const byTag = new Map();
+    const untagged = [];
+    for (const im of matched) {
+      if (!im.tags.length) untagged.push(im);
+      for (const t of im.tags) {
+        const key = t.toLowerCase();
+        if (!byTag.has(key)) byTag.set(key, { label: t, ims: [] });
+        byTag.get(key).ims.push(im);
+      }
+    }
+    const byTree = (a, b) => {
+      const la = a.split('/'), lb = b.split('/');
+      for (let i = 0; i < Math.min(la.length, lb.length); i++) {
+        if (la[i] !== lb[i]) return la[i].localeCompare(lb[i]) || (la[i] < lb[i] ? -1 : 1);
+      }
+      return la.length - lb.length;
+    };
+    const groups = [...byTag.keys()].sort(byTree).map((k) => byTag.get(k));
+    if (untagged.length) groups.push({ label: 'Untagged', ims: untagged, none: true });
+    view = [];
+    for (const g of groups) {
+      sections.set(view.length, { label: g.label, n: g.ims.length, none: !!g.none });
+      // Not push(...ims): spreading a very large tag's images overflows the stack
+      for (const im of g.ims) view.push(im);
+    }
   }
 
   /**
@@ -698,13 +753,32 @@
     if (rendered >= view.length) return;
     const frag = document.createDocumentFragment();
     const end = Math.min(rendered + BATCH, view.length);
-    for (let i = rendered; i < end; i++) frag.append(makeTile(view[i], i));
+    for (let i = rendered; i < end; i++) {
+      if (sections.has(i)) frag.append(makeHeader(sections.get(i)));
+      frag.append(makeTile(view[i], i));
+    }
     rendered = end;
     $('grid').append(frag);
     const scroller = document.querySelector('main');
     if ($('sentinel').getBoundingClientRect().top < scroller.getBoundingClientRect().bottom + 1500) {
       requestAnimationFrame(renderMore);
     }
+  }
+
+  /**
+   * Make a By Tag section header, spanning the grid's width.
+   * @param {{label: string, n: number, none: boolean}} sec - The tag, the
+   *     images it has itself, and whether it stands for untagged images
+   * @returns {HTMLElement}
+   */
+  function makeHeader(sec) {
+    const h = document.createElement('h2');
+    h.className = sec.none ? 'section none' : 'section';
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = `(${sec.n.toLocaleString()})`;
+    h.append(sec.label + ' ', n);
+    return h;
   }
 
   /**
@@ -760,7 +834,7 @@
    * @returns {void}
    */
   function refreshTiles() {
-    for (const tile of $('grid').children) {
+    for (const tile of $('grid').querySelectorAll('.tile')) {
       const im = view[tile.dataset.i];
       tile.classList.toggle('sel', selected.has(im.hash));
       tile.classList.toggle('pend', pendingHashes.has(im.hash));
@@ -797,7 +871,7 @@
     hadSelection = selected.size > 0;
     $('selBar').hidden = !selecting;
     $('selCount').textContent = `${selected.size.toLocaleString()} selected`;
-    $('selAllBtn').dataset.tip = `Select all shown (${view.length.toLocaleString()})`;
+    $('selAllBtn').dataset.tip = `Select all shown (${matched.length.toLocaleString()})`;
     $('onlySelBtn').setAttribute('aria-pressed', state.onlySelected);
     document.body.classList.toggle('selecting', selecting);
     $('selectBtn').setAttribute('aria-pressed', selecting);
@@ -1159,7 +1233,7 @@
     delete $('lbMedia').dataset.hash;
     lbPlace = null;
     while (rendered <= lbIndex && rendered < view.length) renderMore();
-    $('grid').children[lbIndex]?.scrollIntoView({ block: 'center' });
+    $('grid').querySelector(`.tile[data-i="${lbIndex}"]`)?.scrollIntoView({ block: 'center' });
     lbIndex = -1;
   }
 
@@ -1799,7 +1873,7 @@
   function showInfo() {
     const body = $('infoBody');
     const total = images.reduce((s, im) => s + im.bytes, 0);
-    const shown = view.reduce((s, im) => s + im.bytes, 0);
+    const shown = matched.reduce((s, im) => s + im.bytes, 0);
     const stat = (n, label) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`;
     const byType = new Map();
     for (const im of images) {
@@ -1816,7 +1890,7 @@
         ${stat(data.tags.length.toLocaleString(), 'tags')}
         ${stat(dates.length ? `${dates[0]} – ${dates[dates.length - 1]}` : '-', 'added')}
       </div>
-      <p class="muted">Shown with current filters: ${view.length.toLocaleString()} images, ${humanSize(shown)}.
+      <p class="muted">Shown with current filters: ${matched.length.toLocaleString()} images, ${humanSize(shown)}.
       Data built ${data.builtText}.</p>
       <h3>By type</h3>
       <table><thead><tr><th>Type</th><th>Images</th><th>Share</th><th>Size</th><th>Average</th></tr></thead><tbody>
@@ -2002,6 +2076,9 @@
     // Fit is the default, but this browser may keep Fill instead
     const fill = document.body.classList.contains('fill');
     if (fill || prefs.fit === 'fill') add('tiles', fill ? 'fill' : 'fit');
+    // Likewise Grid, which this browser may not keep
+    const layout = $('layoutSeg').dataset.layout;
+    if (layout === 'tags' || prefs.layout === 'tags') add('layout', layout);
     if (!$('tree').hidden) add('tree', 'open');
     return out.join('&');
   }
@@ -2035,7 +2112,7 @@
   function readUrl(hash) {
     const bad = [];
     const inc = [], exc = [];
-    const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', fit: prefs.fit, tree: false };
+    const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', fit: prefs.fit, layout: prefs.layout, tree: false };
     const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' '));
     for (const part of hash.replace(/^#/, '').split('&')) {
       if (!part) continue;
@@ -2093,6 +2170,10 @@
           if (/^(fit|fill)$/i.test(value)) set.fit = value.toLowerCase();
           else no('tiles is fit or fill');
           break;
+        case 'layout':
+          if (/^(grid|tags)$/i.test(value)) set.layout = value.toLowerCase();
+          else no('layout is grid or tags');
+          break;
         case 'tree':
           if (/^(open|on|yes|1|)$/i.test(value)) set.tree = true;
           else if (/^(closed?|off|no|0)$/i.test(value)) set.tree = false;
@@ -2113,6 +2194,7 @@
     if (set.sort === 'random') shuffle();
     syncFilterInputs();
     setFit(set.fit);
+    setLayout(set.layout);
     setTree(set.tree);
     return bad;
   }
@@ -2184,6 +2266,19 @@
   function setFit(fit) {
     for (const b of $('fitSeg').children) b.setAttribute('aria-pressed', b.dataset.fit === (fit === 'fill' ? 'fill' : 'fit'));
     document.body.classList.toggle('fill', fit === 'fill');
+  }
+
+  /**
+   * Lay images out in one grid, or By Tag, under each of their tags. Marks
+   * the choice on its buttons; the caller saves it, if it was the user's,
+   * and refilters.
+   * @param {string} [layout] - 'tags', else grid
+   * @returns {void}
+   */
+  function setLayout(layout) {
+    const name = layout === 'tags' ? 'tags' : 'grid';
+    $('layoutSeg').dataset.layout = name;
+    for (const b of $('layoutSeg').children) b.setAttribute('aria-pressed', b.dataset.layout === name);
   }
 
   /**
@@ -2313,6 +2408,15 @@
       prefs.fit = b.dataset.fit;
       savePrefs();
     });
+    setLayout(prefs.layout);
+    $('layoutSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      setLayout(b.dataset.layout);
+      prefs.layout = b.dataset.layout;
+      savePrefs();
+      applyFilters();
+    });
     $('themeBtn').addEventListener('click', () => {
       const names = Object.keys(THEMES);
       prefs.theme = names[(names.indexOf(prefs.theme || 'auto') + 1) % names.length];
@@ -2359,7 +2463,7 @@
 
     $('treeBtn').addEventListener('click', () => setTree($('tree').hidden));
     $('selectBtn').addEventListener('click', () => { selecting = !selecting; updateSelBar(); });
-    $('selAllBtn').addEventListener('click', () => { view.forEach((im) => selected.add(im.hash)); refreshTiles(); });
+    $('selAllBtn').addEventListener('click', () => { matched.forEach((im) => selected.add(im.hash)); refreshTiles(); });
     $('selNoneBtn').addEventListener('click', () => {
       selected.clear();
       selecting = false;
