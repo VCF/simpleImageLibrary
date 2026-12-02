@@ -47,6 +47,8 @@
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-slides" viewBox="0 0 24 24"><path d="M2 4h20M12 2v2"/><rect x="4" y="4" width="16" height="10" rx="1"/><path d="M12 14v8M12 18l-5 4M12 18l5 4"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.5L6 21V4a1 1 0 0 1 1-1Z"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m18 6-6 6 6 6M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6M13 6l6 6-6 6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 
@@ -147,10 +149,10 @@
 <div id="layout">
   <aside id="tree" hidden aria-label="Tag tree">
     <div class="treetools">
-      <button type="button" id="expandBtn" class="mini">Expand all</button>
-      <button type="button" id="collapseBtn" class="mini">Collapse all</button>
+      <button type="button" id="collapseBtn" class="ib" data-tip="Collapse all" aria-label="Collapse all"><svg class="i sm"><use href="#i-collapse"/></svg></button>
+      <button type="button" id="expandBtn" class="ib" data-tip="Expand all" aria-label="Expand all"><svg class="i sm"><use href="#i-expand"/></svg></button>
+      <button type="button" id="treeHelpBtn" class="ib hb" data-tip="Click a tag to require it, Shift+click to exclude it, Alt+click to match it exactly (not tags below). Click it again to remove it." aria-label="Tag tree help">?</button>
     </div>
-    <p class="hint">Click a tag to require it, Shift+click to exclude it, Alt+click to match it exactly (not tags below). Click it again to remove it.</p>
     <div id="treeBody"></div>
   </aside>
   <main>

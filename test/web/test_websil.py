@@ -254,3 +254,24 @@ def test_remap_source_is_not_offered_as_a_new_tag(page):
     page.wait(lambda d: page.el("#tmInput").is_displayed())
     rows = complete_rows(page, "#tmInput", "Doge")
     assert rows == [["Animal/Dog", "← Doge"]]
+
+
+def test_tag_tree_tools_are_icons_pinned_at_the_top(page):
+    page.open("tree=open")
+    page.wait_count("3")
+    tips = [b.get_attribute("data-tip") for b in page.all(".treetools button")]
+    assert tips[:2] == ["Collapse all", "Expand all"]
+    assert "Shift+click to exclude" in tips[2]
+    page.el("#collapseBtn").click()
+    assert not page.all("#treeBody li li")[0].is_displayed()
+    page.el("#expandBtn").click()
+    assert page.all("#treeBody li li")[0].is_displayed()
+    # A tree longer than the pane scrolls under the tools, which stay put
+    top = "return document.querySelector('.treetools').getBoundingClientRect().top"
+    before = page.driver.execute_script(top)
+    page.driver.execute_script(
+        "const b = document.getElementById('treeBody');"
+        "for (let i = 0; i < 100; i++) b.append(document.createElement('br'));"
+        "document.getElementById('tree').scrollTop = 500;")
+    assert page.driver.execute_script("return document.getElementById('tree').scrollTop") > 0
+    assert page.driver.execute_script(top) == before
