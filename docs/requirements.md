@@ -857,6 +857,9 @@ changes in a web browser. `BUILDWEB` builds it (see
   page can't find it. Reaching 1:1 says which ratio is used
 * `R` resets the zoom, pan, info line, help and slideshow to how the view
   opens
+* Animations and videos only draw while they can be seen, so a large grid
+  doesn't load a slow machine: grid tiles out of view are skipped, and the
+  grid is hidden while the full window view covers it
 * Right-clicking an image, in the grid or the full window view, opens a tag
   menu. At its top, Open image in new tab acts on the image clicked (a page
   from `file://` can't read its images' pixels, so can't copy them; the

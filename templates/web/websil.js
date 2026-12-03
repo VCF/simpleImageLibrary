@@ -906,6 +906,7 @@
   function openLightbox(i) {
     lbIndex = i;
     $('lightbox').hidden = false;
+    document.body.classList.add('lb');
     showLightbox();
   }
 
@@ -1235,6 +1236,7 @@
     zoom = 0;
     $('lbHelp').hidden = true;
     $('lightbox').hidden = true;
+    document.body.classList.remove('lb');
     $('lbMedia').replaceChildren();
     delete $('lbMedia').dataset.hash;
     lbPlace = null;

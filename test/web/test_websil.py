@@ -120,6 +120,21 @@ def test_lightbox_opens_on_click_and_closes_on_escape(page):
     page.wait(lambda d: not page.visible("#lightbox"))
 
 
+def test_grid_is_hidden_behind_the_lightbox(page):
+    page.open()
+    page.wait_count("3")
+    grid_visibility = lambda: page.driver.execute_script(
+        "return getComputedStyle(document.getElementById('grid')).visibility")
+    assert grid_visibility() == "visible"
+    page.el("#grid .tile").click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    # Covered alone, the grid's animations would keep running
+    assert grid_visibility() == "hidden"
+    page.el("body").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#lightbox"))
+    assert grid_visibility() == "visible"
+
+
 def test_unbuilt_library_says_how_to_build(page):
     page.open(library="unbuilt")
     page.wait(lambda d: page.visible("#empty"))

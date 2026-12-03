@@ -311,7 +311,13 @@ main { flex: 1; overflow: auto; padding: calc(var(--barH) + 18px) 12px 40px; }
 .tile {
   position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 6px;
   background: var(--raise); cursor: zoom-in;
+  /* Tiles out of view skip layout and painting, so their animations and
+     videos stop drawing; the size holds their place while skipped */
+  content-visibility: auto; contain-intrinsic-size: auto var(--tile);
 }
+/* The full window view covers the grid; hide it too, as browsers keep
+   animating images that are merely covered */
+body.lb main { visibility: hidden; }
 .tile img, .tile video { width: 100%; height: 100%; object-fit: contain; display: block; }
 body.fill .tile img, body.fill .tile video { object-fit: cover; }
 .tile .check {
