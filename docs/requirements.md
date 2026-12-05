@@ -415,6 +415,7 @@ characters.
 | STOREFAIL   | The image could not be written into the library (eg disk full) |
 | SHRINKFAIL  | The shrunk copy failed its fingerprint check (`REQ-07`), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
 | NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run (`REQ-14`) |
+| NEEDSANSWER | SIL needed a yes or no, and `HEADLESS` was set, so didn't ask; the part needing it was left undone (eg a `NAME`, `REQ-16`). Retry at a terminal |
 | NOTMOVED    | With `MOVE`, the image was copied but kept in the source, as part of the copy (eg a tag) failed, or it could not be removed; retrying finishes it |
 
 ## Reporting
@@ -579,7 +580,9 @@ replaced by another (`REMAP`). See [parameters.md](./parameters.md) for each
   empty is removed and the chain of days relinked around it
 * `LINK` asks before moving images out of a source tag. The question is asked
   at the terminal, even within a manifest, and SIL waits for the answer. With
-  no terminal at all, SIL halts without changing anything
+  no terminal at all, SIL halts without changing anything. With `HEADLESS`,
+  it isn't asked: the `LINK` is left undone as `NEEDSANSWER`, and a
+  manifest's error log lists its line to retry
 * `REMAP` moves files out of a source tag without asking, as removing that tag
   is its purpose. Remaps are kept in `RemappedTags.txt` in the library, which can
   be edited directly. Every run reads it and acts on any changes
@@ -711,7 +714,8 @@ by name rather than by hash
   quotes; see [parameters.md](./parameters.md). Each applies to one image
   only. A name given with a hash, or for a new image, is applied as given; one
   brought by a URL or file that turns out to be an image already stored, with
-  a different name, is applied only if the user agrees
+  a different name, is applied only if the user agrees. With `HEADLESS`, it
+  isn't asked: the image keeps its name, as a `NEEDSANSWER` failure (`REQ-08`)
 * Git merges the file by union (`REQ-10`). An image named on both sides then
   has two lines; the last counts, and `CHECK` reports it
 

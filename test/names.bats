@@ -511,3 +511,28 @@ spacedLibrary() {
   run nameNextDrop "the manifest ended"
   assert_failure
 }
+
+# --- HEADLESS ---------------------------------------------------------
+
+@test "with HEADLESS, a DUPE bringing a new name keeps its name, as NEEDSANSWER" {
+  spacedLibrary
+  ## The real askYesNo, not the stand-in from setup
+  source "$PROJECT_ROOT/src/tags.sh"
+  nameNextSet "Old name" "test" 2> /dev/null
+  processURI "my pics/Dog photo.png" 2> /dev/null
+  SIL_HEADLESS=1
+  nameNextSet "New  name" "test" 2> /dev/null
+  status=0
+  processURI "my pics/Dog photo.png" 2> err.txt || status=$?
+  assert_equal "$status" 1
+  run cat err.txt
+  assert_output --partial "[DUPE]"
+  assert_output --partial "Not asked, as HEADLESS is set"
+  assert_output --partial "[NEEDSANSWER] ${plasma:0:12} is named 'Old name'; not asked whether to rename it 'New name'"
+  run nameOf "$plasma"
+  assert_output "Old name"
+  ## The DUPE is no longer counted, as the URI failed
+  assert_equal "${_silOutcomes[DUPE]:-}" ""
+  assert_equal "${_silOutcomes[NEEDSANSWER]}" 1
+  assert_equal "${_silOutcomes[ADDED]}" 1
+}

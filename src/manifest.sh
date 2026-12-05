@@ -152,7 +152,8 @@ function parseManifest {
                 setParamToken "$line" "$path line $lineNum"
                 msgInfo "  $canon (line $lineNum)"
                 if [[ "$canon" == LINK ]]; then
-                    linkTag "$SIL_LINK" || rv=1
+                    linkTag "$SIL_LINK" || logUnanswered $? "$line" \
+                        "LINK needs a yes or no to move images: $SIL_LINK" || rv=1
                 else
                     remapAdd "$SIL_REMAP" || rv=1
                 fi

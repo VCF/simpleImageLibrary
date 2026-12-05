@@ -768,6 +768,27 @@ Indicates that `torsocks` should be used to recover a remote URI
 * Will be ignored for local files or image hashes
 * Will halt and provide instruction to user on installing `torsocks` if it is
   not available
+## HEADLESS
+
+* Default: off
+* Flag parameter
+
+Runs SIL without asking any question, eg from a script with no one to answer
+
+* Without `HEADLESS`, SIL asks at the terminal when it needs a yes or no, and
+  halts if there is no terminal. With it, nothing is asked: the question is
+  shown as a warning, and what needed the answer is left undone:
+  * `LINK` of a source tag holding images: nothing is moved or linked
+  * A `NAME` for an image already in the library with another name
+    (`REQ-16`): the image keeps its name
+* Each is a `NEEDSANSWER` failure (`REQ-08`). In a manifest, the error log
+  lists it (the `LINK` line, or the image with its `NAME`), to retry at a
+  terminal
+* `REFETCH` of a hash with several sources, which would ask which to use,
+  tries them newest first, as it does with no terminal
+* May be set in `~/.sil.conf`, but not in a library's `sil.conf`, as the
+  same library is also used at a terminal
+
 ## STOPSIL
 
 * ALIAS: `SILSTOP`

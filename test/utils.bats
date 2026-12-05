@@ -142,3 +142,10 @@ second
 only"
   rm -rf "$dir"
 }
+
+@test "askChoice with HEADLESS asks nothing, as with no terminal" {
+  SIL_HEADLESS=1
+  run askChoice pick "Which?" one two
+  assert_failure 1
+  assert_output ""
+}

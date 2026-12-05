@@ -443,6 +443,33 @@ EOF
   assert_output --partial "no terminal to ask at"
 }
 
+# bats test_tags=REQ-11
+@test "with HEADLESS, askYesNo asks nothing, even at no terminal, and says so" {
+  run setsid -w bash -c "myDir='$PROJECT_ROOT'; source '$PROJECT_ROOT/src/utils.sh'
+    srcLib tags; SIL_HEADLESS=1; askYesNo 'Move the big dogs?'" < /dev/null
+  assert_failure 2
+  assert_output --partial "Not asked, as HEADLESS is set, so left undone:
+Move the big dogs?"
+  refute_output --partial "no terminal to ask at"
+}
+
+@test "without HEADLESS, the halt at no terminal suggests it" {
+  run setsid -w bash -c "myDir='$PROJECT_ROOT'; source '$PROJECT_ROOT/src/utils.sh'
+    srcLib tags; askYesNo 'Go on?'" < /dev/null
+  assert_output --partial "or set HEADLESS"
+}
+
+# bats test_tags=REQ-11
+@test "with HEADLESS, a LINK that would move images changes nothing" {
+  tagImage "$hash" "Big Dogs"
+  SIL_HEADLESS=1
+  run linkTag "Big Dogs -> Animal/Large Dogs"
+  assert_failure 2
+  assert_output --partial "No changes made: LINK Big Dogs -> Animal/Large Dogs"
+  assert_link_exists "lib/tags/Big Dogs/$hash.png"
+  [[ ! -L "lib/tags/Big Dogs" ]]
+}
+
 ## Run a LINK through sil at a real terminal, typing the given answers
 linkAtTerminal() {
   command -v script > /dev/null || skip "script (bsdutils) is not installed"

@@ -172,6 +172,7 @@ types are:
 | `REFETCH` | Flag | Off | G L C M | Download a URL even if it is already recorded as a source of a stored image. Given a hash, download the image again from its recorded sources and replace it, eg with a different `SHRINK` |
 | `KEEPLARGER` | Flag | Off | G L C M | When a duplicate has more pixels than the stored image, replace the stored image, keeping its tags, sources and date. Logged in `ReplacedImages.tsv`, with the old file kept in `replacedWithHigherRes/` |
 | `TOR`, `USETOR` | Flag | Off | G L C M | Download through `torsocks`. Onion addresses always are |
+| `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
 
 ### Image and video management
 

@@ -860,18 +860,31 @@ function cleanTreeStale {
 #######################################
 # Ask the person running SIL a yes/no question, waiting for an answer.
 # The question is asked at the terminal, not on STDIN, which may be a
-# manifest being read.
+# manifest being read. With HEADLESS, nothing is asked: the question is
+# warned about, and the caller leaves undone what needed the answer,
+# for a manifest's error log to retry (REQ-08).
+# Globals:
+#   SIL_HEADLESS
 # Arguments:
 #   $1 - Question
+# Outputs:
+#   With HEADLESS, the question unasked to STDERR
 # Returns:
-#   0 for yes, 1 for no; halts (msgError) if there is no terminal to ask
+#   0 for yes, 1 for no, 2 if not asked (HEADLESS); halts (msgError) if
+#   there is no terminal to ask at, without HEADLESS
 #######################################
 function askYesNo {
     local answer
+    if flagIsSet HEADLESS; then
+        msgWarn "[!] Not asked, as HEADLESS is set, so left undone:
+$1"
+        return 2
+    fi
     if ! { : < /dev/tty; } 2> /dev/null; then
         msgError "[!] SIL needs an answer, but has no terminal to ask at:
     $1
-    Run sil from a terminal"
+    Run sil from a terminal, or set HEADLESS to leave such things undone
+    (a manifest's error log then lists them, to retry)"
     fi
     while true; do
         read -r -p "$1 [Y/N] " answer < /dev/tty 2> /dev/tty || answer=""
@@ -969,12 +982,13 @@ function parseTagPair {
 # Outputs:
 #   What was done, and problems, to STDERR
 # Returns:
-#   0 on success, 1 if the value is invalid or the link can't be made;
-#   halts (msgError) if the user declines the merge
+#   0 on success, 1 if the value is invalid or the link can't be made,
+#   2 if the merge wasn't asked (HEADLESS); halts (msgError) if the user
+#   declines the merge
 #######################################
 function linkTag {
     local value="$1" src target parent name entry entryDir targetDir parentDir
-    local count was
+    local count was answer
     parseTagPair LINK "$value" src target || return 1
     syncRemaps || :
     if [[ "$(remapTag "$src")" != "$src" ]]; then
@@ -1017,9 +1031,14 @@ function linkTag {
         else
             count="$(find "$entry" -mindepth 1 ! -type d | wc -l)"
             if (( count )); then
-                if ! askYesNo "Source tag '$src' has $count images present - move images to '$target' and replace with symlink?"; then
-                    msgError "[!] No changes made: LINK $value"
+                answer=0
+                askYesNo "Source tag '$src' has $count images present - move images to '$target' and replace with symlink?" \
+                    || answer=$?
+                if (( answer == 2 )); then
+                    msgWarn "[!] No changes made: LINK $value"
+                    return 2
                 fi
+                (( answer == 0 )) || msgError "[!] No changes made: LINK $value"
                 if ! moveTagContents "$entryDir" "$target"; then
                     msgWarn "[!] Some of $src could not be moved to $target; left in place, not linked"
                     return 1

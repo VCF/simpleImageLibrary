@@ -43,6 +43,9 @@ declare -g _silNameUsed="" _silNameUsedSet=0
 ## stored) or 'ask' (already stored, found by URL or file)
 declare -g _silNameMode="ask"
 
+## Why applyName left a name undone when it couldn't ask (HEADLESS)
+declare -g _silNameUnasked=""
+
 #######################################
 # Path of the library's names file.
 # Globals:
@@ -571,11 +574,12 @@ function nameTake {
 #   What was done to STDERR
 # Returns:
 #   0 on success, or if the user keeps the old name; 1 if the name
-#   could not be recorded; halts (msgError) if it must ask and has no
-#   terminal
+#   could not be recorded; 2 if it wasn't asked (HEADLESS), with
+#   _silNameUnasked saying why; halts (msgError) if it must ask and has
+#   no terminal, without HEADLESS
 #######################################
 function applyName {
-    local hash="$1" new="$_silNameUsed" old question
+    local hash="$1" new="$_silNameUsed" old question answer=0
     (( _silNameUsedSet )) || return 0
     old="$(nameOf "$hash")" || old=""
     if [[ "$old" == "$new" ]]; then
@@ -590,7 +594,13 @@ function applyName {
             question="  ${hash:0:12} is already in the library, named '$old'.
   The NAME given for it is empty. Remove the name '$old'?"
         fi
-        if ! askYesNo "$question"; then
+        askYesNo "$question" || answer=$?
+        if (( answer == 2 )); then
+            _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to rename it '$new'"
+            [[ -n "$new" ]] || _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to remove it"
+            return 2
+        fi
+        if (( answer )); then
             msgInfo "  Name kept: '$old'"
             return 0
         fi

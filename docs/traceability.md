@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-639 tests (613 BATS, 26 browser), 13 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 48/48 named, outcomes 28/28 named.
+647 tests (621 BATS, 26 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -36,12 +36,12 @@ Exempt (test/traceExempt.txt):
 | REQ-08 | Handling issues and problems during image processing | 71 | copy 7, fetch 4, ingest 19, manifest 26, replace 13, sil 2 |
 | REQ-09 | Library maintenance | 45 | maintain 45 |
 | REQ-10 | Git-friendly libraries | 15 | gif 2, library 3, maintain 1, replace 2, sil 2, web 5 |
-| REQ-11 | Changing and removing images | 67 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 45 |
+| REQ-11 | Changing and removing images | 70 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 48 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 25 | copy 24, tags 1 |
 | REQ-15 | Exporting as GIF | 24 | gif 17, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 52 | manifest 7, names 39, replace 1, sil 5 |
+| REQ-16 | Image names | 56 | manifest 8, names 40, replace 1, sil 7 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
@@ -58,12 +58,13 @@ Exempt (test/traceExempt.txt):
 | FLATTEN | 6 |  |
 | GIFFOLDER | 4 |  |
 | GITWEB | 9 | WEBGIT (2) |
+| HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 123 |  |
-| LINK | 23 |  |
+| LIBRARY | 125 |  |
+| LINK | 26 |  |
 | MAKEGIF | 17 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
-| MOVE | 10 | MV (1), SILMOVE (2) |
-| NAME | 25 | RENAME (3) |
+| MOVE | 11 | MV (1), SILMOVE (2) |
+| NAME | 26 | RENAME (3) |
 | REBUILD | 39 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
@@ -77,7 +78,7 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 110 | TAGS (5) |
+| TAG | 112 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 19 | UNTAGS (1) |
@@ -88,11 +89,11 @@ Exempt (test/traceExempt.txt):
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 34 |
+| ADDED | success | 35 |
 | SHRINK | success | 34 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 4 |
-| DUPE | success | 28 |
+| DUPE | success | 29 |
 | FOUND | success | 12 |
 | REMOVED | success | 14 |
 | COPIED | success | 6 |
@@ -115,6 +116,7 @@ Exempt (test/traceExempt.txt):
 | STOREFAIL | failure | 4 |
 | SHRINKFAIL | failure | 1 |
 | NOLIBRARY | failure | 2 |
+| NEEDSANSWER | failure | 2 |
 | NOTMOVED | failure | 2 |
 
 ## Tests without a requirement tag
@@ -122,4 +124,4 @@ Exempt (test/traceExempt.txt):
 | File | Tests |
 | --- | ---: |
 | traceability | 8 |
-| utils | 5 |
+| utils | 6 |

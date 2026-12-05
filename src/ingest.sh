@@ -56,6 +56,27 @@ function reportOutcome {
 }
 
 #######################################
+# Change the reported outcome of the URI being processed, as something
+# after it failed (eg NEEDSANSWER, when the NAME of a DUPE needed an
+# answer). The earlier outcome is no longer counted.
+# Globals:
+#   _silLastOutcome, _silLastHash; updates _silOutcomes
+# Arguments:
+#   $1 - The new outcome tag
+#   $2 - Explanation
+# Outputs:
+#   The new outcome to STDERR
+#######################################
+function reviseOutcome {
+    local was="$_silLastOutcome"
+    if [[ -n "$was" && -n "${_silOutcomes[$was]:-}" ]]; then
+        _silOutcomes[$was]=$(( _silOutcomes[$was] - 1 ))
+        (( _silOutcomes[$was] )) || unset '_silOutcomes[$was]'
+    fi
+    reportOutcome "$1" "$2" "$_silLastHash"
+}
+
+#######################################
 # Set the outcome of ingestFile.
 # Globals:
 #   Sets _silOutcome, _silOutcomeDetail
@@ -309,7 +330,7 @@ function requireImageTools {
 #   missing
 #######################################
 function processURI {
-    local rv=0
+    local rv=0 named
     nameTake
     _silNameMode=ask
     _silLastOutcome=""
@@ -319,7 +340,14 @@ function processURI {
         if flagIsSet REMOVE; then
             msgWarn "[!] NAME ignored, as the image is removed"
         elif [[ -n "$_silLastHash" ]] && isSuccessTag "$_silLastOutcome"; then
-            applyName "$_silLastHash" "$_silNameMode" || rv=1
+            named=0
+            applyName "$_silLastHash" "$_silNameMode" || named=$?
+            if (( named == 2 )); then
+                reviseOutcome NEEDSANSWER "$_silNameUnasked"
+                rv=1
+            elif (( named )); then
+                rv=1
+            fi
         fi
     fi
     return "$rv"

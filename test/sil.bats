@@ -544,3 +544,28 @@ silAtTerminal() {
   assert_link_exists "my lib/tags/Big Dogs/New name.png"
   assert_link_not_exists "my lib/tags/Big Dogs/Old name.png"
 }
+
+# --- HEADLESS ---------------------------------------------------------
+
+@test "sil HEADLESS with no terminal leaves a LINK undone, rather than halting" {
+  mkdir -p "my pics"
+  cp "$PROJECT_ROOT/test/data/images/plasma.png" "my pics/Dog photo.png"
+  "$PROJECT_ROOT/sil" "LIBRARY=my lib" "TAG=Big Dogs" "my pics/Dog photo.png" 2> /dev/null
+  run setsid -w "$PROJECT_ROOT/sil" "LIBRARY=my lib" HEADLESS "LINK=Big Dogs -> Large Dogs" < /dev/null
+  assert_failure 1
+  assert_output --partial "Not asked, as HEADLESS is set"
+  assert_output --partial "No changes made: LINK Big Dogs -> Large Dogs"
+  [[ ! -L "my lib/tags/Big Dogs" ]]
+}
+
+@test "HEADLESS is refused in a library's sil.conf, but allowed in ~/.sil.conf" {
+  "$PROJECT_ROOT/sil" "LIBRARY=my lib" 2> /dev/null
+  printf 'HEADLESS\n' >> "my lib/sil.conf"
+  run "$PROJECT_ROOT/sil" "LIBRARY=my lib"
+  assert_output --partial "it suits the person running sil, not the library; set it in ~/.sil.conf"
+  assert_output --partial "HEADLESS = 0"
+  sed -i '/^HEADLESS$/d' "my lib/sil.conf"
+  printf 'HEADLESS\n' > "$HOME/.sil.conf"
+  run "$PROJECT_ROOT/sil" "LIBRARY=my lib"
+  assert_output --partial "HEADLESS = 1"
+}

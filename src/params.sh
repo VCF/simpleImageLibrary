@@ -42,6 +42,7 @@ declare -gA _silParamType=(
     [WEBPIXELRATIO]=number
     [TOR]=flag
     [STOPSIL]=flag
+    [HEADLESS]=flag
     [COPY]=value
     [MOVE]=value
     [STOPCOPY]=flag
@@ -85,6 +86,7 @@ declare -gA _silParamDefault=(
     [SHARED]=0
     [THRESHOLD]=90
     [TOR]=0
+    [HEADLESS]=0
     [WEBACCENT]=blue
     [GIFFOLDER]=gifexport
 )
@@ -139,6 +141,7 @@ declare -gA _silParamScope=(
     [STOPMOVE]=action
     [MAKEGIF]=action
     [LIBRARY]=global
+    [HEADLESS]=global
 )
 
 ## Populated by parseCliParams
@@ -467,7 +470,9 @@ function paramAllowedInConf {
             why="it is a one-time action, not a setting" ;;
         global)
             [[ "$kind" == global ]] && return 0
-            why="a library's own sil.conf is only read once the library is known" ;;
+            why="a library's own sil.conf is only read once the library is known"
+            [[ "$canon" == LIBRARY ]] \
+                || why="it suits the person running sil, not the library; set it in ~/.sil.conf" ;;
         *)
             return 0 ;;
     esac

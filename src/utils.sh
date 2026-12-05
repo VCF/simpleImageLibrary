@@ -229,18 +229,23 @@ function humanSize {
 #######################################
 # Ask the person running SIL to choose one of several options, lettered
 # a), b) and so on, waiting for an answer. Asked at the terminal, not on
-# STDIN, which may be a manifest being read.
+# STDIN, which may be a manifest being read. Not asked with HEADLESS, as
+# if there were no terminal.
+# Globals:
+#   SIL_HEADLESS
 # Arguments:
 #   $1 - Name of the variable to receive the index chosen, from 0
 #   $2 - The question, shown above the options
 #   $@ - The options (at most 26)
 # Returns:
-#   0 once one is chosen; 1 if there is no terminal to ask at
+#   0 once one is chosen; 1 if there is no terminal to ask at, or
+#   HEADLESS is set
 #######################################
 function askChoice {
     local _var="$1" _question="$2" _letters="abcdefghijklmnopqrstuvwxyz"
     local _answer _i
     shift 2
+    [[ "${SIL_HEADLESS:-0}" == 1 ]] && return 1
     { : < /dev/tty; } 2> /dev/null || return 1
     while true; do
         printf '%s\n' "$_question" > /dev/tty

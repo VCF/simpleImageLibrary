@@ -30,6 +30,7 @@ declare -gA _silOutcomeMeaning=(
     [SHRINKFAIL]="Shrunk copy failed its check; retry with another SHRINK"
     [NOLIBRARY]="COPY or MOVE source or target is not a usable library"
     [NOTMOVED]="Copied, but kept in the source library; retry to finish the MOVE"
+    [NEEDSANSWER]="Needs a yes or no, not asked (HEADLESS); retry at a terminal"
 )
 
 ## Separates fields in _silLogRows. Not a tab: read merges consecutive
@@ -185,6 +186,28 @@ function logOutcome {
         comment="# $_silLastOutcome: ${_silLastDetail//$'\n'/ }"
         printf '%s\n%s\n\n' "${comment:0:80}" "$entry"
     } >> "$_silErrLog"
+}
+
+#######################################
+# Log a manifest line that needed an answer it wasn't asked for
+# (HEADLESS), as a NEEDSANSWER failure, so the error log retries it.
+# Other failures are only passed on.
+# Globals:
+#   Sets _silNameUsedSet (no NAME goes with the line)
+# Arguments:
+#   $1 - Status of what failed: 2 if not asked, as askYesNo
+#   $2 - The manifest line, eg LINK=A -> B
+#   $3 - Explanation
+# Returns:
+#   1, as something failed
+#######################################
+function logUnanswered {
+    (( $1 == 2 )) || return 1
+    _silNameUsedSet=0
+    _silLastHash=""
+    reportOutcome NEEDSANSWER "$3"
+    logOutcome "$2"
+    return 1
 }
 
 #######################################

@@ -834,3 +834,37 @@ other missing.png"
   run parseManifest "my work/retry list.txt"
   assert_link_exists "lib/tags/Big Dog/Rex the Dog.png"
 }
+
+# --- HEADLESS (REQ-08, REQ-11, REQ-16) --------------------------------
+
+@test "with HEADLESS, a manifest's unasked LINK and NAME go to its error log" {
+  spacedWork
+  printf 'TAG=Big Dogs\n"Old name"\nDog photo.png\n' > "my work/first list.txt"
+  parseManifest "my work/first list.txt" 2> /dev/null
+  cat > "my work/m.txt" <<'LIST'
+HEADLESS
+LINK=Big Dogs -> Animal/Large Dogs
+"New name"
+Dog photo.png
+"Spun"
+Spinning  thing.gif
+LIST
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "[NEEDSANSWER] LINK needs a yes or no to move images: Big Dogs -> Animal/Large Dogs"
+  assert_output --partial "[NEEDSANSWER] ${PLASMA:0:12} is named 'Old name'"
+  refute_output --partial "no terminal"
+  assert_link_exists "lib/tags/Big Dogs/Old name.png"
+  assert_link_exists "lib/tags/Untagged/Spun.gif"
+  run sed -n '/^# NEEDSANSWER/,/^$/p' "my work/m.txt.err"
+  assert_line --index 0 --partial "# NEEDSANSWER: Needs a yes or no"
+  assert_line "LINK=Big Dogs -> Animal/Large Dogs"
+  assert_line "NAME=New name"
+  assert_line "Dog photo.png"
+  refute_line "Spinning  thing.gif"
+  run grep -c '^HEADLESS' "my work/m.txt.err"
+  assert_output 1
+  run cat "my work/m.txt.md"
+  assert_output --partial "| NEEDSANSWER | LINK=Big Dogs -> Animal/Large Dogs |"
+  assert_output --partial "| NEEDSANSWER | Dog photo.png |"
+}

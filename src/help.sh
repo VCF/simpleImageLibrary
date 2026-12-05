@@ -70,6 +70,10 @@ Permissions:
   SHARED               Let everyone read the library (default: owner only). Use
                        REBUILD to apply a change to existing files
 
+Questions:
+  HEADLESS             Ask nothing: leave undone what needs a yes or no, eg
+                       LINK moving images, listing it in the error log
+
 Maintenance:
   CHECK                Report problems in the library, changing nothing
   REBUILD              Repair the library from its stored images
