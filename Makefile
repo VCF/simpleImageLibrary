@@ -1,19 +1,27 @@
-.PHONY: test test-spaces webtest lint trace
+.PHONY: test test-spaces webtest eta lint trace
 
+# Suite runs are timed by test/runTimed.sh, which prints an estimated finish
+# time from the last run and logs this one to test/.runTimes.tsv
 test:
-	./test/libs/bats-core/bin/bats test/
+	./test/runTimed.sh run bats ./test/libs/bats-core/bin/bats test/
 
 # The whole suite with every sandbox under a folder with a space in its name.
 # The folder is left in place, empty, as bats removes its own sandboxes
 test-spaces:
 	mkdir -p "$${TMPDIR:-/tmp}/sil with space"
-	TMPDIR="$${TMPDIR:-/tmp}/sil with space" ./test/libs/bats-core/bin/bats test/
+	TMPDIR="$${TMPDIR:-/tmp}/sil with space" \
+	  ./test/runTimed.sh run bats ./test/libs/bats-core/bin/bats test/
 
 # WebSIL in a headless browser (test/web/), kept out of `test` as it needs
 # a WebDriver: chromium on Mint, or the firefox or chromium snap on Ubuntu.
 # No bytecode or pytest cache is written into the repo
 webtest:
-	PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider test/web
+	PYTHONDONTWRITEBYTECODE=1 ./test/runTimed.sh run web \
+	  python3 -m pytest -p no:cacheprovider test/web
+
+# When both suites, started now, would finish
+eta:
+	./test/runTimed.sh eta bats web
 
 # Which requirements, parameters and outcomes the tests cover. The report is
 # kept in git, so its diffs show coverage changing; the gaps are also shown
@@ -21,6 +29,7 @@ trace:
 	./test/traceability.sh > docs/traceability.md
 
 lint:
-	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash test/traceability.sh
+	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash \
+	  test/traceability.sh test/runTimed.sh
 	flake8 test/web
 	pydocstyle --convention=google test/web

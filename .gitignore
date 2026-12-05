@@ -24,3 +24,6 @@ hacks/
 
 # Python bytecode (browser tests)
 __pycache__/
+
+# Test run durations, for finish estimates (test/runTimed.sh)
+test/.runTimes.tsv
