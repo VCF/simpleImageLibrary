@@ -123,8 +123,11 @@ def test_lightbox_opens_on_click_and_closes_on_escape(page):
 def test_grid_is_hidden_behind_the_lightbox(page):
     page.open()
     page.wait_count("3")
-    grid_visibility = lambda: page.driver.execute_script(
-        "return getComputedStyle(document.getElementById('grid')).visibility")
+
+    def grid_visibility():
+        return page.driver.execute_script(
+            "return getComputedStyle(document.getElementById('grid')).visibility")
+
     assert grid_visibility() == "visible"
     page.el("#grid .tile").click()
     page.wait(lambda d: page.visible("#lightbox"))
