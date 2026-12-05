@@ -45,7 +45,7 @@ of standard open source tools, and aims to stay simple.
 
 Parameters control what SIL does. Names can be given in any case, and are written
 in uppercase here. `sil --help` gives a summary; full details are in
-[docs/parameters.md](docs/parameters.md).
+[docs/parameters.md](https://github.com/VCF/simpleImageLibrary/blob/main/docs/parameters.md).
 
 ## Configuration files, manifests and precedence
 

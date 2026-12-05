@@ -12,7 +12,7 @@ See these documents for more detail:
 * [Releases](https://github.com/VCF/simpleImageLibrary/releases): list of
   packaged releases
 
-## 1.0.0 - unreleased
+## 1.0.0 - 2026-12-05
 
 The initial release.
 
