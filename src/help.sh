@@ -97,9 +97,10 @@ Exporting:
 
 Manifests only:
   STOPSIL              Stop reading the manifest at this line (alias SILSTOP)
-  COPY SRC -> DEST     Copy the images whose hashes follow to library DEST
-                       (alias CP, SILCOPY). Without 'SRC ->', from the library
-                       in use. Ends at the next line that isn't a hash
+  COPY SRC -> DEST     Copy the images whose hashes follow to library DEST,
+                       with their tags, sources and names (alias CP, SILCOPY).
+                       Without 'SRC ->', from the library in use. Ends at the
+                       next line that isn't a hash (6+ characters) or NAME
   MOVE SRC -> DEST     As COPY, then remove the images from SRC
                        (alias MV, SILMOVE)
   STOPCOPY, STOPMOVE   End a COPY or MOVE block, for legibility

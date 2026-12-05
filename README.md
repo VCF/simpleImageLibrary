@@ -20,8 +20,8 @@ of standard open source tools, and aims to stay simple.
 * **Duplicate detection** by visual fingerprint, so a rescaled or converted copy
   of an image isn't stored twice, with a separate record of every source. A
   larger copy can optionally replace the stored image (`KEEPLARGER`)
-* **Copy or move images between libraries** from a manifest, with their tags
-  and sources (`COPY`, `MOVE`)
+* **Copy or move images between libraries** from a manifest, with their tags,
+  sources and names (`COPY`, `MOVE`)
 * **Tags** as nested folders you can browse, with aliases (`LINK`) and
   controlled vocabularies (`REMAP`)
 * **Automatic date tags**, linked from day to day, and an `Untagged` tag, so
@@ -147,7 +147,7 @@ types are:
 | `SHARED` | Flag | Off | G L C | Off, library files and folders can only be read by their owner (`600` and `700`). On, by everyone (`644` and `755`). Applies to what SIL creates from then on; `REBUILD` applies it to everything |
 | `CHECK` | Flag | Off | C | Report problems in the library, changing nothing. Exits with status 1 if any are found |
 | `REBUILD` | Flag | Off | C | Repair the library from its stored images, keeping tags. Runs before `CHECK` if both are given |
-| `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the images whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags and sources. `SOURCE ->` may be left out, for the library in use. Both must exist. The block ends at the next line that isn't a hash. In the target they are added as new images, with its settings, and dated today. `SILCOPY` is a reserved tag |
+| `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the images whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags, sources and names. `SOURCE ->` may be left out, for the library in use. Both must exist. A hash may be shortened to 6 or more characters. The block ends at the next line that isn't a hash or a `NAME`, which names the next copy. In the target they are added as new images, with its settings, and dated today. `SILCOPY` is a reserved tag |
 | `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each image from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
 | `STOPCOPY` | Flag | Off | M | End a `COPY` or `MOVE` block. Does nothing else; for legibility |
 | `STOPMOVE` | Flag | Off | M | As `STOPCOPY` |

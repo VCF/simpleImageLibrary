@@ -206,20 +206,53 @@ function userTagPaths {
 }
 
 #######################################
+# Name an image just copied into the target library (REQ-14, REQ-16). A
+# NAME given for it (nameTake) is applied as it is, as the image was given
+# by hash. Otherwise it takes the original's name, unless it was already
+# in the target with a name of its own, which it keeps.
+# Globals:
+#   SIL_LIBRARY (the target), _silNameUsed, _silNameUsedSet
+# Arguments:
+#   $1 - Image hash, in the target
+#   $2 - The original's name; empty if it has none
+# Outputs:
+#   What was done to STDERR
+# Returns:
+#   0 on success, 1 if the name could not be recorded
+#######################################
+function copyName {
+    local hash="$1" name="$2" old
+    (( _silNameUsedSet )) && { applyName "$hash" set; return; }
+    [[ -n "$name" ]] || return 0
+    old="$(nameOf "$hash")" || old=""
+    if [[ -n "$old" ]]; then
+        [[ "$old" == "$name" ]] || msgInfo "  Name kept: '$old' (the original is named '$name')"
+        return 0
+    fi
+    if ! nameSet "$hash" "$name"; then
+        msgWarn "[!] Could not record the name in $(namesFile)"
+        return 1
+    fi
+    msgInfo "  Named: '$name'"
+}
+
+#######################################
 # Copy, or move, one stored image to the target library of the current
 # block (REQ-14). In the target it is added as a new image would be, with
 # the target's settings (SHRINK, THRESHOLD, KEEPLARGER etc, from its
 # sil.conf, then the command line and the manifest's settings so far): a
 # duplicate isn't stored again, but gains the copy's tags and sources. A
 # newly stored copy is dated today. The copy gets every user tag of the
-# original (through the target's REMAP), and its recorded sources. TAG,
-# UNTAG and REMOVE don't apply. A MOVE then removes the original, unless
-# anything about the copy failed.
+# original (through the target's REMAP), its recorded sources, and its
+# name (copyName), unless a NAME was given for it. TAG, UNTAG and REMOVE
+# don't apply. A MOVE then removes the original, unless anything about the
+# copy failed.
 # Globals:
 #   _silCopyMode, _silCopySource, _silCopyTarget, _silCopyProblem; SIL_<NAME>
-#   are changed, then restored
+#   are changed, then restored; takes any waiting NAME (nameTake)
 # Arguments:
-#   $1 - Image hash, in the source library
+#   $1 - Image hash, or its first 6 or more characters, in the source
+#        library
 #   $2 - Manifest line number, shown before the hash
 #   $@ - The manifest's NAME=VALUE settings so far (reloadParamsForLibrary)
 # Outputs:
@@ -231,10 +264,11 @@ function userTagPaths {
 function copyStored {
     local hash="${1,,}" lineNum="$2"
     local mode="$_silCopyMode" src="$_silCopySource" tgt="$_silCopyTarget"
-    local srcFile tmp source rv=0 isNew=0 newHash outcome detail verb
+    local srcFile srcName tmp source rv=0 isNew=0 newHash outcome detail verb
     local -a tags sources
     local -A _copySaved=()
     shift 2
+    nameTake
     verb="copied"
     [[ "$mode" == MOVE ]] && verb="moved"
     msgInfo "${lineNum:+[$lineNum] }$hash"
@@ -246,13 +280,16 @@ function copyStored {
 
     saveParams _copySaved
     reloadParamsForLibrary "$src" "$@"
-    if ! srcFile="$(findStoredImage "$hash")"; then
+    if ! findStoredPrefix "$hash" srcFile; then
         restoreParams _copySaved
-        reportOutcome NOHASH "No image with this hash in the source library, $src"
+        reportOutcome NOHASH "No single image in the source library, $src, has a hash starting $hash"
         return 1
     fi
+    hash="${srcFile##*/}"
+    hash="${hash%%.*}"
     mapfile -t tags < <(userTagPaths "$hash")
     mapfile -t sources < <(sourcesOf "$hash")
+    srcName="$(nameOf "$hash")" || srcName=""
 
     reloadParamsForLibrary "$tgt" "$@"
     syncRemaps || rv=1
@@ -273,6 +310,8 @@ function copyStored {
     outcome="$_silOutcome"
     detail="$_silOutcomeDetail"
 
+    ## Named before it is tagged, so its new links take the name
+    copyName "$newHash" "$srcName" || rv=1
     for source in "${sources[@]}"; do
         if ! sourceRecord "$newHash" "$source"; then
             msgWarn "[!] Could not record its sources in $(sourcesFile)"

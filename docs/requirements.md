@@ -642,15 +642,17 @@ from a manifest. See [parameters.md](./parameters.md) for both
 
 * A `COPY` or `MOVE` line names the source and target libraries, and the hashes
   on the lines after it are the images. Only hashes are accepted, as they name
-  a stored image exactly
+  a stored image exactly; the first 6 or more characters serve if no other
+  image in the source starts with them (`REQ-03`)
 * Both libraries must already exist; neither is created. Both are locked
   (`REQ-12`) for the rest of the run
 * In the target, each image is handled as a newly added one (`REQ-05`,
   `REQ-07`), with the target's settings: shrunk, matched by fingerprint, and
   not stored again if a duplicate is there
-* The copy takes the original's user tags (not its date tag) and recorded
-  sources, and is dated the day it is copied. A duplicate already in the
-  target gains them, keeping its own date
+* The copy takes the original's user tags (not its date tag), recorded
+  sources and name (`REQ-16`), and is dated the day it is copied. A duplicate
+  already in the target gains them, keeping its own date, and its own name if
+  it has one. A `NAME` in the block names the next copy instead
 * A move removes the original only once everything about its copy succeeded,
   so an image is never lost between libraries
 * `WEB-01`: WebSIL offers the reserved tags `SILCOPY` and `SILMOVE` to queue
@@ -709,7 +711,9 @@ by name rather than by hash
     changes, eg the last other `Duck` loses its number
 * An image's name goes with it when `REBUILD` renames it (`REQ-09`) or
   `KEEPLARGER` or `REFETCH` replaces it (`REQ-05`), unless the new image
-  already has a name. `REMOVE` removes it (`REQ-11`)
+  already has a name. `REMOVE` removes it (`REQ-11`). `COPY` and `MOVE` give
+  it to the copy, unless the target already has the image with a name
+  (`REQ-14`)
 * Names are given with `NAME` (alias `RENAME`), or in a manifest a line in
   quotes; see [parameters.md](./parameters.md). Each applies to one image
   only. A name given with a hash, or for a new image, is applied as given; one

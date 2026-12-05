@@ -328,3 +328,117 @@ storedHash() {
   run find b/images -name "$png.*"
   assert_output ""
 }
+
+# Libraries 'my lib' and 'other  lib' (two spaces), with the two images of
+# setup, the PNG named 'Plasma  swirl' given as written (stored with one space)
+spacedLibraries() {
+  "$sil" LIBRARY="my lib" TAG="Animal/Dog,Fun stuff" "$PROJECT_ROOT/test/data/images/plasma.png" \
+    "$PROJECT_ROOT/test/data/images/animated.gif" 2> /dev/null
+  "$sil" LIBRARY="other  lib" 2> /dev/null
+  "$sil" LIBRARY="my lib" NAME="Plasma  swirl" "$png" 2> /dev/null
+}
+
+# bats test_tags=REQ-16
+@test "COPY carries the name, and the copy's links take it" {
+  spacedLibraries
+  printf 'COPY "my lib" -> '"'"'other  lib'"'"'\n%s\n%s\n' "$png" "$gif" > "my list.txt"
+  run "$sil" "my list.txt"
+  assert_success
+  assert_output --partial "Named: 'Plasma swirl'"
+  assert_link_exists "other  lib/tags/Fun stuff/Plasma swirl.png"
+  assert_link_exists "other  lib/tags/Animal/Dog/Plasma swirl.png"
+  run find "other  lib/tags/Date" -name 'Plasma swirl.png'
+  assert_output --partial "/$(date +%Y-%m-%d)/"
+  assert_link_exists "other  lib/tags/Fun stuff/$gif.gif"
+  run grep -v '^#' "other  lib/images/names.txt"
+  assert_output "$png Plasma swirl"
+  assert_link_exists "my lib/tags/Fun stuff/Plasma swirl.png"
+}
+
+# bats test_tags=REQ-16
+@test "MOVE carries the name, removing it from the source" {
+  spacedLibraries
+  printf 'MOVE my lib -> other  lib\n%s\n' "$png" > "my list.txt"
+  run "$sil" "my list.txt"
+  assert_success
+  assert_output --partial "[MOVED]"
+  assert_link_exists "other  lib/tags/Fun stuff/Plasma swirl.png"
+  run grep -c "^$png " "my lib/images/names.txt" "other  lib/images/names.txt"
+  assert_output --partial "my lib/images/names.txt:0"
+  assert_output --partial "other  lib/images/names.txt:1"
+  run find "my lib/tags" -name 'Plasma*'
+  assert_output ""
+}
+
+# bats test_tags=REQ-16
+@test "a duplicate in the target keeps its own name, or gains the copy's" {
+  spacedLibraries
+  "$sil" LIBRARY="my lib" NAME="Spinning thing" "$gif" 2> /dev/null
+  "$sil" LIBRARY="other  lib" NAME="Plasma ball" "$PROJECT_ROOT/test/data/images/plasma.png" \
+    "$PROJECT_ROOT/test/data/images/animated.gif" 2> /dev/null || :
+  printf 'COPY my lib -> other  lib\n%s\n%s\n' "$png" "$gif" > "my list.txt"
+  run "$sil" "my list.txt"
+  assert_success
+  assert_output --partial "Name kept: 'Plasma ball' (the original is named 'Plasma swirl')"
+  assert_output --partial "Named: 'Spinning thing'"
+  assert_link_exists "other  lib/tags/Fun stuff/Plasma ball.png"
+  assert_link_exists "other  lib/tags/Fun stuff/Spinning thing.gif"
+  assert_not_exists "other  lib/tags/Fun stuff/Plasma swirl.png"
+}
+
+# bats test_tags=REQ-16
+@test "a NAME in a block names the next copy only, and the block goes on" {
+  spacedLibraries
+  printf 'COPY my lib -> other  lib\nNAME=New  swirl\n%s\n"Spinning thing"\n%s\n%s\n' \
+    "$png" "$gif" "${png:0:8}" > "my list.txt"
+  run "$sil" "my list.txt"
+  assert_success
+  assert_output --partial "Named: 'New swirl'"
+  refute_output --partial "Named: 'Plasma swirl'"
+  assert_link_exists "other  lib/tags/Fun stuff/New swirl.png"
+  assert_link_exists "other  lib/tags/Fun stuff/Spinning thing.gif"
+  run grep -cF "[COPIED]" <<< "$output"
+  assert_output 3
+  assert_link_exists "my lib/tags/Fun stuff/Plasma swirl.png"
+}
+
+# bats test_tags=REQ-16
+@test "a copy sharing a name in the target is numbered, as is the other" {
+  spacedLibraries
+  "$sil" LIBRARY="other  lib" NAME="plasma SWIRL" TAG="Fun stuff" \
+    "$PROJECT_ROOT/test/data/images/animated.gif" 2> /dev/null
+  printf 'COPY my lib -> other  lib\n%s\n' "$png" > "my list.txt"
+  run "$sil" "my list.txt"
+  assert_success
+  run find "other  lib/tags/Fun stuff" -type l -printf '%f\n'
+  if [[ "$png" < "$gif" ]]; then
+    assert_line "Plasma swirl~1.png"
+    assert_line "plasma SWIRL~2.gif"
+  else
+    assert_line "plasma SWIRL~1.gif"
+    assert_line "Plasma swirl~2.png"
+  fi
+}
+
+# bats test_tags=REQ-03
+@test "a block takes the first 6 or more characters of a hash" {
+  printf 'COPY a -> b\n%s\n%s\n' "${png:0:6}" "${gif^^}" > m.txt
+  run "$sil" m.txt
+  assert_success
+  assert_output --partial "[COPIED] $TEST_SANDBOX/b: ADDED ${png:0:12}"
+  assert_file_exists "b/images/${png:0:2}/$png.png"
+  assert_file_exists "b/images/${gif:0:2}/$gif.gif"
+}
+
+# bats test_tags=REQ-08
+@test "a short hash with no match fails as NOHASH, its NAME logged with it" {
+  spacedLibraries
+  local missing=000000
+  [[ "$png" != 000000* && "$gif" != 000000* ]] || missing=ffffff
+  printf 'COPY my lib -> other  lib\n"Lost  one"\n%s\n' "$missing" > "my list.txt"
+  run "$sil" "my list.txt"
+  assert_failure
+  assert_output --partial "[NOHASH]"
+  run grep -B1 -x "$missing" "my list.txt.err"
+  assert_line --index 0 "NAME=Lost one"
+}

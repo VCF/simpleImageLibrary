@@ -35,9 +35,10 @@ declare -gA _silManifestBase=()
 # MAKEGIF exports its image at its line.
 # NAME, or a line in quotes ("Duck"), names the next image only (REQ-16).
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
-# A COPY or MOVE line starts a block: the hashes on the lines after it are
-# copied or moved to another library (copyStored), until any other line
-# (comments and blank lines aside) ends it. STOPCOPY and STOPMOVE do
+# A COPY or MOVE line starts a block: the hashes (or their first 6 or
+# more characters) on the lines after it are copied or moved to another
+# library (copyStored), until any other line (comments, blank lines and
+# NAME lines aside) ends it. STOPCOPY and STOPMOVE do
 # nothing but end a block, for legibility. Each
 # setting other than TAG and UNTAG is echoed with its previous value, so
 # overrides of the library's settings are visible. Settings,
@@ -102,14 +103,18 @@ function parseManifest {
             continue
         fi
         if [[ -n "$_silCopyMode" ]]; then
-            if [[ "$line" =~ ^[0-9A-Fa-f]{40}$ ]]; then
+            if [[ "$line" =~ ^[0-9A-Fa-f]{6,40}$ ]]; then
                 urisSeen=1
                 logErrBegin
                 copyStored "$line" "$lineNum" "${tokens[@]}" || rv=1
                 logOutcome "$line"
                 continue
             fi
-            closeCopyBlock
+            ## A NAME names the next copy, so leaves the block open
+            if ! isParamToken "$line" \
+                || [[ "$(paramCanonical "$(trim "${line%%=*}")")" != NAME ]]; then
+                closeCopyBlock
+            fi
         fi
 
         if isParamToken "$line"; then

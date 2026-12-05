@@ -181,8 +181,10 @@ hash (`REQ-16`). The stored file in `images` keeps its hash name
     are not named, with a warning
   * In a manifest, the next image line. `NAME` is not a setting that lasts, so
     is not restored at the end. A `NAME` with no image after it (another
-    `NAME`, a `COPY` or `MOVE` block, or the end of the manifest) is ignored
+    `NAME`, a `COPY` or `MOVE` line, or the end of the manifest) is ignored
     with a warning
+  * Inside a `COPY` or `MOVE` block, the next hash's copy, in place of the
+    original's name. It doesn't end the block
 * In a manifest, a line in double or single quotes is the same as `NAME`:
 
 ```text
@@ -810,7 +812,9 @@ debug how its first URIs behave, without editing out the rest
   given with it would otherwise be treated as plain hash URIs
 
 Copies images from one library to another. The line starts a block, and the
-hashes on the lines after it are the images to copy:
+hashes on the lines after it are the images to copy. A hash may be shortened
+to its first 6 or more characters, if no other image in the source starts
+with them:
 
 ```text
 COPY ~/Pictures/sil -> ~/Pictures/work
@@ -832,7 +836,8 @@ STOPCOPY
   images. If either can't be used, a warning says why and every hash in the
   block fails as `NOLIBRARY`, so the error log (`REQ-08`) has the block ready
   to retry once the line is corrected
-* The block ends at the next line that isn't a hash, a comment or blank. That
+* The block ends at the next line that isn't a hash, a comment, blank or a
+  `NAME` (`NAME=` or a quoted line, which names the next copy). That
   line is then read as usual. `STOPCOPY` (or `STOPMOVE`) does nothing else, and
   can mark the end clearly
 * Each image is added to the target as a new image would be, with the target's
@@ -842,6 +847,10 @@ STOPCOPY
   * An image the target already has (by fingerprint, `THRESHOLD`) isn't stored
     again. The one already there gains the copy's tags and sources, and keeps
     its date
+* The copy takes the original's name (`NAME`, `REQ-16`), numbered if it
+  shares one in the target. An image the target already has keeps a name of
+  its own, or gains the original's if it has none. A `NAME` in the block
+  names the copy instead, replacing any name it has in the target
   * Shrinking is not repeated without cause: a still image already shrunk to
     the target's `SHRINK` is under `SHRINKTRIGGER` times it, an AVIF is never
     re-encoded, and a shrunk copy must save `SHRINKMINSAVE` and still match.
