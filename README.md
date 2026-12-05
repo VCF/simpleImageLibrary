@@ -184,7 +184,7 @@ types are:
 | `SHRINKMINQUAL` | `0`-`100` | `40` | G L C M | Lowest JPEG quality `SHRINK` may use. If the target can't be met at this quality, the image's resolution is reduced until it can. `0` never reduces resolution |
 | `SHRINKVID` | `HIGH`, `MEDIUM`, `LOW`, `OFF` | `OFF` | G L C M | Convert animated GIF and WebP images, and videos, to animated AVIF at this quality. Removes transparency and sound |
 | `FLATTEN` | Flag | Off | G L C M | Allow `SHRINK` to shrink images with transparency, by placing them on white |
-| `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the size against the source, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
+| `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`, named after the image's `NAME` if it has one, or its hash. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the size against the source, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
 | `GIFFOLDER` | Path | `gifexport` | G L C M | Where `MAKEGIF` writes. Relative paths are inside the library, and kept out of git by its `.gitignore` |
 
 ### WebSIL configuration and building

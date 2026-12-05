@@ -669,9 +669,12 @@ tools and frameworks that can't show AVIF or other video formats. See
 * The image is named by its hash, or the first characters of it. No match, or
   several, is an error, and nothing is exported
 * The export is written to `GIFFOLDER` (default `gifexport/` in the library),
-  named by the full hash. A folder in the library is kept out of git (`REQ-10`)
+  named as the image's tag links are (`REQ-16`): its name, numbered if shared,
+  or its full hash if it has none. A folder in the library is kept out of git
+  (`REQ-10`)
 * A GIF is copied; anything else is converted, keeping its frame times
-* Success reports the file, its size against the source (eg `8.7x larger than
+* Success reports the file (and, for a named image, its hash), its size
+  against the source (eg `8.7x larger than
   AVIF`), and the fingerprint bits that differ from the source. A poor match
   is warned of but never rejected, as exports are used and then discarded
 * The library itself is not changed
@@ -713,7 +716,7 @@ by name rather than by hash
   `KEEPLARGER` or `REFETCH` replaces it (`REQ-05`), unless the new image
   already has a name. `REMOVE` removes it (`REQ-11`). `COPY` and `MOVE` give
   it to the copy, unless the target already has the image with a name
-  (`REQ-14`)
+  (`REQ-14`). `MAKEGIF` names its export after it (`REQ-15`)
 * Names are given with `NAME` (alias `RENAME`), or in a manifest a line in
   quotes; see [parameters.md](./parameters.md). Each applies to one image
   only. A name given with a hash, or for a new image, is applied as given; one

@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-654 tests (628 BATS, 26 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+657 tests (631 BATS, 26 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -40,8 +40,8 @@ Exempt (test/traceExempt.txt):
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 32 | copy 31, tags 1 |
-| REQ-15 | Exporting as GIF | 24 | gif 17, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 61 | copy 5, manifest 8, names 40, replace 1, sil 7 |
+| REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
+| REQ-16 | Image names | 64 | copy 5, gif 3, manifest 8, names 40, replace 1, sil 7 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
@@ -56,15 +56,15 @@ Exempt (test/traceExempt.txt):
 | CLEANTREE | 9 |  |
 | COPY | 27 | CP (2), SILCOPY (3) |
 | FLATTEN | 6 |  |
-| GIFFOLDER | 4 |  |
+| GIFFOLDER | 5 |  |
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 127 |  |
+| LIBRARY | 128 |  |
 | LINK | 26 |  |
-| MAKEGIF | 17 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
+| MAKEGIF | 20 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
 | MOVE | 12 | MV (1), SILMOVE (2) |
-| NAME | 30 | RENAME (3) |
+| NAME | 31 | RENAME (3) |
 | REBUILD | 39 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |

@@ -90,8 +90,9 @@ Web page:
 
 Exporting:
   MAKEGIF=HASH         Export an image or video as an animated GIF, for tools
-                       that can't show other video formats. HASH may be
-                       shortened (alias SILMAKEGIF, EXPORTGIF, GIFEXPORT)
+                       that can't show other video formats, named after its
+                       NAME, or its hash. HASH may be shortened
+                       (alias SILMAKEGIF, EXPORTGIF, GIFEXPORT)
   GIFFOLDER=PATH       Where MAKEGIF writes, inside the library unless
                        absolute (default gifexport)
 

@@ -481,9 +481,16 @@ library, and the library is not changed
 * Carried out once: on the command line, before any URIs; in a manifest, at
   its line (`REQ-06`). Only one `MAKEGIF` can be given on a command line; a
   manifest may have several, eg one per image
-* The GIF is named by the image's full hash, eg
-  `gifexport/106b9886c901a515505b1ede4cc08c91c2ab3ff8.gif`, replacing any
-  earlier export of the image
+* The GIF is named as the image's tag links are (`NAME`, `REQ-16`): by its
+  name, eg `gifexport/Duck in a Tuxedo.gif`, numbered if the name is shared
+  (`Duck~2.gif`), or by its full hash if it has none, eg
+  `gifexport/106b9886c901a515505b1ede4cc08c91c2ab3ff8.gif`. An earlier export
+  of the same file name is replaced
+  * An export made before the image was named or renamed keeps its old file
+    name, and isn't removed. Numbers can move as images are named, so the
+    report gives a named export's hash
+  * Names, unlike hashes, may be the same in two libraries, so libraries
+    sharing one `GIFFOLDER` may replace each other's exports
 * A GIF is copied as it is. Anything else, animated AVIF, MP4, WebM or MOV,
   is converted with ffmpeg; WebP, which ffmpeg can't decode when animated,
   with ImageMagick. A still image becomes a one-frame GIF
@@ -499,6 +506,7 @@ library, and the library is not changed
   ```text
     [MAKEGIF] gifexport/106b9886c901a515505b1ede4cc08c91c2ab3ff8.gif (8.7x larger than AVIF)
       Fingerprint: 96.9% similar to its source (8 of 256 bits differ)
+    [MAKEGIF] gifexport/Duck in a Tuxedo.gif (4fc1466b2a07; 6.2x larger than AVIF)
   ```
 
 * The GIF's fingerprint is compared with its source's (`REQ-05`), and the bits

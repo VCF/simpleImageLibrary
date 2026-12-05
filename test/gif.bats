@@ -228,3 +228,59 @@ assert_no_temp_files() {
   assert_failure
   assert_output --partial "MAKEGIF needs a library - ignored"
 }
+
+# --- names (REQ-16) ---------------------------------------------------
+
+# bats test_tags=REQ-16
+@test "MAKEGIF names a named image's export after it, giving its hash" {
+  storeImage "$DATA/plasma.png" png
+  storeImage "$DATA/animated.gif" gif
+  nameSet "$png" "Duck in a  Tuxedo" 2> /dev/null
+  nameSet "$gif" "Spinning thing" 2> /dev/null
+  run makeGif "$png"
+  assert_success
+  assert_output --partial "[MAKEGIF] gifexport/Duck in a  Tuxedo.gif (${png:0:12}; "
+  assert_file_exists "lib/gifexport/Duck in a  Tuxedo.gif"
+  run makeGif "${gif:0:8}"
+  assert_success
+  assert_output --partial "[MAKEGIF] gifexport/Spinning thing.gif (${gif:0:12}; a copy; already a GIF)"
+  cmp "$DATA/animated.gif" "lib/gifexport/Spinning thing.gif"
+  assert_not_exists "lib/gifexport/$png.gif"
+  assert_not_exists "lib/gifexport/$gif.gif"
+}
+
+# bats test_tags=REQ-16
+@test "MAKEGIF numbers the exports of images sharing a name" {
+  storeImage "$DATA/plasma.png" png
+  storeImage "$DATA/animated.gif" gif
+  nameSet "$png" "Duck" 2> /dev/null
+  nameSet "$gif" "duck" 2> /dev/null
+  makeGif "$png" 2> /dev/null
+  makeGif "$gif" 2> /dev/null
+  run find lib/gifexport -name '*.gif' -printf '%f\n'
+  if [[ "$png" < "$gif" ]]; then
+    assert_line "Duck~1.gif"
+    assert_line "duck~2.gif"
+  else
+    assert_line "duck~1.gif"
+    assert_line "Duck~2.gif"
+  fi
+  assert_equal "${#lines[@]}" 2
+}
+
+# bats test_tags=REQ-16
+@test "sil exports named images, with spaces in every path" {
+  local lib="$TEST_SANDBOX/my lib"
+  mkdir "my pics"
+  cp "$DATA/plasma.png" "my pics/Dog  photo.png"
+  "$PROJECT_ROOT/sil" LIBRARY="$lib" NAME="Dog  photo" "my pics/Dog  photo.png" 2> /dev/null
+  png="$(sha1sum "$DATA/plasma.png" | cut -c1-40)"
+  run "$PROJECT_ROOT/sil" LIBRARY="$lib" GIFFOLDER="my gifs" MAKEGIF="${png:0:6}"
+  assert_success
+  assert_output --partial "[MAKEGIF] my gifs/Dog photo.gif (${png:0:12}; "
+  assert_file_exists "$lib/my gifs/Dog photo.gif"
+  printf 'GIFFOLDER=~/exported  gifs\nMAKEGIF=%s\n' "${png:0:6}" > "my pics/my list.txt"
+  HOME="$TEST_SANDBOX" run "$PROJECT_ROOT/sil" LIBRARY="$lib" "my pics/my list.txt"
+  assert_success
+  assert_file_exists "$TEST_SANDBOX/exported  gifs/Dog photo.gif"
+}

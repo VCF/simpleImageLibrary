@@ -6,6 +6,7 @@
 srcLib "params"
 srcLib "index"
 srcLib "replace"
+srcLib "names"
 
 ## Frames shorter than this many seconds are merged by MAKEGIF. GIF times
 ## frames in hundredths of a second, and browsers show a frame given less
@@ -137,11 +138,13 @@ function gifSimilarity {
 }
 
 #######################################
-# Export a stored image as an animated GIF (MAKEGIF), named by its full
-# hash, in the GIF folder (GIFFOLDER). A GIF is copied as it is; anything
-# else is converted (encodeGif), a still image giving a one-frame GIF. An
-# earlier export of the image is replaced. Reports the file, its size
-# against the source, and how well its fingerprint matches.
+# Export a stored image as an animated GIF (MAKEGIF), in the GIF folder
+# (GIFFOLDER). It is named as the image's tag links are (REQ-16): its
+# name, numbered if shared, or its full hash if it has none. A GIF is
+# copied as it is; anything else is converted (encodeGif), a still image
+# giving a one-frame GIF. An earlier export of the same file name is
+# replaced. Reports the file (with the hash, if named), its size against
+# the source, and how well its fingerprint matches.
 # Globals:
 #   SIL_LIBRARY, SIL_GIFFOLDER, SIL_THRESHOLD
 # Arguments:
@@ -152,13 +155,15 @@ function gifSimilarity {
 #   0 on success, 1 otherwise; halts (msgError) if ffmpeg is missing
 #######################################
 function makeGif {
-    local src dir format hash out tmp err srcBytes outBytes shown
+    local src dir format hash out tmp err srcBytes outBytes shown file which=""
     findStoredPrefix "$1" src || return 1
     dir="$(gifFolder)"
     format="$(imageFormat "$src")"
     hash="${src##*/}"
     hash="${hash%%.*}"
-    out="$dir/$hash.gif"
+    nameLinkFor "$hash.gif" file
+    [[ "$file" == "$hash.gif" ]] || which="${hash:0:12}; "
+    out="$dir/$file"
     shown="$(realpath -ms --relative-to="$SIL_LIBRARY" -- "$out")"
     [[ "$shown" == ..* ]] && shown="$out"
 
@@ -175,7 +180,7 @@ function makeGif {
             msgWarn "[!] Could not copy the GIF to $out"
             return 1
         fi
-        msgInfo "  [MAKEGIF] $shown (a copy; already a GIF)"
+        msgInfo "  [MAKEGIF] $shown (${which}a copy; already a GIF)"
         return 0
     fi
 
@@ -190,6 +195,6 @@ function makeGif {
     fi
     srcBytes="$(stat -c %s -- "$src")"
     outBytes="$(stat -c %s -- "$out")"
-    msgInfo "  [MAKEGIF] $shown ($(gifSizeText "$outBytes" "$srcBytes" "$format"))"
+    msgInfo "  [MAKEGIF] $shown ($which$(gifSizeText "$outBytes" "$srcBytes" "$format"))"
     gifSimilarity "$src" "$out"
 }
