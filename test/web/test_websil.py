@@ -49,7 +49,7 @@ def test_unusable_address_settings_are_listed(page):
     assert page.visible("#urlNote")
     rows = [r.text for r in page.all("#urlNoteBody tr")]
     assert rows == ["colour=red unknown setting",
-                    "sort=sideways sort is one of newest, oldest, largest, smallest, random"]
+                    "sort=sideways sort is one of newest, oldest, name, largest, smallest, random"]
     page.el("#urlNote").click()
     assert not page.visible("#urlNote")
 
@@ -606,3 +606,74 @@ def test_queued_name_is_done_once_the_image_has_it(page):
         {"op": "NAME", "tags": [], "name": "spotted dog"},
     ], "Animal/Dog")
     assert "NAME=spotted dog" in text.splitlines()
+
+
+def grid_order(page):
+    """The hashes of the images in the grid, in the order shown.
+
+    Args:
+        page: The WebSIL fixture, opened.
+
+    Returns:
+        list[str]: Full hashes, first tile first.
+    """
+    return page.driver.execute_script(
+        "return [...document.querySelectorAll('#grid .tile img')]"
+        ".map((i) => i.getAttribute('src').replace(/^.*\\/|\\..*$/g, ''))")
+
+
+@pytest.mark.req("REQ-16")
+@pytest.mark.parametrize("sort", ["", "sort=oldest", "sort=name"])
+def test_named_images_come_first_in_name_order(page, sort):
+    # Every test image is added the same day, so Newest and Oldest order
+    # them by name, as Name does: the shared name by number, unnamed last
+    page.open(sort)
+    page.wait_count("3")
+    assert grid_order(page) == [image_hash(page, "Meme"), image_hash(page, "Animal/Dog"),
+                                image_hash(page, "Animal/Cat")]
+
+
+@pytest.mark.req("REQ-16")
+@pytest.mark.parametrize("key", ["'", '"'])
+def test_quote_keys_open_the_menu_at_its_name_box(page, key):
+    h = open_lightbox_on(page, "Animal/Dog")
+    page.el("body").send_keys(key)
+    page.wait(lambda d: page.visible("#tagMenu"))
+    assert page.driver.execute_script("return document.activeElement.id") == "tmName"
+    box = page.el("#tmName")
+    # The key itself isn't typed into the box
+    assert box.get_attribute("value") == "Spotted dog"
+    box.send_keys(Keys.CONTROL, "a")
+    box.send_keys("Flan Step 01")
+    # Leaving the menu other than by Escape keeps the name typed
+    page.el("#lbClose").click()
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    assert page.visible("#lightbox")
+    assert caption_name(page)[0] == "Flan Step 01"
+    page.el("body").send_keys(Keys.ESCAPE)
+    lines = pending_manifest(page)
+    assert lines[lines.index("NAME=Flan Step 01") + 1] == h
+
+
+@pytest.mark.req("REQ-16")
+def test_escape_discards_a_name_typed_in_the_menu(page):
+    open_lightbox_on(page, "Animal/Dog")
+    page.el("body").send_keys("'")
+    page.wait(lambda d: page.visible("#tagMenu"))
+    page.el("#tmName").send_keys(" more")
+    page.el("#tmName").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    assert page.visible("#lightbox")
+    assert caption_name(page)[0] == "Spotted dog~2"
+    page.el("body").send_keys(Keys.ESCAPE)
+    assert pending_manifest(page) == []
+
+
+@pytest.mark.req("REQ-16")
+def test_name_edit_box_has_dark_text_on_light(page):
+    open_lightbox_on(page, "Animal/Dog")
+    page.el("#lbCaption .lbname").click()
+    style = page.driver.execute_script(
+        "const s = getComputedStyle(document.querySelector('#lbCaption .lbnameedit'));"
+        "return [s.color, s.backgroundColor];")
+    assert style == ["rgb(0, 0, 0)", "rgb(255, 255, 255)"]

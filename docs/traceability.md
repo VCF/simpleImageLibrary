@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-669 tests (633 BATS, 36 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+673 tests (633 BATS, 40 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -41,11 +41,11 @@ Exempt (test/traceExempt.txt):
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 32 | copy 31, tags 1 |
 | REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 76 | copy 5, gif 3, manifest 8, names 40, replace 1, sil 7, web 2, web/test_websil 10 |
+| REQ-16 | Image names | 80 | copy 5, gif 3, manifest 8, names 40, replace 1, sil 7, web 2, web/test_websil 14 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
-| WEB-01 | WebSIL web page | 81 | copy 2, maintain 1, manifest 1, tags 3, web 38, web/test_websil 36 |
+| WEB-01 | WebSIL web page | 85 | copy 2, maintain 1, manifest 1, tags 3, web 38, web/test_websil 40 |
 
 ## Parameters
 
@@ -64,7 +64,7 @@ Exempt (test/traceExempt.txt):
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
 | MOVE | 12 | MV (1), SILMOVE (2) |
-| NAME | 36 | RENAME (3) |
+| NAME | 37 | RENAME (3) |
 | REBUILD | 39 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |

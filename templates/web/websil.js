@@ -67,7 +67,7 @@
   /** Where the tags recently added are kept, for the right-click menu. */
   const recentKey = 'websil:recent:' + libraryPath;
   /** Recent tags the right-click menu lists. */
-  const RECENT_MAX = 10;
+  const RECENT_MAX = 15;
   /**
    * Time zone for times the page writes. Browsers that resist
    * fingerprinting (eg Firefox's privacy.resistFingerprinting, Tor,
@@ -443,10 +443,18 @@
       (!s.type || im.ext === s.type) &&
       (!s.onlySelected || selected.has(im.hash)));
     const byHash = (a, b) => (a.hash < b.hash ? -1 : 1);
-    const byDate = (a, b) => (a.date || '').localeCompare(b.date || '') || byHash(a, b);
+    const byDay = (a, b) => (a.date || '').localeCompare(b.date || '');
+    // Named images first, by name ignoring case, then shared names by number
+    const byName = (a, b) => (!a.name - !b.name) ||
+      a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || (Number(a.num) || 0) - (Number(b.num) || 0);
+    // Within a day, named images come first in name order, so a sequence
+    // (Step 01, Step 02 ...) keeps its order either way; the rest by hash
+    const byDate = (dir) => (a, b) => dir * byDay(a, b) || byName(a, b) || dir * byHash(a, b);
     switch (s.sort) {
-      case 'date-asc': view.sort(byDate); break;
-      case 'date-desc': view.sort((a, b) => byDate(b, a)); break;
+      case 'date-asc': view.sort(byDate(1)); break;
+      case 'date-desc': view.sort(byDate(-1)); break;
+      // Unnamed images last, in the default (Newest) order
+      case 'name': view.sort((a, b) => byName(a, b) || byDate(-1)(a, b)); break;
       case 'size-asc': view.sort((a, b) => a.bytes - b.bytes || byHash(a, b)); break;
       case 'size-desc': view.sort((a, b) => b.bytes - a.bytes || byHash(a, b)); break;
       default: view.sort((a, b) => a.rand - b.rand);
@@ -1542,9 +1550,11 @@
    * @param {string[]} hashes - Images a tag picked will be added to
    * @param {number} x - Pointer position, in CSS pixels from the window's left
    * @param {number} y - Pointer position, from the window's top
+   * @param {boolean} [toName=false] - Focus the name box, its text selected,
+   *   rather than the tag box
    * @returns {void}
    */
-  function openTagMenu(im, hashes, x, y) {
+  function openTagMenu(im, hashes, x, y, toName = false) {
     menuImage = im;
     menuHashes = hashes;
     const menu = $('tagMenu');
@@ -1571,15 +1581,18 @@
     const fit = (want, size, room) => Math.max(m, Math.min(want, room - size - m));
     menu.style.left = fit(x - r.width / 2, r.width, window.innerWidth) + 'px';
     menu.style.top = fit(y - (f.top - r.top + f.height / 2), r.height, window.innerHeight) + 'px';
-    $('tmInput').focus();
+    if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
   }
 
   /**
-   * Close the tag menu, if open.
+   * Close the tag menu, if open. A name typed in its name box is queued
+   * (queueName) however the menu closes, unless discarded, as by Escape.
+   * @param {boolean} [keepName=true] - False discards a name typed
    * @returns {void}
    */
-  function closeTagMenu() {
+  function closeTagMenu(keepName = true) {
     if ($('tagMenu').hidden) return;
+    if (keepName !== false && menuImage) queueName(menuImage, $('tmName').value);
     $('tagMenu').hidden = true;
     $('tmInput').blur();
     $('tmName').blur();
@@ -1994,7 +2007,7 @@
     if (!pending.length) {
       body.innerHTML = '<p class="muted">Nothing queued. Select images, type tags in the bar that appears, and use Add tags or Remove tags. ' +
         'To have SIL copy, move, remove, refetch or export them as GIF, add the tag SILCOPY, SILMOVE, SILREMOVE, SILREFETCH or SILMAKEGIF. ' +
-        'To name an image, use the box at the top of its right-click menu, or click its name in the full window view (its hash, with I for the extended info line).</p>';
+        'To name an image, use the box at the top of its right-click menu, or click its name in the full window view (its hash, with I for the extended info line), or press \' there.</p>';
       $('pendingDlg').showModal();
       return;
     }
@@ -2250,7 +2263,7 @@
 
   /** Sort orders as named in the page's address, by their sortSel value. */
   const SORT_NAMES = {
-    'date-desc': 'newest', 'date-asc': 'oldest', 'size-desc': 'largest', 'size-asc': 'smallest', random: 'random',
+    'date-desc': 'newest', 'date-asc': 'oldest', name: 'name', 'size-desc': 'largest', 'size-asc': 'smallest', random: 'random',
   };
   /** The address fragment the page last wrote or read, so the hashchange it may cause is ignored. */
   let urlSeen = null;
@@ -2789,10 +2802,10 @@
     }, { passive: false });
     window.addEventListener('resize', () => { if (!$('lightbox').hidden) placeImage(); });
     // The lightbox's tag menu, from a right-click or /, pausing the slideshow
-    const lightboxMenu = (x, y) => {
+    const lightboxMenu = (x, y, toName = false) => {
       if (lbIndex < 0) return;
       if (slideTimer) { stopSlideshow(); showLightbox(); }
-      openTagMenu(view[lbIndex], [view[lbIndex].hash], x, y);
+      openTagMenu(view[lbIndex], [view[lbIndex].hash], x, y, toName);
     };
     lbMedia.addEventListener('contextmenu', (e) => {
       if (e.shiftKey) return;
@@ -2814,7 +2827,7 @@
       // The menu takes the keys while open; its input closes the
       // autocomplete on Escape, which reaches here to close the menu
       if (!$('tagMenu').hidden) {
-        if (e.key === 'Escape') { closeTagMenu(); e.preventDefault(); }
+        if (e.key === 'Escape') { closeTagMenu(false); e.preventDefault(); }
         return;
       }
       if (!$('lightbox').hidden) {
@@ -2851,7 +2864,10 @@
           else if (k === 'h' || k === '?') $('lbHelp').hidden = !$('lbHelp').hidden;
           // At the pointer, as a right-click would be; the window's centre
           // if it hasn't moved since the page loaded
-          else if (k === '/') lightboxMenu(pointer ? pointer.x : window.innerWidth / 2, pointer ? pointer.y : window.innerHeight / 2);
+          // ' and " open it with the name box focused
+          else if (k === '/' || k === "'" || k === '"') {
+            lightboxMenu(pointer ? pointer.x : window.innerWidth / 2, pointer ? pointer.y : window.innerHeight / 2, k !== '/');
+          }
           else if (k === '+' || k === '=') zoomStep(1);
           else if (k === '-' || k === '_') zoomStep(-1);
           else if (k === 'r') resetLightbox();

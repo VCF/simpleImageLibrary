@@ -867,7 +867,7 @@ changes in a web browser. `BUILDWEB` builds it (see
   defaults are written, as `name=value` joined by `&`, readable and
   editable by hand: `tag` once per filter, as typed in the filter box
   (`!`, `=` and `*` included); `from`, `to`; `min`, `max` as typed;
-  `type`; `sort` as `newest`, `oldest`, `largest`, `smallest` or `random`;
+  `type`; `sort` as `newest`, `oldest`, `name`, `largest`, `smallest` or `random`;
   `tiles` (`fill`, or `fit` if this browser keeps Fill); `layout` (`tags`,
   or `grid` if this browser keeps By Tag); `tree=open`.
   Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except
@@ -879,6 +879,12 @@ changes in a web browser. `BUILDWEB` builds it (see
   hold several tags, one per line. Settings it can't use (unknown names,
   bad values, types no image has) are ignored and listed, with why, in a
   note under the toolbar that a click closes
+* Sort, under the filter button, is Newest (the default), Oldest, Name,
+  Largest, Smallest or Random. Images added the same day are in name order
+  (`REQ-16`), ignoring case, for both Newest and Oldest, so a sequence such as
+  `Flan Step 01`, `Flan Step 02` keeps its order; unnamed images follow, by
+  hash. Name sorts named images alphabetically, ignoring case, and puts
+  unnamed images last, in Newest order
 * Layout, under the filter button beside Tiles, is Grid (the default: each
   image once) or By Tag, kept per browser like Tiles. By Tag gives each tag
   a header, `Tag/Path (n)`, over the images having that tag itself, laid out
@@ -942,9 +948,10 @@ changes in a web browser. `BUILDWEB` builds it (see
   from `file://` can't read its images' pixels, so can't copy them; the
   browser's own menu can). Under it, a box names the image clicked, as the
   info line's does, holding its name without its number and the hint "Provide
-  optional name"; Enter queues the name and closes the menu. Below them is a
+  optional name"; Enter queues the name and closes the menu. A name typed there
+  is queued however the menu closes, except by Escape, which discards it. Below them is a
   box to type a tag (autocomplete, new tags, and the operation tags,
-  as in the selection bar), above the 10 tags most recently added
+  as in the selection bar), above the 15 tags most recently added
   in this browser (from the menu or the selection bar), most recent first.
   The menu opens with the most recent tag under the pointer, and the box
   just above it, shifted as little as needed to keep it all in the window. Recent tags every target image already has, or has queued,
@@ -954,6 +961,8 @@ changes in a web browser. `BUILDWEB` builds it (see
   otherwise just that image. Opening it in the full window view pauses the
   slideshow, and `/` opens it as a right-click at the pointer would (at the
   window's centre if the pointer hasn't moved since the page loaded).
+  `'` and `"` open it the same way, with the name box focused and its text
+  selected
   Shift+right-click leaves the browser's own menu. Adding the same
   tag to one image after another joins one queue entry, so makes one
   manifest block. Recent tags are kept per library in the browser. The
