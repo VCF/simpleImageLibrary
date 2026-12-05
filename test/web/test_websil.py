@@ -6,6 +6,8 @@ The library (see conftest.py) holds three images:
   transparent.png  Animal/Cat, Meme  no name
 """
 
+import re
+
 import pytest
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
@@ -496,6 +498,14 @@ def pending_manifest(page):
 
 
 @pytest.mark.req("REQ-16")
+def test_library_info_shows_the_sil_version(page):
+    page.open()
+    page.wait_count("3")
+    page.el("#infoBtn").click()
+    page.wait(lambda d: page.visible("#infoDlg"))
+    assert re.fullmatch(r"\s*by SIL \d+\.\d+\.\d+.*", page.el("#infoSil").text)
+
+
 def test_info_line_shows_the_name_with_its_number_apart(page):
     open_lightbox_on(page, "Animal/Dog")
     text, num, _ = caption_name(page)

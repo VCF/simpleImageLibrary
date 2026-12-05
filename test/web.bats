@@ -75,6 +75,11 @@ function imageRow {
   grep -q '"pixelRatio":1.25,' "$SIL_LIBRARY/web/imageData.js"
 }
 
+@test "buildWeb records the version of SIL that built it" {
+  buildWeb 2> /dev/null
+  grep -qF "\"sil\":\"$(silVersion)\"," "$SIL_LIBRARY/web/imageData.js"
+}
+
 # bats test_tags=REQ-06
 @test "WEBPIXELRATIO in a manifest is ignored with a warning" {
   printf '%s\n' "WEBPIXELRATIO=1" "$plasma" > m.txt

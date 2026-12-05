@@ -22,6 +22,16 @@ if (( wantHelp )); then
     exit 0
 fi
 
+## Likewise the version, as -v, --version or VERSION in any case. A file
+## really named VERSION can be given as ./VERSION
+for arg in "$@"; do
+    if [[ "$arg" == -v || "$arg" == --version || "${arg^^}" == VERSION ]]; then
+        srcLib "help"
+        showVersion
+        exit 0
+    fi
+done
+
 ## Shown to any other sil refused by this run's lock on a library (REQ-12)
 _silCommandLine="sil $*"
 _silCommandLine="${_silCommandLine//$'\n'/ }"

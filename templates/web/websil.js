@@ -2140,7 +2140,7 @@
         ${stat(dates.length ? `${dates[0]} – ${dates[dates.length - 1]}` : '-', 'added')}
       </div>
       <p class="muted">Shown with current filters: ${matched.length.toLocaleString()} images, ${humanSize(shown)}.
-      Data built ${data.builtText}.</p>
+      Data built ${data.builtText}<span id="infoSil"></span>.</p>
       <h3>By type</h3>
       <table><thead><tr><th>Type</th><th>Images</th><th>Share</th><th>Size</th><th>Average</th></tr></thead><tbody>
       ${[...byType].sort((a, b) => b[1].n - a[1].n).map(([ext, t]) =>
@@ -2149,6 +2149,8 @@
       </tbody></table>
       <h3>Image sizes</h3>
       <p class="muted">Click a bar to show only images of that size.</p>`;
+    // Data built before SIL had versions has none
+    if (data.sil) $('infoSil').textContent = ' by SIL ' + data.sil;
     body.append(histogram());
     $('infoDlg').showModal();
   }

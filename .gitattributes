@@ -1,0 +1,17 @@
+## Release archives (git archive, and GitHub's "Source code" downloads)
+## hold only what SIL needs to run. Development files are left out
+test/           export-ignore
+docs/           export-ignore
+hacks/          export-ignore
+tmp/            export-ignore
+scratch.sh      export-ignore
+Makefile        export-ignore
+AGENTS.md       export-ignore
+.flake8         export-ignore
+.shellcheckrc   export-ignore
+.gitmodules     export-ignore
+.gitignore      export-ignore
+.gitattributes  export-ignore
+
+## The commit an archive was made from, filled in by git archive
+VERSION         export-subst

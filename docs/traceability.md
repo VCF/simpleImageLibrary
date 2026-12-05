@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-677 tests (637 BATS, 40 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+686 tests (644 BATS, 42 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -25,8 +25,8 @@ Exempt (test/traceExempt.txt):
 | TECH-01 | Keep it simple | 0 |  |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
-| UI-03 | Parameters and command line usage | 58 | help 7, params 51 |
-| REQ-01 | Command line operation | 35 | help 7, sil 28 |
+| UI-03 | Parameters and command line usage | 64 | help 13, params 51 |
+| REQ-01 | Command line operation | 41 | help 13, sil 28 |
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
@@ -45,13 +45,13 @@ Exempt (test/traceExempt.txt):
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
-| WEB-01 | WebSIL web page | 85 | copy 2, maintain 1, manifest 1, tags 3, web 38, web/test_websil 40 |
+| WEB-01 | WebSIL web page | 88 | copy 2, maintain 1, manifest 1, tags 3, web 39, web/test_websil 42 |
 
 ## Parameters
 
 | Parameter | Tests | Aliases (tests) |
 | --- | ---: | --- |
-| BUILDWEB | 32 |  |
+| BUILDWEB | 33 |  |
 | CHECK | 30 |  |
 | CLEANTREE | 9 |  |
 | COPY | 27 | CP (2), SILCOPY (3) |
@@ -60,7 +60,7 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 130 |  |
+| LIBRARY | 133 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
 | MOVE | 12 | MV (1), SILMOVE (2) |
@@ -78,10 +78,10 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 115 | TAGS (5) |
+| TAG | 116 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 19 | UNTAGS (1) |
+| UNTAG | 20 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 2 |  |
 
@@ -107,7 +107,7 @@ Exempt (test/traceExempt.txt):
 | BADIMAGE | failure | 3 |
 | UNSUPPORTED | failure | 2 |
 | TORFAIL | failure | 1 |
-| NOFILE | failure | 16 |
+| NOFILE | failure | 17 |
 | UNREADABLE | failure | 1 |
 | NOHASH | failure | 6 |
 | NOTSTORED | failure | 6 |

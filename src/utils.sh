@@ -355,3 +355,34 @@ function ensureFileLine {
     fi
     printf '%s\n' "$2" >> "$1"
 }
+
+#######################################
+# SIL's version, from the VERSION file: its first line is the
+# release, set by hand; its second is '$Format:...$', which git archive
+# replaces with the archive's commit and date (.gitattributes,
+# export-subst). In a git clone the line is left as it is, so the commit
+# is read from git, marked 'modified' if tracked files have changed.
+#   1.0.0 (06423dc, 2026-12-05)
+# Globals:
+#   myDir
+# Outputs:
+#   The version to STDOUT, as above
+#######################################
+function silVersion {
+    local release="unknown" build=""
+    if [[ -r "$myDir/VERSION" ]]; then
+        { IFS= read -r release; IFS= read -r build; } < "$myDir/VERSION"
+    fi
+    # shellcheck disable=SC2016  # git archive's placeholder, not a variable
+    if [[ "$build" == '$Format:'* || -z "$build" ]]; then
+        build=""
+        ## Only SIL's own clone, not a repository it happens to sit in
+        if [[ "$(git -C "$myDir" rev-parse --show-toplevel 2> /dev/null)" == "$myDir" ]]; then
+            build="$(git -C "$myDir" log -1 --format='%h %cs' 2> /dev/null)"
+            if [[ -n "$build" ]] && ! git -C "$myDir" diff --quiet HEAD 2> /dev/null; then
+                build="$build modified"
+            fi
+        fi
+    fi
+    printf '%s%s\n' "$release" "${build:+ (${build// /, })}"
+}

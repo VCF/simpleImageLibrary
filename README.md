@@ -316,11 +316,26 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    ```
 
 2. Get the code, wherever you would like to keep it. SIL needs the whole folder,
-   not just the `sil` script:
+   not just the `sil` script. Either:
 
-   ```bash
-   git clone https://github.com/VCF/simpleImageLibrary.git
-   ```
+   * **A release** (recommended): download the `.tar.gz` "Source code" from the
+     latest of the [releases](https://github.com/VCF/simpleImageLibrary/releases),
+     and unpack it. It holds only what SIL needs to run. Changes are listed in
+     [CHANGELOG.md](CHANGELOG.md). The folder is named after the version; you
+     may rename it, eg to `simpleImageLibrary` as below:
+
+     ```bash
+     tar xzf simpleImageLibrary-1.0.0.tar.gz
+     mv simpleImageLibrary-1.0.0 simpleImageLibrary
+     ```
+
+   * **git clone**, to follow development, run the tests, or contribute. This
+     includes the test suite and the project's history. `--depth 1` leaves out
+     the history:
+
+     ```bash
+     git clone --depth 1 https://github.com/VCF/simpleImageLibrary.git
+     ```
 
 3. Add SIL to your `$PATH`, by linking it into a folder already on your path. On
    Ubuntu, `~/.local/bin` is added to the path at login if the folder exists, so
@@ -343,7 +358,7 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    `LIBRARY` each time:
 
    ```bash
-   sil --help
+   sil --version
    echo 'LIBRARY=~/Pictures/sil' >> ~/.sil.conf
    sil CHECK
    ```

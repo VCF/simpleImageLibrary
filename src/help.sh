@@ -1,4 +1,14 @@
-## Command line help
+## Command line help and version
+
+#######################################
+# Print SIL's version (silVersion), for -v, --version and VERSION.
+#   SIL 1.0.0 (06423dc, 2026-12-05)
+# Outputs:
+#   The version to STDOUT
+#######################################
+function showVersion {
+    printf 'SIL %s\n' "$(silVersion)"
+}
 
 #######################################
 # Print command line usage. Unlike msg* output this goes to STDOUT without
@@ -15,6 +25,7 @@ Simple Image Library (SIL) - collect and organize images from the command line
 Usage:
   sil [PARAMETER...] [URI | MANIFEST.txt]...
   sil -h | --help
+  sil -v | --version | VERSION
 
 Arguments:
   URI            An image: a web or onion URL, a local file path, or the hash
@@ -24,6 +35,7 @@ Arguments:
 
 Options:
   -h, --help     Show this help and exit
+  -v, --version  Show SIL's version and exit (also VERSION, in any case)
 
 Parameters are written NAME=VALUE, or just NAME for flags, in any case, and
 must come before any URIs. Flags are turned off with NAME=off.
