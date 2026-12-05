@@ -966,8 +966,9 @@ changes in a web browser. `BUILDWEB` builds it (see
   `'` and `"` open it the same way, with the name box focused and its text
   selected
   Shift+right-click leaves the browser's own menu. Adding the same
-  tag to one image after another joins one queue entry, so makes one
-  manifest block. Recent tags are kept per library in the browser. The
+  tag to one image after another joins one queue entry. The manifest
+  writes one block for each change (op and tags), wherever its entries
+  fall in the queue, in the order each was first queued. Recent tags are kept per library in the browser. The
   menu ends with a note: Shift-Right-Click for browser menu
 * Names (`REQ-16`) are queued one per image, a later one replacing an
   earlier, and one the image already has taking it off the queue. Name boxes

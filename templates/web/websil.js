@@ -1939,6 +1939,30 @@
   }
 
   /**
+   * The queued TAG and UNTAG entries joined into one manifest block per
+   * change: entries with the same op and the same tags, as written, give
+   * one block of their images, each listed once. Blocks are in the order
+   * their first entry was queued.
+   * Changing the order is safe because cancelOpposite keeps at most one
+   * change queued for each image and tag (by tagKey), and SIL's TAG and
+   * UNTAG each change one tag's link only (not tags below it; WebSIL
+   * can't queue UNTAG=*). So no two blocks change the same link, and the
+   * outcome is the same in any order. The queue itself is left as it is.
+   * @returns {{op: ('TAG'|'UNTAG'), tags: string[], hashes: string[]}[]}
+   */
+  function tagBlocks() {
+    const blocks = new Map();
+    for (const p of pending) {
+      if (p.op !== 'TAG' && p.op !== 'UNTAG') continue;
+      const key = p.op + '\n' + p.tags.join(',');
+      if (!blocks.has(key)) blocks.set(key, { op: p.op, tags: p.tags, hashes: [] });
+      const b = blocks.get(key);
+      for (const h of p.hashes) if (!b.hashes.includes(h)) b.hashes.push(h);
+    }
+    return [...blocks.values()];
+  }
+
+  /**
    * The queued changes as a SIL manifest. LIBRARY is given, so it works
    * from any folder, eg Downloads. Names follow every tag change, which
    * then ends, then operations, so that images are tagged and named before
@@ -1955,8 +1979,7 @@
       `LIBRARY=${libraryPath}`,
     ];
     let tag = '', untag = '';
-    for (const p of pending) {
-      if (p.op === 'NAME' || OP_ORDER.includes(p.op)) continue;
+    for (const p of tagBlocks()) {
       lines.push('');
       const value = p.tags.join(',');
       if (p.op === 'TAG') {

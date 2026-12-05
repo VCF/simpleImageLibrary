@@ -167,6 +167,20 @@ def saved_queue_manifest(page, queue, tag="Meme"):
         "return d.images.find((i) => i[4].includes(n))[0];", tag)
     for p in queue:
         p["hashes"] = [h]
+    return queue_manifest(page, queue)
+
+
+def queue_manifest(page, queue):
+    """Save a queue of changes, reload the page, and read its manifest.
+
+    Args:
+        page: The WebSIL fixture, with the library open.
+        queue: Queue entries, with hashes of the library's images.
+
+    Returns:
+        str: The manifest the queued changes dialog shows, or '' if
+        nothing is queued.
+    """
     page.driver.execute_script(
         "localStorage.setItem('websil:' + window.SIL_DATA.library,"
         " JSON.stringify({pending: arguments[0]}));", queue)
@@ -208,6 +222,36 @@ def test_untag_after_tag_is_kept(page):
 ])
 def test_tag_by_alias_or_remap_is_done(page, tag, queued):
     assert saved_queue_manifest(page, [{"op": "TAG", "tags": [queued]}], tag) == ""
+
+
+def test_same_tag_changes_share_one_block(page):
+    # Changes queued in turn are written one block per op and tags, in the
+    # order each was first queued, each image once
+    page.open()
+    page.wait_count("3")
+    dog, cat, gif = page.driver.execute_script(
+        "const d = window.SIL_DATA, has = (i, t) => i[4].includes(d.tags.indexOf(t));"
+        "return [d.images.find((i) => has(i, 'Animal/Dog'))[0],"
+        " d.images.find((i) => has(i, 'Animal/Cat'))[0],"
+        " d.images.find((i) => has(i, 'Meme') && !has(i, 'Animal/Cat'))[0]];")
+    text = queue_manifest(page, [
+        {"op": "TAG", "tags": ["Foo"], "hashes": [dog]},
+        {"op": "TAG", "tags": ["Bar"], "hashes": [cat]},
+        {"op": "TAG", "tags": ["Foo"], "hashes": [cat]},
+        {"op": "TAG", "tags": ["Bar"], "hashes": [gif]},
+        {"op": "UNTAG", "tags": ["Meme"], "hashes": [cat]},
+        {"op": "TAG", "tags": ["Foo", "Bar"], "hashes": [dog]},
+        {"op": "TAG", "tags": ["Foo"], "hashes": [gif, dog]},
+        {"op": "UNTAG", "tags": ["Meme"], "hashes": [gif]},
+    ])
+    lines = text.splitlines()
+    assert lines[lines.index("TAG=Foo") - 1:] == [
+        "", "TAG=Foo", dog, cat, gif,
+        "", "TAG=Bar", cat, gif,
+        "", "TAG=", "UNTAG=Meme", cat, gif,
+        "", "UNTAG=", "TAG=Foo,Bar", dog,
+        "TAG=",
+    ]
 
 
 def test_untag_cancels_tag_queued_by_alias(page):
