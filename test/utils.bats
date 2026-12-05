@@ -54,6 +54,7 @@ setup() {
   done <<EOF
 msgInfo $FgBlue
 msgWarn $FgRed
+msgNote $FgMagenta
 msgError $BgYellow;$FgRed
 msgDebug $BgCyan;$FgMagenta
 EOF

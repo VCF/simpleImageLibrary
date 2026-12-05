@@ -425,7 +425,7 @@ function logFinish {
     msgInfo "Report: $_silMdLog"
     if (( nFailed )); then
         logErrGrouped
-        msgInfo "Failures, ready to retry: $_silErrLog"
+        msgInfo "Failures, ready to retry: $(ansiStart "$FgRed")$_silErrLog"
     else
         printf '# No failures\n' >> "$_silErrLog"
     fi

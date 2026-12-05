@@ -319,6 +319,22 @@ function layoutProblem {
 }
 
 #######################################
+# Absolute path of a library folder as useLibrary would use it: a
+# leading '~' is expanded and the path made absolute, without needing
+# it to exist.
+# Arguments:
+#   $1 - Library path, as given
+# Outputs:
+#   The absolute path to STDOUT
+#######################################
+function libraryPath {
+    local lib="$1"
+    # shellcheck disable=SC2088  # Matching a literal, unexpanded '~'
+    [[ "$lib" == "~" || "$lib" == "~/"* ]] && lib="$HOME${lib:1}"
+    realpath -m -- "$lib"
+}
+
+#######################################
 # Use a library, creating it if it doesn't exist or is an empty folder,
 # lock it for this run, and set SIL_LIBRARY to its absolute path. A leading
 # '~' is expanded, as conf files and manifests are not shell-expanded.
@@ -335,10 +351,8 @@ function layoutProblem {
 #   layout this run can't use
 #######################################
 function useLibrary {
-    local lib="$1" mode="${2:-}" problem
-    # shellcheck disable=SC2088  # Matching a literal, unexpanded '~'
-    [[ "$lib" == "~" || "$lib" == "~/"* ]] && lib="$HOME${lib:1}"
-    lib="$(realpath -m -- "$lib")"
+    local lib mode="${2:-}" problem
+    lib="$(libraryPath "$1")"
 
     if isLibrary "$lib"; then
         :

@@ -338,7 +338,7 @@ function processURI {
     ingestURI "$@" || rv=1
     if (( _silNameUsedSet )); then
         if flagIsSet REMOVE; then
-            msgWarn "[!] NAME ignored, as the image is removed"
+            msgNote "[i] NAME ignored, as the image is removed"
         elif [[ -n "$_silLastHash" ]] && isSuccessTag "$_silLastOutcome"; then
             named=0
             applyName "$_silLastHash" "$_silNameMode" || named=$?

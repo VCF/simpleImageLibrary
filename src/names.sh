@@ -36,8 +36,9 @@ declare -g _silNamesStamp=""
 declare -g _silNameNext="" _silNameNextSet=0 _silNameNextFrom=""
 
 ## The NAME taken by the image being processed (nameTake), kept for its
-## outcome: applied, or written to the retry file (REQ-08) if it failed
-declare -g _silNameUsed="" _silNameUsedSet=0
+## outcome: applied, or written to the retry file (REQ-08) if it failed.
+## _silNameUsedFrom says where it was given
+declare -g _silNameUsed="" _silNameUsedSet=0 _silNameUsedFrom=""
 
 ## How processURI found the image, for applyName: 'set' (by hash, or newly
 ## stored) or 'ask' (already stored, found by URL or file)
@@ -114,7 +115,7 @@ function cleanName {
         msgWarn "[!] Name refused: longer than $_silNameMaxBytes bytes ($_bytes): '$_given'"
         return 1
     fi
-    [[ "$_name" != "$_given" ]] && msgWarn "[!] Name '$_given' changed to '$_name'"
+    [[ "$_name" != "$_given" ]] && msgNote "[i] Name '$_given' changed to '$_name'"
     printf -v "$2" '%s' "$_name"
 }
 
@@ -265,7 +266,7 @@ function renameTagLinks {
         aside="${move%%$'\t'*}"
         want="${move#*$'\t'}"
         if [[ -e "$want" || -L "$want" ]]; then
-            msgWarn "[!] Tag link not renamed, as '${want##*/}' is already there: ${aside#"$SIL_LIBRARY"/}
+            msgNote "[i] Tag link not renamed, as '${want##*/}' is already there: ${aside#"$SIL_LIBRARY"/}
     Fix: sil REBUILD"
             rv=1
             continue
@@ -507,7 +508,7 @@ function quotedNameLine {
 #   $1 - Name as given; empty to clear the next image's name
 #   $2 - Where it was given, eg 'list.txt line 4'
 # Outputs:
-#   Warnings and what will be done to STDERR
+#   Warnings to STDERR; the name itself is reported when applied
 # Returns:
 #   0 on success, 1 if the name was refused
 #######################################
@@ -524,11 +525,6 @@ function nameNextSet {
     _silNameNext="$clean"
     _silNameNextSet=1
     _silNameNextFrom="$2"
-    if [[ -n "$clean" ]]; then
-        msgInfo "  NAME '$clean' for the next image ($2)"
-    else
-        msgInfo "  NAME cleared for the next image ($2)"
-    fi
 }
 
 #######################################
@@ -543,7 +539,7 @@ function nameNextSet {
 function nameNextDrop {
     (( _silNameNextSet )) || return 0
     _silNameNextSet=0
-    msgWarn "[!] NAME '$_silNameNext' ($_silNameNextFrom) ignored: $1"
+    msgNote "[i] NAME '$_silNameNext' ($_silNameNextFrom) ignored: $1"
     return 1
 }
 
@@ -551,12 +547,32 @@ function nameNextDrop {
 # Give the waiting NAME, if any, to the image now being processed, so
 # that it applies to this image only.
 # Globals:
-#   _silNameNext, _silNameNextSet; sets _silNameUsed, _silNameUsedSet
+#   _silNameNext, _silNameNextSet, _silNameNextFrom; sets _silNameUsed,
+#   _silNameUsedSet, _silNameUsedFrom
 #######################################
 function nameTake {
     _silNameUsed="$_silNameNext"
     _silNameUsedSet="$_silNameNextSet"
+    _silNameUsedFrom="$_silNameNextFrom"
     _silNameNextSet=0
+}
+
+#######################################
+# Where a NAME came from, for the message reporting it, eg ' (via line
+# 49)'. A manifest's path is dropped, as its lines are reported while it
+# runs.
+# Arguments:
+#   $1 - Where the NAME was given, eg 'list.txt line 49'; may be empty
+# Outputs:
+#   The text to append to STDOUT; nothing if $1 is empty
+#######################################
+function nameVia {
+    [[ -n "$1" ]] || return 0
+    if [[ "$1" =~ (^|\ )(line\ [0-9]+)$ ]]; then
+        printf ' (via %s)' "${BASH_REMATCH[2]}"
+    else
+        printf ' (via %s)' "$1"
+    fi
 }
 
 #######################################
@@ -566,7 +582,7 @@ function nameTake {
 # different name it already has unless the user agrees to the change
 # (askYesNo).
 # Globals:
-#   _silNameUsed, _silNameUsedSet
+#   _silNameUsed, _silNameUsedSet, _silNameUsedFrom
 # Arguments:
 #   $1 - Image hash
 #   $2 - 'set' or 'ask', as described above
@@ -579,11 +595,16 @@ function nameTake {
 #   no terminal, without HEADLESS
 #######################################
 function applyName {
-    local hash="$1" new="$_silNameUsed" old question answer=0
+    local hash="$1" new="$_silNameUsed" old question answer=0 via
     (( _silNameUsedSet )) || return 0
+    via="$(nameVia "$_silNameUsedFrom")"
     old="$(nameOf "$hash")" || old=""
     if [[ "$old" == "$new" ]]; then
-        [[ -n "$new" ]] && msgInfo "  Name: '$new' (already)"
+        if [[ -n "$new" ]]; then
+            msgInfo "  Name: '$new' (already)$via"
+        else
+            msgInfo "  Name cleared: it had none$via"
+        fi
         return 0
     fi
     if [[ "$2" == ask && -n "$old" ]]; then
@@ -601,7 +622,7 @@ function applyName {
             return 2
         fi
         if (( answer )); then
-            msgInfo "  Name kept: '$old'"
+            msgInfo "  Name kept: '$old'$via"
             return 0
         fi
     fi
@@ -610,10 +631,10 @@ function applyName {
         return 1
     fi
     if [[ -n "$new" && -n "$old" ]]; then
-        msgInfo "  Named: '$new' (was '$old')"
+        msgInfo "  Named: '$new' (was '$old')$via"
     elif [[ -n "$new" ]]; then
-        msgInfo "  Named: '$new'"
+        msgInfo "  Named: '$new'$via"
     else
-        msgInfo "  Name removed: '$old'"
+        msgInfo "  Name removed: '$old'$via"
     fi
 }

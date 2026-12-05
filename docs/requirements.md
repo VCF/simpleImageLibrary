@@ -27,6 +27,8 @@ agent consumption
   commands (eg `/usr/bin/info`) and shell conventions
 * `msgError` - Red with yellow background. Halts execution
 * `msgWarn` - Red, indicates a problem but exection can continue
+* `msgNote` - Magenta, worth knowing but not a problem, eg input that was
+  adjusted or harmlessly skipped
 * `msgInfo` - Blue, information for user
 * `msgDebug` - Developer debugging output
 

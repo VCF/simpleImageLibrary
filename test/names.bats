@@ -390,6 +390,32 @@ spacedLibrary() {
   assert_link_exists "lib/tags/Pets/$plasma.png"
 }
 
+@test "an empty NAME for an image without a name still reports where it came from" {
+  nameNextSet "" "my list.txt line 7" 2> /dev/null
+  run processURI "${plasma:0:10}"
+  assert_success
+  assert_output --partial "Name cleared: it had none (via line 7)"
+}
+
+@test "nameVia shows a manifest's line, or the whole source otherwise" {
+  run nameVia "my work/list one.txt line 49"
+  assert_output " (via line 49)"
+  run nameVia "command line"
+  assert_output " (via command line)"
+  run nameVia ""
+  assert_output ""
+}
+
+@test "a NAME is reported only when applied, with where it was given" {
+  run nameNextSet "Beach sunset" "list.txt line 51"
+  assert_success
+  assert_output ""
+  ## Again outside run, which keeps nothing it sets
+  nameNextSet "Beach sunset" "list.txt line 51"
+  run processURI "${plasma:0:10}"
+  assert_output --partial "Named: 'Beach sunset' (via line 51)"
+}
+
 @test "fewer than 6 hex characters is a path, not a hash" {
   run processURI "${plasma:0:5}"
   assert_failure

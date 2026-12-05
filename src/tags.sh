@@ -1035,7 +1035,7 @@ function linkTag {
                 askYesNo "Source tag '$src' has $count images present - move images to '$target' and replace with symlink?" \
                     || answer=$?
                 if (( answer == 2 )); then
-                    msgWarn "[!] No changes made: LINK $value"
+                    msgNote "[i] No changes made: LINK $value"
                     return 2
                 fi
                 (( answer == 0 )) || msgError "[!] No changes made: LINK $value"
@@ -1126,7 +1126,7 @@ function loadRemaps {
             continue
         fi
         if [[ -n "${_silRemaps[$key]:-}" && "${_silRemaps[$key],,}" != "${target,,}" ]]; then
-            msgWarn "[!] REMAP source '$src' is listed more than once; using '$target'
+            msgNote "[i] REMAP source '$src' is listed more than once; using '$target'
     Found in: $file line $lineNum"
         fi
         _silRemaps[$key]="$target"

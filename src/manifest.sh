@@ -127,6 +127,12 @@ function parseManifest {
             fi
             if [[ "$canon" == LIBRARY ]]; then
                 if (( urisSeen )); then
+                    ## Manifests pasted together repeat their LIBRARY:
+                    ## harmless if it's the one already in use
+                    lib="$(unquote "$(trim "${line#*=}")")"
+                    [[ "$lib" == /* || "$lib" == "~"* ]] || lib="$base/$lib"
+                    [[ -n "${SIL_LIBRARY:-}" && "$(libraryPath "$lib")" == "$SIL_LIBRARY" ]] \
+                        && continue
                     msgWarn "[!] LIBRARY must come before the first URI - ignored
     Found in: $path line $lineNum"
                     rv=1
@@ -251,7 +257,7 @@ function parseManifest {
                 else
                     msgWarn "[!] No library for this manifest - skipped: $path"
                 fi
-                msgWarn "    Set LIBRARY at the top of the manifest, give one on the command line,
+                msgNote "    Set LIBRARY at the top of the manifest, give one on the command line,
     or keep the manifest inside a library folder"
                 rv=1
                 break

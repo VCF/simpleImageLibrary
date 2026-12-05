@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-673 tests (633 BATS, 40 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+677 tests (637 BATS, 40 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -31,7 +31,7 @@ Exempt (test/traceExempt.txt):
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
 | REQ-05 | Image hashing, fingerprints and storage | 118 | copy 1, image 33, index 17, ingest 13, maintain 15, manifest 1, replace 33, sil 5 |
-| REQ-06 | Manifest files | 45 | gif 2, manifest 30, sil 8, web 5 |
+| REQ-06 | Manifest files | 46 | gif 2, manifest 31, sil 8, web 5 |
 | REQ-07 | Image shrinking | 34 | ingest 2, manifest 1, replace 1, shrink 30 |
 | REQ-08 | Handling issues and problems during image processing | 72 | copy 8, fetch 4, ingest 19, manifest 26, replace 13, sil 2 |
 | REQ-09 | Library maintenance | 45 | maintain 45 |
@@ -41,7 +41,7 @@ Exempt (test/traceExempt.txt):
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 32 | copy 31, tags 1 |
 | REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 80 | copy 5, gif 3, manifest 8, names 40, replace 1, sil 7, web 2, web/test_websil 14 |
+| REQ-16 | Image names | 83 | copy 5, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 14 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
@@ -60,11 +60,11 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 129 |  |
+| LIBRARY | 130 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
 | MOVE | 12 | MV (1), SILMOVE (2) |
-| NAME | 37 | RENAME (3) |
+| NAME | 39 | RENAME (3) |
 | REBUILD | 39 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
@@ -89,7 +89,7 @@ Exempt (test/traceExempt.txt):
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 36 |
+| ADDED | success | 37 |
 | SHRINK | success | 34 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 4 |

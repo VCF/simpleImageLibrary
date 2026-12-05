@@ -287,10 +287,10 @@ function shrinkAnimation {
     fi
     requireTool ffmpeg ffmpeg "shrink animations (SHRINKVID parameter)"
     if hasTransparency "$_src"; then
-        msgWarn "[!] Animation has transparency, which AVIF will lose: placing it on white"
+        msgNote "[i] Animation has transparency, which AVIF will lose: placing it on white"
     fi
     if isVideoFormat "$_format" && hasAudio "$_src"; then
-        msgWarn "[!] Video has sound, which AVIF will lose"
+        msgNote "[i] Video has sound, which AVIF will lose"
     fi
 
     local _out _rc=0

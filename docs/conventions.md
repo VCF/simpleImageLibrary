@@ -56,6 +56,7 @@ plain text to STDOUT, as help is the requested result.
 | ---------- | --------------------------------------- |
 | `msgInfo`  | Progress / information (blue)           |
 | `msgWarn`  | Problem, execution continues (red)      |
+| `msgNote`  | Not a problem, but worth knowing, eg input adjusted or skipped (magenta) |
 | `msgError` | Fatal; prints and exits with status 1 (red on yellow) |
 | `msgDebug` | Developer debugging                     |
 | `msg`      | Base function: `msg <ansi codes> <text>` |
@@ -64,7 +65,9 @@ Name new functions so they can't be confused with system commands or builtins
 (`info`, `error`, `warn` etc). Check with `type -t <name>` - it should print
 nothing.
 
-Messages start with a marker: `[!]` problem, `[?]` unclear input. When the user
+Messages start with a marker: `[!]` problem, `[?]` unclear input, `[i]` note
+(`msgNote`). Keep `msgWarn` for anything that may be a mistake the user would
+want to fix, eg an ignored manifest line. When the user
 must act, show the command to run and what SIL can't do without it.
 
 ## Adding a parameter

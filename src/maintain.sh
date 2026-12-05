@@ -630,7 +630,7 @@ function libraryCheck {
         fi
     done
     if (( indexProblems )); then
-        msgWarn "    Fix for fingerprint index problems: sil REBUILD"
+        msgNote "    Fix for fingerprint index problems: sil REBUILD"
         problems=$(( problems + indexProblems ))
     fi
 

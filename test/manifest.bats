@@ -152,6 +152,21 @@ EOF
   assert_dir_not_exists other
 }
 
+@test "a repeat of the LIBRARY in use, after the first URI, is passed over quietly" {
+  mkdir "my lib" "my work"
+  initLibrary "$TEST_SANDBOX/my lib" 2> /dev/null
+  cp work/plasma.png "my work/plasma one.png"
+  cp work/animated.gif "my work/animated one.gif"
+  printf 'LIBRARY=../my lib\nplasma one.png\nLIBRARY="%s/"\nLIBRARY = ../my work/../my lib\nanimated one.gif\n' \
+    "$TEST_SANDBOX/my lib" > "my work/pasted list.txt"
+  run parseManifest "my work/pasted list.txt"
+  assert_success
+  refute_output --partial "LIBRARY must come before the first URI"
+  assert_output --partial "[ADDED]"
+  run find "my lib/images" -type f -name '*.gif'
+  assert_equal "${#lines[@]}" 1
+}
+
 @test "a manifest with no library at all is skipped" {
   unset SIL_LIBRARY
   printf 'plasma.png\n' > work/m.txt
@@ -680,7 +695,7 @@ EOF2
   assert_failure 1
   assert_output --partial "No changes made: LINK Old -> New/Old"
   assert_output --partial "Report: work/m.txt.md"
-  assert_output --partial "Failures, ready to retry: work/m.txt.err"
+  assert_output --partial "Failures, ready to retry: "$'\033[1;'"${FgRed}mwork/m.txt.err"
   refute_output --partial "animated.gif"
   [[ ! -L lib/tags/Old ]]
 
@@ -749,7 +764,9 @@ Spinning  thing.gif
 LIST
   run parseManifest "my work/list one.txt"
   assert_success
-  assert_output --partial "NAME 'Dog in wildflower field' for the next image (my work/list one.txt line 2)"
+  assert_output --partial "Named: 'Dog in wildflower field' (via line 2)"
+  assert_output --partial "Named: 'Spinning thing' (via line 4)"
+  refute_output --partial "for the next image"
   assert_link_exists "lib/tags/Animal/Big Dog/Dog in wildflower field.png"
   assert_link_exists "lib/tags/Animal/Big Dog/Spinning thing.gif"
   printf "'Christmas in Norway'\n%s\nRENAME = \"Duck in a Tuxedo\"\n%s\n" \

@@ -123,6 +123,18 @@ function msgWarn {
 }
 
 #######################################
+# Note; something the user should know, eg an input adjusted or skipped,
+# but not a problem (UI-02: magenta). Start the text with '[i]'.
+# Arguments:
+#   $1 - The text to print
+# Outputs:
+#   Message to STDERR
+#######################################
+function msgNote {
+    msg "$FgMagenta" "$1"
+}
+
+#######################################
 # Fatal error; halts execution (UI-02: red on yellow). Runs _silHaltHook
 # first, if set.
 # Globals:
