@@ -400,3 +400,29 @@ function stampGitweb {
   run stampGitweb
   assert_output '"gitweb":false'
 }
+
+# bats test_tags=REQ-16
+@test "buildWeb records named images' link names, numbers included" {
+  storeImage "$DATA/transparent.png" trans
+  nameSet "$plasma" "Spotted  dog" 2> /dev/null
+  nameSet "$anim" "spotted  DOG" 2> /dev/null
+  buildWeb 2> /dev/null
+  run imageRow "$plasma"
+  assert_output --regexp ",\[1,2\],\"Spotted  dog~2\"\]"
+  run imageRow "$anim"
+  assert_output --regexp ",\[3\],\"spotted  DOG~1\"\]"
+  run imageRow "$trans"
+  assert_output --regexp ",\[[0-9,]*\]\],?$"
+}
+
+# bats test_tags=REQ-16
+@test "buildWeb data is valid JavaScript for names edited by hand" {
+  command -v node > /dev/null || skip "node is not installed"
+  printf '%s A "quoted" \\ name\n' "$plasma" > "$SIL_LIBRARY/images/names.txt"
+  buildWeb 2> /dev/null
+  run node -e 'global.window = {}; require(process.argv[1]);
+    console.log(window.SIL_DATA.images.find((i) => i[0] === process.argv[2])[5])' \
+    "$SIL_LIBRARY/web/imageData.js" "$plasma"
+  assert_success
+  assert_output 'A "quoted" \ name'
+}

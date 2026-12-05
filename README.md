@@ -280,6 +280,12 @@ not even a network connection.
   Each is its own block in the manifest, which ends where its images do
 * **Export as GIF**: Add the tag `SILMAKEGIF`, for a `MAKEGIF=<hash>` line per
   image. For tools that can't show AVIF or other video formats
+* **Name** an image (`NAME`): type the name in the box at the top of its
+  right-click menu, or click its name in the full window view's info line
+  (or its short hash, in the extended info line `I` gives), and press Enter.
+  Characters names can't hold are left out as you type or paste. A name shared
+  by several images shows its number, eg `~2`, in another color. Names are
+  queued as `NAME=` lines, after the tag changes
 
 * **Summary**: counts and sizes of images by type, and a histogram of sizes
 

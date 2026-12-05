@@ -32,16 +32,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 IMAGES = PROJECT_ROOT / "test" / "data" / "images"
 
 # The test library: tag tree Animal/{Cat,Dog} and Meme, with
-#   plasma.png       Animal/Dog
-#   animated.gif     Meme
-#   transparent.png  Animal/Cat, Meme
-# plus the LINK alias Funny -> Meme, and the REMAP Doge -> Animal/Dog
+#   plasma.png       Animal/Dog        named 'Spotted dog' (Spotted dog~2)
+#   animated.gif     Meme              named 'spotted dog' (spotted dog~1)
+#   transparent.png  Animal/Cat, Meme  no name
+# plus the LINK alias Funny -> Meme, and the REMAP Doge -> Animal/Dog. The
+# names share one, so are numbered by hash: animated.gif's sorts first
 MANIFEST = f"""\
 LINK=Funny -> Meme
 REMAP=Doge -> Animal/Dog
 TAG=Animal/Dog
+"Spotted  dog"
 {IMAGES}/plasma.png
 TAG=Meme
+NAME=spotted dog
 {IMAGES}/animated.gif
 TAG=Animal/Cat,Meme
 {IMAGES}/transparent.png

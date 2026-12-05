@@ -182,7 +182,8 @@
       <tr><th>+ −</th><td>Zoom: Fit all, Fit edge, 1:1</td></tr>
       <tr><th>P</th><td>Screen pixels per page pixel for 1:1, if it's wrong (eg Tor Browser): browser's, 1, 1.25, 1.5, 2</td></tr>
       <tr><th>Wheel, drag</th><td>Pan a zoomed image; Shift+wheel pans sideways</td></tr>
-      <tr><th>Right-click, /</th><td>Add a tag to the image, at the pointer (Shift+right-click: the browser's menu)</td></tr>
+      <tr><th>Right-click, /</th><td>Add a tag to the image, or name it, at the pointer (Shift+right-click: the browser's menu)</td></tr>
+      <tr><th>Click name</th><td>Name or rename the image (its short hash, with the extended info line, if it has no name). Enter queues it, Esc cancels</td></tr>
       <tr><th>X</th><td>Select / unselect the image</td></tr>
       <tr><th>I</th><td>Info line: minimal, extended, hidden</td></tr>
       <tr><th>R</th><td>Reset zoom, info line and slideshow</td></tr>
@@ -222,6 +223,7 @@
 <div id="tagMenu" role="dialog" aria-label="Image menu" hidden>
   <div id="tmActions">
     <button type="button" id="tmOpen">Open image in new tab</button>
+    <input id="tmName" autocomplete="off" spellcheck="false" placeholder="Provide optional name">
   </div>
   <div id="tmHead"></div>
   <input id="tmInput" autocomplete="off" spellcheck="false" placeholder="Tag to add">

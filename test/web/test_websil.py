@@ -1,9 +1,9 @@
 """WebSIL in a real browser: loading, tag filters, the address and views.
 
 The library (see conftest.py) holds three images:
-  plasma.png       Animal/Dog
-  animated.gif     Meme
-  transparent.png  Animal/Cat, Meme
+  plasma.png       Animal/Dog        named 'Spotted dog' (Spotted dog~2)
+  animated.gif     Meme              named 'spotted dog' (spotted dog~1)
+  transparent.png  Animal/Cat, Meme  no name
 """
 
 import pytest
@@ -379,3 +379,230 @@ def test_lightbox_steps_through_by_tag_order(page):
     # The fourth of four places, though only three images
     page.el("body").send_keys("i")
     page.wait(lambda d: "4 / 4" in page.el("#lbCaption").text)
+
+
+# --- image names (REQ-16) ----------------------------------------------
+
+def image_hash(page, tag):
+    """The hash of the image having a tag, from the page's data.
+
+    Args:
+        page: The WebSIL fixture, opened.
+        tag: The tag, as the data spells it, eg 'Animal/Dog'. An image
+            with only this tag is chosen first, so 'Meme' is animated.gif.
+
+    Returns:
+        str: The image's full hash.
+    """
+    return page.driver.execute_script(
+        "const d = window.SIL_DATA, n = d.tags.indexOf(arguments[0]);"
+        "const has = d.images.filter((i) => i[4].includes(n));"
+        "return (has.find((i) => i[4].length === 1) || has[0])[0];", tag)
+
+
+def open_lightbox_on(page, tag):
+    """Open the full window view on the image having a tag.
+
+    Args:
+        page: The WebSIL fixture.
+        tag: The tag, eg 'Animal/Dog' for plasma.png.
+
+    Returns:
+        str: The image's hash.
+    """
+    page.open()
+    page.wait_count("3")
+    h = image_hash(page, tag)
+    page.el(f"#grid .tile img[src*='{h}']").click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    return h
+
+
+def caption_name(page):
+    """The info line's name, and its number shown apart.
+
+    Args:
+        page: The WebSIL fixture, in the full window view.
+
+    Returns:
+        tuple[str, str, str]: (whole text, number text, class list), or
+        ('', '', '') if the line shows no name.
+    """
+    return tuple(page.driver.execute_script(
+        "const n = document.querySelector('#lbCaption .lbname');"
+        "if (!n) return ['', '', ''];"
+        "const num = n.querySelector('.num');"
+        "return [n.textContent, num ? num.textContent : '', n.className];"))
+
+
+def pending_manifest(page):
+    """The manifest the queued changes dialog shows.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Returns:
+        list[str]: Its lines, or [] if nothing is queued.
+    """
+    page.driver.execute_script(
+        "document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    page.el("#pendingBtn").click()
+    boxes = page.all("#manifestText")
+    return boxes[0].get_attribute("value").splitlines() if boxes else []
+
+
+@pytest.mark.req("REQ-16")
+def test_info_line_shows_the_name_with_its_number_apart(page):
+    open_lightbox_on(page, "Animal/Dog")
+    text, num, _ = caption_name(page)
+    assert text == "Spotted dog~2"
+    assert num == "~2"
+    color = page.driver.execute_script(
+        "const n = document.querySelector('#lbCaption .lbname');"
+        "return [getComputedStyle(n).color,"
+        " getComputedStyle(n.querySelector('.num')).color];")
+    assert color[0] != color[1]
+
+
+@pytest.mark.req("REQ-16")
+def test_unnamed_image_shows_its_short_hash_only_when_extended(page):
+    h = open_lightbox_on(page, "Animal/Cat")
+    assert caption_name(page)[0] == ""
+    page.el("body").send_keys("i")
+    text, _, cls = caption_name(page)
+    assert h.startswith(text.rstrip("."))
+    assert "muted" in cls
+
+
+@pytest.mark.req("REQ-16")
+def test_clicking_the_name_edits_it_without_its_number(page):
+    h = open_lightbox_on(page, "Animal/Dog")
+    page.el("#lbCaption .lbname").click()
+    box = page.el("#lbCaption .lbnameedit")
+    assert box.get_attribute("value") == "Spotted dog"
+    assert box.get_attribute("placeholder") == "Provide optional name"
+    box.send_keys(Keys.CONTROL, "a")
+    # Disallowed characters are dropped as typed; keys aren't the view's
+    box.send_keys("Rex/the*  dog: x")
+    assert box.get_attribute("value") == "Rexthe  dog x"
+    box.send_keys(Keys.ENTER)
+    page.wait(lambda d: "queued" in caption_name(page)[2])
+    # Shown as queued: cleaned as SIL would, runs of spaces as one
+    assert caption_name(page)[0] == "Rexthe dog x"
+    assert page.visible("#lightbox")
+    page.el("body").send_keys(Keys.ESCAPE)
+    lines = pending_manifest(page)
+    i = lines.index("NAME=Rexthe dog x")
+    assert lines[i + 1] == h
+    assert "TAG=Rexthe dog x" not in lines
+
+
+@pytest.mark.req("REQ-16")
+def test_escape_cancels_a_name_edit_and_keeps_the_view_open(page):
+    open_lightbox_on(page, "Animal/Dog")
+    page.el("#lbCaption .lbname").click()
+    box = page.el("#lbCaption .lbnameedit")
+    box.send_keys(" more")
+    box.send_keys(Keys.ESCAPE)
+    assert caption_name(page)[0] == "Spotted dog~2"
+    assert page.visible("#lightbox")
+    page.el("body").send_keys(Keys.ESCAPE)
+    assert pending_manifest(page) == []
+
+
+@pytest.mark.req("REQ-16")
+def test_pasted_name_text_is_cleaned(page):
+    open_lightbox_on(page, "Animal/Dog")
+    page.el("#lbCaption .lbname").click()
+    value = page.driver.execute_script(
+        "const box = document.querySelector('#lbCaption .lbnameedit');"
+        "box.value = ''; const dt = new DataTransfer();"
+        "dt.setData('text/plain', 'Dog\\tin a/field  (2024)');"
+        "box.dispatchEvent(new ClipboardEvent('paste',"
+        " {clipboardData: dt, bubbles: true, cancelable: true}));"
+        "return box.value;")
+    assert value == "Dog in a field 2024 "
+
+
+@pytest.mark.req("REQ-16")
+@pytest.mark.parametrize("typed, why", [
+    ("con", "Windows reserves"),
+    ("Lpt1.backup", "Windows reserves"),
+    ("0123456789abcdef0123456789abcdef01234567", "looks like an image hash"),
+    ("é" * 101, "longer than 200 bytes"),
+])
+def test_names_sil_refuses_are_not_queued(page, typed, why):
+    open_lightbox_on(page, "Animal/Dog")
+    page.el("#lbCaption .lbname").click()
+    box = page.el("#lbCaption .lbnameedit")
+    box.send_keys(Keys.CONTROL, "a")
+    box.send_keys(typed)
+    box.send_keys(Keys.ENTER)
+    page.wait(lambda d: page.visible("#toast"))
+    assert why in page.el("#toast").text
+    assert page.all("#lbCaption .lbnameedit")
+    page.el("body").send_keys(Keys.ESCAPE)
+
+
+@pytest.mark.req("REQ-16")
+def test_right_click_menu_names_the_image(page):
+    page.open()
+    page.wait_count("3")
+    h = image_hash(page, "Meme")
+    ActionChains(page.driver).context_click(
+        page.el(f"#grid .tile img[src*='{h}']")).perform()
+    page.wait(lambda d: page.el("#tmName").is_displayed())
+    box = page.el("#tmName")
+    assert box.get_attribute("placeholder") == "Provide optional name"
+    assert box.get_attribute("value") == "spotted dog"
+    # Below Open image in new tab, above the tag box
+    order = page.driver.execute_script(
+        "return [...document.querySelectorAll('#tagMenu button, #tagMenu input')]"
+        ".map((e) => e.id).filter((id) => id)")
+    assert order[:3] == ["tmOpen", "tmName", "tmInput"]
+    box.send_keys(Keys.CONTROL, "a")
+    box.send_keys("Spinning  thing")
+    box.send_keys(Keys.ENTER)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    lines = pending_manifest(page)
+    assert lines[lines.index("NAME=Spinning thing") + 1] == h
+
+
+@pytest.mark.req("REQ-16")
+def test_clearing_a_name_queues_its_removal(page):
+    h = open_lightbox_on(page, "Animal/Dog")
+    page.el("#lbCaption .lbname").click()
+    box = page.el("#lbCaption .lbnameedit")
+    box.send_keys(Keys.CONTROL, "a")
+    box.send_keys(Keys.DELETE)
+    box.send_keys(Keys.ENTER)
+    page.wait(lambda d: "gone" in caption_name(page)[2])
+    page.el("body").send_keys(Keys.ESCAPE)
+    lines = pending_manifest(page)
+    assert lines[lines.index("NAME=") + 1] == h
+
+
+@pytest.mark.req("REQ-16")
+def test_queued_names_come_between_tags_and_operations(page):
+    text = saved_queue_manifest(page, [
+        {"op": "TAG", "tags": ["Fun"]},
+        {"op": "MAKEGIF", "tags": []},
+        {"op": "NAME", "tags": [], "name": "Spotted dog, renamed"},
+    ], "Animal/Dog")
+    lines = text.splitlines()
+    h = lines[lines.index("TAG=Fun") + 1]
+    i = lines.index("NAME=Spotted dog, renamed")
+    assert lines[i + 1] == h
+    assert lines.index("TAG=") < i < lines.index("MAKEGIF=" + h)
+
+
+@pytest.mark.req("REQ-16")
+def test_queued_name_is_done_once_the_image_has_it(page):
+    assert saved_queue_manifest(page, [
+        {"op": "NAME", "tags": [], "name": "Spotted dog"},
+    ], "Animal/Dog") == ""
+    # Case counts: SIL would change it
+    text = saved_queue_manifest(page, [
+        {"op": "NAME", "tags": [], "name": "spotted dog"},
+    ], "Animal/Dog")
+    assert "NAME=spotted dog" in text.splitlines()

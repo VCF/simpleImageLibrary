@@ -725,6 +725,8 @@ by name rather than by hash
   isn't asked: the image keeps its name, as a `NEEDSANSWER` failure (`REQ-08`)
 * Git merges the file by union (`REQ-10`). An image named on both sides then
   has two lines; the last counts, and `CHECK` reports it
+* `WEB-01`: WebSIL shows names, numbers in another color, and queues `NAME=`
+  lines, from the full window view's info line and the right-click menu
 
 # TAG-01 Tagging
 
@@ -793,8 +795,8 @@ changes in a web browser. `BUILDWEB` builds it (see
   JavaScript, with no libraries to vendor
 * The page loads its data with `<script src>`, as browsers refuse `fetch()` of
   `file://` URLs:
-  * `web/imageData.js` - every image's hash, suffix, size, date added and tag
-    numbers, plus the tag folders, `LINK` aliases, `REMAP`s, and how many leading hash
+  * `web/imageData.js` - every image's hash, suffix, size, date added, tag
+    numbers and link name (`REQ-16`, eg `Duck~2`) if named, plus the tag folders, `LINK` aliases, `REMAP`s, and how many leading hash
     characters tell every image apart. Rebuilt only by
     `BUILDWEB`, as a large library takes a while
   * `web/silStamp.js` - when a run last changed the library, its command line,
@@ -907,10 +909,20 @@ changes in a web browser. `BUILDWEB` builds it (see
   direction, and doesn't count as a click to move between images
 * The view's info line is one line over the bottom of the image, outlined in
   black. `I` steps it through Minimal (the default: date, size, tags), Extended
-  (adds the image number, size in pixels once loaded, type and short name)
+  (adds the image number, size in pixels once loaded and type, and the short
+  hash of an image with no name)
   and Hidden. It ends with `h -
   key help`: `H` or `?` shows or hides a list of the view's keys, which
   Escape closes before leaving the view
+* The info line starts with the image's name (`REQ-16`), at both levels that
+  show it. A name shared with other images is followed by its number, as its
+  links are named, eg `Duck~2`, the number in another color. A queued name is
+  shown in place of it in the color of queued tags, and a queued removal
+  struck through. Clicking the name, or the short hash of an image with none,
+  swaps it for a box to edit it, holding the name (or the queued one) without
+  its number, with the hint "Provide optional name". Enter or leaving the box
+  queues it, unless it is unchanged; Escape leaves it as it was. Keys typed
+  there don't act on the view, and the slideshow pauses
 * The info line's tags have a × to queue removing them, shown struck
   through with ↺ to keep them. Tags queued to be added are shown after
   them in green, with a × that unqueues them for this image only. Undoing
@@ -928,7 +940,10 @@ changes in a web browser. `BUILDWEB` builds it (see
 * Right-clicking an image, in the grid or the full window view, opens a tag
   menu. At its top, Open image in new tab acts on the image clicked (a page
   from `file://` can't read its images' pixels, so can't copy them; the
-  browser's own menu can). Below it is a box to type a tag (autocomplete, new tags, and the operation tags,
+  browser's own menu can). Under it, a box names the image clicked, as the
+  info line's does, holding its name without its number and the hint "Provide
+  optional name"; Enter queues the name and closes the menu. Below them is a
+  box to type a tag (autocomplete, new tags, and the operation tags,
   as in the selection bar), above the 10 tags most recently added
   in this browser (from the menu or the selection bar), most recent first.
   The menu opens with the most recent tag under the pointer, and the box
@@ -943,6 +958,16 @@ changes in a web browser. `BUILDWEB` builds it (see
   tag to one image after another joins one queue entry, so makes one
   manifest block. Recent tags are kept per library in the browser. The
   menu ends with a note: Shift-Right-Click for browser menu
+* Names (`REQ-16`) are queued one per image, a later one replacing an
+  earlier, and one the image already has taking it off the queue. Name boxes
+  drop characters names can't hold as they are typed; pasted text has each
+  run of them replaced by a space, and runs of spaces made one. A name is
+  cleaned as SIL cleans it when queued, and one SIL would refuse (a Windows
+  device name, one looking like a hash, or over 200 bytes) isn't queued, and
+  a message says why. The manifest gives names after every tag change, and
+  before the operations, so GIF exports and copies take them: a `NAME=` line,
+  empty to remove the name, then the image's hash. A queued name is done once
+  the data shows the image with it, in the same case
 * `web/` and `WebSIL.html` are derived, and kept out of git (`REQ-10`), unless
   `GITWEB` is on. The setting is kept in `web/silStamp.js`, and applied to
   `.gitignore` by `BUILDWEB`

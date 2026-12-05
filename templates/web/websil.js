@@ -22,6 +22,14 @@
   const BATCH = 150;
   /** Characters SIL allows in a tag level (TAG-03): ASCII and Latin-1 letters. */
   const TAG_LEVEL_RE = /^[A-Za-z0-9 _\-À-ÖØ-öø-ÿ]+$/;
+  /**
+   * Characters SIL doesn't allow in an image name (REQ-16): it allows tag
+   * letters, digits, space and _ - . , + = @ % ^. Keep in step with
+   * cleanName in src/names.sh.
+   */
+  const NAME_BAD_RE = /[^A-Za-z0-9 _\-À-ÖØ-öø-ÿ.,+=@%^]/g;
+  /** Longest name SIL takes, in bytes of UTF-8. */
+  const NAME_MAX_BYTES = 200;
   const VIDEO_EXT = new Set(['mp4', 'webm', 'mov']);
   /**
    * Reserved tags that queue a SIL operation on the images, rather than a
@@ -81,6 +89,9 @@
    * @property {number} bytes - File size
    * @property {?string} date - Day added, YYYY-MM-DD, from the date tag
    * @property {string[]} tags - Tag paths, eg Animal/Dog
+   * @property {string} name - User-set name (REQ-16), '' if none
+   * @property {string} num  - Its number among images sharing the name, eg
+   *   '2' for links named Duck~2; '' if the name isn't shared
    * @property {Set<string>} anc - Lowercased tags and all their ancestors, for filtering
    * @property {Set<string>} own - Lowercased tags, without ancestors, for exact (=) filters
    * @property {string} src   - Path from the page to the file
@@ -163,9 +174,9 @@
    * Queued changes, in order. Operations (OP_TAGS) have no tags, and note
    * when they were queued (epoch seconds), to compare with the data's
    * build. REFETCH may give a SHRINK for its images, in KB ('' for the
-   * library's own).
-   * @type {{op: ('TAG'|'UNTAG'|'COPY'|'MOVE'|'REMOVE'|'REFETCH'), tags: string[],
-   *     hashes: string[], at: ?number, shrink: ?string}[]}
+   * library's own). NAME names one image (REQ-16), '' removing its name.
+   * @type {{op: ('TAG'|'UNTAG'|'NAME'|'COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF'),
+   *     tags: string[], hashes: string[], at: ?number, shrink: ?string, name: ?string}[]}
    */
   let pending = [];
   let pendingHashes = new Set();
@@ -225,7 +236,7 @@
     data.aliases.forEach(([a, target]) => aliasTarget.set(a.toLowerCase(), target));
     // Data built before remaps were recorded has none
     (data.remaps || []).forEach(([src, target]) => remapTarget.set(src.toLowerCase(), target));
-    images = data.images.map(([hash, ext, bytes, date, tagNums]) => {
+    images = data.images.map(([hash, ext, bytes, date, tagNums, stem = '']) => {
       const tags = tagNums.map((n) => names[n]);
       const anc = new Set();
       for (const t of tags) {
@@ -235,8 +246,10 @@
       anc.forEach((a) => tagCount.set(a, (tagCount.get(a) || 0) + 1));
       const own = new Set(tags.map((t) => t.toLowerCase()));
       own.forEach((t) => ownCount.set(t, (ownCount.get(t) || 0) + 1));
+      // A name can't hold '~', so it only ever comes before a number
+      const [name, num = ''] = stem.split('~');
       return {
-        hash, ext, bytes, date, tags, anc, own,
+        hash, ext, bytes, date, tags, anc, own, name, num,
         src: `images/${hash.slice(0, 2)}/${hash}.${ext}`,
         video: VIDEO_EXT.has(ext),
         rand: 0,
@@ -831,12 +844,14 @@
    * @returns {string}
    */
   function describe(im) {
-    return `${im.date || 'no date'} · ${humanSize(im.bytes)} · ${im.ext}\n` +
+    const name = queuedName(im) ?? im.name;
+    return (name ? name + (name === im.name && im.num ? '~' + im.num : '') + '\n' : '') + `${im.date || 'no date'} · ${humanSize(im.bytes)} · ${im.ext}\n` +
       (im.tags.length ? im.tags.join(', ') : 'no tags');
   }
 
   /**
-   * Refresh the selected and pending marks on tiles already shown.
+   * Refresh the selected and pending marks, and tooltips (which give a
+   * queued name), on tiles already shown.
    * @returns {void}
    */
   function refreshTiles() {
@@ -844,6 +859,7 @@
       const im = view[tile.dataset.i];
       tile.classList.toggle('sel', selected.has(im.hash));
       tile.classList.toggle('pend', pendingHashes.has(im.hash));
+      tile.title = describe(im);
     }
     updateSelBar();
   }
@@ -977,6 +993,8 @@
       cap.append(s);
     };
     if (extended) add(`${lbIndex + 1} / ${view.length}`);
+    const name = captionName(im, extended);
+    if (name) cap.append(name);
     add(im.date || 'no date');
     add(humanSize(im.bytes));
     if (extended && im.px) add(im.px + ' px');
@@ -991,7 +1009,6 @@
     for (const t of im.tags) tags.append(lightboxTag(im, t));
     for (const t of adding) tags.append(lightboxTag(im, t, true));
     cap.append(tags);
-    if (extended) add(shortHash(im.hash), 'muted');
     if (selected.has(im.hash)) add('selected', 'sel');
     if (slideTimer) add(`▶ every ${SLIDE_DELAYS[slideDelay]}s`, 'sel');
     add('h - key help', 'muted help');
@@ -1226,6 +1243,171 @@
     } else pending.push({ op, tags: [tag], hashes: [...hashes] });
   }
 
+  // ---------------------------------------------------------------- names
+
+  /**
+   * Take out of text the characters SIL doesn't allow in names (REQ-16),
+   * as the user types or pastes into a name box. Typed ones are dropped;
+   * pasted ones become spaces, so eg 'cat/dog' doesn't run together, and
+   * runs of spaces that leaves become one.
+   * @param {string} text
+   * @param {boolean} pasted
+   * @returns {string}
+   */
+  function nameChars(text, pasted) {
+    if (!pasted) return text.replace(NAME_BAD_RE, '');
+    return text.replace(NAME_BAD_RE, ' ').replace(/ {2,}/g, ' ');
+  }
+
+  /**
+   * Clean a name as SIL's cleanName does: allowed characters only, runs of
+   * spaces as one, no leading or trailing spaces or leading '-' or '.'.
+   * Names SIL refuses are given a reason: those Windows reserves (CON,
+   * COM1 ...), one that looks like a hash, and one over NAME_MAX_BYTES.
+   * @param {string} text - Name as typed
+   * @returns {{name: string, problem: (string|undefined)}} '' clears a name
+   */
+  function cleanName(text) {
+    const name = nameChars(text, true).trim().replace(/^[-. ]+/, '');
+    const stem = name.split('.')[0].trim();
+    if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(stem)) return { name, problem: `Windows reserves the name ${stem}` };
+    if (/^[0-9a-f]{40}$/i.test(name)) return { name, problem: 'it looks like an image hash' };
+    const bytes = new TextEncoder().encode(name).length;
+    if (bytes > NAME_MAX_BYTES) return { name, problem: `it is longer than ${NAME_MAX_BYTES} bytes (${bytes})` };
+    return { name };
+  }
+
+  /**
+   * The name queued for an image, if any.
+   * @param {Img} im
+   * @returns {(string|undefined)} The name, '' if its removal is queued,
+   *     or undefined if nothing is queued
+   */
+  function queuedName(im) {
+    const p = pending.find((x) => x.op === 'NAME' && x.hashes[0] === im.hash);
+    return p ? p.name : undefined;
+  }
+
+  /**
+   * Queue naming an image, replacing any name queued for it before. A name
+   * the image already has takes it off the queue instead. Says what was
+   * queued, or why a name was refused; says nothing if nothing changed.
+   * @param {Img} im
+   * @param {string} text - Name as typed; blank removes the image's name
+   * @returns {boolean} False if the name was refused
+   */
+  function queueName(im, text) {
+    const { name, problem } = cleanName(text);
+    if (problem) { toast(`Name not queued: ${problem}`); return false; }
+    if (name === (queuedName(im) ?? im.name)) return true;
+    pending = pending.filter((p) => !(p.op === 'NAME' && p.hashes[0] === im.hash));
+    if (name !== im.name) pending.push({ op: 'NAME', tags: [], hashes: [im.hash], name });
+    toast(name === im.name ? 'Name change unqueued'
+      : name ? `Queued: name this image ${name}` : 'Queued: remove this image\'s name');
+    savePending();
+    refreshTiles();
+    if (!$('lightbox').hidden) showLightbox();
+    return true;
+  }
+
+  /**
+   * Keep characters SIL doesn't allow out of a name box, whether typed,
+   * pasted or dropped (nameChars).
+   * @param {HTMLInputElement} input
+   * @returns {void}
+   */
+  function guardNameBox(input) {
+    input.addEventListener('paste', (e) => {
+      const text = e.clipboardData && e.clipboardData.getData('text');
+      if (!text) return;
+      e.preventDefault();
+      input.setRangeText(nameChars(text, true), input.selectionStart, input.selectionEnd, 'end');
+    });
+    input.addEventListener('input', () => {
+      const clean = nameChars(input.value, false);
+      if (clean === input.value) return;
+      const at = Math.max(0, input.selectionStart - (input.value.length - clean.length));
+      input.value = clean;
+      input.setSelectionRange(at, at);
+    });
+  }
+
+  /**
+   * The info line's name for an image: its name, the number it shares the
+   * name by in another color (as its links are named, eg Duck~2), or a
+   * queued name in the color of queued tags (a queued removal struck
+   * through). Without a name, the extended line shows its short hash
+   * instead, and the minimal line nothing. A click edits it.
+   * @param {Img} im
+   * @param {boolean} extended - The info line is at its extended level
+   * @returns {?HTMLElement}
+   */
+  function captionName(im, extended) {
+    const queued = queuedName(im);
+    if (!im.name && queued === undefined && !extended) return null;
+    const el = document.createElement('span');
+    el.className = 'lbname';
+    if (queued !== undefined) {
+      el.classList.add(queued ? 'queued' : 'gone');
+      el.textContent = queued || im.name;
+    } else if (im.name) {
+      el.textContent = im.name;
+      if (im.num) {
+        const num = document.createElement('span');
+        num.className = 'num';
+        num.textContent = '~' + im.num;
+        el.append(num);
+      }
+    } else {
+      el.classList.add('muted');
+      el.textContent = shortHash(im.hash);
+    }
+    el.title = im.name || queued ? 'Click to rename' : 'Click to name this image';
+    el.addEventListener('click', () => editCaptionName(im, el));
+    return el;
+  }
+
+  /**
+   * Swap the info line's name for a box to edit it, without its number.
+   * Enter or leaving the box queues the name (queueName); Escape cancels.
+   * Pauses the slideshow, which would redraw the line.
+   * @param {Img} im
+   * @param {HTMLElement} el - The name, as captionName made it
+   * @returns {void}
+   */
+  function editCaptionName(im, el) {
+    stopSlideshow();
+    const input = document.createElement('input');
+    input.className = 'lbnameedit';
+    input.value = queuedName(im) ?? im.name;
+    input.placeholder = 'Provide optional name';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    guardNameBox(input);
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      if (save) queueName(im, input.value);
+      renderCaption();
+    };
+    // Its keys are its own, not the full window view's
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (queueName(im, input.value)) { done = true; renderCaption(); }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener('blur', () => finish(true));
+    el.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+
   /**
    * Leave the lightbox, scrolling the grid to the image last shown.
    * @returns {void}
@@ -1352,7 +1534,8 @@
 
   /**
    * Open the tag menu for some images: a button to open the image clicked
-   * in a new tab, then a box to type a tag, over the recent tags. It is placed
+   * in a new tab and a box to name it (REQ-16), then a box to type a tag,
+   * over the recent tags. It is placed
    * so the most recent tag is under the pointer, then moved as little as
    * needed to fit in the window.
    * @param {Img} im - Image clicked, which the button opens
@@ -1376,6 +1559,8 @@
       return b;
     }));
     $('tmInput').value = '';
+    $('tmName').value = queuedName(im) ?? im.name;
+    $('tmName').title = hashes.length > 1 ? 'Names the image clicked, not the selection' : '';
     menu.hidden = false;
     const first = $('tmRecent').firstElementChild || $('tmInput');
     const r = menu.getBoundingClientRect();
@@ -1397,6 +1582,7 @@
     if ($('tagMenu').hidden) return;
     $('tagMenu').hidden = true;
     $('tmInput').blur();
+    $('tmName').blur();
     menuHashes = [];
     menuImage = null;
   }
@@ -1585,8 +1771,8 @@
 
   /**
    * Restore queued changes saved by savePending, dropping any the library
-   * data already shows as done (the manifest was run and BUILDWEB since),
-   * comparing tags by tagKey, so a tag queued by an alias or remapped name
+   * data already shows as done (the manifest was run and BUILDWEB since):
+   * a name once the image has it, and tags compared by tagKey, so a tag queued by an alias or remapped name
    * is done once the image has the tag it stands for.
    * The queue is first replayed through cancelOpposite, so a change
    * undone by a later one, saved by a page without it, is dropped too.
@@ -1612,6 +1798,7 @@
       hashes: p.hashes.filter((h) => {
         const im = imageByHash.get(h);
         if (!im) return false;
+        if (p.op === 'NAME') return im.name !== p.name;
         if (OP_ORDER.includes(p.op)) return true;
         return p.op === 'TAG' ? !p.tags.every((t) => hasTag(im.tags, t)) : p.tags.some((t) => hasTag(im.tags, t));
       }),
@@ -1709,7 +1896,8 @@
       return [
         `# Export ${n} image(s) as animated GIF, for tools that can't show other`,
         '# video formats. Written to the GIFFOLDER folder (gifexport/ in the',
-        '# library unless set), named by hash. The library is not changed.',
+        '# library unless set), named after the image, or by hash if it has no',
+        '# name. The library is not changed.',
         ...p.hashes.map((h) => 'MAKEGIF=' + h),
       ];
     }
@@ -1739,9 +1927,9 @@
 
   /**
    * The queued changes as a SIL manifest. LIBRARY is given, so it works
-   * from any folder, eg Downloads. Operations come after every tag change,
-   * which then ends, so that images are tagged before they are sent, and
-   * nothing is tagged twice: GIF exports, copies and moves, then refetches (which give
+   * from any folder, eg Downloads. Names follow every tag change, which
+   * then ends, then operations, so that images are tagged and named before
+   * they are sent or exported, and nothing is tagged twice: GIF exports, copies and moves, then refetches (which give
    * images new hashes, so must follow anything naming the old ones), then
    * removals.
    * @returns {string}
@@ -1749,13 +1937,13 @@
   function manifestText() {
     const lines = [
       `# WebSIL changes, ${new Date().toLocaleString(undefined, { timeZone: TIME_ZONE, timeZoneName: 'short' })}`,
-      '# Images are named by hash. Run with:',
+      '# Images are given by hash. Run with:',
       `#   sil LIBRARY=${shellQuote(libraryPath)} BUILDWEB <this file>`,
       `LIBRARY=${libraryPath}`,
     ];
     let tag = '', untag = '';
     for (const p of pending) {
-      if (OP_ORDER.includes(p.op)) continue;
+      if (p.op === 'NAME' || OP_ORDER.includes(p.op)) continue;
       lines.push('');
       const value = p.tags.join(',');
       if (p.op === 'TAG') {
@@ -1769,6 +1957,12 @@
     }
     if (tag) lines.push('TAG=');
     if (untag) lines.push('UNTAG=');
+    const names = pending.filter((p) => p.op === 'NAME');
+    if (names.length) {
+      lines.push('', `# Name ${names.length} image(s). Their tag links take the name; an empty`,
+        '# NAME removes it. Each NAME is for the image on the line after it.');
+      for (const p of names) lines.push('NAME=' + p.name, p.hashes[0]);
+    }
     for (const op of OP_ORDER) {
       for (const p of pending.filter((x) => x.op === op)) {
         lines.push('', ...(SEND_OPS.has(op) ? sendBlock(p) : opBlock(p)));
@@ -1799,7 +1993,8 @@
     body.replaceChildren();
     if (!pending.length) {
       body.innerHTML = '<p class="muted">Nothing queued. Select images, type tags in the bar that appears, and use Add tags or Remove tags. ' +
-        'To have SIL copy, move, remove, refetch or export them as GIF, add the tag SILCOPY, SILMOVE, SILREMOVE, SILREFETCH or SILMAKEGIF.</p>';
+        'To have SIL copy, move, remove, refetch or export them as GIF, add the tag SILCOPY, SILMOVE, SILREMOVE, SILREFETCH or SILMAKEGIF. ' +
+        'To name an image, use the box at the top of its right-click menu, or click its name in the full window view (its hash, with I for the extended info line).</p>';
       $('pendingDlg').showModal();
       return;
     }
@@ -2399,6 +2594,12 @@
       const im = menuImage;
       closeTagMenu();
       if (im) window.open(im.src, '_blank', 'noopener');
+    });
+    guardNameBox($('tmName'));
+    $('tmName').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (menuImage && queueName(menuImage, $('tmName').value)) closeTagMenu();
     });
     attachComplete($('tmInput'), {
       onPick: menuPick,

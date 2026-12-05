@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-657 tests (631 BATS, 26 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+669 tests (633 BATS, 36 browser), 14 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -41,17 +41,17 @@ Exempt (test/traceExempt.txt):
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 32 | copy 31, tags 1 |
 | REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 64 | copy 5, gif 3, manifest 8, names 40, replace 1, sil 7 |
+| REQ-16 | Image names | 76 | copy 5, gif 3, manifest 8, names 40, replace 1, sil 7, web 2, web/test_websil 10 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
-| WEB-01 | WebSIL web page | 69 | copy 2, maintain 1, manifest 1, tags 3, web 36, web/test_websil 26 |
+| WEB-01 | WebSIL web page | 81 | copy 2, maintain 1, manifest 1, tags 3, web 38, web/test_websil 36 |
 
 ## Parameters
 
 | Parameter | Tests | Aliases (tests) |
 | --- | ---: | --- |
-| BUILDWEB | 30 |  |
+| BUILDWEB | 32 |  |
 | CHECK | 30 |  |
 | CLEANTREE | 9 |  |
 | COPY | 27 | CP (2), SILCOPY (3) |
@@ -60,11 +60,11 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 128 |  |
+| LIBRARY | 129 |  |
 | LINK | 26 |  |
-| MAKEGIF | 20 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
+| MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
 | MOVE | 12 | MV (1), SILMOVE (2) |
-| NAME | 31 | RENAME (3) |
+| NAME | 36 | RENAME (3) |
 | REBUILD | 39 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
@@ -78,7 +78,7 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 113 | TAGS (5) |
+| TAG | 115 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 19 | UNTAGS (1) |

@@ -162,14 +162,16 @@ function stampChangedLibraries {
 #   R <source tag> <target tag>   - REMAPs, each to its final target
 #                                   (remapTag), so the page can tell a
 #                                   queued tag is done under its new name
+#   N <image hash> <link name>    - named images (REQ-16), eg Duck~2
 #   L <folder> <image file name>  - every tag link, date tag included;
 #                                   the file name is the link target's
 #   I <image file name> <bytes>   - every stored image
 # Tag folders reached only through an alias are not listed twice. Tag
-# paths are escaped for JSON strings: SIL allows neither '"' nor '\' in
-# tags, but folders made by hand or by older versions may have them.
+# paths and names are escaped for JSON strings: SIL allows neither '"'
+# nor '\' in them, but folders made by hand or by older versions, and a
+# names file edited by hand, may have them.
 # Globals:
-#   SIL_LIBRARY, _silDateTag, _silRemapSource
+#   SIL_LIBRARY, _silDateTag, _silRemapSource, _silNameStems
 # Outputs:
 #   Records to STDOUT
 #######################################
@@ -192,6 +194,11 @@ function webFacts {
             target="$(remapTag "${_silRemapSource[$key]}")" || continue
             printf 'R\t%s\t%s\n' "${_silRemapSource[$key]}" "$target"
         done | LC_ALL=C sort
+        ## Names are cleaned (REQ-16), but the file may be edited by hand
+        namesLoad 2> /dev/null
+        for key in "${!_silNameStems[@]}"; do
+            printf 'N\t%s\t%s\n' "$key" "${_silNameStems[$key]}"
+        done
     ) | sed 's/\\/\\\\/g; s/"/\\"/g'
     find "$SIL_LIBRARY/images" -mindepth 2 -maxdepth 2 -type f -printf 'I\t%f\t%s\n' \
         | LC_ALL=C sort
@@ -217,7 +224,9 @@ function localTimeZone {
 #######################################
 # Turn webFacts records into the page's data file. Each image becomes
 # [hash, suffix, bytes, date added or null, [tag numbers]], the numbers
-# indexing the tags list, to keep the file small for large libraries.
+# indexing the tags list, to keep the file small for large libraries. A
+# named image (REQ-16) has its link name added, eg Duck~2, from N records,
+# which come before the images.
 # Also records "prefix", how many leading hash characters tell every
 # image apart, so the page can show short names. Images arrive sorted by
 # hash, so it is one more than the longest prefix neighbors share. Last
@@ -247,6 +256,7 @@ function webDataJs {
         BEGIN { nTags = 0 }
         $1 == "D" { tagNum[$2] = nTags; tagList = tagList (nTags++ ? "," : "") q($2); next }
         $1 == "A" { aliasList = aliasList (nAlias++ ? "," : "") "[" q($2) "," q($3) "]"; next }
+        $1 == "N" { named[$2] = $3; next }
         $1 == "R" { remapList = remapList (nRemap++ ? "," : "") "[" q($2) "," q($3) "]"; next }
         $1 == "L" {
             dir = substr($2, 3)
@@ -267,7 +277,8 @@ function webDataJs {
             printf "/*\n * WebSIL data: every image in this library, with its size, date added\n"
             printf " * and tags, and the tag folders, LINK aliases and REMAPs, for WebSIL.html.\n"
             printf " * Each image is [hash, suffix, bytes, date added or null, [tag numbers]],\n"
-            printf " * the numbers indexing the tags list. \"prefix\" is how many leading\n"
+            printf " * the numbers indexing the tags list, then its link name if it has a\n"
+            printf " * name (NAME, eg Duck~2). \"prefix\" is how many leading\n"
             printf " * hash characters tell every image apart; \"bytes\" is their total size.\n"
             printf " * \"accent\" is the page color, from WEBACCENT.\n"
             printf " * \"timeZone\" is the build computer time zone, for browsers that hide theirs.\n"
@@ -286,8 +297,9 @@ function webDataJs {
             if (n + 1 > prefix) prefix = n + 1
             prev = hash
             bytes += $3
-            printf "%s[%s,%s,%s,%s,[%s]]", (nImages++ ? ",\n" : "\n"), q(hash), \
-                q(substr($2, dot + 1)), $3, (($2 in added) ? q(added[$2]) : "null"), imgTags[$2]
+            printf "%s[%s,%s,%s,%s,[%s]%s]", (nImages++ ? ",\n" : "\n"), q(hash), \
+                q(substr($2, dot + 1)), $3, (($2 in added) ? q(added[$2]) : "null"), imgTags[$2], \
+                ((hash in named) ? "," q(named[hash]) : "")
         }
         ## Capped, as two files with one hash (eg x.jpg and x.png) never differ
         ## %.0f, as %d may cap at 2 GB in other awks
