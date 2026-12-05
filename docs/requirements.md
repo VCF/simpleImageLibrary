@@ -486,6 +486,9 @@ stored images. Run as action parameters, eg `sil CHECK` (see
     no stored image
   * A malformed or repeated index line
   * A malformed sources line, or a source for an image that isn't stored
+  * A malformed names line, a name for an image that isn't stored, an image
+    named more than once, or a name with characters not allowed (`REQ-16`)
+  * Tag links not named after their image's name (`REQ-16`)
   * A tag symlink whose target no longer exists. If its image is stored
     elsewhere, `REBUILD` is given as the fix
   * A stored image with no date tag (`TAG-02`)
@@ -495,13 +498,13 @@ stored images. Run as action parameters, eg `sil CHECK` (see
   wherever possible:
   * Adds any missing standard library files (`REQ-10`)
   * Moves images from an older image layout (`REQ-05`)
-  * Points broken tag links at their image, found by the link's name, if it is
-    stored elsewhere
+  * Points broken tag links at their image, found by the file name the link
+    points to, if it is stored elsewhere
   * Renames each stored image to its current `sha1sum` and format suffix, in
     its correct `images/xx/` folder. This covers images edited after
     storage, misplaced files and wrong suffixes
-  * Tag links to a renamed image are replaced by links named after, and
-    pointing to, its new file name. Its sources move to its new hash
+  * Tag links to a renamed image are replaced by links pointing to its new
+    file. Its sources and name (`REQ-16`) move to its new hash
   * If an image's correct name is already taken by an identical image, the
     extra copy is removed and its tags moved to the remaining one
   * Files not named like stored images, or not readable as images, are left
@@ -509,6 +512,9 @@ stored images. Run as action parameters, eg `sil CHECK` (see
   * Dates any image with no date tag by the day its file was stored (its
     modification time, which storing sets and moves keep). A library cloned
     with git has its files' times set by the clone, so is dated then
+  * Tidies `images/names.txt` (one line per image, dropping names of images
+    no longer stored), and renames tag links to their images' names
+    (`REQ-16`)
   * Remakes the date tag's next/previous links between days (`TAG-02`)
   * Finally regenerates the fingerprint index, replacing the existing index
     only once the new one is complete
@@ -526,11 +532,13 @@ date with `git pull`, and can add images themselves and `git push`
     (`*.txt.err`, `*.txt.md`, `REQ-08`) and images replaced by `KEEPLARGER`
     (`replacedWithHigherRes/`)
   * `.gitattributes` - merges `images/fingerprints.txt`, `images/sources.txt`,
-    `RemappedTags.txt` and `ReplacedImages.tsv` with git's built-in `union`
+    `images/names.txt`, `RemappedTags.txt` and `ReplacedImages.tsv` with
+    git's built-in `union`
     driver, so images and remaps added by two people are combined rather than
     reported as a conflict
 * Libraries older than `KEEPLARGER` get its `.gitignore` and `.gitattributes`
-  lines added at their first replacement
+  lines added at their first replacement, and those older than names
+  (`REQ-16`) get theirs when an image is first named
 * Git does not keep empty folders, so `tags/.gitkeep` and the fingerprint
   index header keep `tags` and `images` in a fresh clone, which is then still
   recognized as a library
@@ -559,8 +567,8 @@ replaced by another (`REMAP`). See [parameters.md](./parameters.md) for each
   * Anything else is `NOTSTORED` (`REQ-08`). Images are never matched by
     fingerprint here, which could act on a similar but different image
 * Removing an image removes, in one step: the stored file; every tag link to
-  it, including its date tag (`TAG-02`); its fingerprint index line; and its
-  source lines. Adding one of its sources later adds it again as new
+  it, including its date tag (`TAG-02`); its fingerprint index line; its
+  source lines; and its name (`REQ-16`). Adding one of its sources later adds it again as new
   * The stored file goes first, so if it can't be removed (`STOREFAIL`, or
     `NOTMOVED` for a `MOVE`) the image is left as it was, with its tags
 * A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents
@@ -660,6 +668,44 @@ tools and frameworks that can't show AVIF or other video formats. See
   is warned of but never rejected, as exports are used and then discarded
 * The library itself is not changed
 * `WEB-01`: WebSIL offers the reserved tag `SILMAKEGIF` to queue exports
+
+# REQ-16 Image names
+
+Images can be given a name of the user's choosing, so that tags are browsable
+by name rather than by hash
+
+* Stored files are unchanged, named by their hash (`REQ-05`). Only tag links,
+  in every tag including `Date` and `Untagged`, take the name, with the
+  stored file's suffix, eg `tags/Animal/Duck in a Tuxedo.png`
+* Names are kept in `images/names.txt`, a plain text file. Lines starting
+  with `#` are comments; every other line is:
+  * `<hash> <name>`
+* An image with no name has no line, and its links keep its hash name
+* Names never include a suffix. They may contain only letters (as in tags,
+  `TAG-03`: ASCII plus the accented letters of Latin-1), digits, space and
+  `_ - . , + = @ % ^`. Other characters are removed with a warning; these
+  include every character a Linux, Mac or Windows file system refuses, and
+  those awkward at a terminal (eg quotes, `$ & * ( ) ~ ! ;`)
+  * Runs of spaces become one; leading and trailing spaces, and leading `-`
+    and `.`, are removed
+  * Refused, with a warning: names Windows reserves for devices (`CON`,
+    `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, whatever follows a
+    `.`), a name of 40 hex characters (it looks like a hash), and names over
+    200 bytes
+* Several images may share a name. Their links are then numbered, eg
+  `Duck~1` and `Duck~2`, by the order of their hashes. `~` can't appear in a
+  name, so a number never clashes with another image's name
+  * Names are shared whatever their case (`Duck` and `duck`), as Mac and
+    Windows file systems ignore case
+  * Numbers are kept wherever the links are, even in a tag with only one of
+    the images
+  * Naming or renaming an image renames the links of every image whose number
+    changes, eg the last other `Duck` loses its number
+* An image's name goes with it when `REBUILD` renames it (`REQ-09`) or
+  `KEEPLARGER` or `REFETCH` replaces it (`REQ-05`), unless the new image
+  already has a name. `REMOVE` removes it (`REQ-11`)
+* Git merges the file by union (`REQ-10`). An image named on both sides then
+  has two lines; the last counts, and `CHECK` reports it
 
 # TAG-01 Tagging
 

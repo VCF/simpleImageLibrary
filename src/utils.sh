@@ -321,3 +321,20 @@ function silMktemp {
     dir="$(silTempDir)" || return 1
     mktemp --tmpdir="$dir" --suffix="${1:-}" sil.XXXXXX
 }
+
+#######################################
+# Add a line to a text file, unless it is already there.
+# Arguments:
+#   $1 - File path; created if missing
+#   $2 - The line
+# Returns:
+#   0 on success, 1 if the file can't be written
+#######################################
+function ensureFileLine {
+    grep -qxF -- "$2" "$1" 2> /dev/null && return 0
+    ## $(...) drops a final newline, so this is only non-empty without one
+    if [[ -n "$(tail -c 1 -- "$1" 2> /dev/null)" ]]; then
+        printf '\n' >> "$1" || return 1
+    fi
+    printf '%s\n' "$2" >> "$1"
+}

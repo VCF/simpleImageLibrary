@@ -1,6 +1,8 @@
 ## Tagging - see TAG, UNTAG, LINK and REMAP in docs/parameters.md
 
 srcLib "index"
+## Link names (REQ-16), and _silTagLatin1, the letters allowed in tags
+srcLib "names"
 
 ## Reserved top-level tag for date tags (TAG-02); users can't apply it
 declare -g _silDateTag="Date"
@@ -19,10 +21,6 @@ declare -gA _silOpTags=(
     [SILREFETCH]="download images again from their sources|use REFETCH with their hashes"
     [SILMAKEGIF]="export images as animated GIF|use MAKEGIF with each hash"
 )
-
-## Letters allowed in tags beyond ASCII (TAG-03): the accented letters of
-## Latin-1. Matched under a UTF-8 locale, as single characters
-declare -g _silTagLatin1='ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ'
 
 ## Set by applyTags: how many tags the image got or already had
 declare -g _silTagsApplied=0
@@ -166,16 +164,19 @@ function tagImage {
 }
 
 #######################################
-# The name a stored image's tag links are given: its stored file name.
-# Links are found by their target, never by this name (imageLinkIn), so
-# it may change without losing them.
+# The name a stored image's tag links are given: its user-set name
+# (REQ-16, nameLinkFor), or else its stored file name. Links are found
+# by their target, never by this name (imageLinkIn), so it may change
+# without losing them.
 # Arguments:
 #   $1 - Stored image path, or file name
 # Outputs:
 #   Link name to STDOUT
 #######################################
 function imageLinkName {
-    printf '%s\n' "${1##*/}"
+    local name
+    nameLinkFor "$1" name
+    printf '%s\n' "$name"
 }
 
 #######################################
@@ -1362,5 +1363,5 @@ function removeImage {
         pruneTagFolder "$(realpath -- "$(dirname -- "$link")")"
     done
     find "$SIL_LIBRARY/images" -mindepth 1 -type d -empty -delete
-    indexRemove "$hash" && sourcesRemove "$hash"
+    indexRemove "$hash" && sourcesRemove "$hash" && nameSet "$hash" ""
 }

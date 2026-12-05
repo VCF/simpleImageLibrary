@@ -9,23 +9,6 @@ declare -g _silReplacedLog="ReplacedImages.tsv"
 declare -g _silReplacedDir="replacedWithHigherRes"
 
 #######################################
-# Add a line to a text file, unless it is already there.
-# Arguments:
-#   $1 - File path; created if missing
-#   $2 - The line
-# Returns:
-#   0 on success, 1 if the file can't be written
-#######################################
-function ensureFileLine {
-    grep -qxF -- "$2" "$1" 2> /dev/null && return 0
-    ## $(...) drops a final newline, so this is only non-empty without one
-    if [[ -n "$(tail -c 1 -- "$1" 2> /dev/null)" ]]; then
-        printf '\n' >> "$1" || return 1
-    fi
-    printf '%s\n' "$2" >> "$1"
-}
-
-#######################################
 # Record a replacement in the library's log, one line per source of the
 # replaced image, so that each stands alone for grep and git merges. Tabs
 # in a source, possible in a local file name, become spaces.
@@ -124,6 +107,7 @@ function replaceStored {
     map="$(silMktemp)" || return 2
     printf '%s %s\n' "$old" "$new" > "$map"
     sourcesRehash "$map" || rv=2
+    namesRehash "$map" || rv=2
     rm -f -- "$map"
     indexRemove "$old" || rv=2
     if (( rv == 0 )); then

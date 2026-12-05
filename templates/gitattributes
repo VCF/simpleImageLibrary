@@ -6,5 +6,6 @@
 # reports any problems; sil REBUILD fixes them
 images/fingerprints.txt merge=union
 images/sources.txt merge=union
+images/names.txt merge=union
 RemappedTags.txt merge=union
 ReplacedImages.tsv merge=union

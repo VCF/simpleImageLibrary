@@ -131,12 +131,14 @@ tagByHand() {
   ln -s "$(relativePath "lib/tags/$tag" "$image")" "lib/tags/$tag/$(basename "$image")"
 }
 
-## Tag an image by hand with a link of a given name, as a user-set name
-## would give it
+## Tag an image by hand with a link of a given name, recording the name
+## (REQ-16) without renaming its other links
 nameByHand() {
-  local image="$1" tag="$2" name="$3"
+  local image="$1" tag="$2" name="$3" file="${1##*/}"
   mkdir -p "lib/tags/$tag"
   ln -s "$(relativePath "lib/tags/$tag" "$image")" "lib/tags/$tag/$name.${image##*.}"
+  grep -q "^${file%%.*} " lib/images/names.txt 2> /dev/null \
+    || printf '%s %s\n' "${file%%.*}" "$name" >> lib/images/names.txt
 }
 
 @test "CHECK passes renamed links, and finds them broken by target" {

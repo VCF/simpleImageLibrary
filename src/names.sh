@@ -1,0 +1,467 @@
+## User-set image names - see REQ-16 in docs/requirements.md
+##
+## Names are kept in images/names.txt, one "<hash> <name>" line per named
+## image. Stored files keep their hash names; only tag links take the
+## name, numbered (eg Duck~1, Duck~2) where images share one.
+
+srcLib "params"
+srcLib "index"
+
+## Separates a shared name from its number in a link name, eg Duck~2.
+## Names can't contain it, so a numbered link never clashes with a name
+declare -g _silNameNumberSep="~"
+
+## Longest name in bytes, leaving room in a 255 byte file name for a
+## number and suffix
+declare -g _silNameMaxBytes=200
+
+## Punctuation allowed in names, besides space, '_' and '-'. Letters are
+## those allowed in tags (_silTagLatin1)
+declare -g _silNamePunct='.,+=@%^'
+
+## Letters allowed in tags and names beyond ASCII (TAG-03): the accented
+## letters of Latin-1. Matched under a UTF-8 locale, as single characters
+declare -g _silTagLatin1='ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ'
+
+## Loaded by namesLoad: image hash -> name, and hash -> link name stem
+## (the name, numbered if shared). _silNamesStamp tells when the file
+## has changed since
+declare -gA _silNames=()
+declare -gA _silNameStems=()
+declare -g _silNamesStamp=""
+
+#######################################
+# Path of the library's names file.
+# Globals:
+#   SIL_LIBRARY
+# Outputs:
+#   Path to STDOUT
+#######################################
+function namesFile {
+    printf '%s\n' "$SIL_LIBRARY/images/names.txt"
+}
+
+#######################################
+# Clean a user-set name (REQ-16). Only letters (ASCII and Latin-1
+# accented, as in tags), digits, space and _ - . , + = @ % ^ are kept.
+# Runs of spaces become one, and leading and trailing spaces, '-' and '.'
+# (leading only) are removed. Removed characters are warned about. Names
+# Windows reserves (CON, NUL, COM1 ...), names that look like an image
+# hash, and names too long for a file name are refused.
+# Globals:
+#   _silTagLatin1, _silNamePunct, _silNameMaxBytes
+# Arguments:
+#   $1 - Name as given
+#   $2 - Name of the variable to receive the clean name: empty if $1 is
+#        empty or only spaces, which clears a name
+# Outputs:
+#   Warnings to STDERR
+# Returns:
+#   0 on success, 1 if the name is refused
+#######################################
+function cleanName {
+    local LC_ALL=C.UTF-8
+    local _given _name _stem _bytes
+    _given="$(trim "$1")"
+    while [[ "$_given" == *"  "* ]]; do
+        _given="${_given//  / }"
+    done
+    _name="${_given//[^a-zA-Z0-9 _${_silNamePunct}${_silTagLatin1}-]/}"
+    while [[ "$_name" == *"  "* ]]; do
+        _name="${_name//  / }"
+    done
+    _name="$(trim "$_name")"
+    while [[ "$_name" == [-.\ ]* ]]; do
+        _name="${_name:1}"
+    done
+
+    if [[ -z "$_name" ]]; then
+        if [[ -n "$_given" ]]; then
+            msgWarn "[!] Name '$_given' refused: it has no characters allowed in names
+    (letters, digits, space and _ - . , + = @ % ^)"
+            return 1
+        fi
+        printf -v "$2" '%s' ""
+        return 0
+    fi
+    _stem="$(trim "${_name%%.*}")"
+    if [[ "${_stem,,}" =~ ^(con|prn|aux|nul|com[0-9]|lpt[0-9])$ ]]; then
+        msgWarn "[!] Name '$_given' refused: Windows reserves the name '$_stem'"
+        return 1
+    fi
+    if [[ "$_name" =~ ^[0-9A-Fa-f]{40}$ ]]; then
+        msgWarn "[!] Name '$_given' refused: it looks like an image hash"
+        return 1
+    fi
+    _bytes="$(printf '%s' "$_name" | wc -c)"
+    if (( _bytes > _silNameMaxBytes )); then
+        msgWarn "[!] Name refused: longer than $_silNameMaxBytes bytes ($_bytes): '$_given'"
+        return 1
+    fi
+    [[ "$_name" != "$_given" ]] && msgWarn "[!] Name '$_given' changed to '$_name'"
+    printf -v "$2" '%s' "$_name"
+}
+
+#######################################
+# Read the names file into _silNames, and work out each named image's
+# link name stem into _silNameStems. Names are grouped whatever their
+# case, as Mac and Windows file systems ignore it; an image whose name is
+# shared is numbered by its place among the group's hashes, sorted. If a
+# hash has more than one line (eg after a git union merge), the last
+# counts. Does nothing if the file hasn't changed since it was last read.
+# Globals:
+#   SIL_LIBRARY; sets _silNames, _silNameStems, _silNamesStamp
+#######################################
+function namesLoad {
+    local LC_ALL=C.UTF-8
+    local file stamp line hash key
+    local -A count=() seen=()
+    file="$(namesFile)"
+    stamp="$file $(stat -c '%i %Y %s' -- "$file" 2> /dev/null || :)"
+    [[ "$stamp" == "$_silNamesStamp" ]] && return 0
+    _silNames=()
+    _silNameStems=()
+    _silNamesStamp="$stamp"
+    [[ -f "$file" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" =~ ^([0-9a-f]{40})\ (.+)$ ]] || continue
+        _silNames[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"
+    done < "$file"
+    (( ${#_silNames[@]} )) || return 0
+
+    for hash in "${!_silNames[@]}"; do
+        key="${_silNames[$hash],,}"
+        count["$key"]=$(( ${count["$key"]:-0} + 1 ))
+    done
+    while IFS= read -r hash; do
+        key="${_silNames[$hash],,}"
+        if [[ "${count["$key"]}" == 1 ]]; then
+            _silNameStems[$hash]="${_silNames[$hash]}"
+        else
+            seen["$key"]=$(( ${seen["$key"]:-0} + 1 ))
+            _silNameStems[$hash]="${_silNames[$hash]}$_silNameNumberSep${seen["$key"]}"
+        fi
+    done < <(printf '%s\n' "${!_silNames[@]}" | LC_ALL=C sort)
+}
+
+#######################################
+# Write _silNames to the names file, sorted by hash, one line per image.
+# Older libraries get the file's git union merge setting (REQ-10).
+# Globals:
+#   SIL_LIBRARY, _silNames
+# Returns:
+#   0 on success, 1 if the file can't be written
+#######################################
+function namesWrite {
+    local tmp hash
+    tmp="$(silMktemp)" || return 1
+    {
+        printf '%s\n' "# SIL image names - see REQ-16 in docs/requirements.md" \
+            "# Each line: <image hash> <name>" \
+            "# Images with no name have no line. Tag links are named after the name," \
+            "# numbered (eg Duck~1, Duck~2) when several images share it"
+        for hash in "${!_silNames[@]}"; do
+            printf '%s %s\n' "$hash" "${_silNames[$hash]}"
+        done | LC_ALL=C sort
+    } > "$tmp" || { rm -f -- "$tmp"; return 1; }
+    placeLibraryFile "$tmp" "$(namesFile)" \
+        && ensureFileLine "$SIL_LIBRARY/.gitattributes" "images/names.txt merge=union"
+}
+
+#######################################
+# A stored image's user-set name.
+# Arguments:
+#   $1 - Image hash
+# Outputs:
+#   The name to STDOUT
+# Returns:
+#   0 if it has a name, 1 otherwise
+#######################################
+function nameOf {
+    namesLoad
+    [[ -n "${_silNames[$1]:-}" ]] || return 1
+    printf '%s\n' "${_silNames[$1]}"
+}
+
+#######################################
+# The name a stored file's tag links are given: its image's name stem
+# (namesLoad), or its hash if unnamed, with the file's suffix. Returned
+# through a variable, as it is used for every link in a library.
+# Globals:
+#   _silNameStems
+# Arguments:
+#   $1 - Stored image path, or file name
+#   $2 - Name of the variable to receive the link name
+#######################################
+function nameLinkFor {
+    local _file="${1##*/}"
+    local _hash="${_file%%.*}"
+    namesLoad
+    printf -v "$2" '%s.%s' "${_silNameStems[$_hash]:-$_hash}" "${_file#*.}"
+}
+
+#######################################
+# The hashes of the named images sharing a name, whatever its case.
+# Globals:
+#   _silNames (loaded by the caller)
+# Arguments:
+#   $1 - Name
+# Outputs:
+#   One hash per line to STDOUT
+#######################################
+function nameSharers {
+    local LC_ALL=C.UTF-8
+    local hash key="${1,,}"
+    [[ -n "$key" ]] || return 0
+    for hash in "${!_silNames[@]}"; do
+        [[ "${_silNames[$hash],,}" == "$key" ]] && printf '%s\n' "$hash"
+    done
+}
+
+#######################################
+# Rename tag links that don't have the name nameLinkFor gives them. Links
+# moving are first set aside under a temporary name, so images swapping
+# numbers (Duck~1 and Duck~2) don't overwrite each other's links. One
+# left aside by an interruption has the wrong name, so CHECK reports it
+# and REBUILD names it.
+# Inputs:
+#   One '<link path><TAB><link target>' line per link, on STDIN
+# Outputs:
+#   Problems to STDERR
+# Returns:
+#   0 on success, 1 if any link could not be renamed
+#######################################
+function renameTagLinks {
+    local link target want aside move rv=0
+    local -a moves=()
+    while IFS=$'\t' read -r link target; do
+        [[ -n "$link" ]] || continue
+        nameLinkFor "$target" want
+        [[ "${link##*/}" == "$want" ]] && continue
+        aside="${link%/*}/.sil-name.${target##*/}"
+        ## One already aside (an interrupted rename) only needs its new name
+        if [[ "$link" != "$aside" ]]; then
+            mv -T -- "$link" "$aside" || { rv=1; continue; }
+        fi
+        moves+=("$aside"$'\t'"${link%/*}/$want")
+    done
+    for move in "${moves[@]}"; do
+        aside="${move%%$'\t'*}"
+        want="${move#*$'\t'}"
+        if [[ -e "$want" || -L "$want" ]]; then
+            msgWarn "[!] Tag link not renamed, as '${want##*/}' is already there: ${aside#"$SIL_LIBRARY"/}
+    Fix: sil REBUILD"
+            rv=1
+            continue
+        fi
+        mv -T -- "$aside" "$want" || rv=1
+    done
+    return "$rv"
+}
+
+#######################################
+# Give the tag links of some images the names they should have
+# (renameTagLinks).
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   Image hashes; repeats are harmless
+# Returns:
+#   0 on success, 1 if any link could not be renamed
+#######################################
+function nameRelinkImages {
+    local hash f
+    local -a match=()
+    local -A seen=()
+    for hash in "$@"; do
+        [[ -z "${seen[$hash]:-}" ]] || continue
+        seen[$hash]=1
+        for f in "$SIL_LIBRARY/images/${hash:0:2}/$hash".*; do
+            [[ -f "$f" ]] || continue
+            (( ${#match[@]} )) && match+=(-o)
+            match+=(-lname "*/${f##*/}")
+        done
+    done
+    (( ${#match[@]} )) || return 0
+    find "$SIL_LIBRARY/tags" -type l \( "${match[@]}" \) -printf '%p\t%l\n' | renameTagLinks
+}
+
+#######################################
+# Give every tag link reaching a stored image the name it should have
+# (REBUILD).
+# Globals:
+#   SIL_LIBRARY
+# Outputs:
+#   How many links were renamed, and problems, to STDERR
+# Returns:
+#   0 on success, 1 if any link could not be renamed
+#######################################
+function nameRelinkAll {
+    local n rv=0
+    n="$(misnamedTagLinks | wc -l)"
+    (( n )) || return 0
+    find "$SIL_LIBRARY/tags" -type l -xtype f -printf '%p\t%l\n' | renameTagLinks || rv=1
+    msgInfo "  Renamed $n tag links after their images' names"
+    return "$rv"
+}
+
+#######################################
+# Find tag links reaching a stored image whose name isn't the one
+# nameLinkFor gives (eg after a git merge of names, or an interrupted
+# rename).
+# Globals:
+#   SIL_LIBRARY, _silStoredNameRe
+# Outputs:
+#   One link path per line to STDOUT
+#######################################
+function misnamedTagLinks {
+    local link target want
+    while IFS=$'\t' read -r link target; do
+        target="${target##*/}"
+        [[ "$target" =~ $_silStoredNameRe ]] || continue
+        nameLinkFor "$target" want
+        [[ "${link##*/}" == "$want" ]] || printf '%s\n' "$link"
+    done < <(find "$SIL_LIBRARY/tags" -type l -xtype f -printf '%p\t%l\n')
+}
+
+#######################################
+# Set or clear a stored image's name, renaming its tag links, and those
+# of images whose numbering changes with it (sharing the old or new name).
+# Arguments:
+#   $1 - Image hash
+#   $2 - The name, already cleaned (cleanName); empty to clear it
+# Returns:
+#   0 on success, 1 if the names file can't be written or a link can't
+#   be renamed
+#######################################
+function nameSet {
+    local hash="$1" name="$2" old
+    local -a affected=()
+    namesLoad
+    old="${_silNames[$hash]:-}"
+    [[ "$old" == "$name" ]] && return 0
+    mapfile -t affected < <(nameSharers "$old"; nameSharers "$name")
+    if [[ -n "$name" ]]; then
+        _silNames[$hash]="$name"
+    else
+        unset '_silNames[$hash]'
+    fi
+    namesWrite || return 1
+    nameRelinkImages "$hash" "${affected[@]}"
+}
+
+#######################################
+# Move names to new hashes, for images renamed by REBUILD or replaced
+# (KEEPLARGER, REFETCH). An image that already has a name keeps its own.
+# Links are renamed for any numbering that changes.
+# Arguments:
+#   $1 - File of "<old hash> <new hash>" lines
+# Returns:
+#   0 on success, 1 if the names file can't be written or a link can't
+#   be renamed
+#######################################
+function namesRehash {
+    local old new name
+    local -a moved=() names=() affected=()
+    namesLoad
+    while read -r old new; do
+        name="${_silNames[$old]:-}"
+        [[ -n "$name" ]] || continue
+        unset '_silNames[$old]'
+        [[ -n "${_silNames[$new]:-}" ]] || _silNames[$new]="$name"
+        moved+=("$new")
+        names+=("$name")
+    done < "$1"
+    (( ${#moved[@]} )) || return 0
+    namesWrite || return 1
+    namesLoad
+    for name in "${names[@]}"; do
+        mapfile -t -O "${#affected[@]}" affected < <(nameSharers "$name")
+    done
+    nameRelinkImages "${moved[@]}" "${affected[@]}"
+}
+
+#######################################
+# Check the names file (CHECK): malformed lines, names of images that
+# aren't stored, images with more than one name, and names cleanName
+# would change. Then report tag links not named as they should be.
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - Name of an associative array keyed by the stored images' hashes
+#   $2 - Name of the variable to receive the number of problems found
+# Outputs:
+#   Problems to STDERR
+#######################################
+function namesCheck {
+    local -n _stored="$1"
+    local _file _line _lineNum=0 _hash _name _clean _problems=0
+    local -a _misnamed
+    local -A seen=()
+    _file="$(namesFile)"
+    if [[ -f "$_file" ]]; then
+        while IFS= read -r _line || [[ -n "$_line" ]]; do
+            _lineNum=$(( _lineNum + 1 ))
+            [[ -z "$_line" || "$_line" == \#* ]] && continue
+            if [[ ! "$_line" =~ ^([0-9a-f]{40})\ (.+)$ ]]; then
+                msgWarn "[!] Malformed names line $_lineNum: $_line
+    Fix: correct or remove this line in images/names.txt"
+                _problems=$(( _problems + 1 ))
+                continue
+            fi
+            _hash="${BASH_REMATCH[1]}"
+            _name="${BASH_REMATCH[2]}"
+            if [[ -z "${_stored[$_hash]:-}" ]]; then
+                msgWarn "[!] Name recorded for an image that isn't stored: $_line
+    Fix: sil REBUILD removes it"
+                _problems=$(( _problems + 1 ))
+            fi
+            if [[ -n "${seen[$_hash]:-}" ]]; then
+                msgWarn "[!] Image named more than once (eg by a git merge): $_hash
+    '${seen[$_hash]}' and '$_name'; the last line counts
+    Fix: remove the unwanted line from images/names.txt, then run sil REBUILD"
+                _problems=$(( _problems + 1 ))
+            fi
+            seen[$_hash]="$_name"
+            if ! cleanName "$_name" _clean 2> /dev/null || [[ "$_clean" != "$_name" ]]; then
+                msgWarn "[!] Name with characters not allowed in names, line $_lineNum: $_name
+    Fix: correct it in images/names.txt, then run sil REBUILD"
+                _problems=$(( _problems + 1 ))
+            fi
+        done < "$_file"
+    fi
+    mapfile -t _misnamed < <(misnamedTagLinks)
+    if (( ${#_misnamed[@]} )); then
+        msgWarn "[!] ${#_misnamed[@]} tag links aren't named after their images' names, eg:
+$(printf '    %s\n' "${_misnamed[@]#"$SIL_LIBRARY"/}" | head -n 5)
+    Fix: sil REBUILD"
+        _problems=$(( _problems + 1 ))
+    fi
+    printf -v "$2" '%s' "$_problems"
+}
+
+#######################################
+# Tidy the names file (REBUILD): one line per image, sorted, keeping the
+# last of repeated lines, and dropping names of images no longer stored.
+# Globals:
+#   SIL_LIBRARY, _silNames
+# Outputs:
+#   What was dropped to STDERR
+# Returns:
+#   0 on success, 1 if the file can't be written
+#######################################
+function namesTidy {
+    local hash dropped=0
+    [[ -f "$(namesFile)" ]] || return 0
+    _silNamesStamp=""
+    namesLoad
+    for hash in "${!_silNames[@]}"; do
+        if ! findStoredImage "$hash" > /dev/null; then
+            unset '_silNames[$hash]'
+            dropped=$(( dropped + 1 ))
+        fi
+    done
+    namesWrite || return 1
+    (( dropped )) && msgInfo "  Removed $dropped names of images no longer stored"
+    return 0
+}

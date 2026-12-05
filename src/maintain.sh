@@ -5,7 +5,7 @@ srcLib "tags"
 
 #######################################
 # List every file under the library's images folder, except the
-# fingerprint index and sources file.
+# fingerprint index, sources, layout and names files.
 # Globals:
 #   SIL_LIBRARY
 # Outputs:
@@ -13,7 +13,8 @@ srcLib "tags"
 #######################################
 function listImageFiles {
     find "$SIL_LIBRARY/images" -type f ! -path "$(indexFile)" \
-        ! -path "$(sourcesFile)" ! -path "$(layoutFile "$SIL_LIBRARY")" | sort
+        ! -path "$(sourcesFile)" ! -path "$(layoutFile "$SIL_LIBRARY")" \
+        ! -path "$(namesFile)" | sort
 }
 
 #######################################
@@ -424,8 +425,9 @@ function indexRebuild {
 }
 
 #######################################
-# Update the sources file for images moved by repairStoredImages, so
-# each keeps its sources under its new hash.
+# Update the sources and names files for images moved by
+# repairStoredImages, so each keeps its sources and name under its new
+# hash.
 # Globals:
 #   _silMoved
 # Returns:
@@ -440,6 +442,7 @@ function retargetSources {
             "$(basename -- "${_silMoved[$old]%.*}")" >> "$map"
     done
     sourcesRehash "$map" || rv=1
+    namesRehash "$map" || rv=1
     rm -f -- "$map"
     return "$rv"
 }
@@ -507,6 +510,8 @@ function libraryRebuild {
     retargetSources || rv=1
     repairDateTags || rv=1
     repairUntagged || rv=1
+    namesTidy || rv=1
+    nameRelinkAll || rv=1
     relinkDays
     indexRebuild || rv=1
     repairPermissions || rv=1
@@ -534,7 +539,7 @@ function libraryCheck {
     local problems=0 indexProblems=0 n=0 oldLayout=0
     local -A stored=() indexed=()
     local f rel name hash dir expected actual fix
-    local index line lineNum=0 action added=0 dropped=0
+    local index line lineNum=0 action added=0 dropped=0 nameProblems
     local -a undated
 
     msgInfo "Checking library: $SIL_LIBRARY"
@@ -645,6 +650,9 @@ function libraryCheck {
             fi
         done < "$(sourcesFile)"
     fi
+
+    namesCheck stored nameProblems
+    problems=$(( problems + nameProblems ))
 
     while IFS= read -r f; do
         fix="remove the link"

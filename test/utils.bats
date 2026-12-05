@@ -128,3 +128,17 @@ EOF
   run msgInfo "Done"
   assert_output --regexp $'^\r\033\\[K'
 }
+
+@test "ensureFileLine adds a line once, after a final line with no newline" {
+  local dir
+  dir="$(mktemp -d)"
+  printf 'first' > "$dir/f"
+  ensureFileLine "$dir/f" "second"
+  ensureFileLine "$dir/f" "second"
+  ensureFileLine "$dir/new" "only"
+  run cat "$dir/f" "$dir/new"
+  assert_output "first
+second
+only"
+  rm -rf "$dir"
+}

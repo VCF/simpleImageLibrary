@@ -111,6 +111,22 @@ upgrade() {
   assert_output "../../../images/${BIG:0:2}/$BIG.png"
 }
 
+# bats test_tags=REQ-16
+@test "a name moves to the replacement, and its links keep it" {
+  SIL_TAG=Animal/Dog
+  processURI small.png 2> /dev/null
+  nameSet "$SMALL" "Rex"
+  _silToday=2026-11-06
+  SIL_KEEPLARGER=1
+  processURI big.png 2> /dev/null
+  run nameOf "$BIG"
+  assert_output "Rex"
+  run nameOf "$SMALL"
+  assert_failure
+  run readlink lib/tags/Animal/Dog/Rex.png
+  assert_output "../../../images/${BIG:0:2}/$BIG.png"
+}
+
 # bats test_tags=TAG-03
 @test "an Untagged image stays Untagged, unless now given a tag" {
   upgrade
