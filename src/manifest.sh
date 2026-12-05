@@ -33,6 +33,7 @@ declare -gA _silManifestBase=()
 # are carried out at their line, LINK waiting for the user if it must ask.
 # GITWEB is recorded in the web page's stamp at its line, so it lasts.
 # MAKEGIF exports its image at its line.
+# NAME, or a line in quotes ("Duck"), names the next image only (REQ-16).
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
 # A COPY or MOVE line starts a block: the hashes on the lines after it are
 # copied or moved to another library (copyStored), until any other line
@@ -90,7 +91,13 @@ function parseManifest {
         line="$(trim "$line")"
         [[ -z "$line" || "$line" == \#* ]] && continue
 
+        ## "Duck in a Tuxedo": shorthand for NAME (REQ-16)
+        if quotedNameLine "$line" value; then
+            nameNextSet "$value" "$path line $lineNum" || rv=1
+            continue
+        fi
         if copyBlockLine "$line" "$base" mode value; then
+            nameNextDrop "a COPY or MOVE block follows it" || rv=1
             openCopyBlock "$mode" "$value" "$base" "$path line $lineNum" || rv=1
             continue
         fi
@@ -150,6 +157,17 @@ function parseManifest {
                     remapAdd "$SIL_REMAP" || rv=1
                 fi
                 syncCleanTree || rv=1
+                continue
+            fi
+            ## For the next image only, so not kept with the settings
+            if [[ "$canon" == NAME ]]; then
+                if [[ "$line" != *=* ]]; then
+                    msgWarn "[!] NAME needs a value, eg NAME=Duck, or NAME= to remove a name - ignored
+    Found in: $path line $lineNum"
+                    rv=1
+                    continue
+                fi
+                nameNextSet "$(unquote "$(trim "${line#*=}")")" "$path line $lineNum" || rv=1
                 continue
             fi
             if [[ "$canon" == MAKEGIF ]]; then
@@ -239,6 +257,7 @@ function parseManifest {
         fi
     done < "$path"
 
+    nameNextDrop "no image follows it" || rv=1
     closeCopyBlock
     logFinish
     _silHaltHook=""

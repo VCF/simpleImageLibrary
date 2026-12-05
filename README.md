@@ -159,6 +159,7 @@ types are:
 | --------- | ----- | ------- | ----- | -------- |
 | `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF` are reserved |
 | `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag |
+| `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only. `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
 | `CLEANTREE` | Flag | Off | G L C | Remove a parent tag from images that also have a tag below it: `Animal` and `Animal/Dog` leave `Animal/Dog`. Turning it on cleans the whole library; while on, each tagged image is cleaned |

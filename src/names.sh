@@ -30,6 +30,19 @@ declare -gA _silNames=()
 declare -gA _silNameStems=()
 declare -g _silNamesStamp=""
 
+## A NAME waiting for the next image (nameNextSet): _silNameNextSet is 1
+## while one waits, and _silNameNext is the clean name, empty to clear.
+## _silNameNextFrom says where it was given, for messages
+declare -g _silNameNext="" _silNameNextSet=0 _silNameNextFrom=""
+
+## The NAME taken by the image being processed (nameTake), kept for its
+## outcome: applied, or written to the retry file (REQ-08) if it failed
+declare -g _silNameUsed="" _silNameUsedSet=0
+
+## How processURI found the image, for applyName: 'set' (by hash, or newly
+## stored) or 'ask' (already stored, found by URL or file)
+declare -g _silNameMode="ask"
+
 #######################################
 # Path of the library's names file.
 # Globals:
@@ -464,4 +477,133 @@ function namesTidy {
     namesWrite || return 1
     (( dropped )) && msgInfo "  Removed $dropped names of images no longer stored"
     return 0
+}
+
+#######################################
+# Read the shorthand for NAME in a manifest: a whole line in double or
+# single quotes, eg "Duck in a Tuxedo". Quotes can't appear in names, so
+# such a line is never anything else.
+# Arguments:
+#   $1 - Manifest line, trimmed
+#   $2 - Name of the variable to receive the text between the quotes
+# Returns:
+#   0 if the line is quoted, 1 otherwise
+#######################################
+function quotedNameLine {
+    [[ ${#1} -ge 2 && ( "$1" == \"*\" || "$1" == \'*\' ) ]] || return 1
+    printf -v "$2" '%s' "${1:1:${#1}-2}"
+}
+
+#######################################
+# Make a NAME wait for the next image (REQ-16). The name is cleaned
+# (cleanName); a refused name is dropped. A NAME already waiting is
+# replaced, with a warning, as each NAME is for one image.
+# Globals:
+#   Sets _silNameNext, _silNameNextSet, _silNameNextFrom
+# Arguments:
+#   $1 - Name as given; empty to clear the next image's name
+#   $2 - Where it was given, eg 'list.txt line 4'
+# Outputs:
+#   Warnings and what will be done to STDERR
+# Returns:
+#   0 on success, 1 if the name was refused
+#######################################
+function nameNextSet {
+    local clean
+    if (( _silNameNextSet )); then
+        msgWarn "[!] NAME '$_silNameNext' ($_silNameNextFrom) had no image after it - replaced by the NAME at $2"
+    fi
+    _silNameNextSet=0
+    if ! cleanName "$1" clean; then
+        msgWarn "    Found in: $2; the next image keeps its name"
+        return 1
+    fi
+    _silNameNext="$clean"
+    _silNameNextSet=1
+    _silNameNextFrom="$2"
+    if [[ -n "$clean" ]]; then
+        msgInfo "  NAME '$clean' for the next image ($2)"
+    else
+        msgInfo "  NAME cleared for the next image ($2)"
+    fi
+}
+
+#######################################
+# Warn about a NAME left waiting with no image after it, and drop it.
+# Globals:
+#   _silNameNext, _silNameNextFrom; clears _silNameNextSet
+# Arguments:
+#   $1 - Why there was no image, eg 'the manifest ended'
+# Returns:
+#   1 if a NAME was dropped, 0 otherwise
+#######################################
+function nameNextDrop {
+    (( _silNameNextSet )) || return 0
+    _silNameNextSet=0
+    msgWarn "[!] NAME '$_silNameNext' ($_silNameNextFrom) ignored: $1"
+    return 1
+}
+
+#######################################
+# Give the waiting NAME, if any, to the image now being processed, so
+# that it applies to this image only.
+# Globals:
+#   _silNameNext, _silNameNextSet; sets _silNameUsed, _silNameUsedSet
+#######################################
+function nameTake {
+    _silNameUsed="$_silNameNext"
+    _silNameUsedSet="$_silNameNextSet"
+    _silNameNextSet=0
+}
+
+#######################################
+# Apply the NAME taken by this image (nameTake), if any (REQ-16). A name
+# given with a hash, or for a newly stored image, is applied as it is.
+# An image already stored, but found by URL or file (eg a DUPE), keeps a
+# different name it already has unless the user agrees to the change
+# (askYesNo).
+# Globals:
+#   _silNameUsed, _silNameUsedSet
+# Arguments:
+#   $1 - Image hash
+#   $2 - 'set' or 'ask', as described above
+# Outputs:
+#   What was done to STDERR
+# Returns:
+#   0 on success, or if the user keeps the old name; 1 if the name
+#   could not be recorded; halts (msgError) if it must ask and has no
+#   terminal
+#######################################
+function applyName {
+    local hash="$1" new="$_silNameUsed" old question
+    (( _silNameUsedSet )) || return 0
+    old="$(nameOf "$hash")" || old=""
+    if [[ "$old" == "$new" ]]; then
+        [[ -n "$new" ]] && msgInfo "  Name: '$new' (already)"
+        return 0
+    fi
+    if [[ "$2" == ask && -n "$old" ]]; then
+        if [[ -n "$new" ]]; then
+            question="  ${hash:0:12} is already in the library, named '$old'.
+  This file brings the name '$new'. Rename it from '$old' to '$new'?"
+        else
+            question="  ${hash:0:12} is already in the library, named '$old'.
+  The NAME given for it is empty. Remove the name '$old'?"
+        fi
+        if ! askYesNo "$question"; then
+            msgInfo "  Name kept: '$old'"
+            return 0
+        fi
+    fi
+    if ! nameSet "$hash" "$new"; then
+        msgWarn "[!] Could not record the name in $(namesFile)"
+        return 1
+    fi
+    if [[ -n "$new" && -n "$old" ]]; then
+        msgInfo "  Named: '$new' (was '$old')"
+    elif [[ -n "$new" ]]; then
+        msgInfo "  Named: '$new'"
+    else
+        msgInfo "  Name removed: '$old'"
+    fi
 }

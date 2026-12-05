@@ -13,6 +13,8 @@ setup() {
   source "$PROJECT_ROOT/src/utils.sh"
   srcLib "maintain"
   srcLib "library"
+  srcLib "ingest"
+  resetParams
   SIL_LIBRARY="$TEST_SANDBOX/lib"
   initLibrary "$SIL_LIBRARY" 2> /dev/null
   DATA="$PROJECT_ROOT/test/data/images"
@@ -20,6 +22,13 @@ setup() {
   storeImage "$DATA/transparent.png" trans
   storeImage "$DATA/animated.gif" anim
   storeImage "$DATA/plasma.png" plasma
+  ## Stands in for asking at the terminal: records the question, and
+  ## answers $ANSWER. Called by the code under test, not directly
+  # shellcheck disable=SC2317
+  askYesNo() {
+    printf 'ASKED: %s\n' "$1" >&2
+    [[ "${ANSWER:-}" == y ]]
+  }
 }
 
 teardown() {
@@ -297,5 +306,208 @@ $plasma Rex Two"
   run nameOf "$anim"
   assert_output "Kept"
   run nameOf "$plasma"
+  assert_failure
+}
+
+# --- NAME, through processURI -----------------------------------------
+# Spaces everywhere: in the library's folder, the image's folder and file
+# name, tags and names
+
+## Use a new, empty library in a folder with spaces, with images to add
+## in another
+spacedLibrary() {
+  SIL_LIBRARY="$TEST_SANDBOX/my lib"
+  initLibrary "$SIL_LIBRARY" 2> /dev/null
+  mkdir -p "my pics"
+  cp "$DATA/plasma.png" "my pics/Dog photo.png"
+  cp "$DATA/animated.gif" "my pics/Spinning  thing.gif"
+}
+
+@test "quotedNameLine reads a line in either kind of quotes, and nothing else" {
+  quotedNameLine '"Duck in a Tuxedo"' v
+  assert_equal "$v" "Duck in a Tuxedo"
+  quotedNameLine "'Christmas in Norway'" v
+  assert_equal "$v" "Christmas in Norway"
+  quotedNameLine '""' v
+  assert_equal "$v" ""
+  run quotedNameLine "\"Mixed'" v
+  assert_failure
+  run quotedNameLine '"' v
+  assert_failure
+  run quotedNameLine 'https://example.com/"a".png' v
+  assert_failure
+}
+
+@test "a new image found by a path with spaces is named, links and all" {
+  spacedLibrary
+  SIL_TAG="Animal/Big Dog"
+  nameNextSet "  Rex   the Dog " "test" 2> /dev/null
+  run processURI "my pics/Dog photo.png"
+  assert_success
+  assert_output --partial "Named: 'Rex the Dog'"
+  refute_output --partial "ASKED"
+  run find "my lib/tags" -type l -name 'Rex the Dog.png'
+  assert_equal "${#lines[@]}" 2
+  assert_line "my lib/tags/Animal/Big Dog/Rex the Dog.png"
+  [[ -e "my lib/tags/Animal/Big Dog/Rex the Dog.png" ]]
+  run nameOf "$plasma"
+  assert_output "Rex the Dog"
+}
+
+@test "a NAME applies to the next image only" {
+  spacedLibrary
+  nameNextSet "Rex" "test" 2> /dev/null
+  processURI "my pics/Dog photo.png" 2> /dev/null
+  processURI "my pics/Spinning  thing.gif" 2> /dev/null
+  run nameOf "$anim"
+  assert_failure
+  assert_link_exists "my lib/tags/Untagged/$anim.gif"
+}
+
+@test "a NAME given with a short hash replaces a name without asking" {
+  nameSet "$plasma" "Old name"
+  nameNextSet "New name" "test" 2> /dev/null
+  run processURI "${plasma:0:6}"
+  assert_success
+  assert_output --partial "[FOUND]"
+  assert_output --partial "Named: 'New name' (was 'Old name')"
+  refute_output --partial "ASKED"
+}
+
+@test "a hash in capitals, or whole, selects the image" {
+  nameNextSet "Upper" "test" 2> /dev/null
+  processURI "${plasma^^}" 2> /dev/null
+  run nameOf "$plasma"
+  assert_output "Upper"
+}
+
+@test "an empty NAME with a hash removes the name" {
+  tagImage "$plasma" Pets
+  nameSet "$plasma" "Rex"
+  nameNextSet "" "test" 2> /dev/null
+  run processURI "${plasma:0:10}"
+  assert_output --partial "Name removed: 'Rex'"
+  assert_link_exists "lib/tags/Pets/$plasma.png"
+}
+
+@test "fewer than 6 hex characters is a path, not a hash" {
+  run processURI "${plasma:0:5}"
+  assert_failure
+  refute_output --partial "[NOHASH]"
+  run uriKind "${plasma:0:5}"
+  assert_output path
+  run uriKind "${plasma:0:6}"
+  assert_output hash
+}
+
+@test "a hash matching no image, or several, is NOHASH and names nothing" {
+  nameNextSet "Ghost" "test" 2> /dev/null
+  run processURI "abcdef1"
+  assert_failure
+  assert_output --partial "[NOHASH] No single image in the library has a hash starting abcdef1"
+  [[ ! -f lib/images/names.txt ]]
+}
+
+@test "a file named like a hash, where given, is a path" {
+  mkdir "base dir"
+  cp "$DATA/plasma.png" "base dir/abcdef12"
+  run uriKind "abcdef12" "$TEST_SANDBOX/base dir"
+  assert_output path
+  run uriKind "abcdef12" "$TEST_SANDBOX"
+  assert_output hash
+  nameNextSet "From file" "test" 2> /dev/null
+  run processURI "abcdef12" "$TEST_SANDBOX/base dir"
+  assert_output --partial "[DUPE]"
+}
+
+@test "a DUPE with no name takes the NAME without asking" {
+  spacedLibrary
+  processURI "my pics/Dog photo.png" 2> /dev/null
+  nameNextSet "Rex" "test" 2> /dev/null
+  run processURI "my pics/Dog photo.png"
+  assert_output --partial "Named: 'Rex'"
+  refute_output --partial "ASKED"
+}
+
+@test "a DUPE bringing a different name asks; no keeps the old name" {
+  spacedLibrary
+  nameNextSet "Old name" "test" 2> /dev/null
+  processURI "my pics/Dog photo.png" 2> /dev/null
+  nameNextSet "New name" "test" 2> /dev/null
+  ANSWER=n
+  run processURI "my pics/Dog photo.png"
+  assert_success
+  assert_output --partial "ASKED:"
+  assert_output --partial "named 'Old name'"
+  assert_output --partial "Rename it from 'Old name' to 'New name'?"
+  assert_output --partial "Name kept: 'Old name'"
+  run nameOf "$plasma"
+  assert_output "Old name"
+}
+
+@test "a DUPE bringing a different name asks; yes renames it" {
+  spacedLibrary
+  SIL_TAG="Big Dogs"
+  nameNextSet "Old name" "test" 2> /dev/null
+  processURI "my pics/Dog photo.png" 2> /dev/null
+  nameNextSet "New name" "test" 2> /dev/null
+  ANSWER=y
+  run processURI "my pics/Dog photo.png"
+  assert_output --partial "Named: 'New name' (was 'Old name')"
+  assert_link_exists "my lib/tags/Big Dogs/New name.png"
+  assert_link_not_exists "my lib/tags/Big Dogs/Old name.png"
+}
+
+@test "a DUPE with the same name, whatever the spaces, asks nothing" {
+  spacedLibrary
+  nameNextSet "Rex the Dog" "test" 2> /dev/null
+  processURI "my pics/Dog photo.png" 2> /dev/null
+  nameNextSet " Rex  the Dog" "test" 2> /dev/null
+  run processURI "my pics/Dog photo.png"
+  refute_output --partial "ASKED"
+  assert_output --partial "Name: 'Rex the Dog' (already)"
+}
+
+@test "a known source URL bringing an empty NAME asks before removing a name" {
+  spacedLibrary
+  processURI "my pics/Dog photo.png" 2> /dev/null
+  sourceAdd "$plasma" "https://example.com/a b.png"
+  nameSet "$plasma" "Rex"
+  nameNextSet "" "test" 2> /dev/null
+  ANSWER=y
+  run processURI "https://example.com/a b.png"
+  assert_output --partial "[DUPE]"
+  assert_output --partial "Remove the name 'Rex'?"
+  assert_output --partial "Name removed: 'Rex'"
+}
+
+@test "NAME is ignored for an image removed, and for one that fails" {
+  nameNextSet "Gone" "test" 2> /dev/null
+  SIL_REMOVE=1
+  run processURI "$plasma"
+  assert_output --partial "NAME ignored, as the image is removed"
+  SIL_REMOVE=0
+  nameNextSet "Never" "test" 2> /dev/null
+  run processURI "no such file.png"
+  assert_failure
+  refute_output --partial "Named"
+  ## Taken by the failed image, so not left for the next
+  nameNextSet "Never" "test" 2> /dev/null
+  processURI "no such file.png" 2> /dev/null || true
+  processURI "$anim" 2> /dev/null
+  run nameOf "$anim"
+  assert_failure
+}
+
+@test "a refused NAME leaves nothing waiting; a second NAME replaces the first" {
+  run nameNextSet "CON" "list.txt line 3"
+  assert_failure
+  assert_output --partial "Found in: list.txt line 3"
+  nameNextSet "CON" "x" 2> /dev/null || true
+  assert_equal "$_silNameNextSet" 0
+  nameNextSet "First" "line 1" 2> /dev/null
+  run nameNextSet "Second" "line 2"
+  assert_output --partial "NAME 'First' (line 1) had no image after it"
+  run nameNextDrop "the manifest ended"
   assert_failure
 }

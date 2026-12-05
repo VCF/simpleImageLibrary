@@ -167,6 +167,50 @@ Removes tags from images already in the library. Values are written as for
   with `New`
 * Tag folders left empty are removed
 
+### NAME
+
+* ALIAS: `RENAME`
+
+Names one image, so that its links in tags are named for people rather than by
+hash (`REQ-16`). The stored file in `images` keeps its hash name
+
+* Can't be set in configuration files: a name is for one image
+* Applies to one image only, the next one given:
+  * On the command line, the first URI: `sil 'NAME=Duck in a Tuxedo' <uri>`.
+    Quote a name with spaces, as for any value. With several URIs, the others
+    are not named, with a warning
+  * In a manifest, the next image line. `NAME` is not a setting that lasts, so
+    is not restored at the end. A `NAME` with no image after it (another
+    `NAME`, a `COPY` or `MOVE` block, or the end of the manifest) is ignored
+    with a warning
+* In a manifest, a line in double or single quotes is the same as `NAME`:
+
+```text
+NAME=Dog in wildflower field
+d72ab5386
+"Christmas in Norway"
+4fc1466b2
+'Duck in a Tuxedo'
+https://example.com/duck.png
+```
+
+* The image may be given any way a URI can be: a URL, a local file, or a hash,
+  or the first 6 or more characters of one (`REQ-03`)
+* `NAME=` (empty), or `""`, removes the image's name
+* Names don't include a suffix; links add the stored file's, eg
+  `tags/Animal/Duck in a Tuxedo.png`
+* Names may contain letters (as in tags), digits, space and `_ - . , + = @ % ^`.
+  Other characters are removed with a warning. Runs of spaces become one, and
+  leading and trailing spaces are removed. See `REQ-16` for names refused
+* Several images may share a name; their links are then numbered, eg
+  `Duck~1.png` and `Duck~2.png`
+* A name given with a hash, or for a newly added image, is applied as given.
+  For an image already in the library found by URL or file, eg a `DUPE`, a
+  different name replaces the one it has only if you agree: SIL asks at the
+  terminal, as for `LINK`
+* Not applied to an image that is removed (`REMOVE`) or fails. A failed image's
+  line in the retry file (`REQ-08`) has its `NAME` before it
+
 ### REMOVE
 
 * Default: off

@@ -543,9 +543,9 @@ EOF2
 @test "a manifest can hold hash URIs, and files named like parameters" {
   local hash
   hash="$(fileHash work/plasma.png)"
-  cp work/animated.gif "work/NAME=x"
+  cp work/animated.gif "work/NOTAPARAM=x"
   processURI work/plasma.png 2> /dev/null
-  printf 'TAG=ByHash\n%s\nTAG=\nNAME=x\n' "$hash" > work/m.txt
+  printf 'TAG=ByHash\n%s\nTAG=\nNOTAPARAM=x\n' "$hash" > work/m.txt
   run parseManifest work/m.txt
   assert_success
   assert_output --partial "[FOUND]"
@@ -723,4 +723,114 @@ EOF2
   run grep -c "Stopped early" work/m.txt.md work/m.txt.err
   assert_output "work/m.txt.md:0
 work/m.txt.err:0"
+}
+
+# --- NAME (REQ-16) ----------------------------------------------------
+# bats file_tags=REQ-16
+# Spaces everywhere: the manifest's folder, image file names, tags, names
+
+## A manifest folder with spaces, holding images with spaces in their names
+spacedWork() {
+  mkdir -p "my work"
+  cp work/plasma.png "my work/Dog photo.png"
+  cp work/animated.gif "my work/Spinning  thing.gif"
+  PLASMA="$(fileHash work/plasma.png)"
+  ANIM="$(fileHash work/animated.gif)"
+}
+
+@test "NAME= and quoted lines name the next image, by path, hash or prefix" {
+  spacedWork
+  cat > "my work/list one.txt" <<'LIST'
+TAG=Animal/Big Dog
+NAME=Dog in wildflower field
+Dog photo.png
+"Spinning thing"
+Spinning  thing.gif
+LIST
+  run parseManifest "my work/list one.txt"
+  assert_success
+  assert_output --partial "NAME 'Dog in wildflower field' for the next image (my work/list one.txt line 2)"
+  assert_link_exists "lib/tags/Animal/Big Dog/Dog in wildflower field.png"
+  assert_link_exists "lib/tags/Animal/Big Dog/Spinning thing.gif"
+  printf "'Christmas in Norway'\n%s\nRENAME = \"Duck in a Tuxedo\"\n%s\n" \
+    "${PLASMA:0:9}" "${ANIM^^}" > "my work/list two.txt"
+  run parseManifest "my work/list two.txt"
+  assert_success
+  assert_link_exists "lib/tags/Animal/Big Dog/Christmas in Norway.png"
+  assert_link_exists "lib/tags/Animal/Big Dog/Duck in a Tuxedo.gif"
+  refute_output --partial "ASKED"
+}
+
+@test "a manifest NAME is for one image, and NAME= removes a name" {
+  spacedWork
+  printf '"Rex"\nDog photo.png\nSpinning  thing.gif\n' > "my work/m.txt"
+  parseManifest "my work/m.txt" 2> /dev/null
+  run nameOf "$ANIM"
+  assert_failure
+  printf 'NAME=\n%s\n' "$PLASMA" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_success
+  assert_output --partial "Name removed: 'Rex'"
+}
+
+@test "NAME isn't echoed or restored as a setting" {
+  spacedWork
+  printf 'NAME=Rex\nDog photo.png\n' > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  refute_output --partial "NAME = "
+  refute_output --partial "NAME = Rex, was"
+}
+
+@test "a NAME with no image after it is ignored with a warning" {
+  spacedWork
+  printf '"First"\n"Second"\nDog photo.png\nNAME=Left over\n' > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "NAME 'First' (my work/m.txt line 1) had no image after it"
+  assert_output --partial "NAME 'Left over' (my work/m.txt line 4) ignored: no image follows it"
+  run nameOf "$PLASMA"
+  assert_output "Second"
+}
+
+@test "a NAME before a COPY block, or without a value, is ignored" {
+  spacedWork
+  mkdir other
+  initLibrary "$TEST_SANDBOX/other" 2> /dev/null
+  printf 'Dog photo.png\n"Lost"\nCOPY=%s\n%s\nSTOPCOPY\nNAME\n' \
+    "$TEST_SANDBOX/other" "$PLASMA" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "NAME 'Lost' (my work/m.txt line 2) ignored: a COPY or MOVE block follows it"
+  assert_output --partial "NAME needs a value"
+}
+
+@test "a refused name is warned about, at its line, and names nothing" {
+  spacedWork
+  printf '"$*&"\nDog photo.png\nNAME=nul\nSpinning  thing.gif\n' > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "has no characters allowed in names"
+  assert_output --partial "Windows reserves the name 'nul'"
+  [[ ! -f lib/images/names.txt ]]
+}
+
+@test "the error log keeps each failure's NAME with it, for a retry" {
+  spacedWork
+  printf 'TAG=Big Dog\n"Rex the Dog"\nlate photo.png\nmissing.png\n"Spot"\nother missing.png\n' \
+    > "my work/m.txt"
+  parseManifest "my work/m.txt" 2> /dev/null || true
+  run grep -v '^#' "my work/m.txt.err"
+  assert_line "TAG=Big Dog"
+  refute_line --partial "NAME=Spot
+missing.png"
+  run grep -A1 '^NAME=' "my work/m.txt.err"
+  assert_output "NAME=Rex the Dog
+late photo.png
+--
+NAME=Spot
+other missing.png"
+  cp work/plasma.png "my work/late photo.png"
+  mv "my work/m.txt.err" "my work/retry list.txt"
+  run parseManifest "my work/retry list.txt"
+  assert_link_exists "lib/tags/Big Dog/Rex the Dog.png"
 }

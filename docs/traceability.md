@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-611 tests (585 BATS, 26 browser), 13 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 46/46 named, outcomes 28/28 named.
+639 tests (613 BATS, 26 browser), 13 without a requirement tag. Requirements 23/24 tagged, parameters and aliases 48/48 named, outcomes 28/28 named.
 
 ## Gaps
 
@@ -41,7 +41,7 @@ Exempt (test/traceExempt.txt):
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 25 | copy 24, tags 1 |
 | REQ-15 | Exporting as GIF | 24 | gif 17, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 24 | names 23, replace 1 |
+| REQ-16 | Image names | 52 | manifest 7, names 39, replace 1, sil 5 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
@@ -54,19 +54,20 @@ Exempt (test/traceExempt.txt):
 | BUILDWEB | 30 |  |
 | CHECK | 30 |  |
 | CLEANTREE | 9 |  |
-| COPY | 20 | CP (2), SILCOPY (3) |
+| COPY | 21 | CP (2), SILCOPY (3) |
 | FLATTEN | 6 |  |
 | GIFFOLDER | 4 |  |
 | GITWEB | 9 | WEBGIT (2) |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 118 |  |
+| LIBRARY | 123 |  |
 | LINK | 23 |  |
 | MAKEGIF | 17 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (3) |
-| MOVE | 9 | MV (1), SILMOVE (2) |
+| MOVE | 10 | MV (1), SILMOVE (2) |
+| NAME | 25 | RENAME (3) |
 | REBUILD | 39 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 14 |  |
+| REMOVE | 16 |  |
 | SHARED | 11 |  |
 | SHRINK | 34 |  |
 | SHRINKMINQUAL | 4 |  |
@@ -76,7 +77,7 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 104 | TAGS (5) |
+| TAG | 110 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 19 | UNTAGS (1) |
@@ -91,8 +92,8 @@ Exempt (test/traceExempt.txt):
 | SHRINK | success | 34 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 4 |
-| DUPE | success | 21 |
-| FOUND | success | 10 |
+| DUPE | success | 28 |
+| FOUND | success | 12 |
 | REMOVED | success | 14 |
 | COPIED | success | 6 |
 | MOVED | success | 13 |
@@ -107,7 +108,7 @@ Exempt (test/traceExempt.txt):
 | TORFAIL | failure | 1 |
 | NOFILE | failure | 16 |
 | UNREADABLE | failure | 1 |
-| NOHASH | failure | 3 |
+| NOHASH | failure | 5 |
 | NOTSTORED | failure | 6 |
 | NOSOURCE | failure | 3 |
 | NOMATCH | failure | 2 |

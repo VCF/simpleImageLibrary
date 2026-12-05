@@ -18,7 +18,8 @@ Usage:
 
 Arguments:
   URI            An image: a web or onion URL, a local file path, or the hash
-                 of an image already in the library
+                 of an image already in the library (its first 6 or more
+                 characters are enough)
   MANIFEST.txt   A text file of URIs and parameters, one per line
 
 Options:
@@ -38,6 +39,8 @@ Tags and images:
                        (alias TAGS)
   UNTAG=TAGS           Remove tags from stored images; '*' removes all
                        (alias UNTAGS)
+  NAME=NAME            Name the image given, for its links in tags; NAME=
+                       removes its name. One image only (alias RENAME)
   REMOVE               Remove images from the library
   LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST
   REMAP='SRC -> DEST'  Quietly replace tag SRC with tag DEST, now and later

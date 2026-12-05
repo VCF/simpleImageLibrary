@@ -468,3 +468,79 @@ assertUnchanged() {
   assert_success
   assert_output --partial "CLEANTREE can't be set in a manifest"
 }
+
+# --- NAME (REQ-16) ----------------------------------------------------
+# bats file_tags=REQ-16
+
+## Images in a folder with spaces in its name, and their own
+spacedPics() {
+  mkdir -p "my pics"
+  cp "$PROJECT_ROOT/test/data/images/plasma.png" "my pics/Dog photo.png"
+  cp "$PROJECT_ROOT/test/data/images/animated.gif" "my pics/Spinning  thing.gif"
+}
+
+@test "sil NAME names the image given, with spaces throughout" {
+  spacedPics
+  run "$PROJECT_ROOT/sil" "LIBRARY=my lib" "TAG=Big Dogs" "NAME=  Rex  the Dog" "my pics/Dog photo.png"
+  assert_success
+  assert_output --partial "Named: 'Rex the Dog'"
+  assert_link_exists "my lib/tags/Big Dogs/Rex the Dog.png"
+  [[ -e "my lib/tags/Big Dogs/Rex the Dog.png" ]]
+}
+
+@test "sil RENAME by short hash; NAME names only the first of several images" {
+  spacedPics
+  "$PROJECT_ROOT/sil" "LIBRARY=my lib" "my pics/Dog photo.png" 2> /dev/null
+  run "$PROJECT_ROOT/sil" "LIBRARY=my lib" "RENAME=Duck" 85b903 "my pics/Spinning  thing.gif"
+  assert_success
+  assert_output --partial "NAME names one image: only the first of the 2 given"
+  assert_output --partial "Named: 'Duck'"
+  run find "my lib/tags/Untagged" -type l -printf '%f\n'
+  assert_line "Duck.png"
+  assert_line --regexp '^[0-9a-f]{40}\.gif$'
+}
+
+@test "sil NAME with only a manifest is ignored with a warning" {
+  spacedPics
+  printf '"In the list"\nDog photo.png\n' > "my pics/a list.txt"
+  run "$PROJECT_ROOT/sil" "LIBRARY=my lib" "NAME=Lost" "my pics/a list.txt"
+  assert_failure
+  assert_output --partial "NAME ignored: it names one image, and no image was given"
+  assert_link_exists "my lib/tags/Untagged/In the list.png"
+}
+
+@test "NAME in a conf file is ignored with a warning" {
+  spacedPics
+  "$PROJECT_ROOT/sil" "LIBRARY=my lib" 2> /dev/null
+  printf 'NAME=Everything\n' >> "my lib/sil.conf"
+  run "$PROJECT_ROOT/sil" "LIBRARY=my lib" "my pics/Dog photo.png"
+  assert_output --partial "NAME"
+  assert_output --partial "applies to individual images"
+  [[ ! -f "my lib/images/names.txt" ]]
+}
+
+## Run sil at a pseudo terminal, answering with the finite text $1. The
+## command is quoted with printf %q, as script runs it through a shell
+silAtTerminal() {
+  command -v script > /dev/null || skip "script (bsdutils) is not installed"
+  local answers="$1" cmd
+  shift
+  cmd="$(printf '%q ' "$PROJECT_ROOT/sil" "$@")"
+  printf '%b' "$answers" | timeout 120 script -qec "$cmd" /dev/null
+}
+
+@test "at a terminal, a DUPE bringing a new name asks: N keeps, Y renames" {
+  spacedPics
+  "$PROJECT_ROOT/sil" "LIBRARY=my lib" "TAG=Big Dogs" "NAME=Old name" "my pics/Dog photo.png" 2> /dev/null
+  cp "my pics/Dog photo.png" "my pics/Same dog, again.png"
+  run silAtTerminal 'n\n' "LIBRARY=my lib" "NAME=New name" "my pics/Same dog, again.png"
+  assert_success
+  assert_output --partial "Rename it from 'Old name' to 'New name'? [Y/N]"
+  assert_output --partial "Name kept: 'Old name'"
+  assert_link_exists "my lib/tags/Big Dogs/Old name.png"
+  run silAtTerminal 'what\ny\n' "LIBRARY=my lib" "NAME=New name" "my pics/Same dog, again.png"
+  assert_success
+  assert_output --partial "Named: 'New name' (was 'Old name')"
+  assert_link_exists "my lib/tags/Big Dogs/New name.png"
+  assert_link_not_exists "my lib/tags/Big Dogs/Old name.png"
+}

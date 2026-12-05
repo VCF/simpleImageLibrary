@@ -67,7 +67,10 @@ SIL will locate images through the following URIs:
   * On the command line, relative paths are relative to the current folder
   * In a manifest, relative paths are relative to the manifest's folder
     (`REQ-06`)
-* Internal image hash
+* Internal image hash, or its first 6 or more characters. Any line of only
+  hex characters (`0-9`, `a-f`, in any case) is looked up this way, unless a
+  file of that name exists. No match, or several, is `NOHASH` (`REQ-08`); the
+  images matched are listed
 * Any mixture of the above, recorded one per line in a manifest file
 
 # REQ-04 Image recovery
@@ -405,7 +408,7 @@ characters.
 | TORFAIL     | The request failed within Tor (eg Tor service not running)  |
 | NOFILE      | Local file does not exist                                   |
 | UNREADABLE  | Local file exists but cannot be read (permissions)          |
-| NOHASH      | A hash URI (`REQ-03`) does not match any image in the library |
+| NOHASH      | A hash URI (`REQ-03`) does not match exactly one image in the library |
 | NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file (`REQ-11`); nothing is downloaded |
 | NOSOURCE    | With `REFETCH`, a hash URI's image has no URL source to download again (eg it was added from a local file) |
 | NOMATCH     | With `REFETCH`, a hash URI's image was downloaded again, but no longer matches by fingerprint, so was left as it is |
@@ -704,6 +707,11 @@ by name rather than by hash
 * An image's name goes with it when `REBUILD` renames it (`REQ-09`) or
   `KEEPLARGER` or `REFETCH` replaces it (`REQ-05`), unless the new image
   already has a name. `REMOVE` removes it (`REQ-11`)
+* Names are given with `NAME` (alias `RENAME`), or in a manifest a line in
+  quotes; see [parameters.md](./parameters.md). Each applies to one image
+  only. A name given with a hash, or for a new image, is applied as given; one
+  brought by a URL or file that turns out to be an image already stored, with
+  a different name, is applied only if the user agrees
 * Git merges the file by union (`REQ-10`). An image named on both sides then
   has two lines; the last counts, and `CHECK` reports it
 

@@ -8,16 +8,21 @@ declare -g _silUserAgent="Mozilla/5.0 (Windows NT 10.0; rv:140.0) Gecko/20100101
 declare -g _silFetchReason="" _silFetchDetail=""
 
 #######################################
-# Classify a URI (REQ-03).
+# Classify a URI (REQ-03). Hex alone, at least 6 characters, is a hash
+# or the start of one, unless a file of that name exists.
 # Arguments:
 #   $1 - The URI
+#   $2 - Folder that a relative path is relative to (optional), for the
+#        check for a file
 # Outputs:
 #   'url', 'hash' or 'path' to STDOUT
 #######################################
 function uriKind {
+    local file="$1"
+    [[ -n "${2:-}" && "$file" != /* ]] && file="$2/$file"
     if [[ "$1" =~ ^[A-Za-z][A-Za-z0-9+.-]*:// ]]; then
         echo url
-    elif [[ "$1" =~ ^[0-9A-Fa-f]{40}$ && ! -e "$1" ]]; then
+    elif [[ "$1" =~ ^[0-9A-Fa-f]{6,40}$ && ! -e "$file" ]]; then
         echo hash
     else
         echo path

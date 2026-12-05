@@ -19,6 +19,7 @@ declare -gA _silParamType=(
     [LIBRARY]=value
     [TAG]=value
     [UNTAG]=value
+    [NAME]=value
     [REMOVE]=flag
     [LINK]=value
     [REMAP]=value
@@ -53,6 +54,7 @@ declare -gA _silParamType=(
 declare -gA _silParamAlias=(
     [TAGS]=TAG
     [UNTAGS]=UNTAG
+    [RENAME]=NAME
     [USETOR]=TOR
     [MAPTAG]=REMAP
     [TAGMAP]=REMAP
@@ -93,10 +95,12 @@ declare -ga _silAccentNames=(blue teal green amber violet rose)
 
 ## Parameters that an empty value clears (eg 'TAG='), rather than halting.
 ## COPY and MOVE are set by their block in a manifest, and cleared where it
-## ends, so a retry file (REQ-08) writes the block's line before its hashes
+## ends, so a retry file (REQ-08) writes the block's line before its hashes.
+## 'NAME=' removes the next image's name (REQ-16)
 declare -gA _silParamClearable=(
     [TAG]=1
     [UNTAG]=1
+    [NAME]=1
     [COPY]=1
     [MOVE]=1
 )
@@ -120,6 +124,7 @@ declare -gA _silManifestOnly=(
 declare -gA _silParamScope=(
     [TAG]=image
     [UNTAG]=image
+    [NAME]=image
     [REMOVE]=image
     [LINK]=action
     [REMAP]=action

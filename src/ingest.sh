@@ -292,9 +292,11 @@ function requireImageTools {
 # counted.
 # With REMOVE or UNTAG, the URI must identify an image already stored
 # (knownImage), which is then removed or untagged; nothing is downloaded.
+# A NAME waiting for the next image (nameNextSet) is taken by this one,
+# and applied once it succeeds (applyName, REQ-16).
 # Globals:
 #   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_REFETCH,
-#   SIL_KEEPLARGER
+#   SIL_KEEPLARGER; _silNameNext, _silNameNextSet
 # Arguments:
 #   $1 - URI
 #   $2 - Folder that relative paths are relative to (default: current
@@ -307,26 +309,57 @@ function requireImageTools {
 #   missing
 #######################################
 function processURI {
+    local rv=0
+    nameTake
+    _silNameMode=ask
+    _silLastOutcome=""
+    _silLastHash=""
+    ingestURI "$@" || rv=1
+    if (( _silNameUsedSet )); then
+        if flagIsSet REMOVE; then
+            msgWarn "[!] NAME ignored, as the image is removed"
+        elif [[ -n "$_silLastHash" ]] && isSuccessTag "$_silLastOutcome"; then
+            applyName "$_silLastHash" "$_silNameMode" || rv=1
+        fi
+    fi
+    return "$rv"
+}
+
+#######################################
+# Process one URI for processURI, which then applies any NAME. A hash,
+# or its first 6 or more characters, selects a stored image.
+# Globals:
+#   As processURI; sets _silNameMode to 'set' for an image selected by
+#   hash or newly stored
+# Arguments:
+#   As processURI
+# Returns:
+#   0 on success, 1 on failure
+#######################################
+function ingestURI {
     local uri="$1" base="${2:-}" lineNum="${3:-}"
-    local kind path tmp hash rv isNew=0
+    local kind path tmp hash stored rv isNew=0
     msgInfo "${lineNum:+[$lineNum] }$uri"
     requireImageTools
 
-    kind="$(uriKind "$uri")"
+    kind="$(uriKind "$uri" "$base")"
     path="$uri"
     if [[ "$kind" == path && -n "$base" && "$path" != /* ]]; then
         path="$base/$path"
     fi
 
     if [[ "$kind" == hash ]]; then
-        if ! findStoredImage "$uri" > /dev/null; then
-            reportOutcome NOHASH "No image with this hash in the library"
+        if ! findStoredPrefix "$uri" stored; then
+            reportOutcome NOHASH "No single image in the library has a hash starting ${uri,,}"
             return 1
         fi
+        hash="${stored##*/}"
+        hash="${hash%%.*}"
+        _silNameMode="set"
         if flagIsSet REFETCH && ! flagIsSet REMOVE; then
-            refetchStored "${uri,,}"
+            refetchStored "$hash"
         else
-            updateStored "${uri,,}"
+            updateStored "$hash"
         fi
         return
     fi
@@ -364,6 +397,7 @@ function processURI {
     rv=0
     [[ "$_silOutcome" == ADDED || "$_silOutcome" == SHRINK ]] && isNew=1
     if (( isNew )); then
+        _silNameMode="set"
         dateTagImage "$_silOutcomeHash" || { msgWarn "[!] Could not apply the date tag"; rv=1; }
     fi
     applyTags "$_silOutcomeHash" || rv=1

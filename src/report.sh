@@ -22,7 +22,7 @@ declare -gA _silOutcomeMeaning=(
     [TORFAIL]="Failed through Tor"
     [NOFILE]="Local file does not exist"
     [UNREADABLE]="Local file can't be read"
-    [NOHASH]="No image with this hash in the library"
+    [NOHASH]="No single image in the library has this hash, or starts with it"
     [NOTSTORED]="Not a stored image; REMOVE and UNTAG never download"
     [NOSOURCE]="REFETCH of a hash: the image has no URL source to download again"
     [NOMATCH]="REFETCH of a hash: the download no longer matches the stored image"
@@ -148,7 +148,8 @@ function logSettings {
     local canon value
     [[ -n "${SIL_LIBRARY:-}" ]] && printf 'LIBRARY=%s\n' "$SIL_LIBRARY"
     for canon in $(printf '%s\n' "${!_silParamType[@]}" | grep -vx 'COPY\|MOVE' | sort) COPY MOVE; do
-        [[ "${_silParamScope[$canon]:-}" == action || "$canon" == LIBRARY ]] && continue
+        [[ "${_silParamScope[$canon]:-}" == action || "$canon" == LIBRARY || "$canon" == NAME ]] \
+            && continue
         [[ -n "${_silManifestBlocked[$canon]:-}" ]] && continue
         value="$(paramFileValue "$canon")"
         [[ -n "$value" ]] && printf '%s=%s\n' "$canon" "$value"
@@ -168,18 +169,21 @@ function logSettings {
 #######################################
 function logOutcome {
     [[ -n "$_silErrLog" ]] || return 0
-    local uri="$1" settings comment
+    local uri="$1" entry="$1" settings comment
     logErrBegin
     _silLogRows+=("$_silLastOutcome$_silSep${_silLastHash:0:12}$_silSep$uri")
     isSuccessTag "$_silLastOutcome" && return 0
 
+    ## A NAME is for one image (REQ-16), so it is written with the URI it
+    ## was for, rather than with the settings
+    (( _silNameUsedSet )) && entry="NAME=$_silNameUsed"$'\n'"$uri"
     settings="$(logSettings)"
-    _silErrRows+=("$_silLastOutcome$_silSep$uri")
+    _silErrRows+=("$_silLastOutcome$_silSep$entry")
     _silErrSettings+=("$settings")
     {
         logSettingsChanged "$settings"
         comment="# $_silLastOutcome: ${_silLastDetail//$'\n'/ }"
-        printf '%s\n%s\n\n' "${comment:0:80}" "$uri"
+        printf '%s\n%s\n\n' "${comment:0:80}" "$entry"
     } >> "$_silErrLog"
 }
 
