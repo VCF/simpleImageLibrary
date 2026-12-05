@@ -131,6 +131,66 @@ tagByHand() {
   ln -s "$(relativePath "lib/tags/$tag" "$image")" "lib/tags/$tag/$(basename "$image")"
 }
 
+## Tag an image by hand with a link of a given name, as a user-set name
+## would give it
+nameByHand() {
+  local image="$1" tag="$2" name="$3"
+  mkdir -p "lib/tags/$tag"
+  ln -s "$(relativePath "lib/tags/$tag" "$image")" "lib/tags/$tag/$name.${image##*.}"
+}
+
+@test "CHECK passes renamed links, and finds them broken by target" {
+  find lib/tags -type l -lname "*/$plasma.png" -execdir mv {} Rex.png \;
+  nameByHand "$PLASMA" Animal Rex
+  ## Matched by target, the renamed Untagged link is found
+  run libraryCheck
+  assert_output --partial "1 images are tagged Untagged, but have other tags too"
+  rm lib/tags/Untagged/Rex.png
+  run libraryCheck
+  assert_success
+  mv "$PLASMA" lib/images/zz.png
+  run libraryCheck
+  assert_output --partial "Broken tag link: tags/Animal/Rex.png"
+  mv lib/images/zz.png "$PLASMA"
+  rm lib/tags/Animal/Rex.png
+  ln -s ../../images/no/ne/missing.jpg lib/tags/Animal/Rex.jpg
+  run libraryCheck
+  assert_output --partial "Fix: remove the link"
+}
+
+@test "REBUILD keeps a renamed link's name for an edited image" {
+  nameByHand "$PLASMA" Animal Rex
+  convert "$PLASMA" -rotate 180 "$PLASMA"
+  local new
+  new="$(sha1sum "$PLASMA" | cut -c1-40)"
+  libraryRebuild
+  run readlink lib/tags/Animal/Rex.png
+  assert_output "../../images/${new:0:2}/$new.png"
+  run libraryCheck
+  assert_success
+}
+
+@test "REBUILD keeps a renamed link's stem when fixing a suffix" {
+  local wrong="${PLASMA%.png}.jpg"
+  mv "$PLASMA" "$wrong"
+  nameByHand "$wrong" Bird Rex
+  libraryRebuild
+  run readlink lib/tags/Bird/Rex.png
+  assert_output "../../images/${plasma:0:2}/$plasma.png"
+  assert_not_exists lib/tags/Bird/Rex.jpg
+  run libraryCheck
+  assert_success
+}
+
+@test "relinkBrokenTags repoints a renamed link by its target" {
+  nameByHand "$PLASMA" Bird Rex
+  rm lib/tags/Bird/Rex.png
+  ln -s "../../images/${plasma:0:2}/xx/$plasma.png" lib/tags/Bird/Rex.png
+  relinkBrokenTags 2> /dev/null
+  run readlink lib/tags/Bird/Rex.png
+  assert_output "../../images/${plasma:0:2}/$plasma.png"
+}
+
 @test "REBUILD renames an edited image and keeps its tags" {
   tagByHand "$PLASMA" Animal/Dog
   tagByHand "$PLASMA" Meme

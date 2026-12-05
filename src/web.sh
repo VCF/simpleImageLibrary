@@ -162,7 +162,8 @@ function stampChangedLibraries {
 #   R <source tag> <target tag>   - REMAPs, each to its final target
 #                                   (remapTag), so the page can tell a
 #                                   queued tag is done under its new name
-#   L <folder> <image file name>  - every tag link, date tag included
+#   L <folder> <image file name>  - every tag link, date tag included;
+#                                   the file name is the link target's
 #   I <image file name> <bytes>   - every stored image
 # Tag folders reached only through an alias are not listed twice. Tag
 # paths are escaped for JSON strings: SIL allows neither '"' nor '\' in
@@ -183,7 +184,8 @@ function webFacts {
                 target="$(realpath --relative-to=. -- "$alias" 2> /dev/null)" || continue
                 printf 'A\t%s\t%s\n' "$alias" "$target"
             done
-        find . -type l -xtype f -printf 'L\t%h\t%f\n' | LC_ALL=C sort
+        find . -type l -xtype f -printf 'L\t%h\t%l\n' \
+            | awk -F'\t' -v OFS='\t' '{ sub(/.*\//, "", $3); print }' | LC_ALL=C sort
         ## Problems in the remap file were warned about when it was used
         loadRemaps 2> /dev/null
         for key in "${!_silRemapSource[@]}"; do

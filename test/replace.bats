@@ -100,6 +100,17 @@ upgrade() {
   assert_dir_not_exists lib/tags/Date/2026/2026-11-06
 }
 
+@test "a renamed link keeps its name when its image is replaced" {
+  SIL_TAG=Animal/Dog
+  processURI small.png 2> /dev/null
+  mv "lib/tags/Animal/Dog/$SMALL.png" lib/tags/Animal/Dog/Rex.png
+  _silToday=2026-11-06
+  SIL_KEEPLARGER=1
+  processURI big.png 2> /dev/null
+  run readlink lib/tags/Animal/Dog/Rex.png
+  assert_output "../../../images/${BIG:0:2}/$BIG.png"
+}
+
 # bats test_tags=TAG-03
 @test "an Untagged image stays Untagged, unless now given a tag" {
   upgrade

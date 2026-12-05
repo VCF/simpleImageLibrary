@@ -51,40 +51,43 @@ function listStoredNames {
 #   The count to STDOUT
 #######################################
 function countImageLinks {
-    find "$SIL_LIBRARY/tags" -type l -xtype f -regextype posix-extended \
-        -regex '.*/[0-9a-f]{40}\.[a-z0-9]+' -printf '.' | wc -c
+    find "$SIL_LIBRARY/tags" -type l -xtype f -printf '%l\n' \
+        | grep -cE '/[0-9a-f]{40}\.[a-z0-9]+$' || true
 }
 
 #######################################
-# Point broken tag links back at their images. A tag link is named after
-# its image's file, so a link whose image has moved, but not changed, is
-# found by its name: in the current place for that name, or else stored
-# under the same hash with another suffix (the link is then renamed).
-# Needs no record of what moved, so works after an interrupted REBUILD.
-# Links whose image isn't stored are left for CHECK to report.
+# Point broken tag links back at their images. A tag link's target ends
+# in its image's file name, so a link whose image has moved, but not
+# changed, is found by that name: in the current place for it, or else
+# stored under the same hash with another suffix (the link is then
+# renamed, movedLinkName). Needs no record of what moved, so works after
+# an interrupted REBUILD. Links whose image isn't stored are left for
+# CHECK to report.
 # Globals:
 #   SIL_LIBRARY, _silStoredNameRe
 # Outputs:
 #   How many links were fixed, to STDERR
 #######################################
 function relinkBrokenTags {
-    local link dir name hash image fixed=0
+    local link dir target hash image fixed=0
     while IFS= read -r link; do
-        name="${link##*/}"
-        [[ "$name" =~ $_silStoredNameRe ]] || continue
+        target="$(readlink -- "$link")"
+        target="${target##*/}"
+        [[ "$target" =~ $_silStoredNameRe ]] || continue
         hash="${BASH_REMATCH[1]}"
-        image="$SIL_LIBRARY/images/${hash:0:2}/$name"
+        image="$SIL_LIBRARY/images/${hash:0:2}/$target"
         if [[ ! -f "$image" ]] && ! image="$(findStoredImage "$hash")"; then
             continue
         fi
         dir="${link%/*}"
-        if [[ "${image##*/}" == "$name" ]]; then
+        if [[ "${image##*/}" == "$target" ]]; then
             ## Replaced in one step (ln makes the new link, then renames it
             ## over the old), so an interruption can't lose the tag
             ln -sfn -- "$(relativePath "$dir" "$image")" "$link" || continue
         else
-            if [[ ! -L "$dir/${image##*/}" ]]; then
-                ln -s -- "$(relativePath "$dir" "$image")" "$dir/${image##*/}" || continue
+            if ! imageLinkIn "$dir" "$image" > /dev/null; then
+                ln -s -- "$(relativePath "$dir" "$image")" \
+                    "$dir/$(movedLinkName "${link##*/}" "$target" "$image")" || continue
             fi
             rm -f -- "$link"
         fi
@@ -245,8 +248,8 @@ function repairStoredImages {
 
 #######################################
 # Point tag links at images moved by repairStoredImages. Each link is
-# replaced by one named after the image's new file name, with a new
-# relative target. Links to images that weren't moved are untouched.
+# replaced by one renamed for the image's new file (movedLinkName), with
+# a new relative target. Links to images that weren't moved are untouched.
 # Globals:
 #   SIL_LIBRARY, _silMoved
 # Outputs:
@@ -260,7 +263,7 @@ function retargetTagLinks {
         target="$(realpath -m -- "$dir/$(readlink -- "$link")")"
         new="${_silMoved[$target]:-}"
         [[ -n "$new" ]] || continue
-        newLink="$dir/$(basename -- "$new")"
+        newLink="$dir/$(movedLinkName "${link##*/}" "$target" "$new")"
         rm -f -- "$link"
         [[ -L "$newLink" ]] || ln -s -- "$(relativePath "$dir" "$new")" "$newLink"
         msgInfo "  Updated tag: ${link#"$SIL_LIBRARY"/} -> ${newLink#"$SIL_LIBRARY"/}"
@@ -270,7 +273,8 @@ function retargetTagLinks {
 #######################################
 # Find stored images whose Untagged tag (TAG-03) is wrong: those with no
 # user tags and no Untagged tag (eg stored before TAG-03), and those
-# with both. One pass over the tags folder, for large libraries.
+# with both. One pass over the tags folder, for large libraries. Links
+# are matched to images by target, not name.
 # Globals:
 #   SIL_LIBRARY, _silDateTag, _silUntaggedTag, _silStoredNameRe
 # Outputs:
@@ -283,11 +287,12 @@ function untaggedMismatches {
     while IFS= read -r name; do
         user[$name]=1
     done < <(find "$root" \( -path "$root/$_silDateTag" -o -path "$root/$_silUntaggedTag" \) \
-        -prune -o -type l -printf '%f\n')
+        -prune -o -type l -printf '%l\n' | sed 's|.*/||')
     if [[ -d "$root/$_silUntaggedTag" ]]; then
         while IFS= read -r name; do
             untagged[$name]=1
-        done < <(find "$root/$_silUntaggedTag" -mindepth 1 -maxdepth 1 -type l -printf '%f\n')
+        done < <(find "$root/$_silUntaggedTag" -mindepth 1 -maxdepth 1 -type l -printf '%l\n' \
+            | sed 's|.*/||')
     fi
     while IFS= read -r f; do
         name="$(basename -- "$f")"
@@ -317,7 +322,7 @@ function undatedImages {
         root="$(realpath -- "$root")"
         while IFS= read -r f; do
             dated[$f]=1
-        done < <(find "$root" -mindepth 3 -maxdepth 3 -type l -printf '%f\n')
+        done < <(find "$root" -mindepth 3 -maxdepth 3 -type l -printf '%l\n' | sed 's|.*/||')
     fi
     while IFS= read -r f; do
         [[ "${f##*/}" =~ $_silStoredNameRe ]] || continue
@@ -643,7 +648,8 @@ function libraryCheck {
 
     while IFS= read -r f; do
         fix="remove the link"
-        name="$(basename -- "$f")"
+        name="$(readlink -- "$f")"
+        name="${name##*/}"
         if [[ "$name" =~ $_silStoredNameRe ]] && findStoredImage "${BASH_REMATCH[1]}" > /dev/null; then
             fix="sil REBUILD points it at its image"
         fi

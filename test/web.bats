@@ -101,6 +101,13 @@ function imageRow {
   assert_output --regexp ",null,\[3\]\]"
 }
 
+@test "buildWeb records tags and dates of renamed links" {
+  find lib/tags -type l -lname "*/$plasma.png" -execdir mv {} Rex.png \;
+  buildWeb 2> /dev/null
+  run imageRow "$plasma"
+  assert_output --regexp ",\"2026-03-04\",\[1,2\]\]"
+}
+
 @test "webDataJs records how many hash characters tell images apart" {
   local a b c
   a="0060d$(printf '0%.0s' {1..35})"

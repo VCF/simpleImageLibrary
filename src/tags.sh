@@ -166,8 +166,65 @@ function tagImage {
 }
 
 #######################################
-# Link a stored image into a folder, named after the image file, by
-# relative path. An existing link is left as it is.
+# The name a stored image's tag links are given: its stored file name.
+# Links are found by their target, never by this name (imageLinkIn), so
+# it may change without losing them.
+# Arguments:
+#   $1 - Stored image path, or file name
+# Outputs:
+#   Link name to STDOUT
+#######################################
+function imageLinkName {
+    printf '%s\n' "${1##*/}"
+}
+
+#######################################
+# Name a link should take when its image's stored file is renamed (eg by
+# REBUILD or REPLACE). A link named after the old file takes the new
+# file's name; any other name keeps its stem, with the new suffix.
+# Arguments:
+#   $1 - Link name
+#   $2 - Old stored file name (or path)
+#   $3 - New stored file name (or path)
+# Outputs:
+#   The new link name to STDOUT
+#######################################
+function movedLinkName {
+    if [[ "$1" == "${2##*/}" ]]; then
+        imageLinkName "$3"
+    else
+        printf '%s.%s\n' "${1%.*}" "${3##*.}"
+    fi
+}
+
+#######################################
+# Find a stored image's link in one folder, whatever the link is named:
+# the one whose target names the image's stored file. Broken links count,
+# so one left by a move is still found. The link under the image's usual
+# name (imageLinkName) is checked first, so a large folder (eg Untagged)
+# is only searched when that is missing.
+# Arguments:
+#   $1 - Folder (physical path)
+#   $2 - Stored image path
+# Outputs:
+#   The link path to STDOUT, if found
+# Returns:
+#   0 if found, 1 otherwise
+#######################################
+function imageLinkIn {
+    local file="${2##*/}" link
+    link="$1/$(imageLinkName "$2")"
+    if [[ -L "$link" && "$(readlink -- "$link")" == */"$file" ]]; then
+        printf '%s\n' "$link"
+        return 0
+    fi
+    link="$(find "$1" -mindepth 1 -maxdepth 1 -type l -lname "*/$file" -print -quit 2> /dev/null)"
+    [[ -n "$link" ]] && printf '%s\n' "$link"
+}
+
+#######################################
+# Link a stored image into a folder (imageLinkName), by relative path.
+# If the folder already has a link to the image, it is left as it is.
 # Arguments:
 #   $1 - Image hash
 #   $2 - Folder (physical path, symlinks resolved)
@@ -175,12 +232,11 @@ function tagImage {
 #   0 on success, 1 if the image isn't stored or the link can't be made
 #######################################
 function linkImageInto {
-    local image link
+    local image
     image="$(findStoredImage "$1")" || return 1
     image="$(realpath -- "$image")"
-    link="$2/$(basename -- "$image")"
-    [[ -L "$link" ]] && return 0
-    ln -s -- "$(relativePath "$2" "$image")" "$link"
+    imageLinkIn "$2" "$image" > /dev/null && return 0
+    ln -s -- "$(relativePath "$2" "$image")" "$2/$(imageLinkName "$image")"
 }
 
 #######################################
@@ -289,7 +345,7 @@ function hasDateTag {
     root="$SIL_LIBRARY/tags/$_silDateTag"
     [[ -d "$root" ]] || return 1
     [[ -n "$(find "$(realpath -- "$root")" -mindepth 3 -maxdepth 3 -type l \
-        -name "${image##*/}" -print -quit)" ]]
+        -lname "*/${image##*/}" -print -quit)" ]]
 }
 
 #######################################
@@ -503,7 +559,8 @@ function dropUntagged {
 #######################################
 # Find a stored image's links in user tags: every tag except the date
 # and Untagged tags. Links through a LINK alias aren't followed, so each
-# tag is found once, at its real folder.
+# tag is found once, at its real folder. Links are found by target, as
+# their names may differ from the image's file name.
 # Globals:
 #   SIL_LIBRARY, _silDateTag, _silUntaggedTag
 # Arguments:
@@ -521,7 +578,7 @@ function userTagLinks {
     root="$(realpath -- "$SIL_LIBRARY/tags")"
     [[ "${2:-}" == first ]] && quit=(-quit)
     find "$root" \( -path "$root/$_silDateTag" -o -path "$root/$_silUntaggedTag" \) -prune \
-        -o -type l -name "${image##*/}" -print "${quit[@]}"
+        -o -type l -lname "*/${image##*/}" -print "${quit[@]}"
 }
 
 #######################################
@@ -583,8 +640,9 @@ function pruneTagFolder {
 }
 
 #######################################
-# Path a stored image's link would have in an existing tag's folder,
-# whether or not the link exists. Nothing is created.
+# Path of a stored image's link in an existing tag's folder: the link it
+# has there (imageLinkIn), or else the path a new link would have.
+# Nothing is created.
 # Arguments:
 #   $1 - Image hash
 #   $2 - Tag path, eg Animal/Dog
@@ -598,7 +656,7 @@ function tagLinkPath {
     local dir image
     dir="$(tagFolder "$2" find)" || return 1
     image="$(findStoredImage "$1")" || return 1
-    printf '%s\n' "$dir/$(basename -- "$image")"
+    imageLinkIn "$dir" "$image" || printf '%s\n' "$dir/$(imageLinkName "$image")"
 }
 
 #######################################
@@ -675,25 +733,30 @@ function applyUntags {
 #######################################
 # Pick out the tag links that CLEANTREE removes: an image's link in a
 # folder that has another of its links in a folder below it. With
-# Animal/x.jpg and Animal/Dog/x.jpg, Animal/x.jpg is redundant.
+# Animal/x.jpg and Animal/Dog/x.jpg, Animal/x.jpg is redundant. Links
+# are matched by the image they point to, not by name.
 # Inputs:
-#   Link paths (physical), one per line, on STDIN
+#   One '<link path (physical)><TAB><link target>' line per link, on
+#   STDIN; only the target's file name is used
 # Outputs:
 #   The redundant link paths, sorted, to STDOUT
 #######################################
 function redundantTagLinks {
-    LC_ALL=C awk '
+    LC_ALL=C awk -F'\t' '
         {
-            k = match($0, /\/[^\/]*$/)
-            img = substr($0, k + 1)
-            dir[img, ++count[img]] = substr($0, 1, k - 1)
+            img = $2
+            sub(/.*\//, "", img)
+            k = match($1, /\/[^\/]*$/)
+            n = ++count[img]
+            dir[img, n] = substr($1, 1, k - 1)
+            link[img, n] = $1
         }
         END {
             for (img in count)
                 for (i = 1; i <= count[img]; i++)
                     for (j = 1; j <= count[img]; j++)
                         if (index(dir[img, j], dir[img, i] "/") == 1) {
-                            print dir[img, i] "/" img
+                            print link[img, i]
                             break
                         }
         }' | LC_ALL=C sort
@@ -718,7 +781,7 @@ function cleanImageTags {
         rm -f -- "$link"
         link="${link%/*}"
         removed="${removed:+$removed, }${link#"$root"/}"
-    done < <(userTagLinks "$1" | redundantTagLinks)
+    done < <(userTagLinks "$1" | awk -v img="$1" '{ print $0 "\t" img }' | redundantTagLinks)
     [[ -n "$removed" ]] && msgInfo "  Removed parent tag (CLEANTREE): $removed"
     return 0
 }
@@ -735,15 +798,16 @@ function cleanImageTags {
 #   0 on success, 1 if a link can't be removed
 #######################################
 function cleanTagTree {
-    local root link rv=0
+    local root link target rv=0
     local -a links
     local -A images=()
     root="$(realpath -- "$SIL_LIBRARY/tags")"
     mapfile -t links < <(find "$root" \( -path "$root/$_silDateTag" -o -path "$root/$_silUntaggedTag" \) -prune \
-        -o -type l ! -xtype d -print | redundantTagLinks)
+        -o -type l ! -xtype d -printf '%p\t%l\n' | redundantTagLinks)
     for link in "${links[@]}"; do
+        target="$(readlink -- "$link")"
         rm -f -- "$link" || { rv=1; continue; }
-        images[${link##*/}]=1
+        images[${target##*/}]=1
     done
     if (( ${#links[@]} )); then
         msgInfo "CLEANTREE: removed ${#links[@]} redundant parent tags from ${#images[@]} images"
@@ -840,7 +904,7 @@ function moveTagContents {
             dest="$(tagFolder "$to")" || { rv=1; continue; }
         fi
         if [[ -L "$item" ]] && image="$(realpath -e -- "$item" 2> /dev/null)"; then
-            [[ -L "$dest/${item##*/}" ]] \
+            imageLinkIn "$dest" "$image" > /dev/null \
                 || ln -s -- "$(relativePath "$dest" "$image")" "$dest/${item##*/}" \
                 || { rv=1; continue; }
             rm -f -- "$item"
@@ -1291,7 +1355,7 @@ function removeImage {
     image="$(findStoredImage "$hash")" || return 1
     image="$(realpath -- "$image")"
     rm -f -- "$image" || return 1
-    mapfile -t links < <(find "$SIL_LIBRARY/tags" -type l -name "${image##*/}")
+    mapfile -t links < <(find "$SIL_LIBRARY/tags" -type l -lname "*/${image##*/}")
     for link in "${links[@]}"; do
         [[ "$(realpath -m -- "$link")" == "$image" ]] || continue
         rm -f -- "$link"

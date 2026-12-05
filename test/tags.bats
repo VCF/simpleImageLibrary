@@ -833,21 +833,32 @@ EOF
 
 # bats file_tags=TAG-01
 @test "redundantTagLinks picks parents of another tag, not siblings or prefixes" {
-  run redundantTagLinks <<'LINKS'
-/t/Animal/a.png
-/t/Animal/Dog/a.png
-/t/Ani/a.png
-/t/Animal/Cat/a.png
-/t/Plant/b.png
-/t/Plant/Tree/Oak/b.png
-/t/Plant/Tree/c.png
-/t/Plant/c.png
-/t/Rock/c.png
+  run redundantTagLinks <<LINKS
+/t/Animal/a.png	../a.png
+/t/Animal/Dog/a.png	../../a.png
+/t/Ani/a.png	../a.png
+/t/Animal/Cat/a.png	../../a.png
+/t/Plant/b.png	../b.png
+/t/Plant/Tree/Oak/b.png	../../../b.png
+/t/Plant/Tree/c.png	../../c.png
+/t/Plant/c.png	../c.png
+/t/Rock/c.png	../c.png
 LINKS
   assert_success
   assert_output "/t/Animal/a.png
 /t/Plant/b.png
 /t/Plant/c.png"
+}
+
+@test "redundantTagLinks matches links by target, not by name" {
+  run redundantTagLinks <<LINKS
+/t/Animal/Rex.png	../i/a.png
+/t/Animal/Dog/Fido.png	../../i/a.png
+/t/Plant/Rex.png	../i/b.png
+/t/Plant/Tree/Rex.png	../../i/c.png
+LINKS
+  assert_success
+  assert_output "/t/Animal/Rex.png"
 }
 
 @test "with CLEANTREE, applyTags removes parents of the image's tags" {
@@ -937,4 +948,67 @@ LINKS
   askYesNo() { return 0; }
   linkTag "Politics -> Meme/Politics" 2> /dev/null
   assert_not_exists lib/.tmp/cleantree
+}
+
+## Rename every link to the image (eg as a user-set name would), keeping
+## its suffix
+renameLinks() {
+  local link
+  while IFS= read -r link; do
+    mv "$link" "${link%/*}/$2.${link##*.}"
+  done < <(find lib/tags -type l -lname "*/$1.*")
+}
+
+@test "an image's links are found by target, whatever they are named" {
+  tagImage "$hash" Animal/Dog
+  tagImage "$hash" Meme
+  dateTagImage "$hash" 2> /dev/null
+  renameLinks "$hash" "Rex"
+  run userTagLinks "$hash"
+  assert_line --partial "lib/tags/Animal/Dog/Rex.png"
+  assert_line --partial "lib/tags/Meme/Rex.png"
+  hasDateTag "$hash"
+  hasUserTags "$hash"
+  run tagLinkPath "$hash" Meme
+  assert_output --partial "lib/tags/Meme/Rex.png"
+}
+
+@test "tagging again adds no second link beside a renamed one" {
+  tagImage "$hash" Meme
+  renameLinks "$hash" "Rex"
+  tagImage "$hash" Meme
+  run find lib/tags/Meme -type l
+  assert_output --partial "Meme/Rex.png"
+  assert_equal "${#lines[@]}" 1
+}
+
+@test "untagging and removing find renamed links" {
+  tagImage "$hash" Animal/Dog
+  tagImage "$hash" Meme
+  markUntagged "$hash"
+  renameLinks "$hash" "Rex"
+  untagImage "$hash" Meme
+  assert_not_exists lib/tags/Meme
+  dropUntagged "$hash"
+  assert_not_exists lib/tags/Untagged
+  removeImage "$hash"
+  assert_not_exists lib/tags/Animal
+}
+
+@test "CLEANTREE removes renamed parent links" {
+  tagImage "$hash" Animal
+  tagImage "$hash" Animal/Dog
+  renameLinks "$hash" "Rex"
+  SIL_CLEANTREE=1
+  run syncCleanTree
+  assert_output --partial "removed 1 redundant parent tags from 1 images"
+  assert_not_exists lib/tags/Animal/Rex.png
+  assert_link_exists lib/tags/Animal/Dog/Rex.png
+}
+
+@test "movedLinkName renames hash-named links, keeping other names' stems" {
+  run movedLinkName "aaa.jpg" "aaa.jpg" "/x/bbb.png"
+  assert_output "bbb.png"
+  run movedLinkName "Rex.jpg" "/y/aaa.jpg" "/x/bbb.png"
+  assert_output "Rex.png"
 }
