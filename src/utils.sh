@@ -15,6 +15,21 @@
 # Sourcing script with '.' :
 #   http://www.unix.com/302168850-post2.html?s=34e24e03a7ea3080fed2982f1a0f038d
 
+## Opt-in coverage, for `make coverage` (test/coverage.sh): with
+## _silCoverage naming a file, trace every command this process runs and
+## append each file:function:line, once per process, to that file. The
+## trace goes to its own descriptor, so output and tests are unchanged. A
+## subshell, already tracing, keeps its parent's
+if [[ -n "${_silCoverage:-}" && "$-" != *x* ]]; then
+    # Unit separators mark the location, as a traced command's text can
+    # hold anything and run over several lines
+    exec {_silCoverageFd}> >(awk -F'\x1f' \
+        '$2 != "" && !seen[$2]++ { print $2; fflush() }' >> "$_silCoverage")
+    BASH_XTRACEFD=$_silCoverageFd
+    PS4=$'+\x1f${BASH_SOURCE[0]}:${FUNCNAME[0]}:${LINENO}\x1f '
+    set -x
+fi
+
 function srcLib {
     ## Just a simple function to pull in another bash library
     ## The function will also track if a library was already loaded.

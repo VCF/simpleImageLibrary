@@ -1,4 +1,4 @@
-.PHONY: test test-spaces webtest eta lint trace
+.PHONY: test test-spaces webtest eta lint trace coverage
 
 # Suite runs are timed by test/runTimed.sh, which prints an estimated finish
 # time from the last run and logs this one to test/.runTimes.tsv
@@ -28,8 +28,15 @@ eta:
 trace:
 	./test/traceability.sh > docs/traceability.md
 
+# The functions in sil.sh and src/ that no BATS test enters, traced with
+# bash's xtrace (kcov isn't in the Ubuntu or Mint repositories). Runs the
+# whole BATS suite traced, about half as long again as `make test`. The
+# report is printed and saved in test/.coverage.txt, kept out of git
+coverage:
+	./test/coverage.sh
+
 lint:
 	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash \
-	  test/traceability.sh test/runTimed.sh
+	  test/traceability.sh test/runTimed.sh test/coverage.sh
 	flake8 test/web
 	pydocstyle --convention=google test/web

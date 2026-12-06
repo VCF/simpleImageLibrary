@@ -27,3 +27,7 @@ __pycache__/
 
 # Test run durations, for finish estimates (test/runTimed.sh)
 test/.runTimes.tsv
+
+# Function coverage report and raw trace hits (make coverage)
+test/.coverage.txt
+test/.coverageHits.txt
