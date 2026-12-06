@@ -1,6 +1,7 @@
 Project requirements for Simple Image Library (SIL), formated for both human and
 agent consumption
 
+<a id="tech-01"></a>
 # TECH-01 Keep it simple
 
 * Utilize core bash functionality wherever possible
@@ -11,6 +12,7 @@ agent consumption
 * Each library is simply a folder structure with images, symlinks to images, and
   some basic utility functions.
 
+<a id="ui-01"></a>
 # UI-01 User transparency & messaging
 
 * Provide verbose feedback to user
@@ -19,10 +21,12 @@ agent consumption
   the command to do so (but do not run), explain why the action is needed, and
   how SIL will be limited if the action is not taken
 
+<a id="ui-02"></a>
 # UI-02 User messaging
 
 * Core internal functions will be used to standardize how messaging is presented
-* ANSI color coding will be used to visually highlight different kinds of messages
+* ANSI color coding will be used to visually highlight different kinds of
+  messages
 * Message functions share the `msg` prefix, avoiding collisions with system
   commands (eg `/usr/bin/info`) and shell conventions
 * `msgError` - Red with yellow background. Halts execution
@@ -32,12 +36,14 @@ agent consumption
 * `msgInfo` - Blue, information for user
 * `msgDebug` - Developer debugging output
 
+<a id="ui-03"></a>
 # UI-03 Parameters and command line usage
 
 See [parameters.md](./parameters.md) for details on parameter specification
 
-See also `REQ-02` for accepted mechanisms to specify parameters
+See also [REQ-02](#req-02) for accepted mechanisms to specify parameters
 
+<a id="req-01"></a>
 # REQ-01 Command line operation
 
 * The tool will function from a linux command line
@@ -46,9 +52,10 @@ See also `REQ-02` for accepted mechanisms to specify parameters
 * `sil.sh` will source in functions as needed, via `srcLib`. Functions can
   source additional functions as needed
 
+<a id="req-02"></a>
 # REQ-02 Configuration and customization
 
-See also `UI-03` for more details on parameters
+See also [UI-03](#ui-03) for more details on parameters
 
 `sil.sh` will consume parameters from four sources:
 
@@ -60,6 +67,7 @@ See also `UI-03` for more details on parameters
   4. From parsing a manifest file, which will takes precedence to any other
      parameter sources
 
+<a id="req-03"></a>
 # REQ-03 Image URIs
 
 SIL will locate images through the following URIs:
@@ -68,36 +76,41 @@ SIL will locate images through the following URIs:
 * Local file paths, either relative or absolute
   * On the command line, relative paths are relative to the current folder
   * In a manifest, relative paths are relative to the manifest's folder
-    (`REQ-06`)
-* Internal image hash, or its first 6 or more characters. Any line of only
-  hex characters (`0-9`, `a-f`, in any case) is looked up this way, unless a
-  file of that name exists. No match, or several, is `NOHASH` (`REQ-08`); the
+    ([REQ-06](#req-06))
+* Internal image hash, or its first 6 or more characters. Any line of only hex
+  characters (`0-9`, `a-f`, in any case) is looked up this way, unless a file of
+  that name exists. No match, or several, is `NOHASH` ([REQ-08](#req-08)); the
   images matched are listed
 * Any mixture of the above, recorded one per line in a manifest file
 
+<a id="req-04"></a>
 # REQ-04 Image recovery
 
 * URLs will be recovered via curl
   * Only `http` and `https` URLs are supported (`UNSUPPORTED` otherwise)
-  * Requests use a single generic User-Agent (matching Tor Browser's) for
-    both Tor and normal fetches, so SIL requests aren't fingerprinted
+  * Requests use a single generic User-Agent (matching Tor Browser's) for both
+    Tor and normal fetches, so SIL requests aren't fingerprinted
   * Requests time out (30 seconds to connect, 5 minutes in all)
   * Images are initially recovered to a temp directory pending later processing
   * Onion URLs are always recovered with torsocks
-  * All URLs can optionally be recovered with torsocks if the `TOR` parameter is set
-  * A URL ending `.gifv` (Imgur's convention: an HTML page wrapping a video)
-    is fetched from the same address with suffix `.mp4`. The source is
-    recorded as given, with `.gifv`
-* Local files (via filepath) are copied to a temp directory pending later processing
+  * All URLs can optionally be recovered with torsocks if the `TOR` parameter is
+    set
+  * A URL ending `.gifv` (Imgur's convention: an HTML page wrapping a video) is
+    fetched from the same address with suffix `.mp4`. The source is recorded as
+    given, with `.gifv`
+* Local files (via filepath) are copied to a temp directory pending later
+  processing
 * Files in the temp directory are saved without a suffix, so their format is
-  judged by content alone (`REQ-05`)
+  judged by content alone ([REQ-05](#req-05))
 * All temporary files SIL makes, for any operation, are kept in the library's
   own `.tmp` folder, never the system temp folder. This keeps them on the same
   disk as the library, so moving finished files into place is instant, and
-  leftovers are easy to find. `.tmp` is excluded from git (`REQ-10`). Leftovers
-  from a run that was killed are removed by the next run (`REQ-12`)
+  leftovers are easy to find. `.tmp` is excluded from git ([REQ-10](#req-10)).
+  Leftovers from a run that was killed are removed by the next run
+  ([REQ-12](#req-12))
 * Image hashes simply identify an already-ingested file for further operations
 
+<a id="req-05"></a>
 # REQ-05 Image hashing, fingerprints and storage
 
 Each stored image has two identifiers with different jobs:
@@ -108,7 +121,7 @@ Each stored image has two identifiers with different jobs:
 
 ## Hashing and storage
 
-* The hash is computed after all other image manipulation (eg `REQ-07`
+* The hash is computed after all other image manipulation (eg [REQ-07](#req-07)
   shrinking), from the file exactly as stored
 * The stored file name is the hash plus a suffix for its format, eg `.jpg`
 * Images are stored within an `images` folder at the base level of the library
@@ -121,7 +134,8 @@ Each stored image has two identifiers with different jobs:
     of FAT32 USB drives (about 13,000 SIL names per folder), shell globs, file
     managers and network shares, while a whole-library walk (`CHECK`,
     `BUILDWEB`) reads only 257 folders, which matters over NFS or SMB
-* Any stored file can be checked against its name with `sha1sum` (`REQ-09`)
+* Any stored file can be checked against its name with `sha1sum`
+  ([REQ-09](#req-09))
 
 ## Image layout
 
@@ -140,7 +154,7 @@ Each stored image has two identifiers with different jobs:
     actions does them once the library has been moved
   * In a newer layout (made by a newer SIL), nothing runs, and the user is told
     to update SIL. An older SIL can't safely rearrange a layout it doesn't know
-* `REBUILD` moves a library from layout 1 (`REQ-09`):
+* `REBUILD` moves a library from layout 1 ([REQ-09](#req-09)):
   * Files named like stored images that are below `images/xx/` are moved to
     `images/xx/` by name, without reading them, so even damaged files move
   * A file already in the new place is kept. An identical older copy is removed;
@@ -162,33 +176,33 @@ Each stored image has two identifiers with different jobs:
 
 ## Format
 
-* Image format is determined from content with ImageMagick
-  (`identify -format %m`), never from the file or URL suffix
+* Image format is determined from content with ImageMagick (`identify -format
+  %m`), never from the file or URL suffix
   * Supported: JPEG, PNG, GIF, WEBP, BMP, TIFF, AVIF. SVG is shelved for now
   * ImageMagick recognizes AVIF by the `avif` brand alone, missing animated
     AVIFs (brand `avis`, as `SHRINKVID` writes). Files that `file --mime-type`
     calls `image/avif` are given to ImageMagick as `AVIF:` explicitly
-  * A file `file --mime-type` calls an image, but which ImageMagick can't
-    read, is `BADIMAGE` if its format is supported, and `UNSUPPORTED`
-    otherwise (eg JPEG XL), rather than `NOTIMAGE`
-* Videos are also accepted, and handled as animations: MP4 (including M4V),
-  WebM and MOV (QuickTime). ImageMagick can't decode video, so the container
-  is recognized by `file --mime-type` and checked with ffprobe for a readable
-  video stream. Only the header is checked, so damage further into a video
-  is not caught as `BADIMAGE`
+  * A file `file --mime-type` calls an image, but which ImageMagick can't read,
+    is `BADIMAGE` if its format is supported, and `UNSUPPORTED` otherwise (eg
+    JPEG XL), rather than `NOTIMAGE`
+* Videos are also accepted, and handled as animations: MP4 (including M4V), WebM
+  and MOV (QuickTime). ImageMagick can't decode video, so the container is
+  recognized by `file --mime-type` and checked with ffprobe for a readable video
+  stream. Only the header is checked, so damage further into a video is not
+  caught as `BADIMAGE`
   * Videos are stored as is, with suffix `.mp4`, `.webm` or `.mov`, unless
     `SHRINKVID` converts them
   * ImageMagick sees only the first frame of an animated AVIF, so frames of GIF
-    and AVIF animations, and videos, are counted and read with ffmpeg; WebP animations with
-    ImageMagick, as ffmpeg can't decode them
+    and AVIF animations, and videos, are counted and read with ffmpeg; WebP
+    animations with ImageMagick, as ffmpeg can't decode them
   * Files are inspected without a suffix, as ImageMagick otherwise takes hints
     from it (eg attempting to render `.html` files)
 
 ## Fingerprints and similarity
 
 * The goal is similarity, not identity: images that would look the same to a
-  person (eg a meme rescaled or converted to another format) count as the
-  same. Heavily compressed copies may legitimately fail to match
+  person (eg a meme rescaled or converted to another format) count as the same.
+  Heavily compressed copies may legitimately fail to match
 * A fingerprint is 256 bits: a heavily blurred, contrast-stretched 16x16
   black-and-white thumbnail of the image. Similar images have fingerprints
   differing in a few bits; their hashes are unrelated
@@ -199,11 +213,11 @@ Each stored image has two identifiers with different jobs:
   profiles and metadata (`convert -strip`), as findimagedupes rejects some
   harmless flaws, eg "iCCP: known incorrect sRGB profile"
   * Still images: the first frame
-  * Animations: the frame on screen halfway through (by frame durations),
-    placed on a white background. Animations often open on a blank or title
-    frame, which would make unrelated animations look alike
+  * Animations: the frame on screen halfway through (by frame durations), placed
+    on a white background. Animations often open on a blank or title frame,
+    which would make unrelated animations look alike
 * An empty or malformed fingerprint means the image could not be read
-  (`BADIMAGE`, `REQ-08`)
+  (`BADIMAGE`, [REQ-08](#req-08))
 
 ## Fingerprint index
 
@@ -211,27 +225,30 @@ Each stored image has two identifiers with different jobs:
   plain text file. Lines starting with `#` are comments; every other line is:
   * `<hash> <fingerprint as 64 hexadecimal characters>`
   * Lines are kept sorted by hash (C locale), so changes and merges stay small
-    under git (`REQ-10`)
+    under git ([REQ-10](#req-10))
 * It contains hashes, not paths, so a library can be moved or renamed freely
 * A new image is compared against every fingerprint in the index at the
   `THRESHOLD` similarity
   * No match: the image is new, and is stored and added to the index
-  * One or more matches: the image is a `DUPE` (`REQ-08`) of the closest match
-    (fewest differing bits). The existing image is kept, the new one discarded,
-    and remaining operations (eg tagging) apply to the existing image, unless
-    `KEEPLARGER` replaces it (below)
-* The index can be regenerated from the stored images at any time (`REQ-09`)
+  * One or more matches: the image is a `DUPE` ([REQ-08](#req-08)) of the
+    closest match (fewest differing bits). The existing image is kept, the new
+    one discarded, and remaining operations (eg tagging) apply to the existing
+    image, unless `KEEPLARGER` replaces it (below)
+* The index can be regenerated from the stored images at any time
+  ([REQ-09](#req-09))
 
 ## Replacing an image with a larger duplicate
 
 With `KEEPLARGER` (see [parameters.md](./parameters.md)), a duplicate replaces
 the closest match if it has a larger pixel area, as it would be stored (after
-`REQ-07`), and both are still or both animated. Otherwise it is a `DUPE`
+[REQ-07](#req-07)), and both are still or both animated. Otherwise it is a
+`DUPE`
 
 * The replacement is stored under its own hash, and takes over every tag link
   and source of the old image, whose index entry is removed. Later operations
   (eg tagging) apply to the replacement
-* No date tag is added: the replacement keeps the old image's date (`TAG-02`)
+* No date tag is added: the replacement keeps the old image's date
+  ([TAG-02](#tag-02))
 * The old file moves to `replacedWithHigherRes/` in the library, and the change
   is logged in `ReplacedImages.tsv`, both before anything else changes
 * If the same file as the duplicate is already stored under another entry, it is
@@ -239,35 +256,37 @@ the closest match if it has a larger pixel area, as it would be stored (after
 
 ## Sources
 
-* Where each image came from is kept in `images/sources.txt`, a plain text
-  file. Lines starting with `#` are comments; every other line is:
+* Where each image came from is kept in `images/sources.txt`, a plain text file.
+  Lines starting with `#` are comments; every other line is:
   * `<hash> <source>`
-* A line is added when an image is stored, and when a `DUPE` arrives from a
-  new source; the `DUPE`'s source is recorded against the existing image
+* A line is added when an image is stored, and when a `DUPE` arrives from a new
+  source; the `DUPE`'s source is recorded against the existing image
 * The same source for the same image is never recorded twice. The same source
   for a different image is (eg a URL whose content has changed)
-* URLs are recorded exactly as given. Local files are recorded as
-  `file:<name>`, without their folders, as the library may be shared
+* URLs are recorded exactly as given. Local files are recorded as `file:<name>`,
+  without their folders, as the library may be shared
 * Hash URIs are not sources, and are not recorded
 * Sources are the first duplicate check: a URL already recorded for a stored
   image is a `DUPE` of it without being downloaded, unless `REFETCH` is set.
   This assumes a URL rarely changes to show a different image. Local files are
   always fingerprinted, as `file:<name>` doesn't identify a file uniquely
-* Unlike the fingerprint index, sources can't be regenerated, so lines are
-  only removed with their image (`REMOVE`, `REQ-11`). `REBUILD` changes hashes
-  in it when it renames an image (`REQ-09`), and `KEEPLARGER` when it replaces
-  one; neither removes a line
-* Lines are added at the end, so the file runs oldest to newest; `REFETCH`
-  of a hash lists an image's sources newest first. Git merges it by union
-  (`REQ-10`), keeping both sides' lines; a line both sides added is
+* Unlike the fingerprint index, sources can't be regenerated, so lines are only
+  removed with their image (`REMOVE`, [REQ-11](#req-11)). `REBUILD` changes
+  hashes in it when it renames an image ([REQ-09](#req-09)), and `KEEPLARGER`
+  when it replaces one; neither removes a line
+* Lines are added at the end, so the file runs oldest to newest; `REFETCH` of a
+  hash lists an image's sources newest first. Git merges it by union
+  ([REQ-10](#req-10)), keeping both sides' lines; a line both sides added is
   repeated, and dropped the next time SIL rewrites the file
 
+<a id="req-06"></a>
 # REQ-06 Manifest files
 
 * Leading and trailing whitespace is ignored on each line of the manifest file
 * Lines beginning with `#` are comment lines and are ignored
 * Blank lines are ignored
-* A manifest file contains one or more image URIs for recovery or other image operations
+* A manifest file contains one or more image URIs for recovery or other image
+  operations
 * Each URI occupies one line of the file with no other information
 * The file also may contain zero or more parameter settings
 * Parameters are specified by `PARAM=VALUE`
@@ -285,17 +304,16 @@ the closest match if it has a larger pixel area, as it would be stored (after
   restored, so each manifest gives the same result however it is run
 * An empty value for a setting that isn't a flag (eg `SHRINK=`) restores the
   value it had before the manifest changed it: from the command line, the
-  library's `sil.conf` (after any `LIBRARY` line), `~/.sil.conf` or the
-  default. `TAG=`, `UNTAG=`, `COPY=` and `MOVE=` clear their setting instead,
-  and a flag is set off with `NAME=off`
-* `LIBRARY` may be set in a manifest, before its first URI (later, it is
-  ignored with a warning). The library is created if needed, and its
-  `sil.conf` applied below the manifest's own settings (`REQ-02`). A relative
-  path is relative to the manifest's folder
-  * Unless the command line gives `LIBRARY`, a manifest inside a library
-    (at any depth) uses that library, ahead of the library containing the
-    current folder and `~/.sil.conf`. A `LIBRARY` line in the manifest still
-    takes precedence
+  library's `sil.conf` (after any `LIBRARY` line), `~/.sil.conf` or the default.
+  `TAG=`, `UNTAG=`, `COPY=` and `MOVE=` clear their setting instead, and a flag
+  is set off with `NAME=off`
+* `LIBRARY` may be set in a manifest, before its first URI (later, it is ignored
+  with a warning). The library is created if needed, and its `sil.conf` applied
+  below the manifest's own settings ([REQ-02](#req-02)). A relative path is
+  relative to the manifest's folder
+  * Unless the command line gives `LIBRARY`, a manifest inside a library (at any
+    depth) uses that library, ahead of the library containing the current folder
+    and `~/.sil.conf`. A `LIBRARY` line in the manifest still takes precedence
   * If no library comes from the command line, the manifest's location, the
     current folder or `~/.sil.conf`, SIL waits for the manifest to name one. A
     manifest that names none is skipped with a warning
@@ -303,28 +321,29 @@ the closest match if it has a larger pixel area, as it would be stored (after
   warning
 * `STOPSIL` ends the manifest at its line; later lines are ignored
 * `COPY` and `MOVE` start a block of hashes to copy or move to another library
-  (`REQ-14`). A block ends at the next line that isn't a hash, a comment or
-  blank; `STOPCOPY` and `STOPMOVE` only end one
+  ([REQ-14](#req-14)). A block ends at the next line that isn't a hash, a
+  comment or blank; `STOPCOPY` and `STOPMOVE` only end one
 * `LINK` is carried out at its line, once, rather than applying to later URIs.
-  If it must ask the user (`REQ-11`), processing waits for the answer. It is
-  not written to the error log, so a retry doesn't repeat it
+  If it must ask the user ([REQ-11](#req-11)), processing waits for the answer.
+  It is not written to the error log, so a retry doesn't repeat it
 * `REMAP` is likewise carried out at its line, and not written to the error log.
   It has no need to ask the user
 * A line shaped like `NAME=VALUE` with an unrecognized `NAME` is reported and
   ignored, rather than treated as a file
 * A failed URI is reported and processing continues with the next line
-* Each URI's progress starts with its line number, eg
-  `[7] https://example.com/dog.jpg`
-* `TAG=` or `UNTAG=` with no value clears the earlier setting for the URIs
-  after it
+* Each URI's progress starts with its line number, eg `[7]
+  https://example.com/dog.jpg`
+* `TAG=` or `UNTAG=` with no value clears the earlier setting for the URIs after
+  it
 
+<a id="req-07"></a>
 # REQ-07 Image shrinking
 
-Optional reduction of image file size, controlled by the `SHRINK`,
-`SHRINKVID`, `SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL` and `FLATTEN`
-parameters (see [parameters.md](./parameters.md))
+Optional reduction of image file size, controlled by the `SHRINK`, `SHRINKVID`,
+`SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL` and `FLATTEN` parameters (see
+[parameters.md](./parameters.md))
 
-* Shrinking happens after recovery and before fingerprinting (`REQ-05`)
+* Shrinking happens after recovery and before fingerprinting ([REQ-05](#req-05))
 
 ## Still images (`SHRINK`)
 
@@ -341,21 +360,21 @@ parameters (see [parameters.md](./parameters.md))
     set, in which case it is first placed on a white background
   * ImageMagick fails
   * The saving is less than `SHRINKMINSAVE`
-* The image is not added at all, failing with `SHRINKFAIL` (`REQ-08`), if the
-  shrunk image no longer matches the original (or, with `FLATTEN`, the
-  flattened image) at a fixed 95% similarity (at most 12 of 256 fingerprint
-  bits differ), regardless of `THRESHOLD`, or can't be fingerprinted to check.
-  This catches conversions that ImageMagick has damaged. In a manifest the
-  image goes to the error log, to retry with a different `SHRINK` (or
-  `SHRINK=0` to store it unshrunk)
+* The image is not added at all, failing with `SHRINKFAIL` ([REQ-08](#req-08)),
+  if the shrunk image no longer matches the original (or, with `FLATTEN`, the
+  flattened image) at a fixed 95% similarity (at most 12 of 256 fingerprint bits
+  differ), regardless of `THRESHOLD`, or can't be fingerprinted to check. This
+  catches conversions that ImageMagick has damaged. In a manifest the image goes
+  to the error log, to retry with a different `SHRINK` (or `SHRINK=0` to store
+  it unshrunk)
 * A kept shrunk image replaces the original for the rest of processing, and its
   stored suffix becomes `.jpg`
 
 ## Animations (`SHRINKVID`)
 
-* Animated GIF and WebP images, and videos, are re-encoded as animated AVIF
-  with ffmpeg (libaom AV1) at the `SHRINKVID` quality level. Other animations
-  are kept
+* Animated GIF and WebP images, and videos, are re-encoded as animated AVIF with
+  ffmpeg (libaom AV1) at the `SHRINKVID` quality level. Other animations are
+  kept
 * Sound is dropped, as animated AVIF has no audio. The user is warned when a
   video had sound
 * Each frame keeps its original duration
@@ -364,13 +383,14 @@ parameters (see [parameters.md](./parameters.md))
 * `SHRINKTRIGGER` does not apply. The original is kept, and the user told why,
   if ffmpeg fails or the saving is less than `SHRINKMINSAVE`
 * The same fingerprint check and `SHRINKFAIL` apply as for still images,
-  comparing the middle frames (`REQ-05`) of the original and the AVIF, but at
-  90% similarity (at most 25 bits differ). One frame of a detailed animation
-  varies more under AV1 than a still image does under JPEG: in testing,
-  neighboring frames differed from their originals by 5-15 bits
+  comparing the middle frames ([REQ-05](#req-05)) of the original and the AVIF,
+  but at 90% similarity (at most 25 bits differ). One frame of a detailed
+  animation varies more under AV1 than a still image does under JPEG: in
+  testing, neighboring frames differed from their originals by 5-15 bits
 * A kept AVIF replaces the original for the rest of processing, and its stored
   suffix becomes `.avif`
 
+<a id="req-08"></a>
 # REQ-08 Handling issues and problems during image processing
 
 There are a variety of events or issues that can occur when a request is made
@@ -384,13 +404,13 @@ Successful outcomes, with their status tag:
 | Status  | Meaning                                                     |
 | ------- | ----------------------------------------------------------- |
 | ADDED   | Recovered and added to the library                          |
-| SHRINK  | Recovered, shrunk (`REQ-07`) and added                      |
-| UPGRADED | Recovered and replaced a smaller duplicate (`KEEPLARGER`, `REQ-05`). Reported with the new hash and the old one |
+| SHRINK  | Recovered, shrunk ([REQ-07](#req-07)) and added                      |
+| UPGRADED | Recovered and replaced a smaller duplicate (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
 | REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, and both file sizes |
 | DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
-| FOUND   | A hash URI (`REQ-03`) matched a stored image, or with `UNTAG` a known source or identical file did (`REQ-11`); remaining operations apply to it |
-| REMOVED | The image was removed from the library (`REMOVE`, `REQ-11`) |
-| COPIED  | The image was copied to another library (`COPY`, `REQ-14`). Reported with the copy's hash, and its outcome in the target (eg `ADDED`, `DUPE`) |
+| FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
+| REMOVED | The image was removed from the library (`REMOVE`, [REQ-11](#req-11)) |
+| COPIED  | The image was copied to another library (`COPY`, [REQ-14](#req-14)). Reported with the copy's hash, and its outcome in the target (eg `ADDED`, `DUPE`) |
 | MOVED   | As `COPIED`, and the image was then removed from its library (`MOVE`) |
 
 Failures, with their reason tag. No further action is taken on the image. This
@@ -410,14 +430,14 @@ characters.
 | TORFAIL     | The request failed within Tor (eg Tor service not running)  |
 | NOFILE      | Local file does not exist                                   |
 | UNREADABLE  | Local file exists but cannot be read (permissions)          |
-| NOHASH      | A hash URI (`REQ-03`) does not match exactly one image in the library |
-| NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file (`REQ-11`); nothing is downloaded |
+| NOHASH      | A hash URI ([REQ-03](#req-03)) does not match exactly one image in the library |
+| NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file ([REQ-11](#req-11)); nothing is downloaded |
 | NOSOURCE    | With `REFETCH`, a hash URI's image has no URL source to download again (eg it was added from a local file) |
 | NOMATCH     | With `REFETCH`, a hash URI's image was downloaded again, but no longer matches by fingerprint, so was left as it is |
 | STOREFAIL   | The image could not be written into the library (eg disk full) |
-| SHRINKFAIL  | The shrunk copy failed its fingerprint check (`REQ-07`), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
-| NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run (`REQ-14`) |
-| NEEDSANSWER | SIL needed a yes or no, and `HEADLESS` was set, so didn't ask; the part needing it was left undone (eg a `NAME`, `REQ-16`). Retry at a terminal |
+| SHRINKFAIL  | The shrunk copy failed its fingerprint check ([REQ-07](#req-07)), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
+| NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run ([REQ-14](#req-14)) |
+| NEEDSANSWER | SIL needed a yes or no, and `HEADLESS` was set, so didn't ask; the part needing it was left undone (eg a `NAME`, [REQ-16](#req-16)). Retry at a terminal |
 | NOTMOVED    | With `MOVE`, the image was copied but kept in the source, as part of the copy (eg a tag) failed, or it could not be removed; retrying finishes it |
 
 ## Reporting
@@ -431,27 +451,26 @@ characters.
     * Formatted as a manifest, so failures can be reviewed, edited, and re-run
       by renaming it to a `.txt` file. The `.err` suffix deliberately stops it
       being used as a manifest by accident
-    * Written as failures happen, so it is useful even if a run is
-      interrupted, then rewritten grouped by reason when the run finishes. A
-      header explains how to retry
-    * All parameters in effect (except `LINK`, `REMAP`, `CHECK` and `REBUILD`) are
-      written before the first failed URI, `LIBRARY` first as an absolute
-      path, and each one again
-      whenever it differs before a later failed URI. A retry therefore uses
-      the original settings, whatever the configuration files or command line
-      say then
+    * Written as failures happen, so it is useful even if a run is interrupted,
+      then rewritten grouped by reason when the run finishes. A header explains
+      how to retry
+    * All parameters in effect (except `LINK`, `REMAP`, `CHECK` and `REBUILD`)
+      are written before the first failed URI, `LIBRARY` first as an absolute
+      path, and each one again whenever it differs before a later failed URI. A
+      retry therefore uses the original settings, whatever the configuration
+      files or command line say then
       * The first failure's image parameters (`TAG` first, then `REMOVE` and
         `UNTAG`) follow the others after a blank line
     * Values are written so they read back the same, eg sizes in bytes
       (`SHRINK=512000b`) and percents with `%`
-    * Relative paths are kept as written; they still work for a renamed copy
-      in the same folder
+    * Relative paths are kept as written; they still work for a renamed copy in
+      the same folder
     * With no failures, it holds only its header and `# No failures`
-    * Failed URIs are written one per line, grouped by reason. Each group
-      starts with a comment of 80 characters or less giving the reason tag
-      and its meaning, and URIs keep their manifest order within it
-    * A `TAG` or `UNTAG` cleared in the manifest is written as `TAG=` or `UNTAG=`
-      before the next failed URI it applied to
+    * Failed URIs are written one per line, grouped by reason. Each group starts
+      with a comment of 80 characters or less giving the reason tag and its
+      meaning, and URIs keep their manifest order within it
+    * A `TAG` or `UNTAG` cleared in the manifest is written as `TAG=` or
+      `UNTAG=` before the next failed URI it applied to
     * Failures from before a parameter was first set are kept before it: groups
       start again where a parameter is first set, and a reason may then appear
       more than once
@@ -461,8 +480,9 @@ characters.
     * A bulleted list legend for each status that occurs in the run
     * A markdown table with three columns
       * Status - per the outcome table above
-      * Hash - The leftmost 12 characters of the stored image's hash (`REQ-05`);
-        for a `DUPE`, the hash of the existing image it matched
+      * Hash - The leftmost 12 characters of the stored image's hash
+        ([REQ-05](#req-05)); for a `DUPE`, the hash of the existing image it
+        matched
       * URI - The URL, path or full hash of the image, as requested by the user
     * If any URIs failed, an h1 header `# Failed image download`, followed by:
       * A bulleted list legend of the reason tags that occur in the run, and
@@ -470,10 +490,11 @@ characters.
       * A markdown table with two columns: Reason and URI
   * `|` in a URI is escaped, so the tables stay intact
   * If SIL halts part way through a manifest, eg the user declines a `LINK`
-    (`REQ-11`), both files are still written with the results so far, and each
-    says that the rest of the manifest did not run
+    ([REQ-11](#req-11)), both files are still written with the results so far,
+    and each says that the rest of the manifest did not run
   * If the manifest's folder can't be written, SIL warns and runs without logs
 
+<a id="req-09"></a>
 # REQ-09 Library maintenance
 
 Tools to check a library's consistency and rebuild what can be derived from the
@@ -486,67 +507,69 @@ stored images. Run as action parameters, eg `sil CHECK` (see
     after storage)
   * A stored file in the wrong `images/xx/` folder for its name
   * Stored files in an older image layout, or a missing or out of date
-    `images/layout.txt` (`REQ-05`)
+    `images/layout.txt` ([REQ-05](#req-05))
   * An unexpected file in `images` (not named `<hash>.<suffix>`)
-  * A stored image missing from the fingerprint index, or an index entry with
-    no stored image
+  * A stored image missing from the fingerprint index, or an index entry with no
+    stored image
   * A malformed or repeated index line
   * A malformed sources line, or a source for an image that isn't stored
   * A malformed names line, a name for an image that isn't stored, an image
-    named more than once, or a name with characters not allowed (`REQ-16`)
-  * Tag links not named after their image's name (`REQ-16`)
+    named more than once, or a name with characters not allowed
+    ([REQ-16](#req-16))
+  * Tag links not named after their image's name ([REQ-16](#req-16))
   * A tag symlink whose target no longer exists. If its image is stored
     elsewhere, `REBUILD` is given as the fix
-  * A stored image with no date tag (`TAG-02`)
-  * Date tag next/previous links that are missing or out of date (`TAG-02`)
-  * A missing standard library file (`REQ-10`)
+  * A stored image with no date tag ([TAG-02](#tag-02))
+  * Date tag next/previous links that are missing or out of date
+    ([TAG-02](#tag-02))
+  * A missing standard library file ([REQ-10](#req-10))
 * `REBUILD` repairs what can be derived from the stored images, keeping tags
   wherever possible:
-  * Adds any missing standard library files (`REQ-10`)
-  * Moves images from an older image layout (`REQ-05`)
+  * Adds any missing standard library files ([REQ-10](#req-10))
+  * Moves images from an older image layout ([REQ-05](#req-05))
   * Points broken tag links at their image, found by the file name the link
     points to, if it is stored elsewhere
-  * Renames each stored image to its current `sha1sum` and format suffix, in
-    its correct `images/xx/` folder. This covers images edited after
-    storage, misplaced files and wrong suffixes
-  * Tag links to a renamed image are replaced by links pointing to its new
-    file. Its sources and name (`REQ-16`) move to its new hash
-  * If an image's correct name is already taken by an identical image, the
-    extra copy is removed and its tags moved to the remaining one
+  * Renames each stored image to its current `sha1sum` and format suffix, in its
+    correct `images/xx/` folder. This covers images edited after storage,
+    misplaced files and wrong suffixes
+  * Tag links to a renamed image are replaced by links pointing to its new file.
+    Its sources and name ([REQ-16](#req-16)) move to its new hash
+  * If an image's correct name is already taken by an identical image, the extra
+    copy is removed and its tags moved to the remaining one
   * Files not named like stored images, or not readable as images, are left
     alone and reported
   * Dates any image with no date tag by the day its file was stored (its
-    modification time, which storing sets and moves keep). A library cloned
-    with git has its files' times set by the clone, so is dated then
-  * Tidies `images/names.txt` (one line per image, dropping names of images
-    no longer stored), and renames tag links to their images' names
-    (`REQ-16`)
-  * Remakes the date tag's next/previous links between days (`TAG-02`)
-  * Finally regenerates the fingerprint index, replacing the existing index
-    only once the new one is complete
+    modification time, which storing sets and moves keep). A library cloned with
+    git has its files' times set by the clone, so is dated then
+  * Tidies `images/names.txt` (one line per image, dropping names of images no
+    longer stored), and renames tag links to their images' names
+    ([REQ-16](#req-16))
+  * Remakes the date tag's next/previous links between days ([TAG-02](#tag-02))
+  * Finally regenerates the fingerprint index, replacing the existing index only
+    once the new one is complete
 * Each problem found by `CHECK` is reported with the action that would fix it,
   eg running `REBUILD`
 
+<a id="req-10"></a>
 # REQ-10 Git-friendly libraries
 
 A library can be shared as a git repository: others `git clone` it, keep up to
 date with `git pull`, and can add images themselves and `git push`
 
-* A library is git-ready from creation. New libraries (and `REBUILD`, for
-  older ones) get these files from `templates/`:
-  * `.gitignore` - excludes the `.tmp` folder, manifest log files
-    (`*.txt.err`, `*.txt.md`, `REQ-08`) and images replaced by `KEEPLARGER`
+* A library is git-ready from creation. New libraries (and `REBUILD`, for older
+  ones) get these files from `templates/`:
+  * `.gitignore` - excludes the `.tmp` folder, manifest log files (`*.txt.err`,
+    `*.txt.md`, [REQ-08](#req-08)) and images replaced by `KEEPLARGER`
     (`replacedWithHigherRes/`)
   * `.gitattributes` - merges `images/fingerprints.txt`, `images/sources.txt`,
-    `images/names.txt`, `RemappedTags.txt` and `ReplacedImages.tsv` with
-    git's built-in `union`
-    driver, so images and remaps added by two people are combined rather than
-    reported as a conflict
+    `images/names.txt`, `RemappedTags.txt` and `ReplacedImages.tsv` with git's
+    built-in `union` driver, so images and remaps added by two people are
+    combined rather than reported as a conflict
 * Libraries older than `KEEPLARGER` get its `.gitignore` and `.gitattributes`
   lines added at their first replacement, and those older than names
-  (`REQ-16`) get theirs when an image is first named
-* Git does not keep empty folders, so `tags/.gitkeep` and the fingerprint
-  index header keep `tags` and `images` in a fresh clone, which is then still
+  ([REQ-16](#req-16)) get theirs when an image is first named
+* Git does not keep empty folders, so `tags/.gitkeep` and the fingerprint index
+  header keep `tags` and `images` in a fresh clone, which is then still
   recognized as a library
 * Everything in a library is plain files and relative symlinks, so the same
   repository works wherever it is cloned
@@ -558,37 +581,40 @@ date with `git pull`, and can add images themselves and `git push`
   * Git keeps every version of every image, so a repository only grows; images
     removed later still take space in its history
 
+<a id="req-11"></a>
 # REQ-11 Changing and removing images
 
 Tags can be removed from images (`UNTAG`), images removed from the library
 (`REMOVE`), one tag made an alias of another (`LINK`), and one tag quietly
 replaced by another (`REMAP`). See [parameters.md](./parameters.md) for each
 
-* `REMOVE` and `UNTAG` act only on images already in the library. The URI
-  must identify a stored image without downloading anything:
+* `REMOVE` and `UNTAG` act only on images already in the library. The URI must
+  identify a stored image without downloading anything:
   * A hash URI
-  * A URL recorded as a source (`REQ-05`)
+  * A URL recorded as a source ([REQ-05](#req-05))
   * A local file identical to a stored image (the same hash). A shrunk image
     differs from its original, so the original file doesn't identify it
-  * Anything else is `NOTSTORED` (`REQ-08`). Images are never matched by
-    fingerprint here, which could act on a similar but different image
-* Removing an image removes, in one step: the stored file; every tag link to
-  it, including its date tag (`TAG-02`); its fingerprint index line; its
-  source lines; and its name (`REQ-16`). Adding one of its sources later adds it again as new
+  * Anything else is `NOTSTORED` ([REQ-08](#req-08)). Images are never matched
+    by fingerprint here, which could act on a similar but different image
+* Removing an image removes, in one step: the stored file; every tag link to it,
+  including its date tag ([TAG-02](#tag-02)); its fingerprint index line; its
+  source lines; and its name ([REQ-16](#req-16)). Adding one of its sources
+  later adds it again as new
   * The stored file goes first, so if it can't be removed (`STOREFAIL`, or
     `NOTMOVED` for a `MOVE`) the image is left as it was, with its tags
-* A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents
-  left empty, except a folder that a `LINK` points to. A date tag's day left
-  empty is removed and the chain of days relinked around it
-* `LINK` asks before moving images out of a source tag. The question is asked
-  at the terminal, even within a manifest, and SIL waits for the answer. With
-  no terminal at all, SIL halts without changing anything. With `HEADLESS`,
-  it isn't asked: the `LINK` is left undone as `NEEDSANSWER`, and a
-  manifest's error log lists its line to retry
+* A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents left
+  empty, except a folder that a `LINK` points to. A date tag's day left empty is
+  removed and the chain of days relinked around it
+* `LINK` asks before moving images out of a source tag. The question is asked at
+  the terminal, even within a manifest, and SIL waits for the answer. With no
+  terminal at all, SIL halts without changing anything. With `HEADLESS`, it
+  isn't asked: the `LINK` is left undone as `NEEDSANSWER`, and a manifest's
+  error log lists its line to retry
 * `REMAP` moves files out of a source tag without asking, as removing that tag
-  is its purpose. Remaps are kept in `RemappedTags.txt` in the library, which can
-  be edited directly. Every run reads it and acts on any changes
+  is its purpose. Remaps are kept in `RemappedTags.txt` in the library, which
+  can be edited directly. Every run reads it and acts on any changes
 
+<a id="req-12"></a>
 # REQ-12 One run at a time
 
 Library files are updated by reading them, changing a copy and replacing the
@@ -597,15 +623,15 @@ original, so two runs at once would silently undo each other's changes
 * A run locks each library it uses, from when it chooses the library until it
   exits. This covers every action, including `CHECK`, whose results would
   otherwise include false alarms. `--help` needs no library, so no lock
-* A run that finds its library locked halts at once rather than waiting, with
-  an error naming the process holding the lock: its PID, machine, start time and
+* A run that finds its library locked halts at once rather than waiting, with an
+  error naming the process holding the lock: its PID, machine, start time and
   command line
-  * A refused manifest leaves any existing logs beside it untouched (`REQ-08`),
-    as they may belong to the run holding the lock
+  * A refused manifest leaves any existing logs beside it untouched
+    ([REQ-08](#req-08)), as they may belong to the run holding the lock
   * If a manifest moves to a locked library, the run halts there, with any
     earlier manifests on its command line already finished
-  * A `COPY` or `MOVE` library (`REQ-14`) that is locked doesn't halt the run:
-    the block's hashes fail as `NOLIBRARY`, and the manifest goes on
+  * A `COPY` or `MOVE` library ([REQ-14](#req-14)) that is locked doesn't halt
+    the run: the block's hashes fail as `NOLIBRARY`, and the manifest goes on
 * The lock is held by the operating system (`flock`), and ends with the process
   however it stops, including `kill -9` or a power failure. A leftover lock file
   means nothing, so there are no stale locks to detect
@@ -615,13 +641,14 @@ original, so two runs at once would silently undo each other's changes
     then shows how to delete the lock file, which is safe only once nothing is
     using the library
 * The lock file, `.tmp/library.lock`, and the note of who holds it,
-  `.tmp/library.owner`, are excluded from git with the rest of `.tmp` (`REQ-10`).
-  Each clone of a library has its own lock
-* The first run to lock a library removes temporary files (`sil.*`) in its `.tmp`
-  folder, as holding the lock proves no other run is using them
+  `.tmp/library.owner`, are excluded from git with the rest of `.tmp`
+  ([REQ-10](#req-10)). Each clone of a library has its own lock
+* The first run to lock a library removes temporary files (`sil.*`) in its
+  `.tmp` folder, as holding the lock proves no other run is using them
 * Stored images are copied to `.tmp` in full, then moved into place, so an
   interrupted run can't leave part of an image under its final name
 
+<a id="req-13"></a>
 # REQ-13 File permissions
 
 * The `SHARED` parameter decides who can read what SIL creates in a library:
@@ -629,129 +656,136 @@ original, so two runs at once would silently undo each other's changes
   * On: everyone (files `644`, folders `755`)
 * The setting comes from `~/.sil.conf`, the library's `sil.conf` or the command
   line. Manifests can't set it (ignored with a warning), or leave it in their
-  failure logs (`REQ-08`), as it applies to a whole library
-* Stored images and library records get these permissions whatever those of
-  the file they came from
+  failure logs ([REQ-08](#req-08)), as it applies to a whole library
+* Stored images and library records get these permissions whatever those of the
+  file they came from
 * Manifest logs follow the setting too, wherever the manifest is
 * `REBUILD` applies the setting to everything already in the library, including
-  `.git`, keeping execute permission where it exists (eg git hooks). `CHECK` does
-  not report differences, as a library works whichever is set
+  `.git`, keeping execute permission where it exists (eg git hooks). `CHECK`
+  does not report differences, as a library works whichever is set
 
+<a id="req-14"></a>
 # REQ-14 Copying and moving images between libraries
 
 Images can be copied (`COPY`) or moved (`MOVE`) from one library to another,
 from a manifest. See [parameters.md](./parameters.md) for both
 
 * A `COPY` or `MOVE` line names the source and target libraries, and the hashes
-  on the lines after it are the images. Only hashes are accepted, as they name
-  a stored image exactly; the first 6 or more characters serve if no other
-  image in the source starts with them (`REQ-03`)
+  on the lines after it are the images. Only hashes are accepted, as they name a
+  stored image exactly; the first 6 or more characters serve if no other image
+  in the source starts with them ([REQ-03](#req-03))
 * Both libraries must already exist; neither is created. Both are locked
-  (`REQ-12`) for the rest of the run
-* In the target, each image is handled as a newly added one (`REQ-05`,
-  `REQ-07`), with the target's settings: shrunk, matched by fingerprint, and
-  not stored again if a duplicate is there
-* The copy takes the original's user tags (not its date tag), recorded
-  sources and name (`REQ-16`), and is dated the day it is copied. A duplicate
-  already in the target gains them, keeping its own date, and its own name if
-  it has one. A `NAME` in the block names the next copy instead
-* A move removes the original only once everything about its copy succeeded,
-  so an image is never lost between libraries
-* `WEB-01`: WebSIL offers the reserved tags `SILCOPY` and `SILMOVE` to queue
-  blocks. It can't know the target library, so writes a placeholder that SIL
-  refuses until it is replaced
+  ([REQ-12](#req-12)) for the rest of the run
+* In the target, each image is handled as a newly added one ([REQ-05](#req-05),
+  [REQ-07](#req-07)), with the target's settings: shrunk, matched by
+  fingerprint, and not stored again if a duplicate is there
+* The copy takes the original's user tags (not its date tag), recorded sources
+  and name ([REQ-16](#req-16)), and is dated the day it is copied. A duplicate
+  already in the target gains them, keeping its own date, and its own name if it
+  has one. A `NAME` in the block names the next copy instead
+* A move removes the original only once everything about its copy succeeded, so
+  an image is never lost between libraries
+* [WEB-27](#web-27): WebSIL offers the reserved tags `SILCOPY` and `SILMOVE` to
+  queue blocks. It can't know the target library, so writes a placeholder that
+  SIL refuses until it is replaced
 
+<a id="req-15"></a>
 # REQ-15 Exporting as GIF
 
-Any stored image can be exported as an animated GIF (`MAKEGIF`), to help
-tools and frameworks that can't show AVIF or other video formats. See
+Any stored image can be exported as an animated GIF (`MAKEGIF`), to help tools
+and frameworks that can't show AVIF or other video formats. See
 [parameters.md](./parameters.md) for `MAKEGIF` and `GIFFOLDER`, and
 [videoCompatibility.md](./videoCompatibility.md) for which tools need it
 
 * The image is named by its hash, or the first characters of it. No match, or
   several, is an error, and nothing is exported
 * The export is written to `GIFFOLDER` (default `gifexport/` in the library),
-  named as the image's tag links are (`REQ-16`): its name, numbered if shared,
-  or its full hash if it has none. A folder in the library is kept out of git
-  (`REQ-10`)
+  named as the image's tag links are ([REQ-16](#req-16)): its name, numbered if
+  shared, or its full hash if it has none. A folder in the library is kept out
+  of git ([REQ-10](#req-10))
 * A GIF is copied; anything else is converted, keeping its frame times
-* Success reports the file (and, for a named image, its hash), its size
-  against the source (eg `8.7x larger than
-  AVIF`), and the fingerprint bits that differ from the source. A poor match
-  is warned of but never rejected, as exports are used and then discarded
+* Success reports the file (and, for a named image, its hash), its size against
+  the source (eg `8.7x larger than AVIF`), and the fingerprint bits that differ
+  from the source. A poor match is warned of but never rejected, as exports are
+  used and then discarded
 * The library itself is not changed
-* `WEB-01`: WebSIL offers the reserved tag `SILMAKEGIF` to queue exports
+* [WEB-27](#web-27): WebSIL offers the reserved tag `SILMAKEGIF` to queue
+  exports
 
+<a id="req-16"></a>
 # REQ-16 Image names
 
-Images can be given a name of the user's choosing, so that tags are browsable
-by name rather than by hash
+Images can be given a name of the user's choosing, so that tags are browsable by
+name rather than by hash
 
-* Stored files are unchanged, named by their hash (`REQ-05`). Only tag links,
-  in every tag including `Date` and `Untagged`, take the name, with the
+* Stored files are unchanged, named by their hash ([REQ-05](#req-05)). Only tag
+  links, in every tag including `Date` and `Untagged`, take the name, with the
   stored file's suffix, eg `tags/Animal/Duck in a Tuxedo.png`
-* Names are kept in `images/names.txt`, a plain text file. Lines starting
-  with `#` are comments; every other line is:
+* Names are kept in `images/names.txt`, a plain text file. Lines starting with
+  `#` are comments; every other line is:
   * `<hash> <name>`
 * An image with no name has no line, and its links keep its hash name
 * Names never include a suffix. They may contain only letters (as in tags,
-  `TAG-03`: ASCII plus the accented letters of Latin-1), digits, space and
-  `_ - . , + = @ % ^`. Other characters are removed with a warning; these
-  include every character a Linux, Mac or Windows file system refuses, and
-  those awkward at a terminal (eg quotes, `$ & * ( ) ~ ! ;`)
-  * Runs of spaces become one; leading and trailing spaces, and leading `-`
-    and `.`, are removed
-  * Refused, with a warning: names Windows reserves for devices (`CON`,
-    `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, whatever follows a
-    `.`), a name of 40 hex characters (it looks like a hash), and names over
-    200 bytes
-* Several images may share a name. Their links are then numbered, eg
-  `Duck~1` and `Duck~2`, by the order of their hashes. `~` can't appear in a
-  name, so a number never clashes with another image's name
-  * Names are shared whatever their case (`Duck` and `duck`), as Mac and
-    Windows file systems ignore case
-  * Numbers are kept wherever the links are, even in a tag with only one of
-    the images
+  [TAG-03](#tag-03): ASCII plus the accented letters of Latin-1), digits, space
+  and `_ - . , + = @ % ^`. Other characters are removed with a warning; these
+  include every character a Linux, Mac or Windows file system refuses, and those
+  awkward at a terminal (eg quotes, `$ & * ( ) ~ ! ;`)
+  * Runs of spaces become one; leading and trailing spaces, and leading `-` and
+    `.`, are removed
+  * Refused, with a warning: names Windows reserves for devices (`CON`, `PRN`,
+    `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, whatever follows a `.`), a name
+    of 40 hex characters (it looks like a hash), and names over 200 bytes
+* Several images may share a name. Their links are then numbered, eg `Duck~1`
+  and `Duck~2`, by the order of their hashes. `~` can't appear in a name, so a
+  number never clashes with another image's name
+  * Names are shared whatever their case (`Duck` and `duck`), as Mac and Windows
+    file systems ignore case
+  * Numbers are kept wherever the links are, even in a tag with only one of the
+    images
   * Naming or renaming an image renames the links of every image whose number
     changes, eg the last other `Duck` loses its number
-* An image's name goes with it when `REBUILD` renames it (`REQ-09`) or
-  `KEEPLARGER` or `REFETCH` replaces it (`REQ-05`), unless the new image
-  already has a name. `REMOVE` removes it (`REQ-11`). `COPY` and `MOVE` give
-  it to the copy, unless the target already has the image with a name
-  (`REQ-14`). `MAKEGIF` names its export after it (`REQ-15`)
+* An image's name goes with it when `REBUILD` renames it ([REQ-09](#req-09)) or
+  `KEEPLARGER` or `REFETCH` replaces it ([REQ-05](#req-05)), unless the new
+  image already has a name. `REMOVE` removes it ([REQ-11](#req-11)). `COPY` and
+  `MOVE` give it to the copy, unless the target already has the image with a
+  name ([REQ-14](#req-14)). `MAKEGIF` names its export after it
+  ([REQ-15](#req-15))
 * Names are given with `NAME` (alias `RENAME`), or in a manifest a line in
-  quotes; see [parameters.md](./parameters.md). Each applies to one image
-  only. A name given with a hash, or for a new image, is applied as given; one
-  brought by a URL or file that turns out to be an image already stored, with
-  a different name, is applied only if the user agrees. With `HEADLESS`, it
-  isn't asked: the image keeps its name, as a `NEEDSANSWER` failure (`REQ-08`)
-* Git merges the file by union (`REQ-10`). An image named on both sides then
-  has two lines; the last counts, and `CHECK` reports it
-* `WEB-01`: WebSIL shows names, numbers in another color, and queues `NAME=`
-  lines, from the full window view's info line and the right-click menu
+  quotes; see [parameters.md](./parameters.md). Each applies to one image only.
+  A name given with a hash, or for a new image, is applied as given; one brought
+  by a URL or file that turns out to be an image already stored, with a
+  different name, is applied only if the user agrees. With `HEADLESS`, it isn't
+  asked: the image keeps its name, as a `NEEDSANSWER` failure
+  ([REQ-08](#req-08))
+* Git merges the file by union ([REQ-10](#req-10)). An image named on both sides
+  then has two lines; the last counts, and `CHECK` reports it
+* [WEB-29](#web-29): WebSIL shows names, numbers in another color, and queues
+  `NAME=` lines, from the full window view's info line and the right-click menu
 
+<a id="tag-01"></a>
 # TAG-01 Tagging
 
 Tags are the core of SIL. Core image storage is not conducive for browsing, as
-images are named after their hash and stored in a directory
-structure meant to manage file system usage but not be friendly to humans.
+images are named after their hash and stored in a directory structure meant to
+manage file system usage but not be friendly to humans.
 
 Tagging requirements are broken out in the `TAG` section of
 [parameters.md](parameters.md)
 
+<a id="tag-02"></a>
 # TAG-02 Date tags
 
-Every image is tagged with the day it was first added to the library, making
-the library browsable by date
+Every image is tagged with the day it was first added to the library, making the
+library browsable by date
 
 * `Date` is a reserved top-level tag, at `tags/Date`. Users can't apply it
   (`TAG=Date/...` is ignored with a warning, in any case)
-* When an image is first stored (`ADDED` or `SHRINK`, `REQ-08`), it is linked
-  into `tags/Date/YYYY/YYYY-MM-DD/` for the current local date, with folders
-  created as needed. A `DUPE` gets no new date tag
+* When an image is first stored (`ADDED` or `SHRINK`, [REQ-08](#req-08)), it is
+  linked into `tags/Date/YYYY/YYYY-MM-DD/` for the current local date, with
+  folders created as needed. A `DUPE` gets no new date tag
   * Unless it has none, as the run that stored it failed before dating it.
-    Retrying finds it as a `DUPE`, and dates it that day; with no other tags,
-    it is also tagged `Untagged` (`TAG-03`)
+    Retrying finds it as a `DUPE`, and dates it that day; with no other tags, it
+    is also tagged `Untagged` ([TAG-03](#tag-03))
 * Each day folder links to its neighbouring days, for browsing:
   * `previous-YYYY-MM-DD` - links to the most recent earlier day folder
   * `next-YYYY-MM-DD` - links to the next later day folder
@@ -763,34 +797,36 @@ the library browsable by date
 * A new day is normally the latest, but one earlier than an existing day (eg
   from a clock change, or a merge) is inserted between its neighbours
 
+<a id="tag-03"></a>
 # TAG-03 Untagged images and tag names
 
 Every image can be found through `tags`, even one never given a tag
 
-* `Untagged` is a reserved top-level tag, at `tags/Untagged`. An image is
-  linked there exactly when it has no tags other than its date tag (`TAG-02`)
+* `Untagged` is a reserved top-level tag, at `tags/Untagged`. An image is linked
+  there exactly when it has no tags other than its date tag ([TAG-02](#tag-02))
   * A new image (`ADDED` or `SHRINK`) given no tags is tagged `Untagged`, and
-    reported like any other tag (`Tagged: Untagged`). A `DUPE` is left as it
-    is
+    reported like any other tag (`Tagged: Untagged`). A `DUPE` is left as it is
   * Giving an image any tag removes its `Untagged` tag
   * `UNTAG` removing an image's last tag, or `UNTAG=*` removing them all, tags
     it `Untagged`
   * Users can't apply or remove `Untagged` (`TAG=Untagged`, `UNTAG=Untagged`),
-    or use it in a `LINK` or `REMAP`; it is ignored with a warning, and processing
-    continues
+    or use it in a `LINK` or `REMAP`; it is ignored with a warning, and
+    processing continues
   * `CHECK` reports images with no tags that aren't `Untagged` (eg added before
-    `TAG-03`), and images that are `Untagged` with other tags too. `REBUILD`
-    fixes both
+    [TAG-03](#tag-03)), and images that are `Untagged` with other tags too.
+    `REBUILD` fixes both
 * Tag names may contain only letters, digits, space, `_` and `-`. Letters are
-  ASCII plus the accented letters of Latin-1; other Unicode is not supported
-  for now. Other characters are removed with a warning. See `TAG` in
+  ASCII plus the accented letters of Latin-1; other Unicode is not supported for
+  now. Other characters are removed with a warning. See `TAG` in
   [parameters.md](parameters.md)
 
+<a id="web-01"></a>
 # WEB-01 WebSIL web page
 
-Each library can have a web page, WebSIL, for browsing it and queueing tag
-changes in a web browser. `BUILDWEB` builds it (see
-[parameters.md](parameters.md))
+Each library can have a web page, WebSIL, for browsing it and queueing changes
+to it in a web browser. `BUILDWEB` builds it (see
+[parameters.md](parameters.md)). [WEB-03](#web-03) names the page's parts, as
+the WEB requirements use them
 
 * Entirely local: `WebSIL.html` at the top of the library, with everything it
   uses in `web/`. No server, network, or files outside the library. Plain
@@ -798,191 +834,701 @@ changes in a web browser. `BUILDWEB` builds it (see
 * The page loads its data with `<script src>`, as browsers refuse `fetch()` of
   `file://` URLs:
   * `web/imageData.js` - every image's hash, suffix, size, date added, tag
-    numbers and link name (`REQ-16`, eg `Duck~2`) if named, plus the tag folders, `LINK` aliases, `REMAP`s, and how many leading hash
-    characters tell every image apart. Rebuilt only by
-    `BUILDWEB`, as a large library takes a while
+    numbers and link name ([REQ-16](#req-16), eg `Duck~2`) if named, plus the
+    tag folders, `LINK` aliases, `REMAP`s, and how many leading hash characters
+    tell every image apart. Rebuilt only by `BUILDWEB`, as a large library takes
+    a while
   * `web/silStamp.js` - when a run last changed the library, its command line,
-    and when the data was built. Written at exit by each run that changed
-    what the page shows (images stored or removed, tags or tag links made or
-    removed) in a library that has a `web` folder, so eg a `COPY` source or
-    a `CHECK` that finds nothing to fix leaves it alone. The page rereads it when its window
-    regains focus, and says if its data is out of date, or newer data is ready
-* A page can't write files, so tag changes are queued and given to the user as
-  a manifest, by download or the clipboard, naming images by hash and giving
-  `LIBRARY`, so it can be run from any folder. Queued changes are kept in the
-  browser until the data shows them done. A tag queued by a `LINK` alias or
-  `REMAP` source is done once the image has the tag it stands for. Adding or
-  removing a tag takes any queued opposite change for that image and tag off
-  the queue, so a removal queued before an addition can't outlive it and undo
-  it in a later manifest
-* Tag autocomplete offers `LINK` aliases as entries of their own, marked
-  `→ target`. A `REMAP` source is not an entry: typing it finds the tag it
-  becomes (and the tags below, by the source's levels), marked `← source`
-  when the tag's own name doesn't match what was typed, so eg `bun` offers `Animal/Rabbit` given `REMAP=Animal/Bunny ->
-  Animal/Rabbit`. Each tag is listed once however many of its names match,
-  and a source typed in full is not offered as a new tag
-* WebSIL offers reserved tags that queue a SIL operation on the images
-  rather than a tag. The autocomplete and the tags typed show them in their
-  own color, described as `SIL:` operations: `SILCOPY`, `SILMOVE`,
-  `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF`. Only one can be added at a time, and none
-  removed. Adding one to image after image joins one queue entry, as for
-  tags. In the manifest, every tag change comes first, then ends (`TAG=`,
-  `UNTAG=`), so no operation tags an image again; then GIF exports, copies and moves,
-  refetches (which give images new hashes, so follow anything naming the old
-  ones), and removals. Each operation is a block preceded by comments saying
-  what it does, which turns its setting off where it ends, so it never
-  reaches the lines after it
-* `SILMAKEGIF` queues a `MAKEGIF=<hash>` line per image (`REQ-15`). It is
-  done, as a copy is, once the data is rebuilt after it was queued
-* `SILREMOVE` queues a `REMOVE` block: `REMOVE`, the hashes, `REMOVE=off`. It
-  is done once the data no longer has its images
-* `SILREFETCH` first asks "Refetching ... optionally change SHRINK to [ ] KB".
-  Cancelling queues nothing. It queues a `REFETCH` block (`REFETCH` of a hash,
-  see [parameters.md](./parameters.md)): `REFETCH`, the hashes,
-  `REFETCH=off`. A `SHRINK` given is set before the block, and `SHRINK=`
-  after it restores the library's own (`REQ-06`). Refetches with different
-  `SHRINK` values are separate blocks. It is done, as a copy is, once the
-  data is rebuilt after it was queued
-* `SILCOPY` and `SILMOVE` queue a `COPY` or `MOVE` block
-  (`REQ-14`) instead of a tag. Blocks come at the end of the manifest, after
-  every tag change, so images are tagged before they are sent. Each block is
-  preceded by comments saying what it does and how to give the target, which
-  is written as `update/this/path/to/your/desired/destination/library`, and
-  ends with `STOPCOPY` or `STOPMOVE`. A `MOVE` block's comments stress that it
-  deletes the images from this library. A queued move is done once the data no
-  longer has its images; a queued copy, once the data is rebuilt after it was
-  queued
-* Tag filters match a tag and every tag below it. All required tags must
-  match, and no excluded (`!`) one
+    and when the data was built. Written at exit by each run that changed what
+    the page shows (images stored or removed, tags or tag links made or removed)
+    in a library that has a `web` folder, so eg a `COPY` source or a `CHECK`
+    that finds nothing to fix leaves it alone
+* The page rereads `web/silStamp.js` when its window regains focus. A notice
+  under the toolbar then says if the library has changed since the data was
+  built, giving the `BUILDWEB` command that updates it (and, on hover, the last
+  run's command line), or that newer data is ready, with a Reload button
+* If the data hasn't been built, can't be read, or the page fails to start, the
+  grid is replaced by a message saying so, with the `BUILDWEB` command where it
+  would help, and the toolbar is disabled
+* A page can't change the library, so changes made on it are queued, and given
+  to the user as a manifest to run with SIL ([WEB-23](#web-23))
+* What the browser keeps, in its local storage, so a reload keeps it:
+  * For each library: the queue ([WEB-23](#web-23)) and the recent tags
+    ([WEB-25](#web-25))
+  * For every library alike: Tiles ([WEB-17](#web-17)), Layout
+    ([WEB-18](#web-18)), the theme ([WEB-11](#web-11)) and the pixel ratio
+    chosen with `P` ([WEB-08](#web-08))
+  * Nothing else: filters, sort, the tag tree and the selection start afresh,
+    unless the page's address holds them ([WEB-20](#web-20))
+  * A browser that refuses local storage (eg some private windows) keeps
+    nothing, and the page still works
+
+<a id="web-02"></a>
+# WEB-02 WebSIL in git
+
+* `web/` and `WebSIL.html` are derived, and kept out of git ([REQ-10](#req-10)),
+  unless `GITWEB` is on. The setting is kept in `web/silStamp.js`, and applied
+  to `.gitignore` by `BUILDWEB`
+
+<a id="web-03"></a>
+# WEB-03 Page layout and terms
+
+## Terms
+
+The WEB requirements name the page's parts as follows
+
+* **Toolbar** - the bar floating at the top of the page, over the grid
+* **Grid** - the images shown, as tiles, below the toolbar
+* **Tile** - one image in the grid
+* **Filter box** - the toolbar's box of tag filters ([WEB-19](#web-19))
+* **Chip** - one tag in the filter box or the selection bar, with a × that
+  removes it
+* **Settings drawer** - the panel the settings button opens under it, holding
+  the date, size and type filters, Sort, Tiles and Layout ([WEB-12](#web-12))
+* **Tag tree** - the pane beside the grid listing the library's tags
+  ([WEB-21](#web-21))
+* **Selection mode** and **selection bar** - for choosing images, and tagging
+  them together ([WEB-31](#web-31))
+* **Full window view** - one image filling the window ([WEB-04](#web-04))
+* **Info line** - the line over the bottom of the full window view's image
+  ([WEB-05](#web-05))
+* **Key help** - the full window view's list of keys ([WEB-04](#web-04))
+* **Context menu** - the menu a right-click on an image opens
+  ([WEB-24](#web-24))
+* **Queue** - the changes made on the page, waiting to be run by SIL; a
+  **manifest** is the queue written as a SIL manifest ([WEB-23](#web-23))
+* **Queued changes dialog** - where the manifest is downloaded or copied
+  ([WEB-32](#web-32))
+* **Operation tags** - reserved tags that queue a SIL operation rather than a
+  tag ([WEB-27](#web-27))
+* **Statistics dialog** - the library's summary ([WEB-10](#web-10))
+* **Notice** - a message under the toolbar that stays, eg that the data is out
+  of date ([WEB-01](#web-01))
+* **Toast** - a short message at the bottom of the window, for a few seconds,
+  saying what was just done
+* **Tooltip** - text shown on hover. Every icon button names itself in one
+* Colors mark the same things throughout: queued changes green, selected images
+  yellow, excluded tags red, and operation tags purple
+
+## Layout
+
+* The browser tab is titled `WebSIL · <library folder>`
+* The toolbar floats at the top centre, at most 1040 pixels wide, over the grid,
+  which scrolls beneath it. From left to right it holds:
+  * The tag tree button ([WEB-21](#web-21))
+  * The WebSIL logo, in the library's accent color ([WEB-11](#web-11)), whose
+    tooltip is the tab's title
+  * The filter box ([WEB-19](#web-19)), ending with the image count, the
+    bookmark button ([WEB-20](#web-20)) and `?` for the filter help
+  * The settings button ([WEB-12](#web-12)), and with Random sort, the Shuffle
+    button ([WEB-16](#web-16))
+  * The Select button ([WEB-31](#web-31)), the Queued changes button
+    ([WEB-32](#web-32)), the Slideshow button ([WEB-07](#web-07)), the Library
+    statistics button ([WEB-10](#web-10)) and the theme button
+    ([WEB-11](#web-11))
+* Under those, as needed, the toolbar grows to hold the settings drawer, the
+  filter help, the selection bar, a notice, and the note on settings the address
+  held that the page couldn't use ([WEB-20](#web-20)). The grid starts below the
+  toolbar however tall it grows
+* The image count is the number of images shown, as `shown / total` when the
+  filters leave some out. Its tooltip says "n of m images shown"
+* The grid fills the window beside the tag tree, if open, with square tiles at
+  least 180 pixels wide (110 on a window 640 pixels wide or less), as many to a
+  row as fit, widened to fill it
+* A tile shows its image fitted in or filling it ([WEB-17](#web-17)), a video by
+  its first frame. Videos are labelled with their type, eg `▶ mp4`, and GIFs
+  `gif`. A dot in the corner marks an image with queued changes, and a yellow
+  outline and tick a selected one ([WEB-31](#web-31)). The tooltip gives its
+  name (and number, eg `Duck~2`), date, size, type and tags, showing a queued
+  name in place of its own
+* Clicking a tile opens the full window view ([WEB-04](#web-04)), or in
+  selection mode, selects it
+* When no images match, the grid says "No images match these filters."
+* Keys, while not typing in a box: `/` types a filter ([WEB-19](#web-19)), `?`
+  shows or hides the filter help, and Escape unselects every image
+  ([WEB-31](#web-31))
+
+<a id="web-04"></a>
+# WEB-04 Full window view
+
+* Clicking a tile opens the full window view on its image, over a black
+  background. The Slideshow button opens it on the first image shown, and starts
+  the slideshow ([WEB-07](#web-07))
+* It steps through the images shown, as laid out in the grid, so in By Tag
+  layout an image may come more than once ([WEB-18](#web-18))
+* Moving between images, which stops at either end without wrapping:
+  * Left, Up and Page Up go back; Right, Down and Page Down forward. While the
+    slideshow runs, Up and Down change its delay instead
+  * Clicking the left third of the window goes back, and elsewhere forward.
+    Clicking a video works its controls instead
+  * Home and End go to the first and last image
+* Videos play, muted and looping, with their controls. The next image is loaded
+  ahead
+* `X` selects or unselects the image ([WEB-31](#web-31))
+* `H` or `?` shows or hides the key help, which lists the view's keys and what a
+  click does
+* Escape closes the key help, if open, else leaves the view, as does the ✕ at
+  the top right. Leaving ends the slideshow, resets its delay and the zoom, and
+  scrolls the grid to the image last shown
+* While the view is open it takes every character key, so the browser's find as
+  you type can't take the ones it doesn't use. Keys with Ctrl, Alt or Cmd are
+  left to the browser, and a dialog or the context menu takes the keys while
+  open
+* Changing the page's address leaves the view first ([WEB-20](#web-20))
+
+<a id="web-05"></a>
+# WEB-05 Full window view: info line
+
+* The info line is one line over the bottom of the image, outlined in black. `I`
+  steps it through three levels, saying which in a toast:
+  * Minimal, the default: the name, date, size and tags
+  * Extended: adds the image's place as `n / total` before the name, its size in
+    pixels once loaded, and its type, and gives an image with no name its short
+    hash in place of one
+  * Hidden
+* The level is kept moving between images, and on leaving the view, so the
+  view reopens at it. Only `R` ([WEB-09](#web-09)) resets it
+* After the tags, it says `selected` if the image is selected, and `▶ every 5s`
+  while the slideshow runs. It ends with `h - key help` ([WEB-04](#web-04))
+* The name ([REQ-16](#req-16)) comes first. A name shared with other images is
+  followed by its number, as its links are named, eg `Duck~2`, the number in
+  another color. A queued name is shown in place of it in green, and a queued
+  removal struck through
+* Clicking the name, or the short hash of an image with none, edits it in place
+  ([WEB-29](#web-29)): a box holding the name (or the queued one) without its
+  number, with the hint "Provide optional name". Enter or leaving the box queues
+  it, unless it is unchanged; Escape leaves it as it was. Keys typed there don't
+  act on the view, and the slideshow pauses
+* Each tag has a × to queue removing it, shown struck through with ↺ to keep it.
+  Tags queued to be added follow them in green, with a × that unqueues them for
+  this image only. Undoing one tag of a queue entry holding several leaves the
+  others queued. An image with no tags says `no tags`
+* Clicking these doesn't move the keyboard's focus, so Space still starts or
+  pauses the slideshow
+
+<a id="web-06"></a>
+# WEB-06 Full window view: zoom and pan
+
+* The full window view zooms images (not videos, which always fit the window)
+  through three levels: Fit all (the default: the whole image fits the window),
+  Fit edge (its shorter side fits, cropping the longer) and 1:1 (one image pixel
+  per screen pixel, [WEB-08](#web-08)). `+` steps forward through them, `-`
+  back, both wrapping, and `=` and `_` work as `+` and `-`. Each step shows the
+  new level for a second. The level is kept moving between images, and reset
+  when the view closes
+* A cropped image can be panned, starting centred on each image. With only one
+  dimension cropped, the wheel pans along it, with or without Shift. With both,
+  the wheel pans up and down, Shift+wheel sideways. Dragging pans in any
+  direction, and doesn't count as a click to move between images
+* Panning stops at the image's edges, and a dimension that fits the window stays
+  centred
+
+<a id="web-07"></a>
+# WEB-07 Slideshow
+
+* The Slideshow button, in the toolbar, opens the full window view on the first
+  image shown and starts the slideshow. With no images shown it says so
+* The full window view has a slideshow, off whenever the view opens. Space
+  starts or pauses it. It moves on every 5 seconds; while it runs, Up and Down
+  step the delay through 1, 3, 5, 10, 15, 30 and 60 seconds, without wrapping
+* Left, Right, Page Up and Page Down, and clicking to move, pause it and move.
+  So do opening the context menu ([WEB-24](#web-24)) and editing the name in the
+  info line, without moving
+* It pauses at the last image
+* Toasts say when it starts or pauses, the delay as it changes, and when it ends
+  at the last image. The info line shows the delay while it runs
+  ([WEB-05](#web-05))
+* Escape leaves the view, ending the slideshow and resetting its delay
+
+<a id="web-08"></a>
+# WEB-08 Full window view: pixels per page pixel
+
+* 1:1 zoom ([WEB-06](#web-06)) shows one image pixel on one screen pixel, using
+  the screen pixels per page pixel chosen with `P` in this browser (kept per
+  browser, for every library), else `WEBPIXELRATIO`, else the browser's own
+* `P` steps through the default (`WEBPIXELRATIO` or the browser's), 1, 1.25, 1.5
+  and 2, saying which ratio is used and where it came from
+* Browsers that resist fingerprinting hide the real ratio (Tor Browser always
+  says 2), so the page can't find it. Reaching 1:1 says which ratio is used, and
+  that `P` changes it
+
+<a id="web-09"></a>
+# WEB-09 Full window view: reset
+
+* `R` resets the zoom, pan, info line, key help and slideshow (stopped, at its
+  default delay) to how the view first opens, and says so
+
+<a id="web-10"></a>
+# WEB-10 Library statistics
+
+* The Library statistics button opens a dialog summarizing the whole library,
+  whatever the filters:
+  * The number of images, their total and average size, the number of tags, and
+    the first and last day images were added
+  * The images shown with the current filters, and their total size
+  * When the data was built, and by which version of SIL
+  * A table by type: images, share of the library, total and average size, the
+    most common type first
+  * A histogram of image sizes, in bins doubling from under 16 KB to 16 MB and
+    over, from the smallest bin with images to the largest. The tallest bar
+    gives its count, and hovering a bar shows its range, count and share
+* Clicking a bar sets the size filter ([WEB-14](#web-14)) to its range and
+  closes the dialog
+
+<a id="web-11"></a>
+# WEB-11 Theme and accent color
+
+* The theme button steps through System (the default: following the browser's
+  light or dark preference), Dark and Light. Its icon and tooltip show the theme
+  in use. The choice is kept per browser, for every library
+* The page's accent color, its logo and the browser tab's icon take the
+  library's `WEBACCENT` (see [parameters.md](parameters.md)): a named color has
+  a shade for each theme, and a hex color is used as given in the dark theme and
+  darkened for the light. Text on the accent is dark or white, whichever reads
+  better
+
+<a id="web-12"></a>
+# WEB-12 Settings drawer
+
+* The settings button (tooltip "Dates, size, type, sort, tiles and layout")
+  opens the settings drawer under it. It closes from its button, Escape, or a
+  click outside it
+* It holds, in order, the date ([WEB-13](#web-13)), size ([WEB-14](#web-14)) and
+  type ([WEB-15](#web-15)) filters, Sort ([WEB-16](#web-16)), Tiles
+  ([WEB-17](#web-17)) and Layout ([WEB-18](#web-18)). A change applies at once
+* The date, size and type filters combine with the tag filters
+  ([WEB-19](#web-19)): an image is shown only if it passes them all
+* A dot on the settings button shows while any date, size or type filter is set,
+  so a filter hidden in the drawer isn't forgotten
+* The drawer ends with a summary, `No filters set` or eg `2 filters set` (the
+  dates count as one, as do the sizes), and Reset filters, which clears the
+  date, size, type and tag filters, leaving Sort, Tiles and Layout as they are
+
+<a id="web-13"></a>
+# WEB-13 Date filter
+
+* Added, from and to, picked with the browser's date picker, shows images added
+  on those days and between. Either may be left empty
+* With either set, images with no date are left out
+* In the page's address as `from` and `to` ([WEB-20](#web-20))
+
+<a id="web-14"></a>
+# WEB-14 Size filter
+
+* Size, min and max, shows images of those sizes and between. Either may be left
+  empty
+* Sizes are read as SIL reads them: 1024-based, a bare number is kilobytes, and
+  `kb`, `mb` or `gb` (any case, `b` optional) may follow, eg `200kb`, `1.5mb`.
+  The tooltip says so
+* A size that can't be read is outlined in red, and not applied
+* Clicking a bar of the statistics histogram sets both ([WEB-10](#web-10))
+* In the page's address as `min` and `max`, as typed ([WEB-20](#web-20))
+
+<a id="web-15"></a>
+# WEB-15 Type filter
+
+* Type is All types (the default) or one of the stored suffixes, eg `jpg`, that
+  the library holds, listed alphabetically
+* In the page's address as `type` ([WEB-20](#web-20))
+
+<a id="web-16"></a>
+# WEB-16 Sort order
+
+* Sort is Newest (the default), Oldest, Name, Largest, Smallest or Random
+* Images added the same day are in name order ([REQ-16](#req-16)), ignoring
+  case, for both Newest and Oldest, so a sequence such as `Flan Step 01`, `Flan
+  Step 02` keeps its order; unnamed images follow, by hash
+* Name sorts named images alphabetically, ignoring case, then images sharing a
+  name by their number, and puts unnamed images last, in Newest order
+* Largest and Smallest break ties by hash
+* Random is a new order each time it is chosen. While it is, a Shuffle button in
+  the toolbar gives another
+* In the page's address as `sort` ([WEB-20](#web-20))
+
+<a id="web-17"></a>
+# WEB-17 Tiles: fit or fill
+
+* Tiles is Fit (the default: the whole image in its square tile) or Fill (the
+  tile filled, cropping the image)
+* The choice is kept per browser, for every library
+* In the page's address as `tiles` ([WEB-20](#web-20))
+
+<a id="web-18"></a>
+# WEB-18 Layout: grid or by tag
+
+* Layout is Grid (the default: each image once) or By Tag, kept per browser like
+  Tiles
+* By Tag gives each tag a header, `Tag/Path (n)`, over the images having that
+  tag itself, laid out as in Grid; `n` leaves out images only tagged below it
+* Headers run depth first through the tag tree, tags at each level sorted
+  alphabetically, ignoring case. An image is shown under every tag it has
+  itself, so may appear more than once; tags with no images of their own have no
+  header, `LINK` aliases none at all, and untagged images come last, under
+  `Untagged`
+* The filters and sort apply as in Grid. The image count, Select all shown and
+  the statistics count each image once; the full window view steps through the
+  images as laid out
+* In the page's address as `layout` ([WEB-20](#web-20))
+
+<a id="web-19"></a>
+# WEB-19 Tag filters
+
+* Tags typed in the filter box, with autocomplete ([WEB-28](#web-28)), filter
+  the images shown. Each is a chip. The tag tree adds them too
+  ([WEB-22](#web-22)), as can the page's address ([WEB-20](#web-20))
+* Tag filters match a tag and every tag below it. All required tags must match,
+  and no excluded one
+  * `!` before a tag excludes it. Its chip shows the `!`, in red
   * `=` before a tag matches only images with that tag itself, not the tags
-    below it. In the tag tree, Alt+click adds one
+    below it. It combines with `!`, as `!=Animal`
   * `*` matches any characters, `/` included, so `Animal/*` is every tag below
     `Animal`. Typed in the filter box, a pattern is offered with the number of
     images it matches
-  * A `?` button in the filter box (or `?` when not typing) shows this syntax,
-    the tag tree's clicks, and examples
-* The page's address can hold its settings, after a `#` so changing it
-  never reloads the page. The bookmark button in the filter box, between
-  the image count and `?`, ("Update URL with SIL settings") writes them,
-  replacing the address without adding to the browser's history, and says
-  "URL updated, copy or bookmark". Only settings differing from their
-  defaults are written, as `name=value` joined by `&`, readable and
-  editable by hand: `tag` once per filter, as typed in the filter box
-  (`!`, `=` and `*` included); `from`, `to`; `min`, `max` as typed;
-  `type`; `sort` as `newest`, `oldest`, `name`, `largest`, `smallest` or `random`;
-  `tiles` (`fill`, or `fit` if this browser keeps Fill); `layout` (`tags`,
-  or `grid` if this browser keeps By Tag); `tree=open`.
-  Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except
-  `/ ! *`, which are legal in a fragment and have no meaning in its syntax
-* The page applies its address on loading, and whenever it changes (eg
-  edited by hand, or Back), leaving the full window view first. Settings
-  left out return to their defaults; `tiles` and `layout` don't change the
-  browser's saved choices. Names are any case, `+` is a space, and a `tag` value may
-  hold several tags, one per line. Settings it can't use (unknown names,
-  bad values, types no image has) are ignored and listed, with why, in a
-  note under the toolbar that a click closes
-* Sort, under the filter button, is Newest (the default), Oldest, Name,
-  Largest, Smallest or Random. Images added the same day are in name order
-  (`REQ-16`), ignoring case, for both Newest and Oldest, so a sequence such as
-  `Flan Step 01`, `Flan Step 02` keeps its order; unnamed images follow, by
-  hash. Name sorts named images alphabetically, ignoring case, and puts
-  unnamed images last, in Newest order
-* Layout, under the filter button beside Tiles, is Grid (the default: each
-  image once) or By Tag, kept per browser like Tiles. By Tag gives each tag
-  a header, `Tag/Path (n)`, over the images having that tag itself, laid out
-  as in Grid; `n` leaves out images only tagged below it. Headers run depth
-  first through the tag tree, tags at each level sorted alphabetically,
-  ignoring case. An image is shown under every tag it has itself, so may
-  appear more than once; tags with no images of their own have no header,
-  `LINK` aliases none at all, and untagged images come last, under
-  `Untagged`. The filters and sort apply as in Grid. The image count, Select
-  all and statistics count each image once; the full window view steps
-  through the images as laid out
-* A toolbar button, between Queued changes and Library statistics, opens
-  the full window view on the first image shown and starts the slideshow
-* The full window view has a slideshow, off whenever the view opens. Space
-  starts or pauses it. It moves on every 5 seconds; while it runs, Up and Down
-  step the delay through 1, 3, 5, 10, 15, 30 and 60 seconds, without wrapping.
-  Left, Right, Page Up and Page Down pause it and move. It pauses at the last
-  image. Escape leaves the view, ending the slideshow and resetting its delay
-* The full window view zooms images (not videos) through three levels: Fit
-  all (the default: the whole image fits the window), Fit edge (its shorter
-  side fits, cropping the longer) and 1:1 (one image pixel per screen pixel).
-  `+` steps forward through them, `-` back, both wrapping, and `=` and `_`
-  work as `+` and `-`. Each step shows the new level for a second. The level
-  is kept moving between images, and reset when the view closes
-* A cropped image can be panned, starting centred on each image. With only
-  one dimension cropped, the wheel pans along it, with or without Shift. With
-  both, the wheel pans up and down, Shift+wheel sideways. Dragging pans in any
-  direction, and doesn't count as a click to move between images
-* The view's info line is one line over the bottom of the image, outlined in
-  black. `I` steps it through Minimal (the default: date, size, tags), Extended
-  (adds the image number, size in pixels once loaded and type, and the short
-  hash of an image with no name)
-  and Hidden. It ends with `h -
-  key help`: `H` or `?` shows or hides a list of the view's keys, which
-  Escape closes before leaving the view
-* The info line starts with the image's name (`REQ-16`), at both levels that
-  show it. A name shared with other images is followed by its number, as its
-  links are named, eg `Duck~2`, the number in another color. A queued name is
-  shown in place of it in the color of queued tags, and a queued removal
-  struck through. Clicking the name, or the short hash of an image with none,
-  swaps it for a box to edit it, holding the name (or the queued one) without
-  its number, with the hint "Provide optional name". Enter or leaving the box
-  queues it, unless it is unchanged; Escape leaves it as it was. Keys typed
-  there don't act on the view, and the slideshow pauses
-* The info line's tags have a × to queue removing them, shown struck
-  through with ↺ to keep them. Tags queued to be added are shown after
-  them in green, with a × that unqueues them for this image only. Undoing
-  one tag of a queue entry holding several leaves the others queued
-* 1:1 zoom shows one image pixel on one screen pixel, using the screen
-  pixels per page pixel chosen with `P` in this browser (kept per browser),
-  else `WEBPIXELRATIO`, else the browser's own. Browsers that resist
-  fingerprinting hide the real ratio (Tor Browser always says 2), so the
-  page can't find it. Reaching 1:1 says which ratio is used
-* `R` resets the zoom, pan, info line, help and slideshow to how the view
-  opens
-* Animations and videos only draw while they can be seen, so a large grid
-  doesn't load a slow machine: grid tiles out of view are skipped, and the
-  grid is hidden while the full window view covers it
-* Right-clicking an image, in the grid or the full window view, opens a tag
-  menu. At its top, Open image in new tab acts on the image clicked (a page
-  from `file://` can't read its images' pixels, so can't copy them; the
-  browser's own menu can). Under it, a box names the image clicked, as the
-  info line's does, holding its name without its number and the hint "Provide
-  optional name"; Enter queues the name and closes the menu. A name typed there
-  is queued however the menu closes, except by Escape, which discards it. Below them is a
-  box to type a tag (autocomplete, new tags, and the operation tags,
-  as in the selection bar), above the 15 tags most recently added
-  in this browser (from the menu or the selection bar), most recent first.
-  The menu opens with the most recent tag under the pointer, and the box
-  just above it, shifted as little as needed to keep it all in the window. Recent tags every target image already has, or has queued,
-  are shown ticked and can't be picked. Picking a tag queues adding it and
-  closes the menu; so do Escape, a click outside it, scrolling and resizing.
-  In the grid, right-clicking a selected image targets the whole selection,
-  otherwise just that image. Opening it in the full window view pauses the
-  slideshow, and `/` opens it as a right-click at the pointer would (at the
-  window's centre if the pointer hasn't moved since the page loaded).
-  `'` and `"` open it the same way, with the name box focused and its text
-  selected
-  Shift+right-click leaves the browser's own menu. Adding the same
-  tag to one image after another joins one queue entry. The manifest
-  writes one block for each change (op and tags), wherever its entries
-  fall in the queue, in the order each was first queued. Recent tags are kept per library in the browser. The
-  menu ends with a note: Shift-Right-Click for browser menu
-* Names (`REQ-16`) are queued one per image, a later one replacing an
-  earlier, and one the image already has taking it off the queue. Name boxes
-  drop characters names can't hold as they are typed; pasted text has each
-  run of them replaced by a space, and runs of spaces made one. A name is
-  cleaned as SIL cleans it when queued, and one SIL would refuse (a Windows
-  device name, one looking like a hash, or over 200 bytes) isn't queued, and
-  a message says why. The manifest gives names after every tag change, and
-  before the operations, so GIF exports and copies take them: a `NAME=` line,
-  empty to remove the name, then the image's hash. A queued name is done once
-  the data shows the image with it, in the same case
-* `web/` and `WebSIL.html` are derived, and kept out of git (`REQ-10`), unless
-  `GITWEB` is on. The setting is kept in `web/silStamp.js`, and applied to
-  `.gitignore` by `BUILDWEB`
+* The filter box offers only the library's tags and patterns, never a new tag
+* A filter for a tag already filtered replaces it, so a tag can be switched
+  between required and excluded, or recursive and exact
+* `/`, when not typing, goes to the filter box. Backspace in an empty filter box
+  removes the last excluded filter, or with none, the last required one
+* A `?` button in the filter box (or `?` when not typing) shows the filter help:
+  this syntax, the tag tree's clicks, the bookmark button, the keys, and
+  examples. It closes from its button, `?`, Escape, or a click outside it
+
+<a id="web-20"></a>
+# WEB-20 Settings in the page's address
+
+* The page's address can hold its settings, after a `#` so changing it never
+  reloads the page. The bookmark button in the filter box, between the image
+  count and `?`, ("Update URL with SIL settings") writes them, replacing the
+  address without adding to the browser's history, and says "URL updated, copy
+  or bookmark"
+* Only settings differing from their defaults are written, as `name=value`
+  joined by `&`, readable and editable by hand:
+  * `tag` once per filter, as typed in the filter box (`!`, `=` and `*`
+    included)
+  * `from`, `to`
+  * `min`, `max` as typed
+  * `type`
+  * `sort` as `newest`, `oldest`, `name`, `largest`, `smallest` or `random`
+  * `tiles` (`fill`, or `fit` if this browser keeps Fill)
+  * `layout` (`tags`, or `grid` if this browser keeps By Tag)
+  * `tree=open`
+* Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except `/ ! *`,
+  which are legal in a fragment and have no meaning in its syntax
+* The page applies its address on loading, and whenever it changes (eg edited by
+  hand, or Back), leaving the full window view first. Settings left out return
+  to their defaults; `tiles` and `layout` don't change the browser's saved
+  choices
+* Names are any case, `+` is a space, and a `tag` value may hold several tags,
+  one per line
+* Settings it can't use (unknown names, bad values, types no image has) are
+  ignored and listed, with why, in a note under the toolbar that a click closes
+
+<a id="web-21"></a>
+# WEB-21 Tag tree
+
+* The tag tree button opens or closes the tag tree, a pane at the left of the
+  grid
+* It lists every tag folder and `LINK` alias as a tree, each level sorted
+  alphabetically. A tag shows how many images have it or a tag below it; an
+  alias shows `→ target` instead
+* The top level starts open and the levels below closed. ▸ and ▾ open and close
+  a branch
+* Buttons pinned at the top of the pane collapse every branch (leaving the top
+  level), expand every branch, and show the clicks it takes ([WEB-22](#web-22))
+* The counts are of the whole library, whatever the filters
+* Whether it is open is kept only in the page's address, as `tree=open`
+  ([WEB-20](#web-20))
+
+<a id="web-22"></a>
+# WEB-22 Tag tree and tag filters
+
+* Clicking a tag in the tag tree adds it to the tag filters ([WEB-19](#web-19))
+  as required, Shift+click as excluded, and Alt+click as exact (`=`). An alias
+  adds the tag it stands for
+* Clicking a tag already filtered the same way removes its filter; a plain click
+  removes it however it is filtered. Shift or Alt+click on a tag filtered
+  another way switches it to that way
+* The tree marks tags filtered, however the filter was added: required in the
+  accent color and bold, excluded struck through in red, and exact with a dashed
+  outline. Removing a filter's chip removes its mark
+* Patterns (`*`) match no one tag, so mark none
+
+<a id="web-23"></a>
+# WEB-23 Queued changes and the manifest
+
+## Why a manifest
+
+* The page runs from `file://`, with no server ([WEB-01](#web-01)), so it can't
+  write files or run SIL. Its changes are queued, and given to the user as a
+  manifest ([REQ-06](#req-06)), the form SIL already takes for batches of work,
+  to run with `sil` ([WEB-32](#web-32))
+* So the user sees, and can edit, every change before SIL makes it, and nothing
+  changes the library but SIL itself, with its reports, logs and checks
+* The manifest names images by hash and gives `LIBRARY`, so it can be run from
+  any folder, eg Downloads. `LIBRARY` is the folder the page was opened from, so
+  is right on any machine that mounts the library
+
+## The queue
+
+* Queued changes are kept in the browser, for each library, until the data shows
+  them done, so a reload keeps them ([WEB-01](#web-01))
+* Adding or removing a tag takes any queued opposite change for that image and
+  tag off the queue, so a removal queued before an addition can't outlive it and
+  undo it in a later manifest
+* Adding the same tag to one image after another, or removing it, from the
+  context menu ([WEB-25](#web-25)) or the info line ([WEB-05](#web-05)), joins
+  one queue entry; so does queueing the same operation ([WEB-27](#web-27)). The
+  selection bar queues an entry each time ([WEB-31](#web-31))
+* A tag queued is done once the image has it, and a removal once it doesn't. A
+  tag queued by a `LINK` alias or `REMAP` source is done once the image has the
+  tag it stands for
+* Names ([WEB-29](#web-29)) and operations ([WEB-27](#web-27)) say when they are
+  done
+* A change to an image the data no longer has is dropped
+
+## The manifest
+
+* It starts with comments giving when it was written and the command to run it,
+  then `LIBRARY`
+* Its parts come in this order, so that images are tagged and named before they
+  are sent or exported, and nothing is tagged twice:
+  1. Tag changes: one block for each change (`TAG` or `UNTAG`, and its tags),
+     wherever its entries fall in the queue, in the order each was first queued.
+     Each block is a `TAG=` or `UNTAG=` line, then the hashes. The other one is
+     ended (`TAG=`, `UNTAG=`) before a block switches between them, and both are
+     ended after the last, so no operation tags an image again
+  2. Names ([WEB-29](#web-29))
+  3. Operations ([WEB-27](#web-27)): GIF exports, copies and moves, refetches
+     (which give images new hashes, so follow anything naming the old ones), and
+     removals. Each is a block preceded by comments saying what it does, which
+     turns its setting off where it ends, so it never reaches the lines after it
+* Times written, in the manifest and its file name, are in the browser's time
+  zone. Browsers that resist fingerprinting report one at UTC+0, so a browser at
+  UTC+0 uses the zone of the computer that built the data instead
+
+## Generated files
+
 * Files SIL writes for the page start with a comment saying what the file does,
-  and that it is generated and should not be edited. `web/silStamp.js` puts
-  one value on each line, for people reading or grepping it
+  and that it is generated and should not be edited. `web/silStamp.js` puts one
+  value on each line, for people reading or grepping it
+
+<a id="web-24"></a>
+# WEB-24 Context menu
+
+* Right-clicking an image, in the grid or the full window view, opens the
+  context menu. Shift+right-click leaves the browser's own menu, and the context
+  menu ends with a note saying so: `Shift-Right-Click for browser menu`
+* In the grid, right-clicking a selected image targets the whole selection,
+  otherwise just that image
+* From top to bottom it holds:
+  * Open image in new tab, which acts on the image clicked. A page from
+    `file://` can't read its images' pixels, so can't copy them; the browser's
+    own menu can
+  * The name box ([WEB-26](#web-26))
+  * A heading saying what tags will be added to: `this image`, or eg `3 selected
+    images`
+  * The tag box and recent tags ([WEB-25](#web-25))
+  * The note on Shift+right-click
+* It opens with the most recent tag under the pointer (or the tag box, with
+  none), shifted as little as needed to keep it all in the window. The tag box
+  has the keyboard's focus
+* It closes on picking a tag, Escape, a click outside it (which does nothing
+  else), scrolling the grid and resizing the window. While open it takes the
+  keys
+* In the full window view, opening it pauses the slideshow, and `/` opens it as
+  a right-click at the pointer would (at the window's centre if the pointer
+  hasn't moved since the page loaded). `'` and `"` open it the same way, with
+  the name box focused and its text selected
+
+<a id="web-25"></a>
+# WEB-25 Context menu: tags
+
+* The tag box takes a tag to add, with autocomplete ([WEB-28](#web-28)), new
+  tags, and the operation tags ([WEB-27](#web-27)), as in the selection bar
+* Below it are the 15 tags most recently added in this browser to this library's
+  images, from the context menu or the selection bar, most recent first.
+  Operation tags aren't among them
+* Recent tags every target image already has, or has queued, are shown ticked,
+  and can't be picked
+* Picking a tag queues adding it to the target images, says so, and closes the
+  menu. Adding the same tag to one image after another joins one queue entry
+  ([WEB-23](#web-23))
+
+<a id="web-26"></a>
+# WEB-26 Context menu: name
+
+* The name box names the image clicked ([WEB-29](#web-29)), even when the menu
+  targets a selection, as its tooltip then says. It holds the image's name (or
+  the queued one) without its number, with the hint "Provide optional name"
+* Enter queues the name and closes the menu; a name refused leaves it open
+* A name typed there is queued however the menu closes, except by Escape, which
+  discards it
+
+<a id="web-27"></a>
+# WEB-27 Operation tags
+
+* WebSIL offers reserved tags that queue a SIL operation on the images rather
+  than a tag: `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF`.
+  They are offered in the selection bar ([WEB-31](#web-31)) and the context menu
+  ([WEB-25](#web-25)), not the filter box
+* The autocomplete and chips show them in purple, described as `SIL:` operations
+* Only one can be added at a time, and none removed
+* Queueing one on image after image joins one queue entry, as for tags
+  ([WEB-23](#web-23)). In the manifest they follow every tag change and name, in
+  the order given in [WEB-23](#web-23)
+
+## SILMAKEGIF
+
+* Queues a `MAKEGIF=<hash>` line per image ([REQ-15](#req-15))
+* Done once the data is rebuilt after it was queued, as exports leave no mark in
+  it
+
+## SILCOPY and SILMOVE
+
+* Queue a `COPY` or `MOVE` block ([REQ-14](#req-14)). Each block is preceded by
+  comments saying what it does and how to give the target, which is written as
+  `update/this/path/to/your/desired/destination/library`, a placeholder SIL
+  refuses until it is replaced. It ends with `STOPCOPY` or `STOPMOVE`. A `MOVE`
+  block's comments stress that it deletes the images from this library
+* A queued move is done once the data no longer has its images; a queued copy,
+  once the data is rebuilt after it was queued
+
+## SILREFETCH
+
+* First asks "Refetching ... optionally change SHRINK to [ ] KB". Empty keeps
+  the library's own `SHRINK`, and `0` keeps downloads as they are; anything but
+  a number of KB is refused. Cancelling queues nothing
+* Queues a `REFETCH` block (`REFETCH` of a hash, see
+  [parameters.md](./parameters.md)): `REFETCH`, the hashes, `REFETCH=off`. A
+  `SHRINK` given is set before the block, and `SHRINK=` after it restores the
+  library's own ([REQ-06](#req-06)). Refetches with different `SHRINK` values
+  are separate blocks
+* Done once the data is rebuilt after it was queued
+
+## SILREMOVE
+
+* Queues a `REMOVE` block: `REMOVE`, the hashes, `REMOVE=off`
+* Done once the data no longer has its images
+
+<a id="web-28"></a>
+# WEB-28 Tag autocomplete
+
+* Typing in the filter box, the selection bar's tag box or the context menu's
+  tag box lists up to 12 matching tags under it. Tags match where their path is
+  the text typed, starts with it, has a level starting with it, or contains it,
+  listed in that order, then by how many images have them, then alphabetically
+* Each shows how many images have it or a tag below it; for an exact (`=`)
+  filter, how many have the tag itself
+* Tags new in queued changes are offered too, marked `queued`
+* Up and Down move through the list, wrapping, and Enter, Tab or a click picks.
+  Escape closes it and leaves the box. A leading `!`, and in the filter box `=`,
+  is kept on the tag picked
+* In the selection bar and the context menu, text matching no tag is offered as
+  a new tag, marked `new tag`, with the characters tags can't hold removed
+  ([TAG-03](#tag-03))
+* `LINK` aliases are offered as entries of their own, marked `→ target`
+* A `REMAP` source is not an entry: typing it finds the tag it becomes (and the
+  tags below, by the source's levels), marked `← source` when the tag's own name
+  doesn't match what was typed, so eg `bun` offers `Animal/Rabbit` given
+  `REMAP=Animal/Bunny -> Animal/Rabbit`
+* Each tag is listed once however many of its names match, and a source typed in
+  full is not offered as a new tag
+
+<a id="web-29"></a>
+# WEB-29 Queueing names
+
+* An image's name ([REQ-16](#req-16)) is queued from the info line
+  ([WEB-05](#web-05)) or the context menu ([WEB-26](#web-26)). Both edit the
+  name without its number
+* Name boxes hold only the characters SIL allows in names: letters, as in tags
+  ([TAG-03](#tag-03)), digits, space and `_ - . , + = @ % ^`. Others typed are
+  dropped; pasted text has each run of them replaced by a space, and runs of
+  spaces made one
+* A name is cleaned as SIL cleans it when queued: spaces trimmed, and a leading
+  `-` or `.` removed
+* A name SIL would refuse isn't queued, and a toast says why: a Windows device
+  name (eg `CON`, `COM1`, before any `.`), one looking like a hash, or one over
+  200 bytes
+* Names are queued one per image, a later one replacing an earlier, and one the
+  image already has taking it off the queue. An empty name queues removing the
+  name. A toast says what was queued
+* The info line ([WEB-05](#web-05)) and a tile's tooltip ([WEB-03](#web-03))
+  show a queued name in place of the image's own
+* The manifest gives names after every tag change, and before the operations, so
+  GIF exports and copies take them ([WEB-23](#web-23)): a comment, then for each
+  image a `NAME=` line, empty to remove the name, then the image's hash
+* A queued name is done once the data shows the image with it, in the same case
+
+<a id="web-30"></a>
+# WEB-30 Performance
+
+* Animations and videos only draw while they can be seen, so a large grid
+  doesn't load a slow machine: grid tiles out of view are skipped, and the grid
+  is hidden while the full window view covers it
+* The grid adds tiles 150 at a time as it is scrolled, keeping about 1500 pixels
+  ahead of what is seen. Leaving the full window view adds any needed to reach
+  the image last shown
+* The full window view loads the next image ahead ([WEB-04](#web-04))
+
+<a id="web-31"></a>
+# WEB-31 Selecting images
+
+* The Select button turns selection mode on or off. Selection mode shows the
+  selection bar under the toolbar, and a tile's tick box on every tile; clicking
+  a tile then selects or unselects it, rather than opening it
+* Outside selection mode, Ctrl+click (Cmd+click on a Mac), Shift+click, or
+  clicking a tile's tick box (shown on hover) selects too. A first selection
+  turns selection mode on. Turning it off keeps the selection
+* Shift+click selects, or unselects, every image from the last one clicked to
+  this one, as laid out
+* Selected tiles are outlined in yellow, with a tick. In the full window view
+  `X` selects or unselects the image, and the info line says `selected`
+* Changing filters never changes the selection: images stay selected even when
+  no longer shown, and Add and Remove act on them too. Only the selecting
+  actions here change it
+* The selection isn't kept: a reload clears it
+* The selection bar holds, from left to right:
+  * The number selected
+  * A tag box, with autocomplete ([WEB-28](#web-28)), new tags, and the
+    operation tags ([WEB-27](#web-27)). Tags picked are chips: the library's
+    tags plain, new tags marked as new, operation tags in purple
+  * Add and Remove
+  * Select all shown, whose tooltip gives the number; Show only selected; and
+    Clear selection
+* Add queues adding every tag in the box, and any text typed but not yet picked,
+  to every selected image, as one queue entry; Remove queues removing them. Tags
+  added join the recent tags ([WEB-25](#web-25))
+  * An operation tag is queued after the tags added with it. It can't be
+    removed, and only one can be given at once; each is refused with a toast
+    saying why
+  * With no tags, or no images selected, a toast says what to do first
+  * Afterwards, a toast says what was queued, and the tags, the selection and
+    Show only selected are cleared
+* Select all shown selects every image the filters show, each once
+* Show only selected shows just the selected images that the other filters show
+  too. An image unselected meanwhile stays shown until the grid next refreshes
+* Clear selection unselects every image, ends selection mode, and turns Show
+  only selected off. Escape in the grid, when not typing, unselects every image,
+  keeping selection mode
+
+<a id="web-32"></a>
+# WEB-32 Queued changes dialog
+
+* The Queued changes button opens the dialog. Its badge, and tooltip, give how
+  many image changes are queued, counting an image once in each queue entry
+  naming it
+* With nothing queued, the dialog says how to queue changes: tags with the
+  selection bar, operations with the operation tags, and names from the context
+  menu or the info line
+* Otherwise it explains that the page can't change the library, and offers:
+  * Download manifest, as `WebSIL_Manifest_<YYYY-MM-DD>_<HHMM>.txt`
+  * Copy to clipboard, which says above the button whether it worked, and if
+    not, to select the text and copy it
+  * Discard all changes, after asking to confirm
+  * The command to run it, `sil LIBRARY=<library> BUILDWEB ~/Downloads/<file>`,
+    to adjust if the browser saves elsewhere, and what to do with copied text
+  * With copies or moves queued, a note to replace the target placeholder first
+    ([WEB-27](#web-27))
+  * The manifest itself, read only
+* Single changes are undone where they were made, eg the info line's ×
+  ([WEB-05](#web-05)), not in the dialog
