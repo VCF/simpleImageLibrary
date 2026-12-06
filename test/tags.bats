@@ -199,7 +199,7 @@ storeOn() {
   assert_not_exists lib/tags/untagged
 }
 
-# bats test_tags=REQ-14,WEB-01
+# bats test_tags=REQ-14,WEB-27
 @test "SILCOPY and SILMOVE are reserved, but fine below another tag" {
   SIL_TAG="silcopy, SILMOVE/Sub, Misc/SilCopy"
   run applyTags "$hash"
@@ -211,7 +211,7 @@ storeOn() {
   assert_not_exists lib/tags/SILMOVE
 }
 
-# bats test_tags=WEB-01
+# bats test_tags=WEB-27
 @test "SILREMOVE and SILREFETCH are reserved too" {
   SIL_TAG="SilRemove, silrefetch/Sub"
   run applyTags "$hash"
@@ -223,7 +223,7 @@ storeOn() {
   assert_not_exists lib/tags/silrefetch
 }
 
-# bats test_tags=WEB-01,REQ-15
+# bats test_tags=REQ-15,WEB-27
 @test "SILMAKEGIF is reserved too" {
   SIL_TAG="SilMakeGif"
   run applyTags "$hash"

@@ -34,12 +34,13 @@ function imageRow {
   grep "^\[\"$1\"" "$SIL_LIBRARY/web/imageData.js"
 }
 
-# bats file_tags=WEB-01
+# bats test_tags=WEB-01
 @test "jsonEscape escapes quotes and backslashes, and blanks control characters" {
   run jsonEscape $'a"b\\c\nd'
   assert_output 'a\"b\\c d'
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb writes the page, its files and data" {
   local bytes
   bytes=$(( $(stat -c %s "$DATA/plasma.png") + $(stat -c %s "$DATA/animated.gif") ))
@@ -54,6 +55,7 @@ function imageRow {
   assert_file_exists "$SIL_LIBRARY/web/silStamp.js"
 }
 
+# bats test_tags=WEB-11
 @test "buildWeb records the WEBACCENT color, blue by default" {
   buildWeb 2> /dev/null
   grep -q '"accent":"blue"' "$SIL_LIBRARY/web/imageData.js"
@@ -62,11 +64,13 @@ function imageRow {
   grep -q '"accent":"#3a7bd5"' "$SIL_LIBRARY/web/imageData.js"
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb records the time zone, for browsers that hide theirs" {
   TZ='America/New_York' buildWeb 2> /dev/null
   grep -q '"timeZone":"America/New_York"' "$SIL_LIBRARY/web/imageData.js"
 }
 
+# bats test_tags=WEB-08
 @test "buildWeb records WEBPIXELRATIO, null by default" {
   buildWeb 2> /dev/null
   grep -q '"pixelRatio":null,' "$SIL_LIBRARY/web/imageData.js"
@@ -75,12 +79,13 @@ function imageRow {
   grep -q '"pixelRatio":1.25,' "$SIL_LIBRARY/web/imageData.js"
 }
 
+# bats test_tags=WEB-10
 @test "buildWeb records the version of SIL that built it" {
   buildWeb 2> /dev/null
   grep -qF "\"sil\":\"$(silVersion)\"," "$SIL_LIBRARY/web/imageData.js"
 }
 
-# bats test_tags=REQ-06
+# bats test_tags=REQ-06,WEB-08
 @test "WEBPIXELRATIO in a manifest is ignored with a warning" {
   printf '%s\n' "WEBPIXELRATIO=1" "$plasma" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" m.txt
@@ -88,12 +93,14 @@ function imageRow {
   assert_output --partial "WEBPIXELRATIO can't be set in a manifest"
 }
 
+# bats test_tags=WEB-01
 @test "localTimeZone ignores TZ values that aren't zone names" {
   TZ='/etc/../bad"zone' run localTimeZone
   assert_success
   assert_output ''
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb records tags, sizes and dates, leaving out the date tag" {
   buildWeb 2> /dev/null
   local js="$SIL_LIBRARY/web/imageData.js" size
@@ -106,6 +113,7 @@ function imageRow {
   assert_output --regexp ",null,\[3\]\]"
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb records tags and dates of renamed links" {
   find lib/tags -type l -lname "*/$plasma.png" -execdir mv {} Rex.png \;
   buildWeb 2> /dev/null
@@ -113,6 +121,7 @@ function imageRow {
   assert_output --regexp ",\"2026-03-04\",\[1,2\]\]"
 }
 
+# bats test_tags=WEB-01
 @test "webDataJs records how many hash characters tell images apart" {
   local a b c
   a="0060d$(printf '0%.0s' {1..35})"
@@ -124,12 +133,14 @@ function imageRow {
   assert_output --partial "[\"$a\",\"jpg\""
 }
 
+# bats test_tags=WEB-10
 @test "webDataJs totals the image sizes" {
   run webDataJs 0 < <(printf 'I\t%s.jpg\t%s\n' "$(printf 'a%.0s' {1..40})" 3000000000 \
     "$(printf 'b%.0s' {1..40})" 5)
   assert_output --partial '"bytes":3000000005};'
 }
 
+# bats test_tags=WEB-01
 @test "webDataJs prefix is 1 for one image, and 0 for none" {
   run webDataJs 0 < <(printf 'I\t%s.png\t1\n' "$(printf 'a%.0s' {1..40})")
   assert_output --partial '"prefix":1,'
@@ -137,6 +148,7 @@ function imageRow {
   assert_output --partial '"prefix":0,"bytes":0};'
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb numbers the first tag 0, not blank" {
   tagImage "$anim" Animal
   buildWeb 2> /dev/null
@@ -144,6 +156,7 @@ function imageRow {
   assert_output --regexp ",null,\[0,3\]\]"
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb records LINK aliases once, not their contents again" {
   linkTag 'Funny -> Meme' 2> /dev/null
   buildWeb 2> /dev/null
@@ -154,6 +167,7 @@ function imageRow {
   refute_output --partial "Funny"
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb records REMAPs, each to its final target" {
   remapAdd 'Pup -> Dog' 2> /dev/null
   remapAdd 'Dog -> Animal/Canine' 2> /dev/null
@@ -162,12 +176,14 @@ function imageRow {
   assert_output '"remaps":[["Dog","Animal/Canine"],["Pup","Animal/Canine"]],'
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb records no REMAPs for a library without them" {
   buildWeb 2> /dev/null
   run grep '^"remaps":' "$SIL_LIBRARY/web/imageData.js"
   assert_output '"remaps":[],'
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb data is valid JavaScript, even for an awkward library path" {
   command -v node > /dev/null || skip "node is not installed"
   local odd="$TEST_SANDBOX/it's \"odd\" \\ here"
@@ -180,7 +196,7 @@ function imageRow {
   assert_output "$odd 2"
 }
 
-# bats test_tags=REQ-10
+# bats test_tags=REQ-10,WEB-02
 @test "buildWeb keeps the page out of git, once" {
   grep -v '^/web/$' "$SIL_LIBRARY/.gitignore" > gi && mv gi "$SIL_LIBRARY/.gitignore"
   buildWeb 2> /dev/null
@@ -189,6 +205,7 @@ function imageRow {
   assert_output 1
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb leaves a stamp that doesn't call fresh data out of date" {
   buildWeb 2> /dev/null
   local built changed
@@ -197,12 +214,14 @@ function imageRow {
   assert_equal "${changed#*:}" "${built#*:}"
 }
 
+# bats test_tags=WEB-01
 @test "webStamp does nothing for a library without a web page" {
   run webStamp
   assert_success
   assert_not_exists "$SIL_LIBRARY/web"
 }
 
+# bats test_tags=WEB-01
 @test "webStamp keeps the build time and records the command" {
   buildWeb 2> /dev/null
   sed -i 's/"built":[0-9]*/"built":123/' "$SIL_LIBRARY/web/silStamp.js"
@@ -213,6 +232,7 @@ function imageRow {
   assert_output --partial '"command":"sil TAG=\"Dog\" x.jpg"'
 }
 
+# bats test_tags=WEB-01
 @test "sil runs update the stamp only when they change the library" {
   ## Dated, so CHECK finds nothing to fix (setup leaves it undated, for the
   ## null date test)
@@ -233,6 +253,7 @@ function imageRow {
   assert_file_contains "$stamp" 'TAG=Cat'
 }
 
+# bats test_tags=WEB-01
 @test "a run that changes the library before its BUILDWEB leaves fresh data" {
   buildWeb 2> /dev/null
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" TAG=Dog BUILDWEB "$plasma"
@@ -243,6 +264,7 @@ function imageRow {
   assert_equal "${changed#*:}" "${built#*:}"
 }
 
+# bats test_tags=WEB-02
 @test "recording GITWEB keeps the stamp's change time and command" {
   buildWeb 2> /dev/null
   local stamp="$SIL_LIBRARY/web/silStamp.js"
@@ -254,6 +276,7 @@ function imageRow {
   assert_file_contains "$stamp" '"gitweb":true'
 }
 
+# bats test_tags=WEB-01
 @test "sil BUILDWEB builds after processing its manifests" {
   printf '%s\n' "TAG=Space Ships" "$plasma" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" BUILDWEB m.txt
@@ -261,7 +284,7 @@ function imageRow {
   assert_file_contains "$SIL_LIBRARY/web/imageData.js" '"Space Ships"'
 }
 
-# bats test_tags=REQ-06
+# bats test_tags=REQ-06,WEB-01
 @test "BUILDWEB in a manifest is ignored with a warning" {
   printf '%s\n' "BUILDWEB" "$plasma" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" m.txt
@@ -270,7 +293,7 @@ function imageRow {
   assert_not_exists "$SIL_LIBRARY/web"
 }
 
-# bats test_tags=REQ-06
+# bats test_tags=REQ-06,WEB-11
 @test "WEBACCENT in a manifest is ignored with a warning" {
   printf '%s\n' "WEBACCENT=rose" "$plasma" > m.txt
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" m.txt
@@ -278,6 +301,7 @@ function imageRow {
   assert_output --partial "WEBACCENT can't be set in a manifest"
 }
 
+# bats test_tags=WEB-01
 @test "buildWeb data is valid JavaScript for tag folders SIL wouldn't make" {
   command -v node > /dev/null || skip "node is not installed"
   mkdir -p "$SIL_LIBRARY/tags/Say \"Hi\"" "$SIL_LIBRARY/tags/Back\\slash"
@@ -297,6 +321,7 @@ function stampGitweb {
   grep -o '"gitweb":[a-z]*' "$SIL_LIBRARY/web/silStamp.js"
 }
 
+# bats test_tags=WEB-23
 @test "web data files start with a comment saying they are generated" {
   buildWeb 2> /dev/null
   local f
@@ -308,6 +333,7 @@ function stampGitweb {
   done
 }
 
+# bats test_tags=WEB-23
 @test "webStamp writes one value to a line, as valid JavaScript" {
   buildWeb 2> /dev/null
   local stamp="$SIL_LIBRARY/web/silStamp.js"
@@ -319,7 +345,7 @@ function stampGitweb {
   assert_output "false true"
 }
 
-# bats test_tags=REQ-10
+# bats test_tags=REQ-10,WEB-02
 @test "GITWEB on lets git share the page, and is kept by later runs" {
   SIL_GITWEB=1
   run buildWeb
@@ -338,7 +364,7 @@ function stampGitweb {
   assert_file_not_contains "$SIL_LIBRARY/.gitignore" '^/web/$'
 }
 
-# bats test_tags=REQ-10
+# bats test_tags=REQ-10,WEB-02
 @test "GITWEB off ignores the page again, and says how to remove committed copies" {
   command -v git > /dev/null || skip "git is not installed"
   SIL_GITWEB=1
@@ -357,7 +383,7 @@ function stampGitweb {
   refute_output --partial "cached"
 }
 
-# bats test_tags=REQ-10
+# bats test_tags=REQ-10,WEB-02
 @test "sil GITWEB without BUILDWEB records it for the next build" {
   buildWeb 2> /dev/null
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" WEBGIT
@@ -371,7 +397,7 @@ function stampGitweb {
   assert_file_not_contains "$SIL_LIBRARY/.gitignore" '^/web/$'
 }
 
-# bats test_tags=REQ-10
+# bats test_tags=REQ-10,WEB-02
 @test "sil GITWEB is ignored with a warning for a library without a web page" {
   run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" GITWEB=on
   assert_success
@@ -379,7 +405,7 @@ function stampGitweb {
   assert_not_exists "$SIL_LIBRARY/web"
 }
 
-# bats test_tags=REQ-06
+# bats test_tags=REQ-06,WEB-02
 @test "GITWEB in a manifest is kept after the manifest ends" {
   buildWeb 2> /dev/null
   printf '%s\n' "GITWEB" "$plasma" > m.txt
@@ -393,7 +419,7 @@ function stampGitweb {
   assert_file_not_contains "$SIL_LIBRARY/.gitignore" '^/web/$'
 }
 
-# bats test_tags=REQ-06
+# bats test_tags=REQ-06,WEB-02
 @test "GITWEB=off in a manifest with BUILDWEB applies to that build" {
   SIL_GITWEB=1
   buildWeb 2> /dev/null
@@ -406,7 +432,7 @@ function stampGitweb {
   assert_output '"gitweb":false'
 }
 
-# bats test_tags=REQ-16
+# bats test_tags=REQ-16,WEB-01
 @test "buildWeb records named images' link names, numbers included" {
   storeImage "$DATA/transparent.png" trans
   nameSet "$plasma" "Spotted  dog" 2> /dev/null
@@ -420,7 +446,7 @@ function stampGitweb {
   assert_output --regexp ",\[[0-9,]*\]\],?$"
 }
 
-# bats test_tags=REQ-16
+# bats test_tags=REQ-16,WEB-01
 @test "buildWeb data is valid JavaScript for names edited by hand" {
   command -v node > /dev/null || skip "node is not installed"
   printf '%s A "quoted" \\ name\n' "$plasma" > "$SIL_LIBRARY/images/names.txt"

@@ -12,9 +12,8 @@ import pytest
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
-pytestmark = pytest.mark.req("WEB-01")
 
-
+@pytest.mark.req("WEB-03")
 def test_page_shows_every_image(page):
     page.open()
     assert page.driver.title == "WebSIL · lib"
@@ -31,12 +30,14 @@ def test_page_shows_every_image(page):
     ("tag=*cat*", "1 / 3"),
     ("tag=Animal%0AMeme", "1 / 3"),
 ])
+@pytest.mark.req("WEB-19", "WEB-20")
 def test_tag_filters_in_the_address(page, settings, count):
     page.open(settings)
     page.wait_count(count)
     assert len(page.all("#grid .tile")) == int(count.split()[0])
 
 
+@pytest.mark.req("WEB-19")
 def test_exact_filter_leaves_out_tags_below(page):
     # No image is tagged Animal itself, only Animal/Cat and Animal/Dog
     page.open("tag=%3DAnimal")
@@ -45,6 +46,7 @@ def test_exact_filter_leaves_out_tags_below(page):
     assert "No images match" in page.el("#empty").text
 
 
+@pytest.mark.req("WEB-20")
 def test_unusable_address_settings_are_listed(page):
     page.open("colour=red&sort=sideways&tag=Meme")
     page.wait_count("2 / 3")
@@ -56,6 +58,7 @@ def test_unusable_address_settings_are_listed(page):
     assert not page.visible("#urlNote")
 
 
+@pytest.mark.req("WEB-19")
 def test_filter_box_adds_and_backspace_removes(page):
     page.open()
     box = page.el("#filterInput")
@@ -69,6 +72,7 @@ def test_filter_box_adds_and_backspace_removes(page):
     assert page.chips() == []
 
 
+@pytest.mark.req("WEB-22")
 def test_tag_tree_requires_and_excludes(page):
     page.open()
     page.el("#treeBtn").click()
@@ -85,6 +89,7 @@ def test_tag_tree_requires_and_excludes(page):
     assert page.chips() == ["!Meme"]
 
 
+@pytest.mark.req("WEB-20")
 def test_bookmark_button_round_trip(page):
     page.open()
     page.el("#treeBtn").click()
@@ -104,6 +109,7 @@ def test_bookmark_button_round_trip(page):
     assert page.visible("#tree")
 
 
+@pytest.mark.req("WEB-20")
 def test_editing_the_address_refilters(page):
     page.open("tag=Animal")
     page.wait_count("2 / 3")
@@ -112,6 +118,7 @@ def test_editing_the_address_refilters(page):
     assert page.chips() == ["Meme", "!Animal"]
 
 
+@pytest.mark.req("WEB-04")
 def test_lightbox_opens_on_click_and_closes_on_escape(page):
     page.open()
     page.wait_count("3")
@@ -122,6 +129,7 @@ def test_lightbox_opens_on_click_and_closes_on_escape(page):
     page.wait(lambda d: not page.visible("#lightbox"))
 
 
+@pytest.mark.req("WEB-30")
 def test_grid_is_hidden_behind_the_lightbox(page):
     page.open()
     page.wait_count("3")
@@ -140,6 +148,7 @@ def test_grid_is_hidden_behind_the_lightbox(page):
     assert grid_visibility() == "visible"
 
 
+@pytest.mark.req("WEB-01")
 def test_unbuilt_library_says_how_to_build(page):
     page.open(library="unbuilt")
     page.wait(lambda d: page.visible("#empty"))
@@ -195,6 +204,7 @@ def queue_manifest(page, queue):
     return text
 
 
+@pytest.mark.req("WEB-23")
 def test_tag_after_untag_leaves_no_stale_untag(page):
     # As left after a manifest ran: Meme removed, then added back. The
     # image has Meme, so the old UNTAG must not survive to the next manifest
@@ -205,6 +215,7 @@ def test_tag_after_untag_leaves_no_stale_untag(page):
     assert text == ""
 
 
+@pytest.mark.req("WEB-23")
 def test_untag_after_tag_is_kept(page):
     text = saved_queue_manifest(page, [
         {"op": "TAG", "tags": ["Meme", "Fun"]},
@@ -222,10 +233,12 @@ def test_untag_after_tag_is_kept(page):
     ("Animal/Dog", "Doge"),     # REMAPped to Animal/Dog
     ("Animal/Dog", "DOGE"),
 ])
+@pytest.mark.req("WEB-23")
 def test_tag_by_alias_or_remap_is_done(page, tag, queued):
     assert saved_queue_manifest(page, [{"op": "TAG", "tags": [queued]}], tag) == ""
 
 
+@pytest.mark.req("WEB-23")
 def test_same_tag_changes_share_one_block(page):
     # Changes queued in turn are written one block per op and tags, in the
     # order each was first queued, each image once
@@ -256,6 +269,7 @@ def test_same_tag_changes_share_one_block(page):
     ]
 
 
+@pytest.mark.req("WEB-23")
 def test_untag_cancels_tag_queued_by_alias(page):
     # Without this, TAG=Funny stays queued, and adds Meme back next time
     text = saved_queue_manifest(page, [
@@ -267,7 +281,7 @@ def test_untag_cancels_tag_queued_by_alias(page):
     assert "TAG=Funny" not in lines
 
 
-@pytest.mark.req("REQ-15")
+@pytest.mark.req("REQ-15", "WEB-27")
 def test_queued_gif_export_is_a_makegif_line(page):
     text = saved_queue_manifest(page, [
         {"op": "TAG", "tags": ["Fun"]},
@@ -281,7 +295,7 @@ def test_queued_gif_export_is_a_makegif_line(page):
     assert any(ln.startswith("# Export 1 image(s) as animated GIF") for ln in lines)
 
 
-@pytest.mark.req("REQ-15")
+@pytest.mark.req("REQ-15", "WEB-27")
 def test_silmakegif_is_offered_as_an_operation(page):
     page.open()
     page.wait_count("3")
@@ -309,6 +323,7 @@ def complete_rows(page, box, text):
         ".map((r) => [...r.children].map((s) => s.textContent))")
 
 
+@pytest.mark.req("WEB-28")
 @pytest.mark.parametrize("typed", ["doge", "DOG", "anim"])
 def test_autocomplete_offers_remap_target_once(page, typed):
     # REMAP Doge -> Animal/Dog: the tag is found by the source's name, but
@@ -320,12 +335,14 @@ def test_autocomplete_offers_remap_target_once(page, typed):
     assert "Doge" not in tags
 
 
+@pytest.mark.req("WEB-28")
 def test_autocomplete_names_the_remap_source_matched(page):
     page.open()
     page.wait_count("3")
     assert complete_rows(page, "#filterInput", "doge") == [["Animal/Dog", "← Doge"]]
 
 
+@pytest.mark.req("WEB-28")
 @pytest.mark.parametrize("typed", ["dog", "DOG"])
 def test_autocomplete_names_no_source_when_the_tag_matches(page, typed):
     # 'Doge' matches 'dog' better than 'Animal/Dog' does, but the tag's own
@@ -335,6 +352,7 @@ def test_autocomplete_names_no_source_when_the_tag_matches(page, typed):
     assert complete_rows(page, "#filterInput", typed) == [["Animal/Dog", "1"]]
 
 
+@pytest.mark.req("WEB-28")
 def test_remap_source_is_not_offered_as_a_new_tag(page):
     page.open()
     page.wait_count("3")
@@ -344,6 +362,7 @@ def test_remap_source_is_not_offered_as_a_new_tag(page):
     assert rows == [["Animal/Dog", "← Doge"]]
 
 
+@pytest.mark.req("WEB-21")
 def test_tag_tree_tools_are_icons_pinned_at_the_top(page):
     page.open("tree=open")
     page.wait_count("3")
@@ -377,6 +396,7 @@ def section_headers(page):
     return [h.text for h in page.all("#grid > .section")]
 
 
+@pytest.mark.req("WEB-18")
 def test_by_tag_layout_repeats_images_under_each_tag(page):
     page.open("layout=tags")
     page.wait_count("3")
@@ -390,6 +410,7 @@ def test_by_tag_layout_repeats_images_under_each_tag(page):
     assert len(page.all("#grid .tile.sel")) == 4
 
 
+@pytest.mark.req("WEB-18")
 def test_by_tag_layout_keeps_the_filters(page):
     page.open("layout=tags&tag=Animal")
     page.wait_count("2 / 3")
@@ -398,6 +419,7 @@ def test_by_tag_layout_keeps_the_filters(page):
     assert len(page.all("#grid .tile")) == 3
 
 
+@pytest.mark.req("WEB-18")
 def test_layout_toggle_switches_and_is_kept(page):
     page.open()
     page.wait_count("3")
@@ -417,6 +439,7 @@ def test_layout_toggle_switches_and_is_kept(page):
     assert len(page.all("#grid .tile")) == 3
 
 
+@pytest.mark.req("WEB-18")
 def test_lightbox_steps_through_by_tag_order(page):
     page.open("layout=tags")
     page.wait_count("3")
@@ -497,7 +520,7 @@ def pending_manifest(page):
     return boxes[0].get_attribute("value").splitlines() if boxes else []
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-10")
 def test_library_info_shows_the_sil_version(page):
     page.open()
     page.wait_count("3")
@@ -506,6 +529,7 @@ def test_library_info_shows_the_sil_version(page):
     assert re.fullmatch(r"\s*by SIL \d+\.\d+\.\d+.*", page.el("#infoSil").text)
 
 
+@pytest.mark.req("WEB-05")
 def test_info_line_shows_the_name_with_its_number_apart(page):
     open_lightbox_on(page, "Animal/Dog")
     text, num, _ = caption_name(page)
@@ -518,7 +542,7 @@ def test_info_line_shows_the_name_with_its_number_apart(page):
     assert color[0] != color[1]
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-05")
 def test_unnamed_image_shows_its_short_hash_only_when_extended(page):
     h = open_lightbox_on(page, "Animal/Cat")
     assert caption_name(page)[0] == ""
@@ -528,7 +552,7 @@ def test_unnamed_image_shows_its_short_hash_only_when_extended(page):
     assert "muted" in cls
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-05")
 def test_clicking_the_name_edits_it_without_its_number(page):
     h = open_lightbox_on(page, "Animal/Dog")
     page.el("#lbCaption .lbname").click()
@@ -551,7 +575,7 @@ def test_clicking_the_name_edits_it_without_its_number(page):
     assert "TAG=Rexthe dog x" not in lines
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-05")
 def test_escape_cancels_a_name_edit_and_keeps_the_view_open(page):
     open_lightbox_on(page, "Animal/Dog")
     page.el("#lbCaption .lbname").click()
@@ -564,7 +588,7 @@ def test_escape_cancels_a_name_edit_and_keeps_the_view_open(page):
     assert pending_manifest(page) == []
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-29")
 def test_pasted_name_text_is_cleaned(page):
     open_lightbox_on(page, "Animal/Dog")
     page.el("#lbCaption .lbname").click()
@@ -585,6 +609,7 @@ def test_pasted_name_text_is_cleaned(page):
     ("0123456789abcdef0123456789abcdef01234567", "looks like an image hash"),
     ("é" * 101, "longer than 200 bytes"),
 ])
+@pytest.mark.req("WEB-29")
 def test_names_sil_refuses_are_not_queued(page, typed, why):
     open_lightbox_on(page, "Animal/Dog")
     page.el("#lbCaption .lbname").click()
@@ -598,7 +623,7 @@ def test_names_sil_refuses_are_not_queued(page, typed, why):
     page.el("body").send_keys(Keys.ESCAPE)
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-26")
 def test_right_click_menu_names_the_image(page):
     page.open()
     page.wait_count("3")
@@ -622,7 +647,7 @@ def test_right_click_menu_names_the_image(page):
     assert lines[lines.index("NAME=Spinning thing") + 1] == h
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-29")
 def test_clearing_a_name_queues_its_removal(page):
     h = open_lightbox_on(page, "Animal/Dog")
     page.el("#lbCaption .lbname").click()
@@ -636,7 +661,7 @@ def test_clearing_a_name_queues_its_removal(page):
     assert lines[lines.index("NAME=") + 1] == h
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-23")
 def test_queued_names_come_between_tags_and_operations(page):
     text = saved_queue_manifest(page, [
         {"op": "TAG", "tags": ["Fun"]},
@@ -650,7 +675,7 @@ def test_queued_names_come_between_tags_and_operations(page):
     assert lines.index("TAG=") < i < lines.index("MAKEGIF=" + h)
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-29")
 def test_queued_name_is_done_once_the_image_has_it(page):
     assert saved_queue_manifest(page, [
         {"op": "NAME", "tags": [], "name": "Spotted dog"},
@@ -676,7 +701,7 @@ def grid_order(page):
         ".map((i) => i.getAttribute('src').replace(/^.*\\/|\\..*$/g, ''))")
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-16")
 @pytest.mark.parametrize("sort", ["", "sort=oldest", "sort=name"])
 def test_named_images_come_first_in_name_order(page, sort):
     # Every test image is added the same day, so Newest and Oldest order
@@ -687,7 +712,7 @@ def test_named_images_come_first_in_name_order(page, sort):
                                 image_hash(page, "Animal/Cat")]
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-24", "WEB-26")
 @pytest.mark.parametrize("key", ["'", '"'])
 def test_quote_keys_open_the_menu_at_its_name_box(page, key):
     h = open_lightbox_on(page, "Animal/Dog")
@@ -709,7 +734,7 @@ def test_quote_keys_open_the_menu_at_its_name_box(page, key):
     assert lines[lines.index("NAME=Flan Step 01") + 1] == h
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-26")
 def test_escape_discards_a_name_typed_in_the_menu(page):
     open_lightbox_on(page, "Animal/Dog")
     page.el("body").send_keys("'")
@@ -723,7 +748,7 @@ def test_escape_discards_a_name_typed_in_the_menu(page):
     assert pending_manifest(page) == []
 
 
-@pytest.mark.req("REQ-16")
+@pytest.mark.req("REQ-16", "WEB-05")
 def test_name_edit_box_has_dark_text_on_light(page):
     open_lightbox_on(page, "Animal/Dog")
     page.el("#lbCaption .lbname").click()

@@ -8,39 +8,19 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-686 tests (644 BATS, 42 browser), 14 without a requirement tag. Requirements 23/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+686 tests (644 BATS, 42 browser), 14 without a requirement tag. Requirements 43/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
-- Requirement WEB-02 (WebSIL in git): no test is tagged with it
-- Requirement WEB-03 (Page layout and terms): no test is tagged with it
-- Requirement WEB-04 (Full window view): no test is tagged with it
-- Requirement WEB-05 (Full window view: info line): no test is tagged with it
 - Requirement WEB-06 (Full window view: zoom and pan): no test is tagged with it
 - Requirement WEB-07 (Slideshow): no test is tagged with it
-- Requirement WEB-08 (Full window view: pixels per page pixel): no test is tagged with it
 - Requirement WEB-09 (Full window view: reset): no test is tagged with it
-- Requirement WEB-10 (Library statistics): no test is tagged with it
-- Requirement WEB-11 (Theme and accent color): no test is tagged with it
 - Requirement WEB-12 (Settings drawer): no test is tagged with it
 - Requirement WEB-13 (Date filter): no test is tagged with it
 - Requirement WEB-14 (Size filter): no test is tagged with it
 - Requirement WEB-15 (Type filter): no test is tagged with it
-- Requirement WEB-16 (Sort order): no test is tagged with it
 - Requirement WEB-17 (Tiles: fit or fill): no test is tagged with it
-- Requirement WEB-18 (Layout: grid or by tag): no test is tagged with it
-- Requirement WEB-19 (Tag filters): no test is tagged with it
-- Requirement WEB-20 (Settings in the page's address): no test is tagged with it
-- Requirement WEB-21 (Tag tree): no test is tagged with it
-- Requirement WEB-22 (Tag tree and tag filters): no test is tagged with it
-- Requirement WEB-23 (Queued changes and the manifest): no test is tagged with it
-- Requirement WEB-24 (Context menu): no test is tagged with it
 - Requirement WEB-25 (Context menu: tags): no test is tagged with it
-- Requirement WEB-26 (Context menu: name): no test is tagged with it
-- Requirement WEB-27 (Operation tags): no test is tagged with it
-- Requirement WEB-28 (Tag autocomplete): no test is tagged with it
-- Requirement WEB-29 (Queueing names): no test is tagged with it
-- Requirement WEB-30 (Performance): no test is tagged with it
 - Requirement WEB-31 (Selecting images): no test is tagged with it
 - Requirement WEB-32 (Queued changes dialog): no test is tagged with it
 
@@ -75,36 +55,36 @@ Exempt (test/traceExempt.txt):
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
-| WEB-01 | WebSIL web page | 88 | copy 2, maintain 1, manifest 1, tags 3, web 39, web/test_websil 42 |
-| WEB-02 | WebSIL in git | 0 |  |
-| WEB-03 | Page layout and terms | 0 |  |
-| WEB-04 | Full window view | 0 |  |
-| WEB-05 | Full window view: info line | 0 |  |
+| WEB-01 | WebSIL web page | 26 | copy 1, maintain 1, web 23, web/test_websil 1 |
+| WEB-02 | WebSIL in git | 8 | web 8 |
+| WEB-03 | Page layout and terms | 1 | web/test_websil 1 |
+| WEB-04 | Full window view | 1 | web/test_websil 1 |
+| WEB-05 | Full window view: info line | 5 | web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 0 |  |
 | WEB-07 | Slideshow | 0 |  |
-| WEB-08 | Full window view: pixels per page pixel | 0 |  |
+| WEB-08 | Full window view: pixels per page pixel | 2 | web 2 |
 | WEB-09 | Full window view: reset | 0 |  |
-| WEB-10 | Library statistics | 0 |  |
-| WEB-11 | Theme and accent color | 0 |  |
+| WEB-10 | Library statistics | 3 | web 2, web/test_websil 1 |
+| WEB-11 | Theme and accent color | 2 | web 2 |
 | WEB-12 | Settings drawer | 0 |  |
 | WEB-13 | Date filter | 0 |  |
 | WEB-14 | Size filter | 0 |  |
 | WEB-15 | Type filter | 0 |  |
-| WEB-16 | Sort order | 0 |  |
+| WEB-16 | Sort order | 1 | web/test_websil 1 |
 | WEB-17 | Tiles: fit or fill | 0 |  |
-| WEB-18 | Layout: grid or by tag | 0 |  |
-| WEB-19 | Tag filters | 0 |  |
-| WEB-20 | Settings in the page's address | 0 |  |
-| WEB-21 | Tag tree | 0 |  |
-| WEB-22 | Tag tree and tag filters | 0 |  |
-| WEB-23 | Queued changes and the manifest | 0 |  |
-| WEB-24 | Context menu | 0 |  |
+| WEB-18 | Layout: grid or by tag | 4 | web/test_websil 4 |
+| WEB-19 | Tag filters | 3 | web/test_websil 3 |
+| WEB-20 | Settings in the page's address | 4 | web/test_websil 4 |
+| WEB-21 | Tag tree | 1 | web/test_websil 1 |
+| WEB-22 | Tag tree and tag filters | 1 | web/test_websil 1 |
+| WEB-23 | Queued changes and the manifest | 8 | web 2, web/test_websil 6 |
+| WEB-24 | Context menu | 1 | web/test_websil 1 |
 | WEB-25 | Context menu: tags | 0 |  |
-| WEB-26 | Context menu: name | 0 |  |
-| WEB-27 | Operation tags | 0 |  |
-| WEB-28 | Tag autocomplete | 0 |  |
-| WEB-29 | Queueing names | 0 |  |
-| WEB-30 | Performance | 0 |  |
+| WEB-26 | Context menu: name | 3 | web/test_websil 3 |
+| WEB-27 | Operation tags | 7 | copy 1, manifest 1, tags 3, web/test_websil 2 |
+| WEB-28 | Tag autocomplete | 4 | web/test_websil 4 |
+| WEB-29 | Queueing names | 4 | web/test_websil 4 |
+| WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 0 |  |
 | WEB-32 | Queued changes dialog | 0 |  |
 

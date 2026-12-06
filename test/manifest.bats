@@ -607,7 +607,7 @@ EOF2
   assert_output --partial "SHRINK = 307200 (300.0 KB), restored; was 2097152 (2.0 MB) (line 3)"
 }
 
-# bats test_tags=WEB-01
+# bats test_tags=WEB-27
 @test "WebSIL blocks end REFETCH and REMOVE for the lines after them" {
   processURI work/plasma.png 2> /dev/null
   processURI work/animated.gif 2> /dev/null

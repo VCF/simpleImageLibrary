@@ -248,7 +248,7 @@ storedHash() {
   assert_not_exists nowhere
 }
 
-# bats test_tags=REQ-08,WEB-01
+# bats test_tags=REQ-08,WEB-27
 @test "WebSIL's placeholder target, a non-library and the same library are refused" {
   mkdir plain
   touch plain/file

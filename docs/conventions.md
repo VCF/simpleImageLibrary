@@ -162,8 +162,8 @@ prints the gaps.
   header (`# --- ...`)
 * `# bats test_tags=REQ-12` just before an `@test` adds to that test only,
   for a test that also covers something outside its section
-* In `test/web`, `pytestmark = pytest.mark.req("WEB-01")` tags a module, and
-  `@pytest.mark.req("REQ-14")` one test
+* In `test/web`, `@pytest.mark.req("WEB-05", "REQ-16")` tags one test, and
+  `pytestmark = pytest.mark.req("WEB-05")` a whole module
 * Run one requirement's BATS tests with
   `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`
 * Parameters, aliases and REQ-08 outcome tags need no tagging: a test covers
