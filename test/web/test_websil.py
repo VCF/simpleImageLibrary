@@ -89,6 +89,37 @@ def test_tag_tree_requires_and_excludes(page):
     assert page.chips() == ["!Meme"]
 
 
+@pytest.mark.req("WEB-22")
+@pytest.mark.parametrize("held", [Keys.ALT, Keys.CONTROL, Keys.META],
+                         ids=["alt", "ctrl", "cmd"])
+def test_tag_tree_modifier_click_filters_exactly(page, held):
+    # Alt+click alone is often taken by the desktop (eg MATE moves the
+    # window), so Ctrl and Cmd do the same
+    page.open("tree=open")
+    page.wait_count("3")
+    page.el("#expandBtn").click()
+    animal = page.el('#treeBody button.tn[data-tag="animal"]')
+    dog = page.el('#treeBody button.tn[data-tag="animal/dog"]')
+    modifier_click = lambda el, *keys: ActionChains(page.driver).key_down(keys[0]) \
+        .key_down(keys[-1]).click(el).key_up(keys[-1]).key_up(keys[0]).perform()  # noqa: E731
+    modifier_click(dog, held)
+    page.wait_count("1 / 3")
+    assert page.chips() == ["=Animal/Dog"]
+    assert "exact" in dog.get_attribute("class")
+    # No image is tagged Animal itself
+    modifier_click(animal, held)
+    page.wait_count("0 / 3")
+    assert page.chips() == ["=Animal/Dog", "=Animal"]
+    # Again the same way removes it
+    modifier_click(animal, held)
+    page.wait_count("1 / 3")
+    # With Shift, it switches to excluding exactly
+    modifier_click(dog, Keys.SHIFT, held)
+    page.wait_count("2 / 3")
+    assert page.chips() == ["!=Animal/Dog"]
+    assert "out" in dog.get_attribute("class")
+
+
 @pytest.mark.req("WEB-20")
 def test_bookmark_button_round_trip(page):
     page.open()

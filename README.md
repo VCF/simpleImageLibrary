@@ -230,7 +230,7 @@ not even a network connection.
 * **Filter** by tags, typed with autocomplete or picked from the tag tree. All
   tags given must match, and `!` excludes a tag, eg `SciFi` and `!Fantasy`. A
   tag also matches the tags below it: `Animal` includes `Animal/Dog`. `=`
-  matches only the tag itself (`=Animal`; Alt+click in the tree), and `*` any
+  matches only the tag itself (`=Animal`; Alt or Ctrl+click in the tree), and `*` any
   characters, across levels: `Animal` with `!Animal/*` finds animals not yet
   given a more specific tag. The `?` button in the filter box explains it all,
   with examples. Images

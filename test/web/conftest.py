@@ -93,7 +93,9 @@ def site(tmp_path_factory):
         Path: The folder served to the browser, holding `lib/` (the test
         library), `unbuilt/` (lib's page without web/imageData.js) and
         `undated/` (lib with plasma.png's date blanked, as in a library
-        made before SIL recorded dates).
+        made before SIL recorded dates) and `edge/` (lib with
+        transparent.png's size given as 261,500 bytes, in the last
+        kilobyte below the statistics bin edge of 256 KB).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -111,14 +113,28 @@ def site(tmp_path_factory):
     shutil.copy(root / "lib" / "WebSIL.html", unbuilt)
     for name in ("websil.js", "websil.css"):
         shutil.copy(root / "lib" / "web" / name, unbuilt / "web")
-    undated = root / "undated"
-    shutil.copytree(root / "lib", undated)
-    data = undated / "web" / "imageData.js"
-    text, n = re.subn(r'(\["[0-9a-f]+","png",417106,)"[0-9-]+"', r"\1null",
-                      data.read_text())
-    assert n == 1, "plasma.png not found in imageData.js"
-    data.write_text(text)
+    variant(root, "undated", r'(\["[0-9a-f]+","png",417106,)"[0-9-]+"', r"\1null")
+    variant(root, "edge", r'(\["[0-9a-f]+","png",)185564,', r"\g<1>261500,")
     return root
+
+
+def variant(root, name, pattern, replacement):
+    """Copy the test library, changing one image's entry in its page data.
+
+    Args:
+        root: The site folder, holding `lib/`.
+        name: The copy's folder name.
+        pattern: Regular expression matching exactly once in imageData.js.
+        replacement: What to put in its place, as for re.sub.
+
+    Returns:
+        None
+    """
+    shutil.copytree(root / "lib", root / name)
+    data = root / name / "web" / "imageData.js"
+    text, n = re.subn(pattern, replacement, data.read_text())
+    assert n == 1, f"{pattern} not found once in imageData.js"
+    data.write_text(text)
 
 
 @pytest.fixture(scope="session")

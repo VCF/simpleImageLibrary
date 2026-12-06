@@ -12,6 +12,18 @@ See these documents for more detail:
 * [Releases](https://github.com/VCF/simpleImageLibrary/releases): list of
   packaged releases
 
+## Unreleased
+
+### Fixed
+
+* WebSIL: Ctrl+click (Cmd+click on a Mac) on a tag in the tag tree filters
+  it exactly, as Alt+click does; many Linux desktops take Alt+click to move
+  the window, so it never reached the page
+* WebSIL: a statistics histogram bar sets the size filter up to its upper
+  edge, no longer leaving out images in the last kilobyte below it
+* WebSIL: editing an image's name in the full window view no longer leaves
+  the slideshow's delay showing in the info line, as it pauses
+
 ## 1.0.0 - 2026-12-05
 
 The initial release.

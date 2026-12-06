@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-738 tests (644 BATS, 94 browser), 14 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+740 tests (644 BATS, 96 browser), 14 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -54,11 +54,11 @@ Exempt (test/traceExempt.txt):
 | WEB-07 | Slideshow | 6 | web/test_view 6 |
 | WEB-08 | Full window view: pixels per page pixel | 2 | web 2 |
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
-| WEB-10 | Library statistics | 4 | web 2, web/test_settings 1, web/test_websil 1 |
+| WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 2 | web 2 |
 | WEB-12 | Settings drawer | 5 | web/test_settings 5 |
 | WEB-13 | Date filter | 3 | web/test_settings 3 |
-| WEB-14 | Size filter | 5 | web/test_settings 5 |
+| WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 3 | web/test_settings 3 |
 | WEB-16 | Sort order | 1 | web/test_websil 1 |
 | WEB-17 | Tiles: fit or fill | 2 | web/test_settings 2 |
@@ -66,7 +66,7 @@ Exempt (test/traceExempt.txt):
 | WEB-19 | Tag filters | 4 | web/test_settings 1, web/test_websil 3 |
 | WEB-20 | Settings in the page's address | 8 | web/test_settings 4, web/test_websil 4 |
 | WEB-21 | Tag tree | 1 | web/test_websil 1 |
-| WEB-22 | Tag tree and tag filters | 1 | web/test_websil 1 |
+| WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
 | WEB-23 | Queued changes and the manifest | 8 | web 2, web/test_websil 6 |
 | WEB-24 | Context menu | 1 | web/test_websil 1 |
 | WEB-25 | Context menu: tags | 1 | web/test_selection 1 |
@@ -91,7 +91,7 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 135 |  |
+| LIBRARY | 136 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 12 | MV (1), SILMOVE (2) |
@@ -109,7 +109,7 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 130 | TAGS (5) |
+| TAG | 131 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 21 | UNTAGS (1) |

@@ -221,7 +221,8 @@ def test_wheel_pans_both_dimensions_when_both_are_cropped(page):
         # Chrome may report resizing as an error; the page only shows
         # errors caught as it starts, so it's harmless here
         page.driver.execute_script(
-            "window.SIL_ERRORS = window.SIL_ERRORS.filter((e) => !e.startsWith('ResizeObserver loop'))")
+            "window.SIL_ERRORS = window.SIL_ERRORS"
+            ".filter((e) => !e.startsWith('ResizeObserver loop'))")
 
 
 @pytest.mark.req("WEB-06", "WEB-04")
@@ -349,6 +350,8 @@ def test_editing_the_name_pauses_the_slideshow(page):
     fastest(page)
     page.el("#lbCaption .lbname").click()
     page.wait(lambda d: page.all("#lbCaption .lbnameedit"))
+    # Paused, the info line no longer shows the delay
+    assert not any(c.startswith("▶") for c in caption(page))
     # A second slide would have come by now
     with pytest.raises(Exception):
         page.wait(lambda d: shown_hash(page) != h, timeout=2.5)

@@ -587,11 +587,11 @@
   /**
    * Tag tree click: add a tag to the filter, or change or remove it. A
    * plain click on a tag already in the filter removes it. Shift+click
-   * excludes, and Alt+click matches exactly; given on a tag already in the
+   * excludes, and Alt or Ctrl+click matches exactly; given on a tag already in the
    * filter that way, they remove it, otherwise they switch it to that way.
    * @param {string} tag - Tag path, any case
    * @param {boolean} negate - Shift was held
-   * @param {boolean} exact - Alt was held
+   * @param {boolean} exact - Alt, Ctrl or Cmd was held
    * @returns {void}
    */
   function toggleFilter(tag, negate, exact) {
@@ -1018,7 +1018,7 @@
     for (const t of adding) tags.append(lightboxTag(im, t, true));
     cap.append(tags);
     if (selected.has(im.hash)) add('selected', 'sel');
-    if (slideTimer) add(`▶ every ${SLIDE_DELAYS[slideDelay]}s`, 'sel');
+    if (slideTimer) add(`▶ every ${SLIDE_DELAYS[slideDelay]}s`, 'sel slide');
     add('h - key help', 'muted help');
   }
 
@@ -1385,6 +1385,7 @@
    */
   function editCaptionName(im, el) {
     stopSlideshow();
+    $('lbCaption').querySelector('.slide')?.remove();
     const input = document.createElement('input');
     input.className = 'lbnameedit';
     input.value = queuedName(im) ?? im.name;
@@ -1729,7 +1730,9 @@
             tw.textContent = sub.hidden ? '▸' : '▾';
           });
         }
-        name.addEventListener('click', (e) => toggleFilter(name.dataset.tag, e.shiftKey, e.altKey));
+        // Alt+click is often taken by the desktop to move the window (eg
+        // MATE, Xfce), so Ctrl+click (Cmd+click on a Mac) is exact as well
+        name.addEventListener('click', (e) => toggleFilter(name.dataset.tag, e.shiftKey, e.altKey || e.ctrlKey || e.metaKey));
         ul.append(li);
       }
       return ul;
@@ -2213,7 +2216,9 @@
       hit.addEventListener('click', () => {
         tip.hidden = true;
         $('sizeMin').value = b.from ? humanSize(b.from).replace(' ', '').toLowerCase() : '';
-        $('sizeMax').value = b.to === Infinity ? '' : humanSize(b.to - 1024).replace(' ', '').toLowerCase();
+        // The bin's own edge: sizes can't be typed to the byte, so an image of
+        // exactly this size passes the next bin's range too, but none is left out
+        $('sizeMax').value = b.to === Infinity ? '' : humanSize(b.to).replace(' ', '').toLowerCase();
         readFilterInputs();
         $('infoDlg').close();
       });

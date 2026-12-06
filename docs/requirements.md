@@ -1243,10 +1243,11 @@ The WEB requirements name the page's parts as follows
 # WEB-22 Tag tree and tag filters
 
 * Clicking a tag in the tag tree adds it to the tag filters ([WEB-19](#web-19))
-  as required, Shift+click as excluded, and Alt+click as exact (`=`). An alias
-  adds the tag it stands for
+  as required, Shift+click as excluded, and Alt+click as exact (`=`). As many
+  desktops take Alt+click to move the window, Ctrl+click (Cmd+click on a Mac)
+  is exact too. An alias adds the tag it stands for
 * Clicking a tag already filtered the same way removes its filter; a plain click
-  removes it however it is filtered. Shift or Alt+click on a tag filtered
+  removes it however it is filtered. Shift, Alt or Ctrl+click on a tag filtered
   another way switches it to that way
 * The tree marks tags filtered, however the filter was added: required in the
   accent color and bold, excluded struck through in red, and exact with a dashed

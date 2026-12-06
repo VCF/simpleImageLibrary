@@ -104,7 +104,8 @@ def address(page):
 @pytest.mark.req("WEB-12")
 def test_drawer_opens_from_its_button_and_holds_the_settings_in_order(page):
     opened(page)
-    assert page.el("#filterBtn").get_attribute("data-tip") == "Dates, size, type, sort, tiles and layout"
+    assert page.el("#filterBtn").get_attribute("data-tip") == \
+        "Dates, size, type, sort, tiles and layout"
     assert not page.visible("#filterPop")
     page.el("#filterBtn").click()
     assert page.visible("#filterPop")
@@ -288,7 +289,21 @@ def test_statistics_bar_sets_the_size_range(page):
     page.wait_count("1 / 3")
     assert shown(page) == [image_hash(page, "Animal/Cat")]
     assert page.el("#sizeMin").get_attribute("value") == "128kb"
-    assert page.el("#sizeMax").get_attribute("value") == "255kb"
+    # Up to the bin's edge, so no image the bar counts is left out
+    assert page.el("#sizeMax").get_attribute("value") == "256kb"
+
+
+@pytest.mark.req("WEB-14", "WEB-10")
+def test_statistics_bar_keeps_images_just_below_its_edge(page):
+    # transparent.png given as 261,500 bytes: in the 128-256 KB bar, above
+    # 255 KB
+    page.open(library="edge")
+    page.wait_count("3")
+    page.el("#infoBtn").click()
+    page.wait(lambda d: page.el("#infoDlg").get_attribute("open") is not None)
+    page.all("#infoDlg svg.hist rect.hit")[3].click()
+    page.wait_count("1 / 3")
+    assert shown(page) == [image_hash(page, "Animal/Cat")]
 
 
 @pytest.mark.req("WEB-14", "WEB-20")
