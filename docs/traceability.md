@@ -8,18 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-707 tests (644 BATS, 63 browser), 14 without a requirement tag. Requirements 46/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+738 tests (644 BATS, 94 browser), 14 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
-- Requirement WEB-06 (Full window view: zoom and pan): no test is tagged with it
-- Requirement WEB-07 (Slideshow): no test is tagged with it
-- Requirement WEB-09 (Full window view: reset): no test is tagged with it
-- Requirement WEB-12 (Settings drawer): no test is tagged with it
-- Requirement WEB-13 (Date filter): no test is tagged with it
-- Requirement WEB-14 (Size filter): no test is tagged with it
-- Requirement WEB-15 (Type filter): no test is tagged with it
-- Requirement WEB-17 (Tiles: fit or fill): no test is tagged with it
+None.
 
 Exempt (test/traceExempt.txt):
 
@@ -55,23 +48,23 @@ Exempt (test/traceExempt.txt):
 | WEB-01 | WebSIL web page | 26 | copy 1, maintain 1, web 23, web/test_websil 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 2 | web/test_selection 1, web/test_websil 1 |
-| WEB-04 | Full window view | 2 | web/test_selection 1, web/test_websil 1 |
-| WEB-05 | Full window view: info line | 6 | web/test_selection 1, web/test_websil 5 |
-| WEB-06 | Full window view: zoom and pan | 0 |  |
-| WEB-07 | Slideshow | 0 |  |
+| WEB-04 | Full window view | 4 | web/test_selection 1, web/test_view 2, web/test_websil 1 |
+| WEB-05 | Full window view: info line | 8 | web/test_selection 1, web/test_view 2, web/test_websil 5 |
+| WEB-06 | Full window view: zoom and pan | 6 | web/test_view 6 |
+| WEB-07 | Slideshow | 6 | web/test_view 6 |
 | WEB-08 | Full window view: pixels per page pixel | 2 | web 2 |
-| WEB-09 | Full window view: reset | 0 |  |
-| WEB-10 | Library statistics | 3 | web 2, web/test_websil 1 |
+| WEB-09 | Full window view: reset | 2 | web/test_view 2 |
+| WEB-10 | Library statistics | 4 | web 2, web/test_settings 1, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 2 | web 2 |
-| WEB-12 | Settings drawer | 0 |  |
-| WEB-13 | Date filter | 0 |  |
-| WEB-14 | Size filter | 0 |  |
-| WEB-15 | Type filter | 0 |  |
+| WEB-12 | Settings drawer | 5 | web/test_settings 5 |
+| WEB-13 | Date filter | 3 | web/test_settings 3 |
+| WEB-14 | Size filter | 5 | web/test_settings 5 |
+| WEB-15 | Type filter | 3 | web/test_settings 3 |
 | WEB-16 | Sort order | 1 | web/test_websil 1 |
-| WEB-17 | Tiles: fit or fill | 0 |  |
+| WEB-17 | Tiles: fit or fill | 2 | web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 4 | web/test_websil 4 |
-| WEB-19 | Tag filters | 3 | web/test_websil 3 |
-| WEB-20 | Settings in the page's address | 4 | web/test_websil 4 |
+| WEB-19 | Tag filters | 4 | web/test_settings 1, web/test_websil 3 |
+| WEB-20 | Settings in the page's address | 8 | web/test_settings 4, web/test_websil 4 |
 | WEB-21 | Tag tree | 1 | web/test_websil 1 |
 | WEB-22 | Tag tree and tag filters | 1 | web/test_websil 1 |
 | WEB-23 | Queued changes and the manifest | 8 | web 2, web/test_websil 6 |
@@ -98,7 +91,7 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 134 |  |
+| LIBRARY | 135 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 12 | MV (1), SILMOVE (2) |
@@ -116,7 +109,7 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 126 | TAGS (5) |
+| TAG | 130 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 21 | UNTAGS (1) |
@@ -127,7 +120,7 @@ Exempt (test/traceExempt.txt):
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 37 |
+| ADDED | success | 38 |
 | SHRINK | success | 34 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 4 |
@@ -137,7 +130,7 @@ Exempt (test/traceExempt.txt):
 | COPIED | success | 8 |
 | MOVED | success | 14 |
 | UNREACHABLE | failure | 3 |
-| TIMEOUT | failure | 2 |
+| TIMEOUT | failure | 4 |
 | NOTFOUND | failure | 6 |
 | RATELIMIT | failure | 1 |
 | HTTPERROR | failure | 1 |

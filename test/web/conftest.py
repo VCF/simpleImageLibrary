@@ -18,6 +18,7 @@ Override with environment variables:
 import functools
 import http.server
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -90,7 +91,9 @@ def site(tmp_path_factory):
 
     Returns:
         Path: The folder served to the browser, holding `lib/` (the test
-        library) and `unbuilt/` (lib's page without web/imageData.js).
+        library), `unbuilt/` (lib's page without web/imageData.js) and
+        `undated/` (lib with plasma.png's date blanked, as in a library
+        made before SIL recorded dates).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -108,6 +111,13 @@ def site(tmp_path_factory):
     shutil.copy(root / "lib" / "WebSIL.html", unbuilt)
     for name in ("websil.js", "websil.css"):
         shutil.copy(root / "lib" / "web" / name, unbuilt / "web")
+    undated = root / "undated"
+    shutil.copytree(root / "lib", undated)
+    data = undated / "web" / "imageData.js"
+    text, n = re.subn(r'(\["[0-9a-f]+","png",417106,)"[0-9-]+"', r"\1null",
+                      data.read_text())
+    assert n == 1, "plasma.png not found in imageData.js"
+    data.write_text(text)
     return root
 
 

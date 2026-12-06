@@ -525,7 +525,7 @@ def test_library_info_shows_the_sil_version(page):
     page.open()
     page.wait_count("3")
     page.el("#infoBtn").click()
-    page.wait(lambda d: page.visible("#infoDlg"))
+    page.wait(lambda d: page.el("#infoDlg").get_attribute("open") is not None)
     assert re.fullmatch(r"\s*by SIL \d+\.\d+\.\d+.*", page.el("#infoSil").text)
 
 
