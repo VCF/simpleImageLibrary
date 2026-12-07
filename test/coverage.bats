@@ -33,7 +33,9 @@ teardown() {
 }
 
 @test "the hook is off without _silCoverage" {
-  run --separate-stderr bash -c "source '$PROJECT_ROOT/src/utils.sh'; echo \"\$-\""
+  # Unset, in case this test itself runs under make coverage
+  run --separate-stderr env -u _silCoverage \
+    bash -c "source '$PROJECT_ROOT/src/utils.sh'; echo \"\$-\""
   assert_success
   refute_output --partial "x"
 }

@@ -12,7 +12,7 @@
 ##   test/coverage.sh --report <hits file>         Report on an earlier run
 ## The report goes to STDOUT and test/.coverage.txt, and the raw hits to
 ## test/.coverageHits.txt; both are kept out of git. The tests run slower
-## traced, roughly half as fast again.
+## traced, taking about five times as long.
 
 set -uo pipefail
 
