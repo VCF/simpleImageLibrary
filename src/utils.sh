@@ -183,24 +183,6 @@ function msgDebug {
 }
 
 #######################################
-# Replace a leading path prefix, by default $HOME with '~', for
-# friendlier display.
-# Arguments:
-#   $1 - The text to modify
-#   $2 - Prefix to replace (default: $HOME)
-#   $3 - Replacement (default: ~)
-# Outputs:
-#   Modified text to STDOUT
-#######################################
-function setTilda {
-    local txt="$1"
-    local in="${2:-$HOME}"
-    local out="${3:-~}"
-    ## Quoting $out stops bash 5.2+ treating '&' in it as the match
-    echo "${txt/#"$in"/"$out"}"
-}
-
-#######################################
 # Relative path from one directory to another, eg for symlink targets.
 # Purely lexical: neither path needs to exist and symlinks are not
 # resolved.

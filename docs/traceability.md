@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-799 tests (655 BATS, 144 browser), 2 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+797 tests (653 BATS, 144 browser), 0 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -153,6 +153,4 @@ Exempt (test/traceExempt.txt):
 
 ## Tests without a requirement tag
 
-| File | Tests |
-| --- | ---: |
-| utils | 2 |
+None.

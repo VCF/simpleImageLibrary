@@ -10,20 +10,6 @@ setup() {
   source "$PROJECT_ROOT/src/utils.sh"
 }
 
-@test "setTilda replaces a leading HOME only" {
-  HOME=/home/me
-  run setTilda "/home/me/pics/home/me"
-  # shellcheck disable=SC2088  # Literal tilde is the expected output
-  assert_output "~/pics/home/me"
-  run setTilda "/other/home/me"
-  assert_output "/other/home/me"
-}
-
-@test "setTilda with custom prefix and replacement containing &" {
-  run setTilda "/lib/a.jpg" "/lib" "A&B"
-  assert_output "A&B/a.jpg"
-}
-
 # bats test_tags=REQ-10
 @test "relativePath: child, same, trailing slashes" {
   run relativePath /lib /lib/images/f1
