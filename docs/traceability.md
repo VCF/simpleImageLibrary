@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-798 tests (654 BATS, 144 browser), 28 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+799 tests (655 BATS, 144 browser), 28 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -39,7 +39,7 @@ Exempt (test/traceExempt.txt):
 | REQ-11 | Changing and removing images | 71 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
-| REQ-14 | Copying and moving images between libraries | 32 | copy 31, tags 1 |
+| REQ-14 | Copying and moving images between libraries | 33 | copy 32, tags 1 |
 | REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 84 | copy 5, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
@@ -85,16 +85,16 @@ Exempt (test/traceExempt.txt):
 | BUILDWEB | 35 |  |
 | CHECK | 31 |  |
 | CLEANTREE | 9 |  |
-| COPY | 29 | CP (2), SILCOPY (4) |
+| COPY | 30 | CP (2), SILCOPY (4) |
 | FLATTEN | 6 |  |
 | GIFFOLDER | 5 |  |
 | GITWEB | 10 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 145 |  |
+| LIBRARY | 146 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
-| MOVE | 13 | MV (1), SILMOVE (2) |
+| MOVE | 14 | MV (1), SILMOVE (2) |
 | NAME | 40 | RENAME (3) |
 | REBUILD | 40 |  |
 | REFETCH | 13 |  |
@@ -125,7 +125,7 @@ Exempt (test/traceExempt.txt):
 | UPGRADED | success | 6 |
 | REFETCHED | success | 4 |
 | DUPE | success | 29 |
-| FOUND | success | 13 |
+| FOUND | success | 14 |
 | REMOVED | success | 14 |
 | COPIED | success | 8 |
 | MOVED | success | 14 |
@@ -146,7 +146,7 @@ Exempt (test/traceExempt.txt):
 | NOMATCH | failure | 2 |
 | STOREFAIL | failure | 4 |
 | SHRINKFAIL | failure | 1 |
-| NOLIBRARY | failure | 2 |
+| NOLIBRARY | failure | 3 |
 | NEEDSANSWER | failure | 2 |
 | NOTMOVED | failure | 2 |
 

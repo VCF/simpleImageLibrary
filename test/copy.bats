@@ -248,6 +248,24 @@ storedHash() {
   assert_not_exists nowhere
 }
 
+@test "a block with no source library, and none in use, or no target is refused" {
+  printf 'MOVE -> b\n%s\nCOPY a ->\n%s\n' "$png" "$gif" > "m 1.txt"
+  run "$sil" "m 1.txt"
+  assert_failure
+  assert_output --partial "MOVE can't be carried out: No source library: give one, as MOVE SOURCE -> TARGET, or set LIBRARY"
+  assert_output --partial "Found in: m 1.txt line 1"
+  assert_output --partial "COPY can't be carried out: No target library: give one, as COPY SOURCE -> TARGET"
+  assert_output --partial "Found in: m 1.txt line 3"
+  run grep -c '^| NOLIBRARY |' "m 1.txt.md"
+  assert_output 2
+  # Nothing moved or copied; both blocks wait in the error log to be fixed
+  assert_exists "a/images/${png:0:2}/$png.png"
+  run find b/images -type f -name '*.png' -o -type f -name '*.gif'
+  assert_output ""
+  run grep -E '^(MOVE= -> b|COPY=a -> )$' "m 1.txt.err"
+  assert_equal "${#lines[@]}" 2
+}
+
 # bats test_tags=REQ-08,WEB-27
 @test "WebSIL's placeholder target, a non-library and the same library are refused" {
   mkdir plain
