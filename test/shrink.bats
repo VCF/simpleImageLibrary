@@ -107,6 +107,21 @@ assert_no_temp_files() {
   assert_output "$kept"
 }
 
+@test "resolution isn't reduced below 16 pixels to meet SHRINK" {
+  ## No JPEG of 16x16 pixels or more fits in 300 bytes at quality 80
+  SIL_SHRINK=300
+  SIL_SHRINKMINQUAL=80
+  shrinkImage big.png kept 2> err.txt || :
+  run cat err.txt
+  assert_output --regexp "SHRINK can't be met at SHRINKMINQUAL 80 above 16 pixels; keeping JPEG quality [0-9]+"
+  # The full resolution JPEG is kept, as small as ImageMagick could make it
+  [[ "$_silShrinkNote" != *", resized "* ]]
+  run identify -format '%wx%h' "$kept"
+  assert_output 600x400
+  run find "$TEST_SANDBOX/.tmp" -type f
+  assert_output "$kept"
+}
+
 @test "SHRINKMINQUAL of 0 never reduces resolution" {
   SIL_SHRINK=$(( 25 * 1024 ))
   SIL_SHRINKMINQUAL=0

@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-793 tests (649 BATS, 144 browser), 28 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+798 tests (654 BATS, 144 browser), 28 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -30,13 +30,13 @@ Exempt (test/traceExempt.txt):
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
-| REQ-05 | Image hashing, fingerprints and storage | 118 | copy 1, image 33, index 17, ingest 13, maintain 15, manifest 1, replace 33, sil 5 |
-| REQ-06 | Manifest files | 46 | gif 2, manifest 31, sil 8, web 5 |
-| REQ-07 | Image shrinking | 34 | ingest 2, manifest 1, replace 1, shrink 30 |
+| REQ-05 | Image hashing, fingerprints and storage | 119 | copy 1, image 33, index 17, ingest 13, maintain 16, manifest 1, replace 33, sil 5 |
+| REQ-06 | Manifest files | 48 | gif 2, manifest 33, sil 8, web 5 |
+| REQ-07 | Image shrinking | 35 | ingest 2, manifest 1, replace 1, shrink 31 |
 | REQ-08 | Handling issues and problems during image processing | 72 | copy 8, fetch 4, ingest 19, manifest 26, replace 13, sil 2 |
-| REQ-09 | Library maintenance | 45 | maintain 45 |
+| REQ-09 | Library maintenance | 46 | maintain 46 |
 | REQ-10 | Git-friendly libraries | 15 | gif 2, library 3, maintain 1, replace 2, sil 2, web 5 |
-| REQ-11 | Changing and removing images | 70 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 48 |
+| REQ-11 | Changing and removing images | 71 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 32 | copy 31, tags 1 |
@@ -83,26 +83,26 @@ Exempt (test/traceExempt.txt):
 | Parameter | Tests | Aliases (tests) |
 | --- | ---: | --- |
 | BUILDWEB | 35 |  |
-| CHECK | 30 |  |
+| CHECK | 31 |  |
 | CLEANTREE | 9 |  |
 | COPY | 29 | CP (2), SILCOPY (4) |
 | FLATTEN | 6 |  |
 | GIFFOLDER | 5 |  |
-| GITWEB | 9 | WEBGIT (2) |
+| GITWEB | 10 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 144 |  |
+| LIBRARY | 145 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 13 | MV (1), SILMOVE (2) |
 | NAME | 40 | RENAME (3) |
-| REBUILD | 39 |  |
+| REBUILD | 40 |  |
 | REFETCH | 13 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 19 |  |
 | SHARED | 11 |  |
-| SHRINK | 36 |  |
-| SHRINKMINQUAL | 4 |  |
+| SHRINK | 37 |  |
+| SHRINKMINQUAL | 5 |  |
 | SHRINKMINSAVE | 5 |  |
 | SHRINKTRIGGER | 5 |  |
 | SHRINKVID | 18 |  |
@@ -121,11 +121,11 @@ Exempt (test/traceExempt.txt):
 | Tag | Kind | Tests |
 | --- | --- | ---: |
 | ADDED | success | 38 |
-| SHRINK | success | 36 |
+| SHRINK | success | 37 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 4 |
 | DUPE | success | 29 |
-| FOUND | success | 12 |
+| FOUND | success | 13 |
 | REMOVED | success | 14 |
 | COPIED | success | 8 |
 | MOVED | success | 14 |

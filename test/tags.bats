@@ -38,6 +38,9 @@ Meme"
   assert_line --index 0 "ok"
   assert_output --partial "Tag '../../etc' ignored: '..' has no characters allowed"
   assert_output --partial "Tag 'a/./b' ignored"
+  # The whole tag is dropped, not just its bad levels
+  refute_line "etc"
+  refute_line "a/b"
 }
 
 # bats test_tags=TAG-03
@@ -523,6 +526,9 @@ nextRun() {
   assert_output "Animal/Canine/Beagle"
   run remapTag "DOG/puppy/Small"
   assert_output "Young/Pup/Small"
+  ## Every level below the source is kept
+  run remapTag "Dog/Beagle/Lemon Tri/Pup"
+  assert_output "Animal/Canine/Beagle/Lemon Tri/Pup"
   run remapTag "Dog/Wolf"
   assert_output "Wild"
   ## A source only matches from the top of the path
@@ -648,6 +654,24 @@ EOF
   assert_output 0
   run remapTag A
   assert_output C
+}
+
+@test "a change to a remap that would loop keeps the remap as it was" {
+  remapAdd "C -> A" 2> /dev/null
+  remapAdd "A -> B" 2> /dev/null
+  # Not run in a subshell, so its effect on the remaps in memory shows
+  local rc=0
+  remapAdd "A -> C" 2> err.txt || rc=$?
+  assert_equal "$rc" 1
+  run cat err.txt
+  assert_output --partial "would loop"
+  run remapTag A
+  assert_success
+  assert_output B
+  run remapTag C
+  assert_output B
+  run grep '^A ->' lib/RemappedTags.txt
+  assert_output "A -> B"
 }
 
 @test "REMAP to a remapped target moves files to the final target" {

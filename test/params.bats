@@ -165,6 +165,8 @@ teardown() {
     [500]=512000 [500k]=512000 [500KB]=512000 [500 kb]=512000
     [2mb]=2097152 [2M]=2097152 [1.5mb]=1572864 [1g]=1073741824
     [10b]=10 [0]=0 [08]=8192
+    # Two decimal places, one a leading zero: 1.25 and 1.05 MiB, to the byte
+    [1.25mb]=1310720 [1.05m]=1101004
   )
   local k
   for k in "${!cases[@]}"; do

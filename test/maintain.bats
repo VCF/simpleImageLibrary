@@ -526,6 +526,28 @@ layoutSnapshot() {
   assert_output 0
 }
 
+@test "CHECK reports a missing or unreadable layout file, which REBUILD writes" {
+  local how
+  for how in missing unreadable; do
+    if [[ "$how" == missing ]]; then
+      rm lib/images/layout.txt
+    else
+      echo "garbage" > lib/images/layout.txt
+    fi
+    run libraryCheck
+    assert_failure
+    assert_output --partial "The image layout file is missing or out of date: images/layout.txt"
+    assert_output --partial "Fix: sil REBUILD"
+    run libraryRebuild
+    assert_success
+    assert_output --partial "Recorded image layout 2 in images/layout.txt"
+    run grep -v '^#' lib/images/layout.txt
+    assert_output "layout 2"
+    run libraryCheck
+    assert_success
+  done
+}
+
 @test "CHECK reports an older layout once, and changes nothing" {
   richLibrary
   toLayout1 lib

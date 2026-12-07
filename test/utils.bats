@@ -83,6 +83,10 @@ EOF
 @test "humanSize formats bytes" {
   run humanSize 500
   assert_output "500 B"
+  run humanSize 1023
+  assert_output "1023 B"
+  run humanSize 1024
+  assert_output "1.0 KB"
   run humanSize 512000
   assert_output "500.0 KB"
   run humanSize 1572864

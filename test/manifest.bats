@@ -45,6 +45,29 @@ EOF
   assert_equal "${#lines[@]}" 2
 }
 
+@test "a manifest that isn't there, or can't be read, is reported" {
+  run parseManifest "$TEST_SANDBOX/no such manifest.txt"
+  assert_failure
+  assert_output --partial "Manifest not found or not readable: $TEST_SANDBOX/no such manifest.txt"
+  printf 'plasma.png\n' > "work/locked m.txt"
+  chmod 000 "work/locked m.txt"
+  run parseManifest "work/locked m.txt"
+  chmod 644 "work/locked m.txt"
+  assert_failure
+  assert_output --partial "Manifest not found or not readable: work/locked m.txt"
+  run find lib/images -type f -name '*.png'
+  assert_output ""
+}
+
+@test "GITWEB in a manifest with no library is ignored, saying where" {
+  unset SIL_LIBRARY
+  printf '# no LIBRARY\nGITWEB=on\n' > "work/m 1.txt"
+  run parseManifest "work/m 1.txt"
+  assert_failure
+  assert_output --partial "GITWEB needs a library - ignored"
+  assert_output --partial "Found in: work/m 1.txt line 2"
+}
+
 @test "TAG= clears an earlier TAG; URIs are shown with line numbers" {
   printf 'TAG=First\nplasma.png\nTAG=\nanimated.gif\n' > work/m.txt
   run parseManifest work/m.txt
