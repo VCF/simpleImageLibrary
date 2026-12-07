@@ -12,6 +12,23 @@ agent consumption
 * Each library is simply a folder structure with images, symlinks to images, and
   some basic utility functions.
 
+<a id="tech-02"></a>
+# TECH-02 Testing
+
+* Tests use only tools from the standard Ubuntu and Mint repositories, as SIL
+  does: BATS-core (kept in `test/libs`) for the bash code, and pytest with
+  Selenium for WebSIL in a headless browser
+* `make test` runs the BATS tests, and `make test-spaces` runs them again under
+  a folder with a space in its name; `make webtest` runs the browser tests
+* `make trace` writes `docs/traceability.md`: which requirements, parameters and
+  outcomes the tests cover, and the gaps. Items no test could sensibly cover are
+  listed, with why, in `test/traceExempt.txt`
+* `make coverage` lists the functions in `sil.sh` and `src/` that no BATS test
+  enters, and the commands that never run; `make webcoverage` lists the
+  functions, lines and branches of `websil.js` that no browser test runs
+* These reports show where tests are, not how well they check: they report, and
+  fail only when a test does
+
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
 

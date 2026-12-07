@@ -24,6 +24,7 @@ setup() {
   assert_output "A&B/a.jpg"
 }
 
+# bats test_tags=REQ-10
 @test "relativePath: child, same, trailing slashes" {
   run relativePath /lib /lib/images/f1
   assert_output "images/f1"
@@ -31,6 +32,7 @@ setup() {
   assert_output "."
 }
 
+# bats test_tags=REQ-10
 @test "relativePath backs up for tag symlink targets" {
   run relativePath /lib/tags/Animal/Dog /lib/images/f1/d2/f1d2.jpg
   assert_output "../../../images/f1/d2/f1d2.jpg"
@@ -134,6 +136,7 @@ EOF
   assert_output --regexp $'^\r\033\\[K'
 }
 
+# bats test_tags=REQ-10
 @test "ensureFileLine adds a line once, after a final line with no newline" {
   local dir
   dir="$(mktemp -d)"
@@ -148,6 +151,7 @@ only"
   rm -rf "$dir"
 }
 
+# bats test_tags=REQ-11
 @test "askChoice with HEADLESS asks nothing, as with no terminal" {
   SIL_HEADLESS=1
   run askChoice pick "Which?" one two

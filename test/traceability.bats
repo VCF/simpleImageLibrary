@@ -4,6 +4,8 @@
 
 load test_helper
 
+# bats file_tags=TECH-02
+
 bats_require_minimum_version 1.5.0
 
 setup() {

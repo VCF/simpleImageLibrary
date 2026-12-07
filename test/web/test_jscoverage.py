@@ -4,7 +4,11 @@ These need no browser: they feed JsCoverage the data V8's
 Profiler.takePreciseCoverage returns, for a small made-up script.
 """
 
+import pytest
+
 from jscoverage import JsCoverage, code_lines, declared_functions, run_segments, utf16_offsets
+
+pytestmark = pytest.mark.req("TECH-02")
 
 # '🐕' is two UTF-16 code units, as V8 counts offsets, but one character
 SOURCE = """\

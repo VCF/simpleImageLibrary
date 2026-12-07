@@ -1,8 +1,10 @@
 #!/usr/bin/env bats
-## Tests for test/coverage.sh (make coverage) and the trace hook it relies
-## on at the top of src/utils.sh
+## Tests for test/coverage.sh (make coverage), the trace hook it relies on
+## at the top of src/utils.sh, and test/bashCommands.awk
 
 load test_helper
+
+# bats file_tags=TECH-02
 
 bats_require_minimum_version 1.5.0
 

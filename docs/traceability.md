@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-799 tests (655 BATS, 144 browser), 28 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+799 tests (655 BATS, 144 browser), 2 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -23,6 +23,7 @@ Exempt (test/traceExempt.txt):
 | ID | Requirement | Tests | By file |
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 0 |  |
+| TECH-02 | Testing | 22 | coverage 5, traceability 8, web/test_jscoverage 9 |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 64 | help 13, params 51 |
@@ -35,8 +36,8 @@ Exempt (test/traceExempt.txt):
 | REQ-07 | Image shrinking | 35 | ingest 2, manifest 1, replace 1, shrink 31 |
 | REQ-08 | Handling issues and problems during image processing | 72 | copy 8, fetch 4, ingest 19, manifest 26, replace 13, sil 2 |
 | REQ-09 | Library maintenance | 46 | maintain 46 |
-| REQ-10 | Git-friendly libraries | 15 | gif 2, library 3, maintain 1, replace 2, sil 2, web 5 |
-| REQ-11 | Changing and removing images | 71 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49 |
+| REQ-10 | Git-friendly libraries | 18 | gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
+| REQ-11 | Changing and removing images | 72 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49, utils 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 33 | copy 32, tags 1 |
@@ -154,7 +155,4 @@ Exempt (test/traceExempt.txt):
 
 | File | Tests |
 | --- | ---: |
-| coverage | 5 |
-| traceability | 8 |
-| utils | 6 |
-| web/test_jscoverage | 9 |
+| utils | 2 |
