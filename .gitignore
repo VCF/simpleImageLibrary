@@ -31,3 +31,5 @@ test/.runTimes.tsv
 # Function coverage report and raw trace hits (make coverage)
 test/.coverage.txt
 test/.coverageHits.txt
+# websil.js function coverage report (make webcoverage)
+test/.webCoverage.txt

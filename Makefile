@@ -1,4 +1,4 @@
-.PHONY: test test-spaces webtest eta lint trace coverage
+.PHONY: test test-spaces webtest eta lint trace coverage webcoverage
 
 # Suite runs are timed by test/runTimed.sh, which prints an estimated finish
 # time from the last run and logs this one to test/.runTimes.tsv
@@ -34,6 +34,14 @@ trace:
 # report is printed and saved in test/.coverage.txt, kept out of git
 coverage:
 	./test/coverage.sh
+
+# The functions in WebSIL's websil.js that no browser test enters, counted
+# by Chromium's V8 (see test/web/jscoverage.py); needs chromedriver. Takes
+# about as long as `make webtest`. The report follows the test results and
+# is saved in test/.webCoverage.txt, kept out of git
+webcoverage:
+	WEBTEST_COVERAGE=test/.webCoverage.txt PYTHONDONTWRITEBYTECODE=1 \
+	  python3 -m pytest -p no:cacheprovider test/web
 
 lint:
 	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash \

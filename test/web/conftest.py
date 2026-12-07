@@ -13,6 +13,8 @@ left to itself it prefers Google Chrome, whose version may not match.
 Override with environment variables:
   WEBTEST_DRIVER  - path to a chromedriver or geckodriver
   WEBTEST_BROWSER - path to the browser binary that driver should start
+  WEBTEST_COVERAGE - file for a report of websil.js's functions the tests
+                     never enter (`make webcoverage`; Chromium only)
 """
 
 import functools
@@ -29,8 +31,11 @@ from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
+from jscoverage import JsCoverage
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 IMAGES = PROJECT_ROOT / "test" / "data" / "images"
+COVERAGE = os.environ.get("WEBTEST_COVERAGE")
 
 # The test library: tag tree Animal/{Cat,Dog} and Meme, with
 #   plasma.png       Animal/Dog        named 'Spotted dog' (Spotted dog~2)
@@ -167,7 +172,8 @@ def find_driver():
     Returns:
         tuple[str, str, str | None]: (driver path, 'chrome' or 'firefox',
         browser binary path or None for the driver's default).
-        Ends the session with INSTALL_HINT if no driver is found.
+        Ends the session with INSTALL_HINT if no driver is found, or if
+        coverage is asked for and the driver isn't Chromium's.
     """
     binary = os.environ.get("WEBTEST_BROWSER") or None
     forced = os.environ.get("WEBTEST_DRIVER")
@@ -176,19 +182,29 @@ def find_driver():
         return forced, kind, binary
     for command, kind, browser in DRIVERS:
         path = shutil.which(command)
-        if path:
+        if path and not (COVERAGE and kind != "chrome"):
             return path, kind, binary or (browser and shutil.which(browser))
-    pytest.exit(INSTALL_HINT, returncode=1)
+    need = "Coverage needs Chromium and its chromedriver.\n" if COVERAGE else ""
+    pytest.exit(need + INSTALL_HINT, returncode=1)
 
 
 @pytest.fixture(scope="session")
-def driver():
+def driver(site):
     """Start one headless browser for the whole session.
 
+    With WEBTEST_COVERAGE set, the browser counts calls to websil.js's
+    functions, and the report is written there as the session ends.
+
+    Args:
+        site: The folder from the `site` fixture, for websil.js's source.
+
     Yields:
-        selenium.webdriver.Remote: The browser, at a 1280x900 window.
+        selenium.webdriver.Remote: The browser, at a 1280x900 window, with
+        a `coverage` attribute: a JsCoverage, or None.
     """
     path, kind, binary = find_driver()
+    if COVERAGE:
+        Path(COVERAGE).unlink(missing_ok=True)
     if kind == "firefox":
         opts = webdriver.FirefoxOptions()
         opts.add_argument("-headless")
@@ -204,8 +220,37 @@ def driver():
         browser = webdriver.Chrome(
             options=opts, service=webdriver.ChromeService(executable_path=path))
     browser.set_window_size(1280, 900)
+    browser.coverage = JsCoverage(browser) if COVERAGE else None
     yield browser
+    if browser.coverage:
+        browser.coverage.take()
+        source = (site / "lib" / "web" / "websil.js").read_text()
+        Path(COVERAGE).write_text(browser.coverage.report(source))
     browser.quit()
+
+
+def collect(driver):
+    """Keep the current page's coverage counts, before the browser leaves it.
+
+    Args:
+        driver: The browser from the `driver` fixture.
+
+    Returns:
+        None
+    """
+    if driver.coverage:
+        driver.coverage.take()
+
+
+def pytest_terminal_summary(terminalreporter):
+    """Show the coverage report after the test results.
+
+    Args:
+        terminalreporter: pytest's terminal reporter.
+    """
+    if COVERAGE and Path(COVERAGE).exists():
+        terminalreporter.section("websil.js coverage")
+        terminalreporter.write(Path(COVERAGE).read_text())
 
 
 class WebSIL:
@@ -236,6 +281,7 @@ class WebSIL:
         Returns:
             WebSIL: self, once the page has started.
         """
+        collect(self.driver)
         # A change of fragment alone doesn't reload a page
         self.driver.get("about:blank")
         url = f"{self.base}/{library}/WebSIL.html" + (f"#{settings}" if settings else "")
@@ -341,6 +387,7 @@ def page(driver, server):
     Yields:
         WebSIL: Not yet opened; call page.open().
     """
+    collect(driver)
     driver.get(f"{server}/lib/WebSIL.html")
     driver.execute_script("localStorage.clear(); sessionStorage.clear();")
     sil = WebSIL(driver, server)
