@@ -6,7 +6,8 @@ tests' library is built:
   animated.gif     25,353 bytes (24.8 KB)   Meme
   transparent.png  185,564 bytes (181 KB)   Animal/Cat, Meme
   plasma.png       417,106 bytes (407 KB)   Animal/Dog
-The `undated` library is the same, but with plasma.png undated.
+The `undated` library is the same, but with plasma.png undated, and the
+`tied` library gives animated.gif the size of transparent.png.
 """
 
 import datetime
@@ -401,3 +402,58 @@ def test_tiles_choice_is_kept_and_the_address_can_override_it(page):
     # The address doesn't change what the browser keeps
     opened(page)
     assert tile_fit(page) == "cover"
+
+
+def grid_hashes(page):
+    """The hashes of the images in the grid, in order.
+
+    Args:
+        page: The WebSIL fixture, opened.
+
+    Returns:
+        list[str]
+    """
+    return page.driver.execute_script(
+        "return [...document.querySelectorAll('#grid .tile img')]"
+        ".map((i) => i.getAttribute('src').replace(/^.*\\/|\\..*$/g, ''))")
+
+
+@pytest.mark.req("WEB-16", "WEB-20")
+@pytest.mark.parametrize("sort, order", [
+    ("largest", ["Animal/Dog", "Animal/Cat", "Meme"]),
+    ("smallest", ["Meme", "Animal/Cat", "Animal/Dog"]),
+])
+def test_size_sorts_order_by_bytes(page, sort, order):
+    opened(page, f"sort={sort}")
+    assert grid_hashes(page) == [image_hash(page, t) for t in order]
+    assert not page.visible("#shuffleBtn")
+
+
+@pytest.mark.req("WEB-16")
+@pytest.mark.parametrize("sort", ["largest", "smallest"])
+def test_size_sorts_break_ties_by_hash(page, sort):
+    page.open(f"sort={sort}", library="tied")
+    page.wait_count("3")
+    tied = sorted([image_hash(page, "Meme"), image_hash(page, "Animal/Cat")])
+    dog = [image_hash(page, "Animal/Dog")]
+    assert grid_hashes(page) == (dog + tied if sort == "largest" else tied + dog)
+
+
+@pytest.mark.req("WEB-16")
+def test_random_sort_offers_shuffle_for_new_orders(page):
+    opened(page)
+    assert not page.visible("#shuffleBtn")
+    Select(drawer(page).el("#sortSel")).select_by_value("random")
+    page.el("body").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: page.visible("#shuffleBtn"))
+    everything = sorted(grid_hashes(page))
+    orders = set()
+    # Three images have six orders; 30 shuffles all alike would be 6^-29
+    for _ in range(30):
+        page.el("#shuffleBtn").click()
+        page.wait_count("3")
+        assert sorted(grid_hashes(page)) == everything
+        orders.add(tuple(grid_hashes(page)))
+    assert len(orders) > 1
+    Select(drawer(page).el("#sortSel")).select_by_value("date-desc")
+    page.wait(lambda d: not page.visible("#shuffleBtn"))

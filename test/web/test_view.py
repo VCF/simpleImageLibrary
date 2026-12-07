@@ -409,3 +409,22 @@ def test_only_r_resets_the_info_line(page):
     assert caption(page) == extended
     key(page, "r")
     assert caption(page) != extended
+
+
+@pytest.mark.req("WEB-08")
+def test_p_steps_the_pixel_ratio_1_to_1_zoom_uses_and_it_is_kept(page):
+    open_on(page, "Animal/Dog")
+    key(page, "+", "+")
+    toast_says(page, "Zoom: 1:1")
+    # The headless browser's own ratio is 1
+    assert (placed(page)["width"], placed(page)["height"]) == (320, 240)
+    for ratio, size in ((1, (320, 240)), (1.25, (256, 192)), (1.5, (213, 160)), (2, (160, 120))):
+        key(page, "p")
+        toast_says(page, f"1:1 zoom: {ratio} screen px per page px (set with P)")
+        assert (placed(page)["width"], placed(page)["height"]) == size
+    open_on(page, "Animal/Dog")
+    key(page, "+", "+")
+    assert (placed(page)["width"], placed(page)["height"]) == (160, 120)
+    key(page, "p")
+    toast_says(page, "1:1 zoom: 1 screen px per page px (from the browser)")
+    assert (placed(page)["width"], placed(page)["height"]) == (320, 240)

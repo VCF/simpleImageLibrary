@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-760 tests (647 BATS, 113 browser), 23 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+765 tests (647 BATS, 118 browser), 23 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -52,7 +52,7 @@ Exempt (test/traceExempt.txt):
 | WEB-05 | Full window view: info line | 12 | web/test_menu 4, web/test_selection 1, web/test_view 2, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 6 | web/test_view 6 |
 | WEB-07 | Slideshow | 6 | web/test_view 6 |
-| WEB-08 | Full window view: pixels per page pixel | 2 | web 2 |
+| WEB-08 | Full window view: pixels per page pixel | 3 | web 2, web/test_view 1 |
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 2 | web 2 |
@@ -60,11 +60,11 @@ Exempt (test/traceExempt.txt):
 | WEB-13 | Date filter | 3 | web/test_settings 3 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 3 | web/test_settings 3 |
-| WEB-16 | Sort order | 1 | web/test_websil 1 |
+| WEB-16 | Sort order | 4 | web/test_settings 3, web/test_websil 1 |
 | WEB-17 | Tiles: fit or fill | 2 | web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 4 | web/test_websil 4 |
-| WEB-19 | Tag filters | 4 | web/test_settings 1, web/test_websil 3 |
-| WEB-20 | Settings in the page's address | 8 | web/test_settings 4, web/test_websil 4 |
+| WEB-19 | Tag filters | 5 | web/test_settings 1, web/test_websil 4 |
+| WEB-20 | Settings in the page's address | 9 | web/test_settings 5, web/test_websil 4 |
 | WEB-21 | Tag tree | 1 | web/test_websil 1 |
 | WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
 | WEB-23 | Queued changes and the manifest | 12 | web 2, web/test_menu 4, web/test_websil 6 |
@@ -91,7 +91,7 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 136 |  |
+| LIBRARY | 137 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 12 | MV (1), SILMOVE (2) |

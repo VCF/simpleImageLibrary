@@ -72,6 +72,38 @@ def test_filter_box_adds_and_backspace_removes(page):
     assert page.chips() == []
 
 
+@pytest.mark.req("WEB-19")
+def test_filter_help_opens_and_closes_every_way(page):
+    page.open()
+    page.wait_count("3")
+
+    def shown():
+        expanded = page.el("#filterHelpBtn").get_attribute("aria-expanded")
+        assert expanded == str(page.visible("#filterHelp")).lower()
+        return page.visible("#filterHelp")
+
+    assert not shown()
+    page.el("#filterHelpBtn").click()
+    assert shown()
+    page.el("#filterHelpBtn").click()
+    assert not shown()
+    page.el("body").send_keys("?")
+    assert shown()
+    page.el("body").send_keys("?")
+    assert not shown()
+    # ? typed in a box is text; Escape there closes the help
+    page.el("#filterHelpBtn").click()
+    page.el("#filterInput").send_keys("?")
+    assert shown()
+    page.el("#filterInput").send_keys(Keys.ESCAPE)
+    assert not shown()
+    page.el("#filterHelpBtn").click()
+    page.el("#filterHelp").click()
+    assert shown()
+    page.el("#count").click()
+    assert not shown()
+
+
 @pytest.mark.req("WEB-22")
 def test_tag_tree_requires_and_excludes(page):
     page.open()
