@@ -520,11 +520,11 @@ def test_discard_asks_first(page):
 
 
 @pytest.mark.req("WEB-31")
-def test_backspace_in_the_empty_tag_box_removes_the_last_chip(page):
+def test_backspace_in_the_empty_tag_box_removes_no_chip(page):
     opened(page)
     modifier_click(page, tiles(page)[0], Keys.CONTROL)
     assert [t for t, _ in type_tags(page, picked=("Meme", "Animal"))] == ["Meme", "Animal"]
-    page.el("#tagInput").send_keys(Keys.BACKSPACE)
+    page.el("#tagInput").send_keys("x", Keys.BACKSPACE, Keys.BACKSPACE, Keys.BACKSPACE)
+    assert [t for t, _ in type_tags(page)] == ["Meme", "Animal"]
+    page.all("#tagChips .chip button")[1].click()
     assert [t for t, _ in type_tags(page)] == ["Meme"]
-    page.el("#tagInput").send_keys(Keys.BACKSPACE)
-    assert type_tags(page) == []

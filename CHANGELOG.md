@@ -14,6 +14,11 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Changed
+
+* WebSIL: Backspace in the selection bar's empty tag box no longer removes
+  the last tag picked, which was easy to do by accident; a tag's × removes it
+
 ### Fixed
 
 * WebSIL: Ctrl+click (Cmd+click on a Mac) on a tag in the tag tree filters

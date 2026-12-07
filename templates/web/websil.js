@@ -652,7 +652,8 @@
    * @param {boolean} opts.allowNew - Offer the typed text as a new tag
    * @param {boolean} [opts.filter] - A filter box: '=' may lead too, and
    *     text with '*' is offered as a pattern, with the images it matches
-   * @param {function(): void} opts.onBackspace - Empty input and Backspace
+   * @param {function(): void} [opts.onBackspace] - Empty input and Backspace;
+   *     none in tag boxes, so a stray Backspace can't drop a tag picked
    * @param {Object[]} [opts.extra] - Entries offered besides the library's
    *     tags, eg SILCOPY, each with a 'note' to show in place of a count,
    *     and 'op' set to mark it as a SIL operation
@@ -752,7 +753,7 @@
       else if (e.key === 'ArrowUp' && items.length) { active = (active + items.length - 1) % items.length; mark(); e.preventDefault(); }
       else if ((e.key === 'Enter' || e.key === 'Tab') && items.length && !list.hidden) { pick(active); e.preventDefault(); }
       else if (e.key === 'Escape') { close(); input.blur(); }
-      else if (e.key === 'Backspace' && !input.value) opts.onBackspace();
+      else if (e.key === 'Backspace' && !input.value && opts.onBackspace) opts.onBackspace();
     });
   }
 
@@ -2631,7 +2632,6 @@
       onPick: (tag) => { if (!editTags.includes(tag)) editTags.push(tag); renderEditChips(); },
       allowNew: true,
       extra: Object.entries(OP_TAGS).map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
-      onBackspace: () => { editTags.pop(); renderEditChips(); },
     });
     $('tmOpen').addEventListener('click', () => {
       const im = menuImage;
@@ -2648,7 +2648,6 @@
       onPick: menuPick,
       allowNew: true,
       extra: Object.entries(OP_TAGS).map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
-      onBackspace: () => {},
     });
     $('filterBox').addEventListener('click', () => $('filterInput').focus());
     $('tagBox').addEventListener('click', () => $('tagInput').focus());
