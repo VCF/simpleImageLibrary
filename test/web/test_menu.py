@@ -1,0 +1,305 @@
+"""WebSIL tests: adding tags from the context menu, and removing them in the
+full window view's info line.
+
+The test library's images are plasma.png (Animal/Dog), animated.gif (Meme)
+and transparent.png (Animal/Cat, Meme); see MANIFEST in conftest.py.
+"""
+
+import pytest
+from selenium.webdriver.common.action_chains import ActionChains
+from selenium.webdriver.common.keys import Keys
+
+from test_selection import modifier_click, opened, toast_says
+from test_view import open_on
+from test_websil import image_hash, pending_manifest
+
+
+def tile(page, h):
+    """The grid tile showing an image.
+
+    Args:
+        page: The WebSIL fixture, opened.
+        h: The image's hash.
+
+    Returns:
+        WebElement
+    """
+    return page.el(f"#grid .tile img[src*='{h}']")
+
+
+def open_menu(page, element):
+    """Right-click an element and wait for the context menu.
+
+    Args:
+        page: The WebSIL fixture.
+        element: An image's tile, or the full window view's image.
+
+    Returns:
+        None
+    """
+    ActionChains(page.driver).context_click(element).perform()
+    page.wait(lambda d: page.visible("#tagMenu"))
+
+
+def menu_add(page, text):
+    """Type into the menu's tag box and pick the autocomplete row for it.
+
+    Args:
+        page: The WebSIL fixture, with the menu open.
+        text: The tag, typed in full; a new tag's row is offered as typed.
+
+    Returns:
+        None, once the menu has closed.
+    """
+    page.el("#tmInput").send_keys(text)
+    page.wait(lambda d: page.visible("#complete"))
+    rows = [r for r in page.all("#complete [role=option]")
+            if r.get_attribute("textContent").startswith(text)
+            and r.find_element("css selector", "span").get_attribute("textContent") == text]
+    assert rows, f"no autocomplete row for {text!r}"
+    rows[0].click()
+    page.wait(lambda d: not page.visible("#tagMenu"))
+
+
+def recent(page):
+    """The menu's recent tags, and whether each can be picked.
+
+    Args:
+        page: The WebSIL fixture, with the menu open.
+
+    Returns:
+        list[tuple[str, bool]]: (tag, enabled), most recent first.
+    """
+    return [(b.get_attribute("textContent"), b.is_enabled()) for b in page.all("#tmRecent button")]
+
+
+def pick_recent(page, tag):
+    """Click one of the menu's recent tags.
+
+    Args:
+        page: The WebSIL fixture, with the menu open.
+        tag: The recent tag's text.
+
+    Returns:
+        None, once the menu has closed.
+    """
+    [b for b in page.all("#tmRecent button") if b.get_attribute("textContent") == tag][0].click()
+    page.wait(lambda d: not page.visible("#tagMenu"))
+
+
+def queued(page):
+    """The queue of changes as the page saved it.
+
+    Args:
+        page: The WebSIL fixture, opened.
+
+    Returns:
+        list[dict]: Entries with op, tags and hashes.
+    """
+    return page.driver.execute_script(
+        "const s = localStorage.getItem('websil:' + window.SIL_DATA.library);"
+        "return s ? JSON.parse(s).pending : [];")
+
+
+def seed_recent(page, tags):
+    """Start the page with these recent tags, as if added before.
+
+    Args:
+        page: The WebSIL fixture.
+        tags: Most recent first.
+
+    Returns:
+        WebSIL: The page, reopened with its images shown.
+    """
+    opened(page)
+    page.driver.execute_script(
+        "localStorage.setItem('websil:recent:' + window.SIL_DATA.library,"
+        " JSON.stringify(arguments[0]));", tags)
+    return opened(page)
+
+
+def info_tags(page):
+    """The info line's tags, as shown.
+
+    Args:
+        page: The WebSIL fixture, in the full window view.
+
+    Returns:
+        list[tuple[str, str, str]]: (tag, class list, its button's text).
+    """
+    return [tuple(t) for t in page.driver.execute_script(
+        "return [...document.querySelectorAll('#lbCaption .lbtag')].map((t) =>"
+        " [t.firstChild.textContent, t.className, t.querySelector('button').textContent])")]
+
+
+def info_tag_button(page, tag):
+    """Click the button on one of the info line's tags.
+
+    Args:
+        page: The WebSIL fixture, in the full window view.
+        tag: The tag's text.
+
+    Returns:
+        None
+    """
+    page.driver.execute_script(
+        "[...document.querySelectorAll('#lbCaption .lbtag')]"
+        ".find((t) => t.firstChild.textContent === arguments[0])"
+        ".querySelector('button').click()", tag)
+
+
+@pytest.mark.req("WEB-25", "WEB-23")
+def test_menu_tag_box_queues_a_new_tag_and_closes(page):
+    opened(page)
+    h = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, h))
+    assert page.el("#tmHead").get_attribute("textContent") == "Add a tag to this image"
+    menu_add(page, "Fresh  paint")
+    assert "Queued: add Fresh  paint to this image" in toast_says(page, "Queued")
+    assert queued(page) == [{"op": "TAG", "tags": ["Fresh  paint"], "hashes": [h]}]
+    lines = pending_manifest(page)
+    assert lines[lines.index("TAG=Fresh  paint") + 1] == h
+
+
+@pytest.mark.req("WEB-24", "WEB-25")
+def test_menu_on_a_selection_tags_every_selected_image(page):
+    opened(page)
+    dog, cat = image_hash(page, "Animal/Dog"), image_hash(page, "Animal/Cat")
+    modifier_click(page, tile(page, dog), Keys.CONTROL)
+    modifier_click(page, tile(page, cat), Keys.CONTROL)
+    open_menu(page, tile(page, cat))
+    assert page.el("#tmHead").get_attribute("textContent") == "Add a tag to 2 selected images"
+    menu_add(page, "Pair")
+    assert "Queued: add Pair to 2 images" in toast_says(page, "Queued")
+    [entry] = queued(page)
+    assert sorted(entry["hashes"]) == sorted([dog, cat])
+
+
+@pytest.mark.req("WEB-25")
+def test_recent_tags_are_most_recent_first_without_repeats_and_kept(page):
+    opened(page)
+    hashes = [image_hash(page, t) for t in ("Animal/Dog", "Meme", "Animal/Cat")]
+    open_menu(page, tile(page, hashes[0]))
+    assert recent(page) == []
+    menu_add(page, "Alpha one")
+    open_menu(page, tile(page, hashes[1]))
+    menu_add(page, "Beta")
+    open_menu(page, tile(page, hashes[2]))
+    pick_recent(page, "Alpha one")
+    opened(page)
+    open_menu(page, tile(page, hashes[1]))
+    assert [t for t, _ in recent(page)] == ["Alpha one", "Beta"]
+
+
+@pytest.mark.req("WEB-25")
+def test_recent_tags_keep_the_fifteen_latest(page):
+    seed_recent(page, [f"T{n:02}" for n in range(15, 0, -1)])
+    open_menu(page, page.all("#grid .tile")[0])
+    menu_add(page, "Newest")
+    open_menu(page, page.all("#grid .tile")[0])
+    tags = [t for t, _ in recent(page)]
+    assert tags == ["Newest"] + [f"T{n:02}" for n in range(15, 1, -1)]
+
+
+@pytest.mark.req("WEB-25")
+def test_recent_tags_the_targets_all_have_or_have_queued_cannot_be_picked(page):
+    seed_recent(page, ["Meme", "Fresh"])
+    gif, cat, dog = (image_hash(page, t) for t in ("Meme", "Animal/Cat", "Animal/Dog"))
+    open_menu(page, tile(page, gif))
+    assert recent(page) == [("Meme", False), ("Fresh", True)]
+    assert page.el("#tmRecent button").get_attribute("title") == "Already has this tag"
+    pick_recent(page, "Fresh")
+    open_menu(page, tile(page, gif))
+    assert recent(page) == [("Fresh", False), ("Meme", False)]
+    page.el("#tmInput").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    open_menu(page, tile(page, dog))
+    assert recent(page) == [("Fresh", True), ("Meme", True)]
+    page.el("#tmInput").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    # A selection: only a tag every image has, or has queued, is ticked
+    modifier_click(page, tile(page, gif), Keys.CONTROL)
+    modifier_click(page, tile(page, cat), Keys.CONTROL)
+    open_menu(page, tile(page, cat))
+    assert recent(page) == [("Fresh", True), ("Meme", False)]
+    page.el("#tmInput").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    modifier_click(page, tile(page, dog), Keys.CONTROL)
+    open_menu(page, tile(page, dog))
+    assert recent(page) == [("Fresh", True), ("Meme", True)]
+
+
+@pytest.mark.req("WEB-25", "WEB-23")
+def test_one_tag_on_image_after_image_joins_one_queue_entry(page):
+    seed_recent(page, ["Fresh"])
+    hashes = [image_hash(page, t) for t in ("Animal/Dog", "Meme", "Animal/Cat")]
+    for h in hashes:
+        open_menu(page, tile(page, h))
+        pick_recent(page, "Fresh")
+        assert "Queued: add Fresh to this image" in toast_says(page, "Queued")
+    assert queued(page) == [{"op": "TAG", "tags": ["Fresh"], "hashes": hashes}]
+
+
+@pytest.mark.req("WEB-25", "WEB-27")
+def test_operation_tag_in_the_menu_queues_it_and_is_not_recent(page):
+    opened(page)
+    h = image_hash(page, "Meme")
+    open_menu(page, tile(page, h))
+    menu_add(page, "SILREMOVE")
+    toast_says(page, "Queued")
+    [entry] = queued(page)
+    assert (entry["op"], entry["tags"], entry["hashes"]) == ("REMOVE", [], [h])
+    open_menu(page, tile(page, h))
+    assert recent(page) == []
+
+
+@pytest.mark.req("WEB-05", "WEB-23")
+def test_info_line_cross_queues_removing_a_tag_and_the_arrow_keeps_it(page):
+    h = open_on(page, "Animal/Dog")
+    assert info_tags(page) == [("Animal/Dog", "lbtag", "×")]
+    info_tag_button(page, "Animal/Dog")
+    page.wait(lambda d: info_tags(page) == [("Animal/Dog", "lbtag gone", "↺")])
+    assert queued(page) == [{"op": "UNTAG", "tags": ["Animal/Dog"], "hashes": [h]}]
+    info_tag_button(page, "Animal/Dog")
+    page.wait(lambda d: info_tags(page) == [("Animal/Dog", "lbtag", "×")])
+    assert queued(page) == []
+
+
+@pytest.mark.req("WEB-05", "WEB-23")
+def test_removing_a_tag_image_after_image_joins_one_queue_entry(page):
+    gif = open_on(page, "Meme")
+    info_tag_button(page, "Meme")
+    page.el("body").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#lightbox"))
+    cat = image_hash(page, "Animal/Cat")
+    tile(page, cat).click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    info_tag_button(page, "Meme")
+    assert queued(page) == [{"op": "UNTAG", "tags": ["Meme"], "hashes": [gif, cat]}]
+
+
+@pytest.mark.req("WEB-05", "WEB-25")
+def test_tag_added_in_the_view_shows_green_and_its_cross_unqueues_this_image(page):
+    opened(page)
+    dog, cat = image_hash(page, "Animal/Dog"), image_hash(page, "Animal/Cat")
+    modifier_click(page, tile(page, dog), Keys.CONTROL)
+    modifier_click(page, tile(page, cat), Keys.CONTROL)
+    open_menu(page, tile(page, dog))
+    menu_add(page, "Pair")
+    # A reload ends selection mode, where a click selects, and keeps the queue
+    opened(page)
+    tile(page, dog).click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    assert ("Pair", "lbtag adding", "×") in info_tags(page)
+    info_tag_button(page, "Pair")
+    page.wait(lambda d: "Pair" not in [t for t, _, _ in info_tags(page)])
+    assert queued(page) == [{"op": "TAG", "tags": ["Pair"], "hashes": [cat]}]
+
+
+@pytest.mark.req("WEB-05", "WEB-25")
+def test_tag_added_from_the_menu_in_the_view_shows_at_once(page):
+    open_on(page, "Animal/Dog")
+    open_menu(page, page.el("#lbMedia img"))
+    menu_add(page, "Fresh")
+    page.wait(lambda d: ("Fresh", "lbtag adding", "×") in info_tags(page))
+    assert page.visible("#lightbox")

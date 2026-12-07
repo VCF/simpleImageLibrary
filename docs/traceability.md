@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-749 tests (647 BATS, 102 browser), 23 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+760 tests (647 BATS, 113 browser), 23 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -49,7 +49,7 @@ Exempt (test/traceExempt.txt):
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 2 | web/test_selection 1, web/test_websil 1 |
 | WEB-04 | Full window view | 4 | web/test_selection 1, web/test_view 2, web/test_websil 1 |
-| WEB-05 | Full window view: info line | 8 | web/test_selection 1, web/test_view 2, web/test_websil 5 |
+| WEB-05 | Full window view: info line | 12 | web/test_menu 4, web/test_selection 1, web/test_view 2, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 6 | web/test_view 6 |
 | WEB-07 | Slideshow | 6 | web/test_view 6 |
 | WEB-08 | Full window view: pixels per page pixel | 2 | web 2 |
@@ -67,11 +67,11 @@ Exempt (test/traceExempt.txt):
 | WEB-20 | Settings in the page's address | 8 | web/test_settings 4, web/test_websil 4 |
 | WEB-21 | Tag tree | 1 | web/test_websil 1 |
 | WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
-| WEB-23 | Queued changes and the manifest | 8 | web 2, web/test_websil 6 |
-| WEB-24 | Context menu | 1 | web/test_websil 1 |
-| WEB-25 | Context menu: tags | 1 | web/test_selection 1 |
+| WEB-23 | Queued changes and the manifest | 12 | web 2, web/test_menu 4, web/test_websil 6 |
+| WEB-24 | Context menu | 2 | web/test_menu 1, web/test_websil 1 |
+| WEB-25 | Context menu: tags | 10 | web/test_menu 9, web/test_selection 1 |
 | WEB-26 | Context menu: name | 3 | web/test_websil 3 |
-| WEB-27 | Operation tags | 9 | copy 1, manifest 1, tags 3, web/test_selection 2, web/test_websil 2 |
+| WEB-27 | Operation tags | 10 | copy 1, manifest 1, tags 3, web/test_menu 1, web/test_selection 2, web/test_websil 2 |
 | WEB-28 | Tag autocomplete | 4 | web/test_websil 4 |
 | WEB-29 | Queueing names | 4 | web/test_websil 4 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
@@ -99,7 +99,7 @@ Exempt (test/traceExempt.txt):
 | REBUILD | 39 |  |
 | REFETCH | 12 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 17 |  |
+| REMOVE | 18 |  |
 | SHARED | 11 |  |
 | SHRINK | 34 |  |
 | SHRINKMINQUAL | 4 |  |
@@ -109,10 +109,10 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 131 | TAGS (5) |
+| TAG | 134 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 21 | UNTAGS (1) |
+| UNTAG | 23 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 2 |  |
 
