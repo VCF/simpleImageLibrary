@@ -28,7 +28,8 @@ eta:
 trace:
 	./test/traceability.sh > docs/traceability.md
 
-# The functions in sil.sh and src/ that no BATS test enters, traced with
+# The functions in sil.sh and src/ that no BATS test enters, and the
+# commands never run (found by test/bashCommands.awk), traced with
 # bash's xtrace (kcov isn't in the Ubuntu or Mint repositories). Runs the
 # whole BATS suite traced, about five times as long as `make test`. The
 # report is printed and saved in test/.coverage.txt, kept out of git

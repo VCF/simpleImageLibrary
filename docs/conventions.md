@@ -17,7 +17,8 @@ live in [requirements.md](./requirements.md); parameter specs in
 | `templates/web/`     | The WebSIL page, copied into a library by `BUILDWEB`. Plain JavaScript (JSDoc) and CSS, no libraries, as it must run from `file://` with nothing outside the library |
 | `.shellcheckrc`      | Lint settings for `make lint`                       |
 | `test/traceability.sh` | `make trace`: the requirement coverage report, `docs/traceability.md` |
-| `test/coverage.sh`   | `make coverage`: functions in `sil.sh` and `src/` no BATS test enters, traced through a hook at the top of `src/utils.sh` |
+| `test/coverage.sh`   | `make coverage`: functions in `sil.sh` and `src/` no BATS test enters, and commands never run, traced through a hook at the top of `src/utils.sh` |
+| `test/bashCommands.awk` | The commands in a bash file, by line, for `make coverage` |
 | `test/web/jscoverage.py` | `make webcoverage`: functions, lines and branches in `websil.js` no browser test runs, counted by Chromium |
 
 ## Naming
