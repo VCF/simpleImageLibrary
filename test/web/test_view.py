@@ -428,3 +428,21 @@ def test_p_steps_the_pixel_ratio_1_to_1_zoom_uses_and_it_is_kept(page):
     key(page, "p")
     toast_says(page, "1:1 zoom: 1 screen px per page px (from the browser)")
     assert (placed(page)["width"], placed(page)["height"]) == (320, 240)
+
+
+@pytest.mark.req("WEB-05", "WEB-07")
+def test_info_line_tag_buttons_leave_space_to_the_slideshow(page):
+    open_on(page, "Animal/Dog")
+    button = page.el("#lbCaption .lbtag button")
+    # A press let go elsewhere isn't a click, so the line isn't redrawn: the
+    # button must not have taken the focus
+    ActionChains(page.driver).click_and_hold(button).move_by_offset(0, -200).release().perform()
+    assert page.driver.execute_script("return document.activeElement === document.body")
+    assert "gone" not in page.el("#lbCaption .lbtag").get_attribute("class")
+    ActionChains(page.driver).click(button).perform()
+    page.wait(lambda d: "gone" in page.el("#lbCaption .lbtag").get_attribute("class"))
+    assert page.driver.execute_script("return document.activeElement === document.body")
+    ActionChains(page.driver).send_keys(" ").perform()
+    page.wait(lambda d: any("▶" in part for part in caption(page)))
+    # Space started the slideshow rather than pressing the button again
+    assert "gone" in page.el("#lbCaption .lbtag").get_attribute("class")

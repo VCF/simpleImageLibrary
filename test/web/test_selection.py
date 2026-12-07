@@ -517,3 +517,14 @@ def test_discard_asks_first(page):
     # Gone from the browser's storage too
     opened(page)
     assert pending_manifest(page) == []
+
+
+@pytest.mark.req("WEB-31")
+def test_backspace_in_the_empty_tag_box_removes_the_last_chip(page):
+    opened(page)
+    modifier_click(page, tiles(page)[0], Keys.CONTROL)
+    assert [t for t, _ in type_tags(page, picked=("Meme", "Animal"))] == ["Meme", "Animal"]
+    page.el("#tagInput").send_keys(Keys.BACKSPACE)
+    assert [t for t, _ in type_tags(page)] == ["Meme"]
+    page.el("#tagInput").send_keys(Keys.BACKSPACE)
+    assert type_tags(page) == []

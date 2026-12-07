@@ -303,3 +303,71 @@ def test_tag_added_from_the_menu_in_the_view_shows_at_once(page):
     menu_add(page, "Fresh")
     page.wait(lambda d: ("Fresh", "lbtag adding", "×") in info_tags(page))
     assert page.visible("#lightbox")
+
+
+def rf_open(page):
+    """Whether the refetch dialog is open.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Returns:
+        bool
+    """
+    return page.el("#refetchDlg").get_attribute("open") is not None
+
+
+@pytest.mark.req("WEB-27", "WEB-23")
+def test_refetch_asks_for_shrink_refuses_other_text_and_can_be_cancelled(page):
+    opened(page)
+    h = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, h))
+    menu_add(page, "SILREFETCH")
+    page.wait(lambda d: rf_open(page))
+    assert page.el("#rfHead").text == "Refetching this image"
+    page.el("#rfShrink").send_keys("lots")
+    page.el("#rfForm button[value=ok]").click()
+    assert page.visible("#rfError") and rf_open(page)
+    page.el("#rfForm button[value=cancel]").click()
+    page.wait(lambda d: not rf_open(page))
+    assert queued(page) == []
+    for shrink in ("300", ""):
+        open_menu(page, tile(page, h))
+        menu_add(page, "SILREFETCH")
+        page.wait(lambda d: rf_open(page))
+        assert not page.visible("#rfError")
+        page.el("#rfShrink").send_keys(shrink)
+        page.el("#rfForm button[value=ok]").click()
+        page.wait(lambda d: not rf_open(page))
+    # A different SHRINK is a separate entry
+    assert [(p["op"], p["hashes"], p["shrink"]) for p in queued(page)] == [
+        ("REFETCH", [h], "300"), ("REFETCH", [h], "")]
+    lines = pending_manifest(page)
+    first = lines.index("SHRINK=300kb")
+    assert lines[first:first + 6] == [
+        "SHRINK=300kb", "REFETCH", h, "REFETCH=off", "# Back to the library's own SHRINK:",
+        "SHRINK="]
+    assert lines.count("REFETCH") == 2
+
+
+@pytest.mark.req("WEB-24")
+def test_open_in_new_tab_opens_the_image_clicked(page):
+    opened(page)
+    dog, cat = image_hash(page, "Animal/Dog"), image_hash(page, "Animal/Cat")
+    driver = page.driver
+    home = driver.current_window_handle
+    before = set(driver.window_handles)
+    # A selection still opens the image clicked
+    modifier_click(page, tile(page, dog), Keys.CONTROL)
+    modifier_click(page, tile(page, cat), Keys.CONTROL)
+    open_menu(page, tile(page, cat))
+    page.el("#tmOpen").click()
+    assert not page.visible("#tagMenu")
+    page.wait(lambda d: len(d.window_handles) == len(before) + 1)
+    [tab] = set(driver.window_handles) - before
+    try:
+        driver.switch_to.window(tab)
+        page.wait(lambda d: cat in d.current_url)
+    finally:
+        driver.close()
+        driver.switch_to.window(home)

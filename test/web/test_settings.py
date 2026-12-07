@@ -457,3 +457,47 @@ def test_random_sort_offers_shuffle_for_new_orders(page):
     assert len(orders) > 1
     Select(drawer(page).el("#sortSel")).select_by_value("date-desc")
     page.wait(lambda d: not page.visible("#shuffleBtn"))
+
+
+def theme(page):
+    """The theme in use, as the page and its button show it.
+
+    Args:
+        page: The WebSIL fixture, opened.
+
+    Returns:
+        tuple[str | None, str, str]: (data-theme, button tooltip, icon).
+    """
+    return tuple(page.driver.execute_script(
+        "const b = document.getElementById('themeBtn');"
+        "return [document.documentElement.dataset.theme || null, b.dataset.tip,"
+        " b.querySelector('use').getAttribute('href')];"))
+
+
+@pytest.mark.req("WEB-11")
+def test_theme_button_steps_through_the_themes_and_is_kept(page):
+    opened(page)
+    assert theme(page) == (None, "Theme: System", "#i-auto")
+    page.el("#themeBtn").click()
+    assert theme(page) == ("dark", "Theme: Dark", "#i-moon")
+    page.el("#themeBtn").click()
+    assert theme(page) == ("light", "Theme: Light", "#i-sun")
+    # Kept per browser, for every library
+    page.open(library="tied")
+    page.wait_count("3")
+    assert theme(page) == ("light", "Theme: Light", "#i-sun")
+    page.el("#themeBtn").click()
+    assert theme(page) == (None, "Theme: System", "#i-auto")
+
+
+@pytest.mark.req("WEB-11")
+def test_a_hex_accent_is_used_as_given_and_darkened_for_the_light_theme(page):
+    page.open(library="hexaccent")
+    page.wait_count("3")
+    style = page.driver.execute_script(
+        "const s = document.documentElement.style;"
+        "return [s.getPropertyValue('--accD'), s.getPropertyValue('--accL'),"
+        " document.getElementById('favicon').href];")
+    # Each channel times 0.72, rounded: 0x33 0x66 0xcc -> 0x25 0x49 0x93
+    assert style[:2] == ["#3366cc", "#254993"]
+    assert "%233366cc" in style[2]

@@ -1492,7 +1492,8 @@ The WEB requirements name the page's parts as follows
   * The number selected
   * A tag box, with autocomplete ([WEB-28](#web-28)), new tags, and the
     operation tags ([WEB-27](#web-27)). Tags picked are chips: the library's
-    tags plain, new tags marked as new, operation tags in purple
+    tags plain, new tags marked as new, operation tags in purple. Backspace in
+    the empty box removes the last chip
   * Add and Remove
   * Select all shown, whose tooltip gives the number; Show only selected; and
     Clear selection

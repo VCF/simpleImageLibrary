@@ -7,6 +7,7 @@ The library (see conftest.py) holds three images:
 """
 
 import re
+import shutil
 
 import pytest
 from selenium.webdriver.common.action_chains import ActionChains
@@ -819,3 +820,109 @@ def test_name_edit_box_has_dark_text_on_light(page):
         "const s = getComputedStyle(document.querySelector('#lbCaption .lbnameedit'));"
         "return [s.color, s.backgroundColor];")
     assert style == ["rgb(0, 0, 0)", "rgb(255, 255, 255)"]
+
+
+@pytest.mark.req("WEB-19")
+def test_a_chips_cross_removes_its_filter(page):
+    page.open("tag=Meme&tag=!Animal/Cat&tag=!Animal/Dog")
+    page.wait_count("1 / 3")
+    assert page.chips() == ["Meme", "!Animal/Cat", "!Animal/Dog"]
+    page.all("#filterChips .chip button")[2].click()
+    page.wait(lambda d: page.chips() == ["Meme", "!Animal/Cat"])
+    page.all("#filterChips .chip button")[1].click()
+    page.wait_count("2 / 3")
+    assert page.chips() == ["Meme"]
+    page.el("#filterChips .chip button").click()
+    page.wait_count("3")
+    assert page.chips() == []
+
+
+@pytest.mark.req("WEB-19", "WEB-28")
+@pytest.mark.parametrize("typed, note", [
+    ("Animal/*", "pattern, 2 images"),
+    ("*cat*", "pattern, 1 image"),
+])
+def test_a_pattern_in_the_filter_box_counts_its_matches(page, typed, note):
+    page.open()
+    page.wait_count("3")
+    assert [typed, note] in complete_rows(page, "#filterInput", typed)
+
+
+@pytest.mark.req("WEB-21")
+def test_tree_arrows_close_and_open_a_branch(page):
+    page.open("tree=open")
+    page.wait_count("3")
+
+    def animal():
+        return page.driver.execute_script(
+            "const li = [...document.querySelectorAll('#treeBody .tn')]"
+            ".find((n) => n.textContent === 'Animal').closest('li');"
+            "return [li.querySelector('.tw'), li.querySelector('.tw').textContent,"
+            " li.querySelector('ul').hidden];")
+
+    twisty, arrow, hidden = animal()
+    assert (arrow, hidden) == ("▾", False)
+    twisty.click()
+    assert animal()[1:] == ["▸", True]
+    twisty.click()
+    assert animal()[1:] == ["▾", False]
+
+
+@pytest.mark.req("WEB-29")
+def test_a_later_name_replaces_one_queued_and_the_own_name_unqueues(page):
+    page.open()
+    page.wait_count("3")
+    h = image_hash(page, "Animal/Dog")
+
+    def name_in_menu(text):
+        ActionChains(page.driver).context_click(
+            page.el(f"#grid .tile img[src*='{h}']")).perform()
+        page.wait(lambda d: page.visible("#tagMenu"))
+        box = page.el("#tmName")
+        box.send_keys(Keys.CONTROL, "a")
+        box.send_keys(text, Keys.ENTER)
+        page.wait(lambda d: not page.visible("#tagMenu"))
+        return page.driver.execute_script(
+            "const s = localStorage.getItem('websil:' + window.SIL_DATA.library);"
+            "return (s ? JSON.parse(s).pending : []).filter((p) => p.op === 'NAME')"
+            ".map((p) => [p.hashes, p.name]);")
+
+    assert name_in_menu("First  try") == [[[h], "First try"]]
+    assert name_in_menu("Second") == [[[h], "Second"]]
+    assert name_in_menu("Spotted dog") == []
+
+
+@pytest.mark.req("WEB-01")
+def test_regaining_focus_rereads_the_stamp_and_says_what_is_new(page, site):
+    lib = site / "stamped"
+    if not lib.exists():
+        shutil.copytree(site / "lib", lib)
+    stamp = lib / "web" / "silStamp.js"
+    original = stamp.read_text()
+    built = int(re.search(r'"built":(\d+)', original).group(1))
+
+    def restamp(changed, rebuilt):
+        text = re.sub(r'"changed":\d+', f'"changed":{changed}', original)
+        text = re.sub(r'"built":\d+', f'"built":{rebuilt}', text)
+        stamp.write_text(re.sub(r'"command":"[^"]*"', '"command":"sil  TAG=x"', text))
+        page.driver.execute_script("window.dispatchEvent(new Event('focus'))")
+
+    try:
+        page.open(library="stamped")
+        page.wait_count("3")
+        assert not page.visible("#notice")
+        restamp(built + 60, built)
+        page.wait(lambda d: page.visible("#notice"))
+        notice = page.el("#notice")
+        assert "The library has changed since this page's data was built" in notice.text
+        command = page.el("#notice code").get_attribute("textContent")
+        # The copy's data still names the library it was built for
+        assert command.startswith("sil LIBRARY=") and command.endswith("/lib BUILDWEB")
+        assert notice.get_attribute("title") == "Last run: sil  TAG=x"
+        restamp(built + 60, built + 60)
+        page.wait(lambda d: "has been rebuilt" in page.el("#notice").text)
+        page.driver.execute_script("window.notReloaded = true")
+        page.el("#reloadBtn").click()
+        page.wait(lambda d: d.execute_script("return !window.notReloaded"))
+    finally:
+        stamp.write_text(original)

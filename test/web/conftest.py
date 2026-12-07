@@ -100,8 +100,9 @@ def site(tmp_path_factory):
         `undated/` (lib with plasma.png's date blanked, as in a library
         made before SIL recorded dates) and `edge/` (lib with
         transparent.png's size given as 261,500 bytes, in the last
-        kilobyte below the statistics bin edge of 256 KB) and `tied`
-        (lib with animated.gif's size given as transparent.png's).
+        kilobyte below the statistics bin edge of 256 KB), `tied` (lib
+        with animated.gif's size given as transparent.png's) and
+        `hexaccent` (lib with WEBACCENT #3366cc).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -122,6 +123,7 @@ def site(tmp_path_factory):
     variant(root, "undated", r'(\["[0-9a-f]+","png",417106,)"[0-9-]+"', r"\1null")
     variant(root, "edge", r'(\["[0-9a-f]+","png",)185564,', r"\g<1>261500,")
     variant(root, "tied", r'(\["[0-9a-f]+","gif",)25353,', r"\g<1>185564,")
+    variant(root, "hexaccent", r'"accent":"blue"', '"accent":"#3366cc"')
     return root
 
 
