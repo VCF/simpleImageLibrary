@@ -926,3 +926,52 @@ def test_regaining_focus_rereads_the_stamp_and_says_what_is_new(page, site):
         page.wait(lambda d: d.execute_script("return !window.notReloaded"))
     finally:
         stamp.write_text(original)
+
+
+@pytest.mark.req("WEB-19")
+def test_backspace_removes_the_last_excluded_filter_first(page):
+    page.open("tag=Animal&tag=Meme&tag=!Animal/Dog")
+    page.wait_count("1 / 3")
+    box = page.el("#filterInput")
+    box.send_keys(Keys.BACKSPACE)
+    page.wait(lambda d: page.chips() == ["Animal", "Meme"])
+    box.send_keys(Keys.BACKSPACE)
+    page.wait(lambda d: page.chips() == ["Animal"])
+
+
+@pytest.mark.req("WEB-20")
+def test_bookmark_writes_excluded_and_exact_filters(page):
+    page.open("tag=!Meme&tag==Animal/Dog")
+    page.wait_count("1 / 3")
+    page.el("#urlBtn").click()
+    page.wait(lambda d: "#" in d.current_url)
+    assert page.driver.current_url.endswith("#tag=%3DAnimal/Dog&tag=!Meme")
+
+
+@pytest.mark.req("WEB-20", "WEB-04")
+def test_changing_the_address_leaves_the_full_window_view(page):
+    open_lightbox_on(page, "Meme")
+    page.driver.execute_script("location.hash = 'tag=Animal'")
+    page.wait(lambda d: not page.visible("#lightbox"))
+    page.wait_count("2 / 3")
+
+
+@pytest.mark.req("WEB-18")
+def test_by_tag_layout_puts_untagged_images_last(page):
+    page.open("layout=tags", library="bare")
+    page.wait_count("3")
+    headers = section_headers(page)
+    assert headers[-1] == "Untagged (1)"
+    assert page.all("#grid > .section")[-1].get_attribute("class") == "section none"
+
+
+@pytest.mark.req("REQ-16", "WEB-16")
+@pytest.mark.parametrize("sort, descending", [("", True), ("sort=name", True),
+                                              ("sort=oldest", False)])
+def test_unnamed_images_follow_the_named_by_hash(page, sort, descending):
+    page.open(sort, library="bare")
+    page.wait_count("3")
+    # Only plasma.png is named in bare: the others follow it, by hash
+    dog = image_hash(page, "Animal/Dog")
+    unnamed = set(grid_order(page)) - {dog}
+    assert grid_order(page) == [dog] + sorted(unnamed, reverse=descending)

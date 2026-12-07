@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-781 tests (649 BATS, 132 browser), 28 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+793 tests (649 BATS, 144 browser), 28 without a requirement tag. Requirements 54/55 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -41,18 +41,18 @@ Exempt (test/traceExempt.txt):
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 32 | copy 31, tags 1 |
 | REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 83 | copy 5, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 14 |
+| REQ-16 | Image names | 84 | copy 5, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
 | TAG-01 | Tagging | 24 | sil 2, tags 22 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
 | WEB-01 | WebSIL web page | 27 | copy 1, maintain 1, web 23, web/test_websil 2 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 2 | web/test_selection 1, web/test_websil 1 |
-| WEB-04 | Full window view | 4 | web/test_selection 1, web/test_view 2, web/test_websil 1 |
-| WEB-05 | Full window view: info line | 13 | web/test_menu 4, web/test_selection 1, web/test_view 3, web/test_websil 5 |
-| WEB-06 | Full window view: zoom and pan | 6 | web/test_view 6 |
+| WEB-04 | Full window view | 6 | web/test_selection 1, web/test_view 3, web/test_websil 2 |
+| WEB-05 | Full window view: info line | 14 | web/test_menu 4, web/test_selection 1, web/test_view 4, web/test_websil 5 |
+| WEB-06 | Full window view: zoom and pan | 7 | web/test_view 7 |
 | WEB-07 | Slideshow | 7 | web/test_view 7 |
-| WEB-08 | Full window view: pixels per page pixel | 3 | web 2, web/test_view 1 |
+| WEB-08 | Full window view: pixels per page pixel | 4 | web 2, web/test_view 2 |
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
@@ -60,18 +60,18 @@ Exempt (test/traceExempt.txt):
 | WEB-13 | Date filter | 3 | web/test_settings 3 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 3 | web/test_settings 3 |
-| WEB-16 | Sort order | 4 | web/test_settings 3, web/test_websil 1 |
+| WEB-16 | Sort order | 5 | web/test_settings 3, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 2 | web/test_settings 2 |
-| WEB-18 | Layout: grid or by tag | 4 | web/test_websil 4 |
-| WEB-19 | Tag filters | 7 | web/test_settings 1, web/test_websil 6 |
-| WEB-20 | Settings in the page's address | 9 | web/test_settings 5, web/test_websil 4 |
+| WEB-18 | Layout: grid or by tag | 5 | web/test_websil 5 |
+| WEB-19 | Tag filters | 8 | web/test_settings 1, web/test_websil 7 |
+| WEB-20 | Settings in the page's address | 11 | web/test_settings 5, web/test_websil 6 |
 | WEB-21 | Tag tree | 2 | web/test_websil 2 |
 | WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
-| WEB-23 | Queued changes and the manifest | 13 | web 2, web/test_menu 5, web/test_websil 6 |
+| WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
 | WEB-24 | Context menu | 3 | web/test_menu 2, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 10 | web/test_menu 9, web/test_selection 1 |
 | WEB-26 | Context menu: name | 3 | web/test_websil 3 |
-| WEB-27 | Operation tags | 11 | copy 1, manifest 1, tags 3, web/test_menu 2, web/test_selection 2, web/test_websil 2 |
+| WEB-27 | Operation tags | 14 | copy 1, manifest 1, tags 3, web/test_menu 5, web/test_selection 2, web/test_websil 2 |
 | WEB-28 | Tag autocomplete | 5 | web/test_websil 5 |
 | WEB-29 | Queueing names | 5 | web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
@@ -91,17 +91,17 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 9 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 140 |  |
+| LIBRARY | 144 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
-| MOVE | 12 | MV (1), SILMOVE (2) |
+| MOVE | 13 | MV (1), SILMOVE (2) |
 | NAME | 40 | RENAME (3) |
 | REBUILD | 39 |  |
 | REFETCH | 13 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 18 |  |
+| REMOVE | 19 |  |
 | SHARED | 11 |  |
-| SHRINK | 35 |  |
+| SHRINK | 36 |  |
 | SHRINKMINQUAL | 4 |  |
 | SHRINKMINSAVE | 5 |  |
 | SHRINKTRIGGER | 5 |  |
@@ -109,19 +109,19 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 136 | TAGS (5) |
+| TAG | 139 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 23 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
-| WEBPIXELRATIO | 2 |  |
+| WEBPIXELRATIO | 3 |  |
 
 ## Outcomes (REQ-08)
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
 | ADDED | success | 38 |
-| SHRINK | success | 35 |
+| SHRINK | success | 36 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 4 |
 | DUPE | success | 29 |

@@ -446,3 +446,75 @@ def test_info_line_tag_buttons_leave_space_to_the_slideshow(page):
     page.wait(lambda d: any("▶" in part for part in caption(page)))
     # Space started the slideshow rather than pressing the button again
     assert "gone" in page.el("#lbCaption .lbtag").get_attribute("class")
+
+
+@pytest.mark.req("WEB-05")
+@pytest.mark.parametrize("library, tag, says", [
+    ("bare", None, "no tags"),
+    ("undated", "Animal/Dog", "no date"),
+])
+def test_info_line_says_what_an_image_lacks(page, library, tag, says):
+    page.open(library=library)
+    page.wait_count("3")
+    h = image_hash(page, tag) if tag else page.driver.execute_script(
+        "return window.SIL_DATA.images.find((i) => !i[4].length)[0]")
+    page.el(f"#grid .tile img[src*='{h}']").click()
+    wait_placed(page, h)
+    assert says in " ".join(caption(page))
+
+
+@pytest.mark.req("WEB-04")
+def test_clicking_the_left_third_goes_back_and_elsewhere_forward(page):
+    open_on(page, "Meme")
+    first = shown_hash(page)
+    media = page.el("#lbMedia")
+    width = page.driver.execute_script("return window.innerWidth")
+    centre = media.size["width"] / 2
+
+    def click_at(x):
+        ActionChains(page.driver).move_to_element_with_offset(media, x - centre, 0) \
+            .click().perform()
+
+    click_at(width * 0.8)
+    page.wait(lambda d: shown_hash(page) != first)
+    click_at(width * 0.2)
+    page.wait(lambda d: shown_hash(page) == first)
+
+
+@pytest.mark.req("WEB-06")
+def test_wheel_pans_sideways_when_only_the_width_is_cropped(page):
+    open_on(page, "Animal/Dog")
+    page.driver.set_window_size(500, 900)
+    try:
+        key(page, "+")
+        page.wait(lambda d: placed(page)["width"] > placed(page)["room_w"])
+        p = placed(page)
+        assert p["height"] <= p["room_h"]
+        wheel(page, 20)
+        assert (placed(page)["left"], placed(page)["top"]) == (p["left"] - 20, p["top"])
+        # A wheel giving lines rather than pixels moves 40 pixels a line
+        page.driver.execute_script(
+            "document.getElementById('lbMedia').dispatchEvent(new WheelEvent('wheel',"
+            " {deltaY: 1, deltaMode: 1, bubbles: true, cancelable: true}))")
+        assert placed(page)["left"] == p["left"] - 60
+    finally:
+        page.driver.set_window_size(1280, 900)
+        page.driver.execute_script(
+            "window.SIL_ERRORS = window.SIL_ERRORS"
+            ".filter((e) => !e.startsWith('ResizeObserver loop'))")
+
+
+@pytest.mark.req("WEB-08")
+def test_webpixelratio_is_the_default_ratio(page):
+    page.open(library="ratio")
+    page.wait_count("3")
+    h = image_hash(page, "Animal/Dog")
+    page.el(f"#grid .tile img[src*='{h}']").click()
+    wait_placed(page, h)
+    key(page, "+", "+")
+    page.wait(lambda d: (placed(page)["width"], placed(page)["height"]) == (213, 160))
+    for _ in range(4):
+        key(page, "p")
+    key(page, "p")
+    toast_says(page, "1:1 zoom: 1.5 screen px per page px (WEBPIXELRATIO)")
+    assert (placed(page)["width"], placed(page)["height"]) == (213, 160)

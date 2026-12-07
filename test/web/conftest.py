@@ -101,8 +101,10 @@ def site(tmp_path_factory):
         made before SIL recorded dates) and `edge/` (lib with
         transparent.png's size given as 261,500 bytes, in the last
         kilobyte below the statistics bin edge of 256 KB), `tied` (lib
-        with animated.gif's size given as transparent.png's) and
-        `hexaccent` (lib with WEBACCENT #3366cc).
+        with animated.gif's size given as transparent.png's),
+        `hexaccent` (lib with WEBACCENT #3366cc), `ratio` (lib with
+        WEBPIXELRATIO 1.5) and `bare` (lib with transparent.png untagged
+        and animated.gif unnamed).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -120,29 +122,35 @@ def site(tmp_path_factory):
     shutil.copy(root / "lib" / "WebSIL.html", unbuilt)
     for name in ("websil.js", "websil.css"):
         shutil.copy(root / "lib" / "web" / name, unbuilt / "web")
-    variant(root, "undated", r'(\["[0-9a-f]+","png",417106,)"[0-9-]+"', r"\1null")
-    variant(root, "edge", r'(\["[0-9a-f]+","png",)185564,', r"\g<1>261500,")
-    variant(root, "tied", r'(\["[0-9a-f]+","gif",)25353,', r"\g<1>185564,")
-    variant(root, "hexaccent", r'"accent":"blue"', '"accent":"#3366cc"')
+    variant(root, "undated", (r'(\["[0-9a-f]+","png",417106,)"[0-9-]+"', r"\1null"))
+    variant(root, "edge", (r'(\["[0-9a-f]+","png",)185564,', r"\g<1>261500,"))
+    variant(root, "tied", (r'(\["[0-9a-f]+","gif",)25353,', r"\g<1>185564,"))
+    variant(root, "hexaccent", (r'"accent":"blue"', '"accent":"#3366cc"'))
+    variant(root, "ratio", (r'"pixelRatio":null', '"pixelRatio":1.5'))
+    variant(root, "bare",
+            (r'(\["[0-9a-f]+","png",185564,"[0-9-]+",)\[[0-9,]+\]', r"\1[]"),
+            (r'(\["[0-9a-f]+","gif",25353,"[0-9-]+",\[[0-9,]*\]),"[^"]*"', r"\1"))
     return root
 
 
-def variant(root, name, pattern, replacement):
-    """Copy the test library, changing one image's entry in its page data.
+def variant(root, name, *edits):
+    """Copy the test library, changing its page data.
 
     Args:
         root: The site folder, holding `lib/`.
         name: The copy's folder name.
-        pattern: Regular expression matching exactly once in imageData.js.
-        replacement: What to put in its place, as for re.sub.
+        *edits: (pattern, replacement) pairs, as for re.sub, each pattern
+            matching exactly once in imageData.js.
 
     Returns:
         None
     """
     shutil.copytree(root / "lib", root / name)
     data = root / name / "web" / "imageData.js"
-    text, n = re.subn(pattern, replacement, data.read_text())
-    assert n == 1, f"{pattern} not found once in imageData.js"
+    text = data.read_text()
+    for pattern, replacement in edits:
+        text, n = re.subn(pattern, replacement, text)
+        assert n == 1, f"{pattern} not found once in imageData.js"
     data.write_text(text)
 
 

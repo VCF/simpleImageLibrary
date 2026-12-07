@@ -371,3 +371,48 @@ def test_open_in_new_tab_opens_the_image_clicked(page):
     finally:
         driver.close()
         driver.switch_to.window(home)
+
+
+@pytest.mark.req("WEB-27", "WEB-23")
+def test_an_operation_on_image_after_image_joins_one_queue_entry(page):
+    opened(page)
+    hashes = [image_hash(page, t) for t in ("Animal/Dog", "Meme")]
+    for h in hashes:
+        open_menu(page, tile(page, h))
+        menu_add(page, "SILREMOVE")
+        toast_says(page, "Queued")
+    assert [(p["op"], p["hashes"]) for p in queued(page)] == [("REMOVE", hashes)]
+
+
+@pytest.mark.req("WEB-27")
+@pytest.mark.parametrize("op", ["COPY", "MOVE"])
+def test_copy_and_move_blocks_say_what_they_do(page, op):
+    opened(page)
+    h = image_hash(page, "Meme")
+    open_menu(page, tile(page, h))
+    menu_add(page, "SIL" + op)
+    toast_says(page, "Queued")
+    lines = pending_manifest(page)
+    start = lines.index(f"# {op.title()} 1 image(s) from this library to another one.")
+    block = lines[start:]
+    stop = block.index(f"STOP{op}")
+    assert block[stop - 1] == h
+    assert block[stop - 2].startswith(f"{op} ")
+    assert block[stop - 2].endswith(" -> update/this/path/to/your/desired/destination/library")
+    warned = any("MOVE DELETES THESE IMAGES" in ln for ln in block[:stop])
+    assert warned == (op == "MOVE")
+
+
+@pytest.mark.req("WEB-27")
+def test_refetch_with_shrink_0_keeps_downloads_as_they_are(page):
+    opened(page)
+    h = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, h))
+    menu_add(page, "SILREFETCH")
+    page.wait(lambda d: rf_open(page))
+    page.el("#rfShrink").send_keys("0")
+    page.el("#rfForm button[value=ok]").click()
+    page.wait(lambda d: not rf_open(page))
+    lines = pending_manifest(page)
+    at = lines.index("SHRINK=0kb")
+    assert lines[at - 1] == "# Not shrunk, for these images only:"
