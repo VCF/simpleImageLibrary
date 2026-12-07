@@ -4,7 +4,7 @@ These need no browser: they feed JsCoverage the data V8's
 Profiler.takePreciseCoverage returns, for a small made-up script.
 """
 
-from jscoverage import JsCoverage, declared_functions, utf16_offsets
+from jscoverage import JsCoverage, code_lines, declared_functions, run_segments, utf16_offsets
 
 # '🐕' is two UTF-16 code units, as V8 counts offsets, but one character
 SOURCE = """\
@@ -66,8 +66,7 @@ def coverage(*functions, url="http://127.0.0.1:1/lib/web/websil.js"):
     Returns:
         JsCoverage
     """
-    cov = JsCoverage.__new__(JsCoverage)
-    cov.seen, cov.called = {}, set()
+    cov = JsCoverage(None)
     cov.add([{"url": url, "functions": list(functions)}])
     return cov
 
@@ -119,7 +118,8 @@ def test_report_lists_only_the_outermost_callbacks_never_run():
         fn("inner", "() => 2", "() => 2", 0),
     )
     lines = report_of(cov)
-    callbacks = lines[lines.index("Arrow functions and callbacks never run (outermost only):") + 1:]
+    start = lines.index("Arrow functions and callbacks never run (outermost only):") + 1
+    callbacks = lines[start:lines.index("", start)]
     assert callbacks == ["    line 10: () => {"]
 
 
@@ -135,3 +135,50 @@ def test_other_scripts_are_ignored():
                    url="http://127.0.0.1:1/lib/web/imageData.js")
     assert cov.seen == {}
     assert "    used (line 3)" in report_of(cov)
+
+
+def span(start, end, count):
+    """A V8 range, by UTF-16 offsets.
+
+    Args:
+        start: First offset.
+        end: Offset after the last.
+        count: Runs.
+
+    Returns:
+        dict
+    """
+    return {"startOffset": start, "endOffset": end, "count": count}
+
+
+def test_run_segments_give_each_offset_its_innermost_count():
+    ranges = [span(0, 100, 1), span(10, 50, 0), span(20, 30, 4), span(60, 70, 0)]
+    assert run_segments(ranges) == [
+        (0, 10, 1), (10, 20, 0), (20, 30, 4), (30, 50, 0), (50, 60, 1), (60, 70, 0),
+        (70, 100, 1)]
+
+
+def test_code_lines_leave_out_comments_blanks_and_punctuation():
+    text = "a();\n\n  // note\n  /**\n   * doc\n   */\n});\nb = 1;"
+    assert sorted(code_lines(text)) == [1, 8]
+
+
+def test_line_report_marks_lines_never_run_and_partly_run():
+    callback = fn("", "(n) =>", "n + 1", 1)
+    # The callback's '+ 1' never ran, as if a branch were never taken
+    end = offset(SOURCE, ");\n  }\n  function unused")
+    callback["ranges"].append(
+        {"startOffset": offset(SOURCE, " + 1);"), "endOffset": end, "count": 0})
+    cov = coverage(
+        fn("", "(() =>", "})()", 1),
+        fn("used", "function used", "+ 1);\n  }", 1),
+        callback,
+        fn("unused", "function unused", "1;\n  }", 0),
+    )
+    lines = report_of(cov)
+    listed = lines[lines.index("Never run, or in part (~):") + 1:]
+    assert [" ".join(ln.split(":")[0].split()) for ln in listed] == ["~ 4", "6-7"]
+    assert listed[1].endswith("function unused() {")
+    assert [ln for ln in lines if ln.startswith("Line coverage:")] == [
+        "Line coverage: 7 of 10 lines of code in websil.js run in full (70%); "
+        "1 run in part, as a branch on them never ran"]

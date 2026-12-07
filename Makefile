@@ -35,8 +35,9 @@ trace:
 coverage:
 	./test/coverage.sh
 
-# The functions in WebSIL's websil.js that no browser test enters, counted
-# by Chromium's V8 (see test/web/jscoverage.py); needs chromedriver. Takes
+# The functions in WebSIL's websil.js that no browser test enters, and the
+# lines and branches never run, counted by Chromium's V8 (see
+# test/web/jscoverage.py); needs chromedriver. Takes
 # about as long as `make webtest`. The report follows the test results and
 # is saved in test/.webCoverage.txt, kept out of git
 webcoverage:
