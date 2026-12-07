@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-797 tests (653 BATS, 144 browser), 0 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+802 tests (653 BATS, 149 browser), 0 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -48,10 +48,10 @@ Exempt (test/traceExempt.txt):
 | TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
 | WEB-01 | WebSIL web page | 27 | copy 1, maintain 1, web 23, web/test_websil 2 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
-| WEB-03 | Page layout and terms | 2 | web/test_selection 1, web/test_websil 1 |
-| WEB-04 | Full window view | 6 | web/test_selection 1, web/test_view 3, web/test_websil 2 |
-| WEB-05 | Full window view: info line | 14 | web/test_menu 4, web/test_selection 1, web/test_view 4, web/test_websil 5 |
-| WEB-06 | Full window view: zoom and pan | 7 | web/test_view 7 |
+| WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
+| WEB-04 | Full window view | 11 | web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-05 | Full window view: info line | 15 | web/test_menu 4, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
+| WEB-06 | Full window view: zoom and pan | 8 | web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 7 | web/test_view 7 |
 | WEB-08 | Full window view: pixels per page pixel | 4 | web 2, web/test_view 2 |
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |

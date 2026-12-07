@@ -56,6 +56,17 @@ TAG=Animal/Cat,Meme
 {IMAGES}/transparent.png
 """
 
+# The video library: a generated WebM (see video_clip), named so it sorts
+# first among the two images of the same day, then plasma.png. SHRINKVID is
+# off by default, so the clip is stored as is and shown as a video
+VIDEO_MANIFEST = """\
+TAG=Clip
+NAME=Short  clip
+{clip}
+TAG=Animal/Dog
+{images}/plasma.png
+"""
+
 # Driver commands to look for, in order: the kind of browser each drives,
 # and the browser command to start, or None for the driver's own choice
 DRIVERS = [
@@ -103,8 +114,8 @@ def site(tmp_path_factory):
         kilobyte below the statistics bin edge of 256 KB), `tied` (lib
         with animated.gif's size given as transparent.png's),
         `hexaccent` (lib with WEBACCENT #3366cc), `ratio` (lib with
-        WEBPIXELRATIO 1.5) and `bare` (lib with transparent.png untagged
-        and animated.gif unnamed).
+        WEBPIXELRATIO 1.5), `bare` (lib with transparent.png untagged
+        and animated.gif unnamed) and `video` (VIDEO_MANIFEST's library).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -115,6 +126,13 @@ def site(tmp_path_factory):
     env = dict(os.environ, HOME=str(home))
     subprocess.run(
         [PROJECT_ROOT / "sil", f"LIBRARY={root / 'lib'}", "BUILDWEB", manifest],
+        cwd=root, env=env, check=True, capture_output=True,
+    )
+    clip = video_clip(root / "media  in")
+    manifest = root / "video m.txt"
+    manifest.write_text(VIDEO_MANIFEST.format(clip=clip, images=IMAGES))
+    subprocess.run(
+        [PROJECT_ROOT / "sil", f"LIBRARY={root / 'video'}", "BUILDWEB", manifest],
         cwd=root, env=env, check=True, capture_output=True,
     )
     unbuilt = root / "unbuilt"
@@ -131,6 +149,29 @@ def site(tmp_path_factory):
             (r'(\["[0-9a-f]+","png",185564,"[0-9-]+",)\[[0-9,]+\]', r"\1[]"),
             (r'(\["[0-9a-f]+","gif",25353,"[0-9-]+",\[[0-9,]*\]),"[^"]*"', r"\1"))
     return root
+
+
+def video_clip(folder):
+    """Generate a small silent video for the video library, with ffmpeg.
+
+    Generated rather than kept in test/data, so the repository holds no
+    binary video. VP9 in WebM plays in both Chromium and Firefox.
+
+    Args:
+        folder: Folder to create and write the clip in.
+
+    Returns:
+        Path: The clip, 64 x 48 pixels, 1 second at 10 frames a second.
+    """
+    folder.mkdir()
+    clip = folder / "short  clip.webm"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi",
+         "-i", "testsrc=size=64x48:rate=10:duration=1",
+         "-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p", clip],
+        check=True, capture_output=True,
+    )
+    return clip
 
 
 def variant(root, name, *edits):
