@@ -18,6 +18,8 @@ live in [requirements.md](./requirements.md); parameter specs in
 | `.shellcheckrc`      | Lint settings for `make lint`                       |
 | `test/traceability.sh` | `make trace`: the requirement coverage report, `docs/traceability.md` |
 | `test/coverage.sh`   | `make coverage`: functions in `sil.sh` and `src/` no BATS test enters, and commands never run, traced through a hook at the top of `src/utils.sh` |
+| `test/jobs.sh`       | How many tests `make test`, `test-spaces` and `webtest` run at once, from the cores and installed runners |
+| `test/runTimed.sh`   | Times suite runs and estimates finish times (`make eta`), per suite and job count |
 | `test/bashCommands.awk` | The commands in a bash file, by line, for `make coverage` |
 | `test/web/jscoverage.py` | `make webcoverage`: functions, lines and branches in `websil.js` no browser test runs, counted by Chromium |
 
@@ -152,6 +154,15 @@ Google Shell Style Guide header, omitting sections that don't apply:
 * `make test-spaces` runs the whole suite under a folder with a space in its
   name. Run it after changing how paths reach external tools
 * Use `run` to test failures and `msgError`, since `msgError` exits the shell
+* Tests run in parallel, in any order, so each must stand alone: make its
+  own files in its sandbox, and never write into the repo or a fixed path.
+  `test/jobs.sh` picks the job count: one per core for BATS (GNU parallel,
+  `sudo apt install parallel`), half the cores up to 4 for the browser tests
+  (`sudo apt install python3-pytest-xdist`). Without the package a suite
+  runs serially and says what to install. `JOBS=1 make test` runs serially,
+  which helps when reading a failure's output
+* `make coverage` and `make webcoverage` always run serially, as each
+  gathers its report in one place
 
 ## Requirement tags and `make trace`
 

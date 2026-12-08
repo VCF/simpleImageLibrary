@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-802 tests (653 BATS, 149 browser), 0 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
+816 tests (666 BATS, 150 browser), 0 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 49/49 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -23,10 +23,10 @@ Exempt (test/traceExempt.txt):
 | ID | Requirement | Tests | By file |
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 0 |  |
-| TECH-02 | Testing | 22 | coverage 5, traceability 8, web/test_jscoverage 9 |
+| TECH-02 | Testing | 32 | coverage 5, jobs 10, traceability 8, web/test_jscoverage 9 |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
-| UI-03 | Parameters and command line usage | 64 | help 13, params 51 |
+| UI-03 | Parameters and command line usage | 65 | help 13, params 52 |
 | REQ-01 | Command line operation | 41 | help 13, sil 28 |
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
@@ -43,9 +43,9 @@ Exempt (test/traceExempt.txt):
 | REQ-14 | Copying and moving images between libraries | 33 | copy 32, tags 1 |
 | REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 84 | copy 5, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
-| TAG-01 | Tagging | 24 | sil 2, tags 22 |
+| TAG-01 | Tagging | 26 | sil 2, tags 24 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
-| TAG-03 | Untagged images and tag names | 15 | copy 1, ingest 3, replace 1, tags 10 |
+| TAG-03 | Untagged images and tag names | 17 | copy 1, ingest 3, replace 1, tags 12 |
 | WEB-01 | WebSIL web page | 27 | copy 1, maintain 1, web 23, web/test_websil 2 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
@@ -57,7 +57,7 @@ Exempt (test/traceExempt.txt):
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
-| WEB-12 | Settings drawer | 5 | web/test_settings 5 |
+| WEB-12 | Settings drawer | 6 | web/test_settings 6 |
 | WEB-13 | Date filter | 3 | web/test_settings 3 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 3 | web/test_settings 3 |
@@ -110,7 +110,7 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 139 | TAGS (5) |
+| TAG | 140 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 23 | UNTAGS (1) |
