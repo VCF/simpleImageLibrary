@@ -46,16 +46,18 @@ def menu_add(page, text):
 
     Args:
         page: The WebSIL fixture, with the menu open.
-        text: The tag, typed in full; a new tag's row is offered as typed.
+        text: The tag, typed in full; a new tag's row is offered as typed,
+            with runs of spaces squeezed.
 
     Returns:
         None, once the menu has closed.
     """
     page.el("#tmInput").send_keys(text)
     page.wait(lambda d: page.visible("#complete"))
+    tag = " ".join(text.split())
     rows = [r for r in page.all("#complete [role=option]")
-            if r.get_attribute("textContent").startswith(text)
-            and r.find_element("css selector", "span").get_attribute("textContent") == text]
+            if r.get_attribute("textContent").startswith(tag)
+            and r.find_element("css selector", "span").get_attribute("textContent") == tag]
     assert rows, f"no autocomplete row for {text!r}"
     rows[0].click()
     page.wait(lambda d: not page.visible("#tagMenu"))
@@ -155,10 +157,11 @@ def test_menu_tag_box_queues_a_new_tag_and_closes(page):
     open_menu(page, tile(page, h))
     assert page.el("#tmHead").get_attribute("textContent") == "Add a tag to this image"
     menu_add(page, "Fresh  paint")
-    assert "Queued: add Fresh  paint to this image" in toast_says(page, "Queued")
-    assert queued(page) == [{"op": "TAG", "tags": ["Fresh  paint"], "hashes": [h]}]
+    # Runs of spaces become one, as SIL would make them
+    assert "Queued: add Fresh paint to this image" in toast_says(page, "Queued")
+    assert queued(page) == [{"op": "TAG", "tags": ["Fresh paint"], "hashes": [h]}]
     lines = pending_manifest(page)
-    assert lines[lines.index("TAG=Fresh  paint") + 1] == h
+    assert lines[lines.index("TAG=Fresh paint") + 1] == h
 
 
 @pytest.mark.req("WEB-24", "WEB-25")

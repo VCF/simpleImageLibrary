@@ -13,10 +13,11 @@ The `undated` library is the same, but with plasma.png undated, and the
 import datetime
 
 import pytest
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import Select
 
-from test_selection import opened
+from test_selection import modifier_click, opened, sel_count, tiles
 from test_websil import image_hash
 
 
@@ -121,16 +122,38 @@ def test_drawer_opens_from_its_button_and_holds_the_settings_in_order(page):
 
 
 @pytest.mark.req("WEB-12")
-@pytest.mark.parametrize("how", ["escape", "outside"])
+@pytest.mark.parametrize("how", ["escape", "escape-on-button", "escape-on-page", "outside"])
 def test_drawer_closes_on_escape_or_a_click_outside(page, how):
     opened(page)
     drawer(page)
     if how == "escape":
         page.el("#sizeMin").send_keys(Keys.ESCAPE)
+    elif how == "escape-on-button":
+        # Focus stays on the button that opened it
+        page.el("#filterBtn").send_keys(Keys.ESCAPE)
+    elif how == "escape-on-page":
+        # A click on the drawer's background leaves the focus on the page
+        page.el("#filterSummary").click()
+        page.driver.execute_script("document.activeElement.blur()")
+        ActionChains(page.driver).send_keys(Keys.ESCAPE).perform()
     else:
         page.el("#count").click()
     page.wait(lambda d: not page.visible("#filterPop"))
     assert page.el("#filterBtn").get_attribute("aria-expanded") == "false"
+
+
+@pytest.mark.req("WEB-12")
+def test_escape_closing_the_drawer_keeps_the_selection(page):
+    opened(page)
+    modifier_click(page, tiles(page)[0], Keys.CONTROL)
+    assert sel_count(page) == "1 selected"
+    drawer(page)
+    page.el("#layoutSeg button").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#filterPop"))
+    assert sel_count(page) == "1 selected"
+    # The next Escape clears it, as without the drawer
+    ActionChains(page.driver).send_keys(Keys.ESCAPE).perform()
+    page.wait(lambda d: sel_count(page) == "0 selected")
 
 
 @pytest.mark.req("WEB-12")

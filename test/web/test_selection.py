@@ -219,8 +219,8 @@ def test_filters_never_change_the_selection(page):
     page.el("#addTagsBtn").click()
     toast_says(page, "for 3 image(s)")
     lines = pending_manifest(page)
-    # SIL keeps runs of spaces in tags, unlike names
-    i = lines.index("TAG=Big  red  thing")
+    # Runs of spaces in a tag become one, as in names
+    i = lines.index("TAG=Big red thing")
     assert sorted(lines[i + 1:i + 4]) == sorted(
         image_hash(page, t) for t in ("Meme", "Animal/Dog", "Animal/Cat"))
 
@@ -243,10 +243,10 @@ def test_add_queues_chips_and_typed_text_as_one_entry(page):
     tiles(page)[2].click()
     chips = type_tags(page, picked=["cat", "Pet  rock"], typed="Fun  stuff")
     # The library's tags plain, new ones marked new
-    assert chips == [["Animal/Cat", "chip "], ["Pet  rock", "chip new"]]
+    assert chips == [["Animal/Cat", "chip "], ["Pet rock", "chip new"]]
     page.el("#addTagsBtn").click()
     text = toast_says(page, "Queued:")
-    assert "Animal/Cat" in text and "Fun  stuff" in text and "2 image(s)" in text
+    assert "Animal/Cat" in text and "Fun stuff" in text and "2 image(s)" in text
     # Tags, selection and Show only selected are cleared
     assert type_tags(page) == []
     assert page.el("#tagInput").get_attribute("value") == ""
@@ -256,9 +256,9 @@ def test_add_queues_chips_and_typed_text_as_one_entry(page):
     # Tags added join the recent tags
     recent = page.driver.execute_script(
         "return JSON.parse(localStorage.getItem('websil:recent:' + window.SIL_DATA.library))")
-    assert recent[:3] == ["Fun  stuff", "Pet  rock", "Animal/Cat"]
+    assert recent[:3] == ["Fun stuff", "Pet rock", "Animal/Cat"]
     lines = pending_manifest(page)
-    i = lines.index("TAG=Animal/Cat,Pet  rock,Fun  stuff")
+    i = lines.index("TAG=Animal/Cat,Pet rock,Fun stuff")
     assert lines[i + 1:i + 3] == [image_hash(page, "Meme"), image_hash(page, "Animal/Cat")]
 
 
@@ -308,12 +308,12 @@ def test_operation_tags_in_the_selection_bar(page):
         "document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
     type_tags(page, typed="Gone  soon")
     page.el("#addTagsBtn").click()
-    toast_says(page, "add Gone  soon, then")
+    toast_says(page, "add Gone soon, then")
     lines = pending_manifest(page)
     h = image_hash(page, "Animal/Dog")
     # The tag is queued before the operation
-    assert lines[lines.index("TAG=Gone  soon") + 1] == h
-    assert lines.index("TAG=Gone  soon") < lines.index("REMOVE")
+    assert lines[lines.index("TAG=Gone soon") + 1] == h
+    assert lines.index("TAG=Gone soon") < lines.index("REMOVE")
 
 
 @pytest.mark.req("WEB-31")

@@ -163,6 +163,25 @@ function trim {
 }
 
 #######################################
+# Tidy whitespace in user-given text such as a tag level or a name: each
+# whitespace character (tab, newline ...) becomes a space, runs of spaces
+# become one, and leading and trailing spaces are removed. Done without a
+# subshell, as tagEntry calls it for every folder it looks through.
+#   ' Big \t red  thing ' -> 'Big red thing'
+# Arguments:
+#   $1 - Text to tidy
+#   $2 - Name of the variable to receive the result
+#######################################
+function squeezeSpaces {
+    local _s="${1//[[:space:]]/ }"
+    while [[ "$_s" == *"  "* ]]; do
+        _s="${_s//  / }"
+    done
+    _s="${_s# }"
+    printf -v "$2" '%s' "${_s% }"
+}
+
+#######################################
 # Remove one pair of matching surrounding quotes (single or double).
 # Shells strip quotes on the command line, but conf and manifest files
 # are read literally, so TAG='Meme/Politics' needs this.

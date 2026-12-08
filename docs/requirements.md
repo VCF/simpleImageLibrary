@@ -747,8 +747,8 @@ name rather than by hash
   and `_ - . , + = @ % ^`. Other characters are removed with a warning; these
   include every character a Linux, Mac or Windows file system refuses, and those
   awkward at a terminal (eg quotes, `$ & * ( ) ~ ! ;`)
-  * Runs of spaces become one; leading and trailing spaces, and leading `-` and
-    `.`, are removed
+  * Any whitespace becomes a space, and runs of spaces become one; leading and
+    trailing spaces, and leading `-` and `.`, are removed
   * Refused, with a warning: names Windows reserves for devices (`CON`, `PRN`,
     `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, whatever follows a `.`), a name
     of 40 hex characters (it looks like a hash), and names over 200 bytes
@@ -834,8 +834,10 @@ Every image can be found through `tags`, even one never given a tag
     `REBUILD` fixes both
 * Tag names may contain only letters, digits, space, `_` and `-`. Letters are
   ASCII plus the accented letters of Latin-1; other Unicode is not supported for
-  now. Other characters are removed with a warning. See `TAG` in
-  [parameters.md](parameters.md)
+  now. Other characters are removed with a warning. Whitespace is tidied as in
+  names ([REQ-16](#req-16)): none leading or trailing, and no runs of it, as
+  `Big  red  thing` and `Big red thing` would otherwise be two tags. See `TAG`
+  in [parameters.md](parameters.md)
 
 <a id="web-01"></a>
 # WEB-01 WebSIL web page
@@ -1108,8 +1110,8 @@ The WEB requirements name the page's parts as follows
 # WEB-12 Settings drawer
 
 * The settings button (tooltip "Dates, size, type, sort, tiles and layout")
-  opens the settings drawer under it. It closes from its button, Escape, or a
-  click outside it
+  opens the settings drawer under it. It closes from its button, Escape
+  (wherever the focus is), or a click outside it
 * It holds, in order, the date ([WEB-13](#web-13)), size ([WEB-14](#web-14)) and
   type ([WEB-15](#web-15)) filters, Sort ([WEB-16](#web-16)), Tiles
   ([WEB-17](#web-17)) and Layout ([WEB-18](#web-18)). A change applies at once

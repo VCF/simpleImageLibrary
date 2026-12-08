@@ -114,7 +114,10 @@ The tag parameter defines one or more tags within the library
 * Tags may only contain letters, digits, space, `_` and `-` (`TAG-03`)
   * Letters are ASCII, plus the accented letters of Latin-1 (`é`, `Ñ`, `ü`
     etc). Other Unicode is not supported
-  * Whitespace around each level is quietly removed
+  * Whitespace around each level is quietly removed, and within a level any
+    run of whitespace (spaces, tabs) becomes one space: `TAG=Big  red  thing`
+    is `Big red thing`. A tag folder made before this, with a run of spaces in
+    its name, is still found by the squeezed tag rather than duplicated
   * Other characters are removed, with a warning: `Tag 'Fun!' renamed to 'Fun'`
   * A tag with a level left empty (eg `.`, `..` or `!!`) is ignored with a
     warning, so a tag can never reach outside the `tags` folder
@@ -202,8 +205,9 @@ https://example.com/duck.png
 * Names don't include a suffix; links add the stored file's, eg
   `tags/Animal/Duck in a Tuxedo.png`
 * Names may contain letters (as in tags), digits, space and `_ - . , + = @ % ^`.
-  Other characters are removed with a warning. Runs of spaces become one, and
-  leading and trailing spaces are removed. See `REQ-16` for names refused
+  Other characters are removed with a warning. Any whitespace (eg a tab) becomes
+  a space, runs of spaces become one, and leading and trailing spaces are
+  removed. See `REQ-16` for names refused
 * Several images may share a name; their links are then numbered, eg
   `Duck~1.png` and `Duck~2.png`
 * A name given with a hash, or for a newly added image, is applied as given.

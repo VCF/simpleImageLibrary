@@ -26,6 +26,13 @@ teardown() {
   assert_output "Meme / Politics"
 }
 
+@test "squeezeSpaces makes any whitespace one space, trimmed" {
+  squeezeSpaces $' \t Big \t red  \n thing  ' s
+  assert_equal "$s" "Big red thing"
+  squeezeSpaces "  " s
+  assert_equal "$s" ""
+}
+
 @test "unquote strips one matching pair of quotes" {
   run unquote "'Meme/Politics'"
   assert_output "Meme/Politics"

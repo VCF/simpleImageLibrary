@@ -53,7 +53,8 @@ linkNames() {
 @test "cleanName removes disallowed characters with a warning" {
   run cleanName $'Bob\'s "dog" #1 $5 & *(x)`~/\\<>:|?!;[]{}\tend\a' n
   assert_success
-  assert_output --partial "changed to 'Bobs dog 1 5 xend'"
+  # The tab is whitespace, so becomes a space; the bell is removed
+  assert_output --partial "changed to 'Bobs dog 1 5 x end'"
   cleanName 'Ā漢 Dog' n 2> /dev/null
   assert_equal "$n" "Dog"
 }
@@ -62,6 +63,8 @@ linkNames() {
   run cleanName "  Duck   in  a   Tuxedo  " n
   refute_output --partial "changed"
   cleanName "  Duck   in  a   Tuxedo  " n
+  assert_equal "$n" "Duck in a Tuxedo"
+  cleanName $'Duck\tin \t a\nTuxedo' n
   assert_equal "$n" "Duck in a Tuxedo"
   cleanName "-.- Hidden" n 2> /dev/null
   assert_equal "$n" "Hidden"

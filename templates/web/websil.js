@@ -349,7 +349,8 @@
 
   /**
    * Clean a typed tag to what SIL would accept: levels split on / or :,
-   * unsupported characters dropped, and an existing tag's spelling reused.
+   * whitespace squeezed to single spaces, unsupported characters dropped,
+   * and an existing tag's spelling reused.
    * @param {string} text
    * @returns {string} The tag path, or '' if nothing usable remains
    */
@@ -357,7 +358,8 @@
     const op = text.trim().toUpperCase();
     if (OP_TAGS[op]) return op;
     const levels = text.split(/[/:]/)
-      .map((l) => [...l].filter((c) => TAG_LEVEL_RE.test(c)).join('').trim())
+      .map((l) => [...l.replace(/\s+/g, ' ')].filter((c) => TAG_LEVEL_RE.test(c))
+        .join('').replace(/ {2,}/g, ' ').trim())
       .filter(Boolean);
     const path = levels.join('/');
     return tagSpelling.get(path.toLowerCase()) || path;
@@ -2684,7 +2686,8 @@
       applyTheme();
       savePrefs();
     });
-    // The filter popover closes on Escape, or a click outside it
+    // The filter popover closes on Escape (in the page's key handler, as
+    // focus is often outside it), or a click outside it
     const setPop = (open) => {
       $('filterPop').hidden = !open;
       $('filterBtn').setAttribute('aria-expanded', open);
@@ -2695,9 +2698,6 @@
     $('filterBtn').addEventListener('click', () => setPop($('filterPop').hidden));
     document.addEventListener('pointerdown', (e) => {
       if (!$('filterPop').hidden && !$('filterPop').contains(e.target) && !$('filterBtn').contains(e.target)) setPop(false);
-    });
-    $('filterPop').addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { setPop(false); $('filterBtn').focus(); }
     });
     // The filter help closes from its button, ? or Escape, or a click
     // outside it. Its button is inside the filter box, which would take the
@@ -2906,6 +2906,13 @@
       }
       // Escape in the filter box closes its help as well as its list
       if (e.key === 'Escape' && !$('filterHelp').hidden) { setFilterHelp(false); return; }
+      // Escape closes the settings drawer wherever the focus is, and does
+      // nothing else, so it doesn't also clear the selection
+      if (e.key === 'Escape' && !$('filterPop').hidden) {
+        setPop(false);
+        $('filterBtn').focus();
+        return;
+      }
       if (e.target.matches('input, select, textarea') || document.querySelector('dialog[open]')) return;
       if (e.key === '/') { $('filterInput').focus(); e.preventDefault(); }
       else if (e.key === '?') { setFilterHelp($('filterHelp').hidden); e.preventDefault(); }

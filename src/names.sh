@@ -61,10 +61,11 @@ function namesFile {
 #######################################
 # Clean a user-set name (REQ-16). Only letters (ASCII and Latin-1
 # accented, as in tags), digits, space and _ - . , + = @ % ^ are kept.
-# Runs of spaces become one, and leading and trailing spaces, '-' and '.'
-# (leading only) are removed. Removed characters are warned about. Names
-# Windows reserves (CON, NUL, COM1 ...), names that look like an image
-# hash, and names too long for a file name are refused.
+# Any whitespace becomes a space, runs of spaces become one, and leading
+# and trailing spaces, '-' and '.' (leading only) are removed. Removed
+# characters are warned about. Names Windows reserves (CON, NUL, COM1
+# ...), names that look like an image hash, and names too long for a file
+# name are refused.
 # Globals:
 #   _silTagLatin1, _silNamePunct, _silNameMaxBytes
 # Arguments:
@@ -79,15 +80,8 @@ function namesFile {
 function cleanName {
     local LC_ALL=C.UTF-8
     local _given _name _stem _bytes
-    _given="$(trim "$1")"
-    while [[ "$_given" == *"  "* ]]; do
-        _given="${_given//  / }"
-    done
-    _name="${_given//[^a-zA-Z0-9 _${_silNamePunct}${_silTagLatin1}-]/}"
-    while [[ "$_name" == *"  "* ]]; do
-        _name="${_name//  / }"
-    done
-    _name="$(trim "$_name")"
+    squeezeSpaces "$1" _given
+    squeezeSpaces "${_given//[^a-zA-Z0-9 _${_silNamePunct}${_silTagLatin1}-]/}" _name
     while [[ "$_name" == [-.\ ]* ]]; do
         _name="${_name:1}"
     done

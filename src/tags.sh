@@ -45,12 +45,15 @@ declare -g _silRemapsLibrary=""
 #######################################
 # Split a TAG value into tag paths. Tags are separated by commas; levels
 # within a tag by '/' or ':'. Whitespace around each tag and level is
-# removed, as are empty levels. Levels keep only the characters allowed
-# in tags (TAG-03): letters (ASCII and Latin-1 accented), digits, space,
-# '_' and '-'; a tag changed by this is warned about. A tag with a level
+# removed, as are empty levels, and within a level any run of whitespace
+# becomes one space (squeezeSpaces). Levels keep only the characters
+# allowed in tags (TAG-03): letters (ASCII and Latin-1 accented), digits,
+# space, '_' and '-'; a tag changed by this, beyond its whitespace, is
+# warned about. A tag with a level
 # left empty (eg '.', '..' or '!!') is left out, so a tag can never
 # reach outside the tags folder.
 #   'Humor , Animal:Mammal/ Dog' -> 'Humor' and 'Animal/Mammal/Dog'
+#   'Big  red  thing' -> 'Big red thing'
 #   'Fun!' -> 'Fun', with a warning
 # Globals:
 #   _silTagLatin1
@@ -72,10 +75,11 @@ function parseTags {
         path=""
         given=""
         for level in "${levels[@]}"; do
-            level="$(trim "$level")"
+            squeezeSpaces "$level" level
             [[ -z "$level" ]] && continue
             given="${given:+$given/}$level"
-            clean="$(trim "${level//[^a-zA-Z0-9 _${_silTagLatin1}-]/}")"
+            ## Dropping a character may leave spaces either side of it
+            squeezeSpaces "${level//[^a-zA-Z0-9 _${_silTagLatin1}-]/}" clean
             if [[ -z "$clean" ]]; then
                 msgWarn "[!] Tag '$(trim "$tag")' ignored: '$level' has no characters allowed in tags (letters, digits, space, _ and -)"
                 rv=1
@@ -91,7 +95,9 @@ function parseTags {
 
 #######################################
 # Find the entry in a folder whose name matches a tag level
-# case-insensitively: a tag folder, or a link to one (LINK).
+# case-insensitively: a tag folder, or a link to one (LINK). Whitespace
+# in the entry's name is squeezed first, so a folder made before tags
+# were (eg 'Big  red  thing') is still found by its tag, not duplicated.
 # Arguments:
 #   $1 - Folder to look in
 #   $2 - Tag level, eg Dog
@@ -106,7 +112,7 @@ function tagEntry {
     local entry name
     for entry in "$1"/*/; do
         entry="${entry%/}"
-        name="${entry##*/}"
+        squeezeSpaces "${entry##*/}" name
         if [[ "${name,,}" == "${2,,}" && -d "$entry" ]]; then
             printf '%s\n' "$entry"
             return 0

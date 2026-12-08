@@ -59,6 +59,27 @@ Meme"
 }
 
 # bats test_tags=TAG-03
+@test "parseTags squeezes whitespace in a level quietly" {
+  run parseTags $'Big  red  thing, Animal/ Big\t\tDog , a ! b'
+  assert_success
+  assert_line "Big red thing"
+  assert_line "Animal/Big Dog"
+  # Removing a character leaves no run of spaces
+  assert_line "a b"
+  refute_output --partial "renamed to 'Big"
+  assert_output --partial "[!] Tag 'a ! b' renamed to 'a b'"
+}
+
+# bats test_tags=TAG-03
+@test "a tag folder with a run of spaces is reused, not duplicated" {
+  mkdir -p "lib/tags/Big  red  thing"
+  tagImage "$hash" "Big red thing/Small"
+  assert_link_exists "lib/tags/Big  red  thing/Small/$hash.png"
+  run find lib/tags -mindepth 1 -maxdepth 1 -name 'Big*'
+  assert_output "lib/tags/Big  red  thing"
+}
+
+# bats test_tags=TAG-03
 @test "accented tags match whatever their case, in any locale" {
   export LC_ALL=C
   tagImage "$hash" "Café"
