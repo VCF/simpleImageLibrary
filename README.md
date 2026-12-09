@@ -170,6 +170,7 @@ types are:
 | --------- | ----- | ------- | ----- | -------- |
 | `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
 | `REFETCH` | Flag | Off | G L C M | Download a URL even if it is already recorded as a source of a stored image. Given a hash, download the image again from its recorded sources and replace it, eg with a different `SHRINK` |
+| `REFETCHPSNR` | Decibels | `18` | G L C M | With `REFETCH` of a hash, how closely the download must match the stored image (PSNR, see `SHRINKMINPSNR`) to replace it; otherwise `NOMATCH`. `0` accepts any |
 | `KEEPLARGER` | Flag | Off | G L C M | When a duplicate has more pixels than the stored image, replace the stored image, keeping its tags, sources and date. Logged in `ReplacedImages.tsv`, with the old file kept in `replacedWithHigherRes/` |
 | `TOR`, `USETOR` | Flag | Off | G L C M | Download through `torsocks`. Onion addresses always are |
 | `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
@@ -182,7 +183,9 @@ types are:
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images at least this many times `SHRINK` |
 | `SHRINKMINSAVE` | Percent | `25%` | G L C M | Keep the original unless shrinking saves at least this much. Also applies to `SHRINKVID` |
 | `SHRINKMINQUAL` | `0`-`100` | `40` | G L C M | Lowest JPEG quality `SHRINK` may use. If the target can't be met at this quality, the image's resolution is reduced until it can. `0` never reduces resolution |
+| `SHRINKMINPSNR` | Decibels | `30` | G L C M | Quality check for `SHRINK`: a shrunk image must stay at least this close to its original (PSNR; higher is closer, 40+ looks identical), or it is not added. `0` turns the check off |
 | `SHRINKVID` | `HIGH`, `MEDIUM`, `LOW`, `OFF` | `OFF` | G L C M | Convert animated GIF and WebP images, and videos, to animated AVIF at this quality. Removes transparency and sound |
+| `SHRINKVIDPSNR` | Decibels | `18` | G L C M | As `SHRINKMINPSNR`, for `SHRINKVID`. Lower, as AV1 smooths away GIF dithering and grain, which looks clean but lowers the score |
 | `FLATTEN` | Flag | Off | G L C M | Allow `SHRINK` to shrink images with transparency, by placing them on white |
 | `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`, named after the image's `NAME` if it has one, or its hash. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the size against the source, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
 | `GIFFOLDER` | Path | `gifexport` | G L C M | Where `MAKEGIF` writes. Relative paths are inside the library, and kept out of git by its `.gitignore` |

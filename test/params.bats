@@ -215,6 +215,23 @@ teardown() {
   done
 }
 
+@test "decibel parameters accept 0, decimals and an optional dB" {
+  local -A cases=([30]=30 [27.5]=27.5 [30dB]=30 ['18 db']=18 [0]=0)
+  local in
+  for in in "${!cases[@]}"; do
+    setParamToken "SHRINKMINPSNR=$in"
+    assert_equal "$SIL_SHRINKMINPSNR" "${cases[$in]}"
+  done
+  setParamToken "SHRINKVIDPSNR=20"
+  assert_equal "$SIL_SHRINKVIDPSNR" 20
+  local bad
+  for bad in -2 thirty 30% 1. 30dBs; do
+    run setParamToken "SHRINKMINPSNR=$bad"
+    assert_failure
+    assert_output --partial "Invalid decibels for SHRINKMINPSNR"
+  done
+}
+
 @test "level parameters accept names and aliases in any case" {
   local -A cases=(
     [HIGH]=HIGH [hi]=HIGH [H]=HIGH

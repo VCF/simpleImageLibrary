@@ -38,6 +38,8 @@ be set in a library's `sil.conf` also has a commented example in
   * Size: a file size such as `500kb` or `2mb` (see `SHRINK`)
   * Percent: a whole number 0-100, with optional `%`, eg `25` or `25%`
   * Number: a positive number, decimals allowed, eg `2` or `1.5`
+  * Decibels: a number, `0` or more, decimals allowed, with optional `dB`, eg
+    `30`, `27.5` or `30dB` (see `SHRINKMINPSNR`)
   * Level: `HIGH`, `MEDIUM`, `LOW` or `OFF`, any case (see `SHRINKVID`)
   * Color: a color name or hex color (see `WEBACCENT`)
 
@@ -370,8 +372,8 @@ re-encoded as JPEG to approximately this size (see `REQ-07`)
 * `SHRINK=0` turns shrinking off, eg to override a `SHRINK` set in a
   configuration file
 * Applies to still images only. Animations are shrunk by `SHRINKVID`
-* Requires ImageMagick and findimagedupes. If either is missing, SIL halts with
-  the command to install it
+* Requires ImageMagick. If it is missing, SIL halts with the command to install
+  it
 
 ### SHRINKTRIGGER
 
@@ -417,6 +419,42 @@ image is scaled down until `SHRINK` can be met at this quality or better
   quality is usually somewhat above it
 * Does not apply to `SHRINKVID`
 
+### SHRINKMINPSNR
+
+* Default: `30`
+* Decibels parameter
+
+A safety check on shrunk still images: how close the shrunk copy must stay to
+the original. If it falls short, the image is not added (`SHRINKFAIL`), so a
+broken conversion never replaces a good original
+
+The check uses PSNR (peak signal-to-noise ratio), a standard measure of how
+much a copy differs, pixel by pixel, from its original. It is given in decibels
+(dB), where **higher means closer**:
+
+| PSNR     | What it usually looks like                                       |
+| -------- | ---------------------------------------------------------------- |
+| 40+ dB   | No visible difference                                            |
+| 30-40 dB | Good; differences only seen by comparing closely, side by side   |
+| 20-30 dB | Visible loss: blocky skies, smeared fine detail or color         |
+| Under 20 | Badly damaged                                                    |
+
+The scale is logarithmic: each 10 dB less means ten times as much
+error (measured as the average squared difference per pixel)
+
+* In testing, shrunk photos and artwork scored 31-50 dB, even when shrunk to a
+  small `SHRINK` at `SHRINKMINQUAL`. `30` lets all of these through, while still
+  rejecting a conversion that has visibly gone wrong
+* Raise it (eg `35`) to be stricter; lower it if images you are happy with are
+  rejected. `0` turns the check off
+* The outcome line shows the score of each shrunk image, eg
+  `827.9 KB -> 114.5 KB (saved 86%, PSNR 40.0 dB)`, which helps when choosing a
+  value
+* A shrunk image of lower resolution (`SHRINKMINQUAL`) is compared with the
+  original scaled to its size, as the resize is intended. With `FLATTEN`, it is
+  compared with the flattened image
+* Animations use `SHRINKVIDPSNR`
+
 ### FLATTEN
 
 * Default: off
@@ -428,9 +466,8 @@ background before conversion to JPEG
 * Only applies when an image is being shrunk (see `SHRINK`). With `SHRINK` off,
   or an image under the trigger size, `FLATTEN` does nothing
 * Without `FLATTEN`, images with transparency are never shrunk
-* The shrunk image is checked against the flattened image rather than the
-  transparent original, since flattening is an intended change that can alter
-  the fingerprint (eg a logo on a transparent background)
+* The shrunk image is checked (`SHRINKMINPSNR`) against the flattened image
+  rather than the transparent original, since flattening is an intended change
 * Does not apply to animations: `SHRINKVID` always places them on white
 
 ### SHRINKVID
@@ -459,10 +496,35 @@ re-encoding them as animated AVIF (AV1), an open, royalty-free format (see
 * Sound is lost, as animated AVIF has none, with a warning. The AVIF loops
   like a GIF
 * Animations already in other formats (eg AVIF) are left unchanged
-* Requires ffmpeg, ImageMagick and findimagedupes. If any is missing, SIL halts
-  with the command to install it
+* Requires ffmpeg and ImageMagick. If either is missing, SIL halts with the
+  command to install it
 * Animated AVIF plays in current browsers (Chrome, Edge, Firefox, Safari 16.4+).
   Some desktop image viewers show only its first frame
+* Each AVIF is checked against its original before it is kept (`SHRINKVIDPSNR`)
+
+### SHRINKVIDPSNR
+
+* Default: `18`
+* Decibels parameter
+
+The safety check `SHRINKMINPSNR` makes for still images, for animations and
+videos shrunk by `SHRINKVID`: how close the AVIF must stay to the original, as
+PSNR in decibels (see `SHRINKMINPSNR` for what the numbers mean). If it falls
+short, the animation is not added (`SHRINKFAIL`)
+
+* Lower than for stills, because AV1 smooths away GIF dithering and film grain.
+  The result looks clean, often cleaner, but PSNR counts every smoothed dot as
+  error. In testing:
+
+  | Animation                             | `HIGH` | `MEDIUM` | `LOW` |
+  | ------------------------------------- | ------ | -------- | ----- |
+  | Dithered GIF                          | 31 dB  | 30 dB    | 28 dB |
+  | Grainy GIF                            | 22 dB  | 21 dB    | 19 dB |
+  | Pixel art whose colors AV1 smeared    | -      | 13 dB    | 13 dB |
+
+  `18` passes all of the clean-looking results and rejects the damaged one
+* One frame is compared: the one on screen halfway through
+* `0` turns the check off
 
 ## MAKEGIF
 
@@ -561,12 +623,18 @@ Download URLs again even when they are already recorded as a source
     script, they are tried newest first until one downloads. Local file
     sources are skipped; an image with no URL source is `NOSOURCE`, and left
     as it is
-  * The download is shrunk as now set (`SHRINK`, `SHRINKVID`), then compared
-    with the stored image by fingerprint (`THRESHOLD`). If it no longer
-    matches, eg the site now serves another picture, it is `NOMATCH`, and
-    nothing changes
+  * Two checks are made, in turn:
+    1. Is it still the same picture? The download, as downloaded, is compared
+       with the stored image, loosely (`REFETCHPSNR`): a cat on a chair should
+       still be a cat on a chair, not a map. If not, eg the site now serves
+       another picture, it is `NOMATCH`, and nothing changes
+    2. Is the shrink good enough? It is then shrunk as now set (`SHRINK`,
+       `SHRINKVID`), and the shrunk copy is held to the same checks as any new
+       image (`SHRINKMINSAVE`, `SHRINKMINPSNR`, `SHRINKVIDPSNR`). If it fails
+       them, it is `SHRINKFAIL`, and nothing changes. A new `SHRINK` is the
+       usual reason to refetch, so its limits always apply
   * A match replaces the stored image whatever its size, unlike `KEEPLARGER`,
-    reported as `REFETCHED` with both file sizes. As with `KEEPLARGER`, tags
+    reported as `REFETCHED` with both file sizes and how closely it matched. As with `KEEPLARGER`, tags
     (including the date tag) and sources move to its new hash, the replaced
     file is kept in `replacedWithHigherRes/` and logged in
     `ReplacedImages.tsv`, and the old hash no longer works as a URI. A
@@ -576,6 +644,37 @@ Download URLs again even when they are already recorded as a source
   * In a manifest, the WebSIL tag `SILREFETCH` queues this as:
     `SHRINK=500kb`, `REFETCH`, the hashes, `REFETCH=off`, then `SHRINK=` to
     restore the library's own (`REQ-06`)
+
+
+### REFETCHPSNR
+
+* Default: `18`
+* Decibels parameter
+
+How closely a fresh download must match the stored image it is to replace,
+with `REFETCH` of a hash, to be taken as the same picture. Otherwise it is
+`NOMATCH` and the stored image is left unchanged. Measured as PSNR in decibels
+(see `SHRINKMINPSNR` for what the numbers mean)
+
+* Lower than `SHRINKMINPSNR`, as the stored image may itself be shrunk, and the
+  site may now serve a differently encoded or sized copy. A larger copy is
+  compared at the stored image's size. In testing:
+
+  | Download, against the stored image                          | PSNR     |
+  | ----------------------------------------------------------- | -------- |
+  | The same picture, larger                                    | 42 dB    |
+  | The same picture, re-encoded by the site, vs a small shrink | 27 dB    |
+  | An animation, vs its AVIF (`SHRINKVID=LOW`)                 | 26-29 dB |
+  | Lightly altered: brightened, color shifted, watermark added | 22-27 dB |
+  | Cropped by 6%, or mirrored                                  | 15 dB    |
+  | A different picture, or an "image removed" placeholder      | 6-12 dB  |
+
+  `18` accepts the same picture, even lightly altered, and rejects the rest
+* `0` accepts any download
+* Only decides whether the download is the same picture. Its shrinking is then
+  checked by `SHRINKMINPSNR` or `SHRINKVIDPSNR`, as for any new image
+* Applies only to `REFETCH` of a hash. Other downloads are matched against the
+  whole library by fingerprint (`THRESHOLD`)
 
 ## SHARED
 

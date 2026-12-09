@@ -96,9 +96,12 @@ function setOutcome {
 # Add a recovered file to the library (REQ-05, REQ-07): check it is a
 # supported image, shrink it, then store it, or match it to a similar
 # stored image, which KEEPLARGER may replace with it. Given an image to
-# replace (REFETCH of a hash), the file must match that image, and then
-# replaces it whatever its size; anything else is NOMATCH. Temporary files
-# made here are removed; the input file is left for the caller.
+# replace (REFETCH of a hash), the file must first show the same picture
+# as that image (refetchMatches; NOMATCH otherwise). It is then shrunk as
+# now set, held to the same SHRINK checks as any new image, as a changed
+# SHRINK is the usual reason to refetch, and replaces the stored image
+# whatever its size. Temporary files made here are removed; the input
+# file is left for the caller.
 # Globals:
 #   SIL_THRESHOLD, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
@@ -111,7 +114,7 @@ function setOutcome {
 #######################################
 function ingestFile {
     local file="$1" source="$2" replace="${3:-}"
-    local format rc kept fp match hash mime
+    local format rc kept fp match hash mime psnr
     _silOutcomeHash=""
 
     msgStatus "  Checking image"
@@ -128,6 +131,14 @@ function ingestFile {
             ;;
     esac
 
+    if [[ -n "$replace" ]]; then
+        msgStatus "  Comparing with the stored image"
+        if ! refetchMatches "$file" "$replace" psnr; then
+            setOutcome NOMATCH "No longer matches ${replace:0:12} ($psnr); left unchanged"
+            return
+        fi
+    fi
+
     if ! shrinkImage "$file" kept; then
         setOutcome SHRINKFAIL "$_silShrinkFailDetail"
         return
@@ -141,14 +152,10 @@ function ingestFile {
 
     msgStatus "  Comparing with library"
     if [[ -n "$replace" ]]; then
-        match="$(indexMatch "$fp" "$SIL_THRESHOLD" | awk -v h="$replace" '$2 == h' | head -n 1)"
-        if [[ -n "$match" ]]; then
-            _silOutcomeHash="$replace"
-            setOutcome DUPE "${replace:0:12} - unchanged"
-            refetchReplace "$kept" "$fp" "${match%% *}" "$source"
-        else
-            setOutcome NOMATCH "No longer matches ${replace:0:12} (THRESHOLD $SIL_THRESHOLD%); left unchanged"
-        fi
+        _silOutcomeHash="$replace"
+        setOutcome DUPE "${replace:0:12} - unchanged"
+        match="$(indexMatch "$fp" 0 | awk -v h="$replace" '$2 == h' | head -n 1)"
+        refetchReplace "$kept" "$fp" "${match%% *}" "$source" "$psnr"
     elif match="$(indexMatch "$fp" "$SIL_THRESHOLD" | head -n 1)" && [[ -n "$match" ]]; then
         _silOutcomeHash="${match#* }"
         setOutcome DUPE "${_silOutcomeHash:0:12} - already in library (${match%% *} of 256 bits differ)"
@@ -168,6 +175,37 @@ function ingestFile {
     rc=$?
     [[ "$kept" != "$file" ]] && rm -f -- "$kept"
     return "$rc"
+}
+
+#######################################
+# Test whether a download is still the picture of the stored image it is
+# to replace (REFETCH of a hash): its PSNR against that image (imagePsnr)
+# must be at least REFETCHPSNR. The download is compared as fetched,
+# before any shrinking, as the stored image may itself be shrunk.
+# Globals:
+#   SIL_REFETCHPSNR
+# Arguments:
+#   $1 - The download
+#   $2 - Hash of the stored image
+#   $3 - Name of the variable to receive the PSNR, eg 'PSNR 31.2 dB' or
+#        'identical'; on a mismatch, why, for NOMATCH
+# Returns:
+#   0 if it matches, 1 otherwise
+#######################################
+function refetchMatches {
+    local _file="$1" _hash="$2" _var="$3" _stored _psnr _min="${SIL_REFETCHPSNR:-0}"
+    if ! _stored="$(findStoredImage "$_hash")" || ! _psnr="$(imagePsnr "$_file" "$_stored")"; then
+        printf -v "$_var" '%s' "could not be compared"
+        return 1
+    fi
+    if [[ "$_psnr" == identical ]]; then
+        printf -v "$_var" '%s' identical
+        return 0
+    fi
+    printf -v "$_var" 'PSNR %s dB' "$_psnr"
+    awk -v p="$_psnr" -v m="$_min" 'BEGIN { exit !(p >= m) }' && return 0
+    printf -v "$_var" 'PSNR %s dB < REFETCHPSNR %s' "$_psnr" "$_min"
+    return 1
 }
 
 #######################################
@@ -236,13 +274,13 @@ function updateStored {
 # With more than one source, the person running SIL chooses, from a list
 # newest first (askChoice), as a later source is likely the better copy.
 # With no terminal to ask at, they are tried newest first until one
-# downloads. The download must match
-# the image by fingerprint (NOMATCH otherwise), as a site may now serve
-# something else; it then replaces the image whatever its size, keeping its
+# downloads. The download must still show the same picture
+# (refetchMatches; NOMATCH otherwise), as a site may now serve something
+# else; it then replaces the image whatever its size, keeping its
 # tags, date and sources (refetchReplace). SIL_UNTAG and SIL_TAG are then
 # applied, as for FOUND.
 # Globals:
-#   SIL_THRESHOLD, SIL_TAG, SIL_UNTAG
+#   SIL_REFETCHPSNR, SIL_TAG, SIL_UNTAG
 # Arguments:
 #   $1 - Image hash
 # Outputs:

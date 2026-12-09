@@ -2,16 +2,6 @@
 
 srcLib "image"
 
-## Similarity required between a shrunk image and its original. Fixed,
-## independent of THRESHOLD (which governs library duplicates); catches
-## conversions that ImageMagick has visibly damaged
-declare -g _silShrinkVerify=95
-
-## As _silShrinkVerify, for animations (SHRINKVID). Lower, as one frame of
-## a detailed animation varies more under AV1: neighboring frames of a
-## sample animation differed from their originals by 5-15 bits
-declare -g _silShrinkVidVerify=90
-
 ## Set when shrinking is rejected (SHRINKFAIL): why, for the outcome
 declare -g _silShrinkFailDetail=""
 
@@ -38,7 +28,7 @@ declare -gA _silShrinkVidCrf=(
 # result saves enough and still matches. Helper for shrinkImage, which
 # handles cleanup.
 # Globals:
-#   SIL_SHRINK, SIL_SHRINKMINSAVE, _silShrinkVerify; sets _silShrinkResize
+#   SIL_SHRINK, SIL_SHRINKMINSAVE, SIL_SHRINKMINPSNR; sets _silShrinkResize
 # Arguments:
 #   $1 - Original image path
 #   $2 - Reference path: the original, or a path at which to write a
@@ -75,7 +65,7 @@ function encodeShrunk {
     _silShrinkResize=""
     resizeForQuality "$ref" "$out"
 
-    verifyShrunk "$ref" "$out" "$srcBytes" SHRINK "$_silShrinkVerify" || return
+    verifyShrunk "$ref" "$out" "$srcBytes" SHRINK || return
     _silShrinkNote+="$_silShrinkResize"
     [[ "$ref" != "$src" ]] && _silShrinkNote+=", flattened onto white"
     return 0
@@ -144,10 +134,13 @@ function resizeForQuality {
 }
 
 #######################################
-# Check a shrunk copy saves at least SHRINKMINSAVE and still matches its
-# reference.
+# Check a shrunk copy saves at least SHRINKMINSAVE, and that its PSNR
+# against its reference (imagePsnr) is at least SHRINKMINPSNR, or for
+# an animation SHRINKVIDPSNR. Animations need a lower bar: AV1 smooths
+# away GIF dithering and grain, which looks clean but costs PSNR.
 # Globals:
-#   SIL_SHRINKMINSAVE, _silParamDefault; sets _silShrinkNote,
+#   SIL_SHRINKMINSAVE, SIL_SHRINKMINPSNR, SIL_SHRINKVIDPSNR; sets
+#   _silShrinkNote,
 #   _silShrinkFailDetail
 # Arguments:
 #   $1 - Reference image the shrunk copy should match
@@ -155,7 +148,6 @@ function resizeForQuality {
 #   $3 - Size of the original, in bytes
 #   $4 - Parameter that controls this shrink (SHRINK or SHRINKVID), for
 #        advice when the check fails
-#   $5 - Similarity percentage the copy must match at
 # Outputs:
 #   A warning to STDERR if the copy fails its check
 # Returns:
@@ -163,32 +155,43 @@ function resizeForQuality {
 #   2 if the shrunk copy failed its check (see _silShrinkFailDetail)
 #######################################
 function verifyShrunk {
-    local ref="$1" out="$2" srcBytes="$3" param="$4" pct="$5"
-    local outBytes saved
+    local ref="$1" out="$2" srcBytes="$3" param="$4"
+    local outBytes saved psnr="" psnrNote="" retry="a larger SHRINK"
+    local psnrParam=SHRINKMINPSNR minPsnr
+    if [[ "$param" == SHRINKVID ]]; then
+        psnrParam=SHRINKVIDPSNR
+        retry="a higher SHRINKVID"
+    fi
+    minPsnr="SIL_$psnrParam"
+    minPsnr="${!minPsnr:-0}"
     outBytes="$(stat -c %s -- "$out")"
     saved=$(( 100 * (srcBytes - outBytes) / srcBytes ))
     if (( saved < ${SIL_SHRINKMINSAVE:-25} )); then
         _silShrinkNote="As is (saves only ${saved}% < SHRINKMINSAVE ${SIL_SHRINKMINSAVE:-25}%)"
         return 1
     fi
-    local fpRef fpOut bits
-    msgStatus "  Checking the shrunk copy still matches"
-    if ! fpRef="$(imageFingerprint "$ref")" || ! fpOut="$(imageFingerprint "$out")"; then
-        _silShrinkFailDetail="Shrunk copy could not be fingerprinted to check it"
-        return 2
-    fi
-    if ! fingerprintsMatch "$fpRef" "$fpOut" "$pct"; then
-        bits="$(fingerprintDistance "$fpRef" "$fpOut")"
-        _silShrinkFailDetail="Shrunk copy differs from original ($bits bits); try another $param"
-        msgWarn "[!] Shrunk image no longer matches the original at ${pct}% similarity
-    ($bits of 256 fingerprint bits differ); the conversion may have damaged it.
-    Not added; retry with a different $param, or $param=${_silParamDefault[$param]}"
-        return 2
+    if [[ "$minPsnr" != 0 ]]; then
+        msgStatus "  Checking the shrunk copy against the original"
+        if ! psnr="$(imagePsnr "$ref" "$out")"; then
+            _silShrinkFailDetail="Shrunk copy could not be compared with the original"
+            return 2
+        fi
+        if [[ "$psnr" == identical ]]; then
+            psnrNote=", identical"
+        elif awk -v p="$psnr" -v m="$minPsnr" 'BEGIN { exit !(p < m) }'; then
+            _silShrinkFailDetail="Shrunk copy too far from original (PSNR $psnr dB < $psnrParam $minPsnr); try another $param"
+            msgWarn "[!] Shrunk image is too far from the original: PSNR $psnr dB, under
+    $psnrParam $minPsnr dB; the conversion may have damaged it. Not added;
+    retry with $retry, or a lower $psnrParam (0 turns the check off)"
+            return 2
+        else
+            psnrNote=", PSNR $psnr dB"
+        fi
     fi
 
     _silShrinkNote="$(humanSize "$srcBytes") -> $(humanSize "$outBytes")"
     [[ "$param" == SHRINKVID ]] && _silShrinkNote+=" AVIF"
-    _silShrinkNote+=" (saved ${saved}%)"
+    _silShrinkNote+=" (saved ${saved}%${psnrNote})"
 }
 
 #######################################
@@ -198,7 +201,7 @@ function verifyShrunk {
 # transparency, and any sound is dropped.
 # Helper for shrinkAnimation, which handles cleanup.
 # Globals:
-#   SIL_SHRINKVID, _silShrinkVidCrf, _silShrinkVidVerify, _silFlattenVf
+#   SIL_SHRINKVID, SIL_SHRINKVIDPSNR, _silShrinkVidCrf, _silFlattenVf
 # Arguments:
 #   $1 - Original animation path
 #   $2 - Its format: GIF, WEBP or a video format (eg MP4)
@@ -255,7 +258,7 @@ function encodeAnimation {
         return 1
     fi
 
-    verifyShrunk "$src" "$out" "$srcBytes" SHRINKVID "$_silShrinkVidVerify"
+    verifyShrunk "$src" "$out" "$srcBytes" SHRINKVID
 }
 
 #######################################
@@ -329,7 +332,7 @@ function shrinkAnimation {
 # Returns:
 #   0 normally, with the path to keep set; 2 if the shrunk copy failed its
 #   check (see _silShrinkFailDetail), so the image should not be added;
-#   halts (msgError) if ImageMagick, findimagedupes or (for animations)
+#   halts (msgError) if ImageMagick or (for animations)
 #   ffmpeg are missing
 #######################################
 function shrinkImage {
@@ -340,8 +343,6 @@ function shrinkImage {
     (( _target > 0 )) || [[ "${SIL_SHRINKVID:-OFF}" != OFF ]] || return 0
 
     requireTool convert imagemagick "shrink images (SHRINK parameter)"
-    requireTool findimagedupes findimagedupes \
-        "check shrunk images still match their originals"
 
     if isAnimated "$_src"; then
         shrinkAnimation "$_src" "$_resultVar"

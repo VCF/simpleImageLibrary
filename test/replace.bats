@@ -413,10 +413,80 @@ https://example.com/old/small.png"
   SIL_REFETCH=1
   run processURI "$SMALL"
   assert_failure
-  assert_output --partial "[NOMATCH] No longer matches ${SMALL:0:12}"
+  assert_output --regexp "\[NOMATCH\] No longer matches ${SMALL:0:12} \(PSNR [0-9.]+ dB < REFETCHPSNR 18\)"
   assert_exists "$(storedImagePath "$SMALL" png)"
   run find lib/images -type f -name '*.png'
   assert_equal "${#lines[@]}" 1
+}
+
+@test "REFETCH of a hash reports how closely the download matched" {
+  stubFetch
+  processURI https://example.com/small.png 2> /dev/null
+  cp big.png small.png
+  SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_success
+  assert_output --regexp "\[REFETCHED\] ${BIG:0:12} - replaced ${SMALL:0:12} \(.*, 320x240 -> 640x480, PSNR [0-9.]+ dB, [0-9]+ of 256 bits differ\)"
+}
+
+@test "REFETCHPSNR sets how closely a refetch must match" {
+  stubFetch
+  processURI https://example.com/small.png 2> /dev/null
+  convert small.png -quality 60 jpeg:small.png
+  SIL_REFETCH=1
+  SIL_REFETCHPSNR=99
+  run processURI "$SMALL"
+  assert_failure
+  assert_output --regexp "\[NOMATCH\] .*\(PSNR [0-9.]+ dB < REFETCHPSNR 99\)"
+  SIL_REFETCHPSNR=0
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "[REFETCHED]"
+}
+
+@test "REFETCH of a hash checks the picture before shrinking it" {
+  stubFetch
+  processURI https://example.com/small.png 2> /dev/null
+  convert -size 320x240 gradient:black-white small.png
+  # shellcheck disable=SC2317 # stand-in, called by ingestFile
+  shrinkImage() { touch shrink-called; printf -v "$2" '%s' "$1"; }
+  SIL_SHRINK=$(( 100 * 1024 ))
+  SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_failure
+  assert_output --partial "[NOMATCH]"
+  assert_not_exists shrink-called
+}
+
+@test "REFETCH of a hash holds its shrink to SHRINKMINPSNR" {
+  stubFetch
+  processURI https://example.com/small.png 2> /dev/null
+  SIL_SHRINK=$(( 100 * 1024 ))
+  SIL_SHRINKMINPSNR=99
+  SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_failure
+  assert_output --partial "[SHRINKFAIL]"
+  assert_output --partial "SHRINKMINPSNR 99"
+  assert_exists "$(storedImagePath "$SMALL" png)"
+  assert_not_exists lib/replacedWithHigherRes
+}
+
+## Regression: a flat background whose shade sits on findimagedupes'
+## black/white cut flips about 90 fingerprint bits under any JPEG
+## re-encoding, so the fingerprint match this replaced was NOMATCH
+@test "REFETCH of a hash matches a site's re-encoding of a flat background" {
+  stubFetch
+  convert -size 400x400 'xc:gray(42)' \( -size 300x300 -seed 3 plasma:fractal \) \
+    -gravity center -composite flat.png
+  processURI https://example.com/flat.png 2> /dev/null
+  local flat
+  flat="$(fileHash flat.png)"
+  convert flat.png -quality 80 jpeg:flat.png
+  SIL_REFETCH=1
+  run processURI "$flat"
+  assert_success
+  assert_output --partial "[REFETCHED]"
 }
 
 @test "REFETCH of a hash to an identical file is a DUPE, unchanged" {

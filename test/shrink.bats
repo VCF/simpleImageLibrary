@@ -80,7 +80,7 @@ assert_no_temp_files() {
   local bytes
   bytes="$(stat -c %s "$kept")"
   (( bytes <= SIL_SHRINK ))
-  [[ "$_silShrinkNote" == *" -> "*" KB (saved "*"%)" ]]
+  [[ "$_silShrinkNote" =~ " -> "[0-9.]+" KB (saved "[0-9]+"%, PSNR "[0-9.]+" dB)"$ ]]
 }
 
 @test "resolution is kept when SHRINK is met at SHRINKMINQUAL" {
@@ -111,6 +111,8 @@ assert_no_temp_files() {
   ## No JPEG of 16x16 pixels or more fits in 300 bytes at quality 80
   SIL_SHRINK=300
   SIL_SHRINKMINQUAL=80
+  ## A 300 byte JPEG of 600x400 is rightly too damaged to pass the check
+  SIL_SHRINKMINPSNR=0
   shrinkImage big.png kept 2> err.txt || :
   run cat err.txt
   assert_output --regexp "SHRINK can't be met at SHRINKMINQUAL 80 above 16 pixels; keeping JPEG quality [0-9]+"
@@ -207,9 +209,90 @@ assert_no_temp_files() {
   }
   run shrinkImage big.png kept
   assert_failure 2
-  assert_output --partial "no longer matches the original at 95%"
-  assert_output --partial "of 256 fingerprint bits differ"
-  assert_output --partial "retry with a different SHRINK"
+  assert_output --partial "too far from the original: PSNR"
+  assert_output --partial "SHRINKMINPSNR 30 dB"
+  assert_output --partial "retry with a larger SHRINK, or a lower SHRINKMINPSNR"
+  assert_no_temp_files
+}
+
+@test "SHRINKMINPSNR of 0 skips the check" {
+  convert -size 600x400 -seed 9 plasma:fractal other.png
+  ## Stand-in convert whose JPEG encoding produces a different picture
+  convert() {
+    if [[ "$*" == *jpeg:extent* ]]; then
+      command convert other.png -quality 50 "${@: -1}"
+    else
+      command convert "$@"
+    fi
+  }
+  SIL_SHRINKMINPSNR=0
+  shrinkImage big.png kept
+  assert_not_equal "$kept" big.png
+  [[ "$_silShrinkNote" == *"(saved "*"%)" ]]
+}
+
+## Regression: a flat background whose shade sits on findimagedupes'
+## black/white cut flips about 90 fingerprint bits under any JPEG
+## re-encoding, so the fingerprint check this replaced rejected this
+## sound shrink
+@test "a shrink of an image with a flat background is kept" {
+  convert -size 400x400 'xc:gray(42)' \( -size 300x300 -seed 3 plasma:fractal \) \
+    -gravity center -composite flat.png
+  SIL_SHRINK=$(( 30 * 1024 ))
+  shrinkImage flat.png kept
+  assert_not_equal "$kept" flat.png
+  [[ "$_silShrinkNote" == *", PSNR "*" dB)"* ]]
+}
+
+@test "imagePsnr reports identical images" {
+  cp big.png copy.png
+  run imagePsnr big.png copy.png
+  assert_success
+  assert_output identical
+  assert_no_temp_files
+}
+
+@test "imagePsnr crops padding off a larger copy" {
+  convert -size 201x151 -seed 1 plasma:fractal odd.png
+  convert odd.png -background white -extent 202x152 padded.png
+  run imagePsnr odd.png padded.png
+  assert_output identical
+}
+
+@test "imagePsnr compares a smaller copy with the reference at its size" {
+  convert big.png -resize 50% -quality 90 half.jpg
+  run imagePsnr big.png half.jpg
+  assert_success
+  assert_output --regexp '^[0-9]+\.[0-9]$'
+  awk -v p="$output" 'BEGIN { exit !(p >= 30) }'
+}
+
+@test "imagePsnr scales a larger second image to the first" {
+  convert big.png -resize 50% -quality 90 half.jpg
+  run imagePsnr half.jpg big.png
+  assert_success
+  assert_output --regexp '^[0-9]+\.[0-9]$'
+  awk -v p="$output" 'BEGIN { exit !(p >= 30) }'
+}
+
+@test "imagePsnr crops padding off a larger first image" {
+  convert -size 201x151 -seed 1 plasma:fractal odd.png
+  convert odd.png -background white -extent 202x152 padded.png
+  run imagePsnr padded.png odd.png
+  assert_output identical
+}
+
+@test "imagePsnr compares transparent images on white" {
+  convert -size 100x100 xc:none -fill red -draw 'circle 50,50 50,20' alpha.png
+  convert alpha.png -background white -flatten flat.png
+  run imagePsnr alpha.png flat.png
+  assert_output identical
+}
+
+@test "imagePsnr fails on an unreadable image" {
+  echo "not an image" > bad.png
+  run imagePsnr big.png bad.png
+  assert_failure
   assert_no_temp_files
 }
 
@@ -245,12 +328,12 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
-@test "a shrunk copy that can't be fingerprinted is rejected" {
-  imageFingerprint() { return 1; }
+@test "a shrunk copy that can't be compared is rejected" {
+  imagePsnr() { return 1; }
   local rc=0
   shrinkImage big.png kept 2> /dev/null || rc=$?
   assert_equal "$rc" 2
-  assert_equal "$_silShrinkFailDetail" "Shrunk copy could not be fingerprinted to check it"
+  assert_equal "$_silShrinkFailDetail" "Shrunk copy could not be compared with the original"
   assert_equal "$kept" big.png
   assert_no_temp_files
 }
@@ -426,7 +509,22 @@ assert_no_temp_files() {
   SIL_SHRINKVID=LOW
   run shrinkImage anim.gif kept
   assert_failure 2
-  assert_output --partial "no longer matches the original at 90%"
-  assert_output --partial "retry with a different SHRINKVID, or SHRINKVID=OFF"
+  assert_output --partial "too far from the original: PSNR"
+  assert_output --partial "SHRINKVIDPSNR 18 dB"
+  assert_output --partial "retry with a higher SHRINKVID, or a lower SHRINKVIDPSNR"
   assert_no_temp_files
+}
+
+@test "animations are checked against SHRINKVIDPSNR, not SHRINKMINPSNR" {
+  makeAnimation anim.gif
+  SIL_SHRINKVID=HIGH
+  SIL_SHRINKMINSAVE=0
+  SIL_SHRINKMINPSNR=99
+  shrinkImage anim.gif kept
+  assert_not_equal "$kept" anim.gif
+  [[ "$_silShrinkNote" == *" AVIF (saved "*"%, PSNR "*" dB)" ]]
+  SIL_SHRINKVIDPSNR=99
+  run shrinkImage anim.gif kept
+  assert_failure 2
+  assert_output --partial "SHRINKVIDPSNR 99 dB"
 }

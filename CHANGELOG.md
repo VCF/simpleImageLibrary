@@ -14,7 +14,26 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* `SHRINKMINPSNR` (default `30`) and `SHRINKVIDPSNR` (default `18`): how close
+  a shrunk image, or an animation shrunk to AVIF, must stay to its original,
+  measured as PSNR in decibels. The outcome line now shows each shrink's
+  score. `0` turns the check off
+* `REFETCHPSNR` (default `18`): how closely a `REFETCH` of a hash must match
+  the stored image to replace it
+
 ### Changed
+
+* Shrunk images and animations are checked with PSNR instead of their
+  fingerprints. The fingerprint check wrongly rejected sound shrinks of images
+  with a large flat background (`SHRINKFAIL`), and could not see color damage
+* `REFETCH` of a hash checks the download is still the same picture with PSNR
+  instead of its fingerprint (`THRESHOLD`), comparing it before shrinking, so
+  a site serving the image in another format or size is no longer `NOMATCH`.
+  This is checked before shrinking, so another picture is `NOMATCH` without
+  being shrunk first; the shrink is then held to `SHRINKMINPSNR` as usual.
+  `REFETCHED` reports the PSNR
 
 * Tags tidy whitespace as names do: any whitespace becomes a space and runs
   of spaces become one, so `Big  red  thing` and `Big red thing` are one
@@ -36,6 +55,10 @@ See these documents for more detail:
 
 ### Internal
 
+* `imagePsnr` (src/image.sh) measures PSNR between two images, one frame
+  each, on white, at the smaller size; shared by the shrink and `REFETCH`
+  checks. A new `decibels` parameter type. Tests include regressions for a
+  flat background that flips ~90 fingerprint bits under any re-encoding
 * `make test`, `test-spaces` and `webtest` run tests in parallel, sized to
   the cores (GNU parallel, pytest-xdist; `JOBS=N` overrides): `make test`
   drops from ~17.5 to ~3.6 minutes

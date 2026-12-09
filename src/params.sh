@@ -12,6 +12,7 @@
 ##   size    - bytes, from eg '500kb', '2mb', '1.5m'
 ##   percent - integer 0-100, from eg '25' or '25%'
 ##   number  - positive decimal, eg '2' or '1.5'
+##   decibels - decimal, 0 or more, from eg '30', '27.5' or '30dB'
 ##   level   - HIGH, MEDIUM, LOW or OFF, from eg 'hi', 'm', 'Lo', 'no'
 ##   color   - a name from _silAccentNames, or a hex color as '#rrggbb',
 ##             from eg 'Teal', '#3A7', '3a7bd5'
@@ -27,9 +28,12 @@ declare -gA _silParamType=(
     [SHRINKTRIGGER]=number
     [SHRINKMINSAVE]=percent
     [SHRINKMINQUAL]=percent
+    [SHRINKMINPSNR]=decibels
     [SHRINKVID]=level
+    [SHRINKVIDPSNR]=decibels
     [FLATTEN]=flag
     [REFETCH]=flag
+    [REFETCHPSNR]=decibels
     [KEEPLARGER]=flag
     [CLEANTREE]=flag
     [SHARED]=flag
@@ -77,7 +81,10 @@ declare -gA _silParamDefault=(
     [SHRINKTRIGGER]=2
     [SHRINKMINSAVE]=25
     [SHRINKMINQUAL]=40
+    [SHRINKMINPSNR]=30
     [SHRINKVID]=OFF
+    [SHRINKVIDPSNR]=18
+    [REFETCHPSNR]=18
     [FLATTEN]=0
     [REMOVE]=0
     [REFETCH]=0
@@ -250,6 +257,10 @@ function normalizeParamValue {
             [[ "$value" =~ ^[0-9]*\.?[0-9]+$ && "$value" =~ [1-9] ]] || return 1
             printf '%s\n' "$value"
             ;;
+        decibels)
+            [[ "${value,,}" =~ ^([0-9]*\.?[0-9]+)\ ?(db)?$ ]] || return 1
+            printf '%s\n' "${BASH_REMATCH[1]}"
+            ;;
         level)
             case "${value,,}" in
                 high|hi|h)          printf 'HIGH\n' ;;
@@ -375,6 +386,7 @@ function setParamToken {
             [size]="500kb, 2mb, 1.5m"
             [percent]="25 or 25%"
             [number]="2 or 1.5"
+            [decibels]="30, 27.5 or 30dB"
             [level]="HIGH, MEDIUM, LOW (or H, M, L) or OFF"
             [color]="${_silAccentNames[*]}, or a hex color such as #3a7bd5"
         )

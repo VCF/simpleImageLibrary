@@ -157,27 +157,29 @@ function keepLarger {
 #######################################
 # Replace the stored image a download matched with that download, whatever
 # its size, as REFETCH of a hash asks (refetchStored). Shown with both
-# file sizes, as a changed SHRINK is the usual reason.
+# file sizes, as a changed SHRINK is the usual reason, and how closely it
+# matched.
 # Globals:
 #   _silOutcomeHash, the image matched; sets _silOutcome,
 #   _silOutcomeDetail, _silOutcomeHash
 # Arguments:
 #   $1 - The download, as it would be stored (after any shrinking)
 #   $2 - Its raw fingerprint
-#   $3 - Fingerprint bits differing from the stored image
+#   $3 - Fingerprint bits differing from the stored image; '?' if unknown
 #   $4 - Its source URL
+#   $5 - How closely it matched (refetchMatches), eg 'PSNR 31.2 dB'
 # Returns:
 #   0 if the outcome is a success, 1 if replacing failed
 #######################################
 function refetchReplace {
-    local file="$1" fp="$2" bits="$3" source="$4"
+    local file="$1" fp="$2" bits="${3:-?}" source="$4" psnr="$5"
     local oldFile oldDims newDims sizes
     oldFile="$(findStoredImage "$_silOutcomeHash")" || return 0
     oldDims="$(imageDimensions "$oldFile")" || oldDims="?"
     newDims="$(imageDimensions "$file")" || newDims="?"
     sizes="$(humanSize "$(stat -c %s -- "$oldFile")") -> $(humanSize "$(stat -c %s -- "$file")")"
     replaceWith "$file" "$fp" "$bits" "$source" "$oldDims" "$newDims" REFETCHED \
-        "($sizes, $oldDims -> $newDims, $bits of 256 bits differ)"
+        "($sizes, $oldDims -> $newDims, $psnr, $bits of 256 bits differ)"
 }
 
 #######################################

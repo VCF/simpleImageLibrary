@@ -357,7 +357,8 @@ the closest match if it has a larger pixel area, as it would be stored (after
 # REQ-07 Image shrinking
 
 Optional reduction of image file size, controlled by the `SHRINK`, `SHRINKVID`,
-`SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL` and `FLATTEN` parameters (see
+`SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL`, `SHRINKMINPSNR`,
+`SHRINKVIDPSNR` and `FLATTEN` parameters (see
 [parameters.md](./parameters.md))
 
 * Shrinking happens after recovery and before fingerprinting ([REQ-05](#req-05))
@@ -378,12 +379,17 @@ Optional reduction of image file size, controlled by the `SHRINK`, `SHRINKVID`,
   * ImageMagick fails
   * The saving is less than `SHRINKMINSAVE`
 * The image is not added at all, failing with `SHRINKFAIL` ([REQ-08](#req-08)),
-  if the shrunk image no longer matches the original (or, with `FLATTEN`, the
-  flattened image) at a fixed 95% similarity (at most 12 of 256 fingerprint bits
-  differ), regardless of `THRESHOLD`, or can't be fingerprinted to check. This
-  catches conversions that ImageMagick has damaged. In a manifest the image goes
-  to the error log, to retry with a different `SHRINK` (or `SHRINK=0` to store
-  it unshrunk)
+  if the shrunk image's PSNR against the original (or, with `FLATTEN`, the
+  flattened image) is under `SHRINKMINPSNR`, or the two can't be compared. A
+  shrunk image of lower resolution (`SHRINKMINQUAL`) is compared with the
+  original scaled to its size. This catches conversions that ImageMagick has
+  damaged. `SHRINKMINPSNR=0` skips the check. In a manifest the image goes to
+  the error log, to retry with a different `SHRINK` (or `SHRINK=0` to store it
+  unshrunk)
+* PSNR replaced an earlier fingerprint comparison, which rejected sound
+  shrinks of images with a large flat background: the background's shade can
+  sit on the fingerprint's black/white cut, so any re-encoding flipped about
+  30 of its 256 bits at once
 * A kept shrunk image replaces the original for the rest of processing, and its
   stored suffix becomes `.jpg`
 
@@ -399,11 +405,12 @@ Optional reduction of image file size, controlled by the `SHRINK`, `SHRINKVID`,
   transparency. The user is warned when an animation had transparency
 * `SHRINKTRIGGER` does not apply. The original is kept, and the user told why,
   if ffmpeg fails or the saving is less than `SHRINKMINSAVE`
-* The same fingerprint check and `SHRINKFAIL` apply as for still images,
-  comparing the middle frames ([REQ-05](#req-05)) of the original and the AVIF,
-  but at 90% similarity (at most 25 bits differ). One frame of a detailed
-  animation varies more under AV1 than a still image does under JPEG: in
-  testing, neighboring frames differed from their originals by 5-15 bits
+* The same PSNR check and `SHRINKFAIL` apply as for still images, comparing
+  the middle frames ([REQ-05](#req-05)) of the original and the AVIF, but
+  against `SHRINKVIDPSNR`. Animations need a lower bar: AV1 smooths away GIF
+  dithering and grain, which looks clean but lowers PSNR. In testing, dithered
+  GIFs scored 28-32 dB, grainy ones 19-22 dB, and a pixel-art GIF whose colors
+  AV1 visibly smeared 13 dB
 * A kept AVIF replaces the original for the rest of processing, and its stored
   suffix becomes `.avif`
 
@@ -423,7 +430,7 @@ Successful outcomes, with their status tag:
 | ADDED   | Recovered and added to the library                          |
 | SHRINK  | Recovered, shrunk ([REQ-07](#req-07)) and added                      |
 | UPGRADED | Recovered and replaced a smaller duplicate (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
-| REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, and both file sizes |
+| REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits) |
 | DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
 | FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
 | REMOVED | The image was removed from the library (`REMOVE`, [REQ-11](#req-11)) |
@@ -450,9 +457,9 @@ characters.
 | NOHASH      | A hash URI ([REQ-03](#req-03)) does not match exactly one image in the library |
 | NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file ([REQ-11](#req-11)); nothing is downloaded |
 | NOSOURCE    | With `REFETCH`, a hash URI's image has no URL source to download again (eg it was added from a local file) |
-| NOMATCH     | With `REFETCH`, a hash URI's image was downloaded again, but no longer matches by fingerprint, so was left as it is |
+| NOMATCH     | With `REFETCH`, a hash URI's image was downloaded again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is |
 | STOREFAIL   | The image could not be written into the library (eg disk full) |
-| SHRINKFAIL  | The shrunk copy failed its fingerprint check ([REQ-07](#req-07)), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
+| SHRINKFAIL  | The shrunk copy failed its quality (PSNR) check ([REQ-07](#req-07)), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
 | NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run ([REQ-14](#req-14)) |
 | NEEDSANSWER | SIL needed a yes or no, and `HEADLESS` was set, so didn't ask; the part needing it was left undone (eg a `NAME`, [REQ-16](#req-16)). Retry at a terminal |
 | NOTMOVED    | With `MOVE`, the image was copied but kept in the source, as part of the copy (eg a tag) failed, or it could not be removed; retrying finishes it |

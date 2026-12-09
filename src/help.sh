@@ -66,8 +66,12 @@ Shrinking:
   SHRINKMINSAVE=PCT    Keep the original unless this is saved (default 25%)
   SHRINKMINQUAL=N      Lowest JPEG quality, 0-100, for SHRINK; below it the
                        resolution is reduced instead (default 40, 0 off)
+  SHRINKMINPSNR=DB     Quality check: how close a shrunk image must stay to
+                       its original, in dB; higher is stricter (default 30,
+                       0 off)
   SHRINKVID=LEVEL      Convert animations and videos to AVIF, at quality HIGH,
                        MEDIUM, LOW or OFF (default OFF)
+  SHRINKVIDPSNR=DB     As SHRINKMINPSNR, for SHRINKVID (default 18, 0 off)
   FLATTEN              Allow SHRINK of transparent images, placed on white
 
 Downloads and duplicates:
@@ -75,6 +79,8 @@ Downloads and duplicates:
   REFETCH              Download URLs even if already recorded as a source.
                        With a hash, download the image again from its
                        sources and replace it, eg with another SHRINK
+  REFETCHPSNR=DB       How closely a REFETCH of a hash must match the stored
+                       image, in dB (default 18, 0 off)
   KEEPLARGER           Replace a stored image if a duplicate has more pixels
   TOR                  Download through torsocks (alias USETOR)
 

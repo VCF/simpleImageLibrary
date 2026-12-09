@@ -274,6 +274,61 @@ function fingerprintFrame {
 }
 
 #######################################
+# Measure how closely two images show the same picture, as PSNR (peak
+# signal-to-noise ratio) in decibels; higher is closer. One frame of
+# each is compared: a still image, or the frame on screen halfway
+# through an animation (fingerprintFrame); both are placed on white.
+# Images of different sizes are compared at the smaller size, the
+# larger scaled to it, as a resize is intended (SHRINKMINQUAL, or a
+# larger copy fetched again), unless the larger is at most one pixel
+# wider and taller: AVIF pads odd dimensions to even, so that is cropped.
+# Arguments:
+#   $1 - An image, eg the original
+#   $2 - The other image, eg its shrunk copy
+# Outputs:
+#   PSNR to STDOUT, as a decimal number, or 'identical'
+# Returns:
+#   0 if measured, 1 if either image could not be read
+#######################################
+function imagePsnr {
+    local pngA pngB wa ha wb hb psnr rc=0
+    pngA="$(silMktemp .png)" || return 1
+    if ! pngB="$(silMktemp .png)"; then
+        rm -f -- "$pngA"
+        return 1
+    fi
+    if fingerprintFrame "$1" "$pngA" && fingerprintFrame "$2" "$pngB" \
+        && mogrify -background white -alpha remove -alpha off "$pngA" "$pngB" 2> /dev/null \
+        && read -r wa ha wb hb <<< "$(identify -format '%w %h ' "$pngA" "$pngB" 2> /dev/null)" \
+        && [[ "$hb" =~ ^[0-9]+$ ]]; then
+        if (( wb - wa >= 0 && wb - wa <= 1 && hb - ha >= 0 && hb - ha <= 1 )); then
+            (( wb > wa || hb > ha )) \
+                && convert "$pngB" -crop "${wa}x${ha}+0+0" +repage "$pngB" 2> /dev/null
+        elif (( wa - wb >= 0 && wa - wb <= 1 && ha - hb >= 0 && ha - hb <= 1 )); then
+            convert "$pngA" -crop "${wb}x${hb}+0+0" +repage "$pngA" 2> /dev/null
+        elif (( wb * hb < wa * ha )); then
+            convert "$pngA" -resize "${wb}x${hb}!" "$pngA" 2> /dev/null
+        else
+            convert "$pngB" -resize "${wa}x${ha}!" "$pngB" 2> /dev/null
+        fi
+        ## compare writes the metric to STDERR; it exits 0 for identical
+        ## images (reported as a PSNR of 0), 1 for different ones and 2 on
+        ## error
+        psnr="$(compare -metric PSNR "$pngA" "$pngB" null: 2>&1 > /dev/null)" || rc=$?
+    else
+        rc=2
+    fi
+    rm -f -- "$pngA" "$pngB"
+    if (( rc == 0 )); then
+        printf 'identical\n'
+    elif (( rc == 1 )) && [[ "${psnr%% *}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        awk -v p="${psnr%% *}" 'BEGIN { printf "%.1f\n", p }'
+    else
+        return 1
+    fi
+}
+
+#######################################
 # Test whether an image uses transparency.
 # Arguments:
 #   $1 - Image path
