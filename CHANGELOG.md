@@ -16,6 +16,11 @@ See these documents for more detail:
 
 ### Changed
 
+* Tags tidy whitespace as names do: any whitespace becomes a space and runs
+  of spaces become one, so `Big  red  thing` and `Big red thing` are one
+  tag. A tag folder made earlier with a run of spaces is reused
+* WebSIL: Escape closes the settings drawer wherever the focus is, without
+  also clearing the selection
 * WebSIL: Backspace in the selection bar's empty tag box no longer removes
   the last tag picked, which was easy to do by accident; a tag's × removes it
 
@@ -28,6 +33,22 @@ See these documents for more detail:
   edge, no longer leaving out images in the last kilobyte below it
 * WebSIL: editing an image's name in the full window view no longer leaves
   the slideshow's delay showing in the info line, as it pauses
+
+### Internal
+
+* `make test`, `test-spaces` and `webtest` run tests in parallel, sized to
+  the cores (GNU parallel, pytest-xdist; `JOBS=N` overrides): `make test`
+  drops from ~17.5 to ~3.6 minutes
+* `make coverage` reports the functions and commands in `sil.sh` and `src/`
+  that no BATS test runs
+* `make webcoverage` reports the functions, lines and branches in
+  `websil.js` that no browser test runs
+* Tests added for paths the coverage reports showed untested, in bash and
+  WebSIL, including videos in the grid and full window view
+* Requirements: WEB-01 split into WEB-01..WEB-32, one per WebSIL feature;
+  TECH-02 sets out the test tooling; every test now tags a requirement
+* Removed `setTilda`, which nothing in SIL called
+* Changelog upkeep set out in `docs/conventions.md`
 
 ## 1.0.0 - 2026-12-05
 

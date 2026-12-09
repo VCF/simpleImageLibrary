@@ -210,3 +210,33 @@ firefox or chromium snap on Ubuntu (each includes its driver). Set
 * Find elements by the ids and classes `websil.js` already uses; don't add
   markup only for tests
 * Python is only used here. Document functions with Google-style docstrings
+
+## Changelog
+
+[CHANGELOG.md](../CHANGELOG.md) follows
+[Keep a Changelog](https://keepachangelog.com/). During development it is
+comprehensive; it is pruned when a release is cut.
+
+* Add the entry in the same commit as the change, under `## Unreleased`, so
+  that reverting or cherry-picking a commit carries its entry
+* Sections, in this order, only those with entries: Added, Changed,
+  Deprecated, Removed, Fixed, Security, Internal
+* Internal holds what users of SIL won't notice: tests, test and build
+  tooling, refactors, removed dead code, and documentation such as
+  requirements
+* Write for users, not as a commit message: what they will notice, naming
+  the parameter (`SHRINK`) or WebSIL control. Prefix WebSIL entries with
+  `WebSIL:`. One or two lines each
+* Log even minor changes; pruning happens at release
+
+At release:
+
+* Fold entries for changes to something added since the last release into
+  that entry: a fix to an unreleased feature is not a Fixed entry, as no
+  released version had the bug
+* Drop Internal, or reduce it to a line or two of what matters to
+  contributors
+* Pick the version from what remains: Removed or an incompatible Changed
+  entry is a major bump, Added a minor one, otherwise a patch
+* Rename `## Unreleased` to `## x.y.z - YYYY-MM-DD`, set `VERSION` to match,
+  and start a new, empty `## Unreleased`
