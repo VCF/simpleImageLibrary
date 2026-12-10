@@ -6,6 +6,7 @@
 # shellcheck disable=SC2030,SC2031,SC2034
 
 load test_helper
+bats_require_minimum_version 1.5.0
 
 setup() {
   setup_sandbox
@@ -352,15 +353,21 @@ missing-b.png"
   assert_line --partial "tags/Two/"
 }
 
-@test "error log comments are at most 80 characters, during and after a run" {
+@test "error log comments wrap at 80 characters, during and after a run" {
   ## During: comments hold the detail of the failure, which can be any length
   logStart work/m.txt
   _silLastOutcome=NOFILE
   _silLastHash=""
-  _silLastDetail="$(printf 'x%.0s' {1..200})"
+  _silLastDetail="$(printf 'x%.0s' {1..100}) end of a long detail"$'\n'"Second line"
   logOutcome missing.png
-  run grep '^# NOFILE' work/m.txt.err
-  assert_equal "${#output}" 80
+  ## Wrapped at spaces where it can be, so nothing is lost; later lines
+  ## are indented, and wrapped parts more so
+  run grep -A4 '^# NOFILE' work/m.txt.err
+  assert_output "# NOFILE:
+#     $(printf 'x%.0s' {1..74})
+#     $(printf 'x%.0s' {1..26}) end of a long detail
+#   Second line
+missing.png"
   ## After: comments hold each reason's meaning
   local tag comment
   for tag in "${!_silOutcomeMeaning[@]}"; do
@@ -479,7 +486,7 @@ work/m.txt.md:0"
   assert_file_contains work/m.txt.md 'a\\|b.png'
 }
 
-# bats test_tags=REQ-07
+# bats test_tags=REQ-07,UI-04
 @test "a shrink that fails its check is SHRINKFAIL, logged for retry" {
   convert -size 320x240 -seed 9 plasma:fractal other.png
   ## Stand-in convert whose JPEG encoding produces a different picture
@@ -496,10 +503,49 @@ work/m.txt.md:0"
   assert_output --partial "[SHRINKFAIL]"
   run grep -cv '^#' lib/images/fingerprints.txt
   assert_output 0
-  run grep -A1 '^# SHRINKFAIL' work/m.txt.err
-  assert_line --index 1 "plasma.png"
+  ## Advice on what to change, then the reason, then each image set apart
+  ## with what was measured and the settings involved (UI-04)
+  run --keep-empty-lines sed -n '/^# To reload/,/^plasma.png$/p' work/m.txt.err
+  assert_line --index 0 "# To reload failed images, try one or more of:"
+  assert_line --index 1 "#   * Increase SHRINK (maximum allowed image size)"
+  assert_line --index 2 --partial "#   * Decrease SHRINKMINPSNR ("
+  assert_line --index 3 --partial "#   * Decrease SHRINKMINQUAL ("
+  assert_line --index 4 ""
+  assert_line --index 5 "# SHRINKFAIL: Shrunk copy too far from the original (PSNR check)"
+  assert_line --index 6 ""
+  assert_line --index 7 --regexp "^# PSNR [0-9.]+ dB <- below SHRINKMINPSNR$"
+  assert_line --index 8 --regexp "^#   [0-9.]+ KB -> [0-9.]+ KB, JPEG quality [0-9]+$"
+  assert_line --index 9 "#   SHRINKMINPSNR=30   SHRINK=50KB   SHRINKMINQUAL=$SIL_SHRINKMINQUAL"
+  assert_line --index 10 "plasma.png"
   assert_file_contains work/m.txt.err '^SHRINK=51200b$'
+  run grep -c '' <(grep '^#' work/m.txt.err | awk 'length > 80')
+  assert_output 0
   assert_file_contains work/m.txt.md 'SHRINKFAIL'
+}
+
+# bats test_tags=UI-04
+@test "the error log keeps each NOMATCH's measured PSNR, not other details" {
+  logStart work/m.txt
+  _silLastHash=""
+  _silLastOutcome=NOMATCH
+  _silLastDetail="No longer matches 0123456789ab (PSNR 12.5 dB < REFETCHPSNR 18); left unchanged"
+  _silLastHints=REFETCHPSNR
+  logOutcome a.png
+  _silLastOutcome=NOFILE
+  _silLastDetail="File not found"
+  _silLastHints=""
+  logOutcome b.png
+  logFinish 2> /dev/null
+  run sed -n '/^# To reload/,/^a.png$/p' work/m.txt.err
+  assert_output "# To reload failed images, try one or more of:
+#   * Decrease REFETCHPSNR (how closely a download must match)
+
+# NOMATCH: REFETCH of a hash: the download no longer matches the stored image
+
+# No longer matches 0123456789ab (PSNR 12.5 dB < REFETCHPSNR 18); left unchanged
+a.png"
+  run grep -B1 '^b.png$' work/m.txt.err
+  assert_line --index 0 "# NOFILE: Local file does not exist"
 }
 
 # bats test_tags=REQ-11

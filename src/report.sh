@@ -27,7 +27,7 @@ declare -gA _silOutcomeMeaning=(
     [NOSOURCE]="REFETCH of a hash: the image has no URL source to download again"
     [NOMATCH]="REFETCH of a hash: the download no longer matches the stored image"
     [STOREFAIL]="Could not write to the library"
-    [SHRINKFAIL]="Shrunk copy failed its check; retry with another SHRINK"
+    [SHRINKFAIL]="Shrunk copy too far from the original (PSNR check)"
     [NOLIBRARY]="COPY or MOVE source or target is not a usable library"
     [NOTMOVED]="Copied, but kept in the source library; retry to finish the MOVE"
     [NEEDSANSWER]="Needs a yes or no, not asked (HEADLESS); retry at a terminal"
@@ -50,8 +50,14 @@ declare -ga _silLogRows=()
 
 ## Failures, for regrouping the error log by reason in logFinish: one
 ## "<tag><sep><uri>" row per failure, with the settings in effect for it
-## (CANON=value lines, as from logSettings) at the same index
-declare -ga _silErrRows=() _silErrSettings=()
+## (CANON=value lines, as from logSettings), its detail and the parameters
+## to change for it to load (_silLastHints) at the same index
+declare -ga _silErrRows=() _silErrSettings=() _silErrDetails=() _silErrHints=()
+
+## Failures to a measured limit the user sets, eg SHRINKMINPSNR. Their
+## detail, giving the settings involved and what was measured, is kept
+## with each URI when the error log is regrouped (UI-04)
+declare -gA _silMetricTags=([SHRINKFAIL]=1 [NOMATCH]=1)
 
 #######################################
 # A parameter's current value, written so it reads back the same from a
@@ -70,6 +76,27 @@ function paramFileValue {
         flag) [[ "${!var}" == 1 ]] && echo on || echo off ;;
         *) printf '%s\n' "${!var}" ;;
     esac
+}
+
+#######################################
+# Write text as comment lines of at most 80 characters. Lines after the
+# first are indented, and any too long are wrapped at spaces where they can
+# be, indented further.
+# Arguments:
+#   $1 - Text, of one or more lines
+# Outputs:
+#   Comment lines to STDOUT
+#######################################
+function logComment {
+    local line first rest lead="# "
+    while IFS= read -r line; do
+        first="$(fold -s -w $(( 80 - ${#lead} )) <<< "$line" | head -n 1)"
+        rest="${line:${#first}}"
+        rest="${rest#"${rest%%[! ]*}"}"
+        printf '%s%s\n' "$lead" "${first%"${first##*[! ]}"}"
+        [[ -n "$rest" ]] && fold -s -w 74 <<< "$rest" | sed -e 's/ *$//' -e 's/^/#     /'
+        lead="#   "
+    done <<< "$1"
 }
 
 #######################################
@@ -111,6 +138,8 @@ function logStart {
     _silLogRows=()
     _silErrRows=()
     _silErrSettings=()
+    _silErrDetails=()
+    _silErrHints=()
     _silLogHaltNote=""
     ## Braces, so that the error from the redirection itself is hidden too
     if ! { : >> "$_silErrLog"; } 2> /dev/null; then
@@ -164,13 +193,14 @@ function logSettings {
 # last failure written, and kept for logFinish to regroup.
 # Globals:
 #   _silLastOutcome, _silLastDetail, _silLastHash; updates
-#   _silErrWritten, _silLogRows, _silErrRows, _silErrSettings
+#   _silErrWritten, _silLogRows, _silErrRows, _silErrSettings,
+#   _silErrDetails, _silErrHints
 # Arguments:
 #   $1 - The URI, as written in the manifest
 #######################################
 function logOutcome {
     [[ -n "$_silErrLog" ]] || return 0
-    local uri="$1" entry="$1" settings comment
+    local uri="$1" entry="$1" settings
     logErrBegin
     _silLogRows+=("$_silLastOutcome$_silSep${_silLastHash:0:12}$_silSep$uri")
     isSuccessTag "$_silLastOutcome" && return 0
@@ -181,10 +211,12 @@ function logOutcome {
     settings="$(logSettings)"
     _silErrRows+=("$_silLastOutcome$_silSep$entry")
     _silErrSettings+=("$settings")
+    _silErrDetails+=("$_silLastDetail")
+    _silErrHints+=("$_silLastHints")
     {
         logSettingsChanged "$settings"
-        comment="# $_silLastOutcome: ${_silLastDetail//$'\n'/ }"
-        printf '%s\n%s\n\n' "${comment:0:80}" "$entry"
+        logComment "$_silLastOutcome: $_silLastDetail"
+        printf '%s\n\n' "$entry"
     } >> "$_silErrLog"
 }
 
@@ -253,15 +285,20 @@ function logSettingsChanged {
 # written only where they change before a URI, including TAG= and UNTAG=
 # where one is cleared. Failures from before a setting was first set stay
 # before it: failures are grouped in runs, starting a new run wherever a
-# setting is first set; reasons can appear once in each run.
+# setting is first set; reasons can appear once in each run. A failure
+# to a measured limit (_silMetricTags) is set apart by a blank line, and
+# keeps its own detail as a comment just before its URI, after any
+# settings. Advice on what to change for those to load (reloadAdvice)
+# comes before the failures.
 # Globals:
-#   _silErrLog, _silErrRows, _silErrSettings, _silParamScope,
-#   _silOutcomeMeaning; resets _silErrWritten
+#   _silErrLog, _silErrRows, _silErrSettings, _silErrDetails,
+#   _silErrHints, _silParamScope, _silMetricTags, _silOutcomeMeaning;
+#   resets _silErrWritten
 # Outputs:
 #   The error log file
 #######################################
 function logErrGrouped {
-    local i j start end tag uri line comment
+    local i j start end tag uri line
     local -a image=() other=() tags=()
     local -A seen=()
     _silErrWritten=()
@@ -284,6 +321,9 @@ function logErrGrouped {
             printf '%s\n' "$line"
         done
         (( ${#image[@]} )) && printf '\n'
+        line="$(reloadAdvice ${_silErrHints[@]+"${_silErrHints[@]}"})"
+        ## Each line of the advice fits in a comment as is
+        [[ -n "$line" ]] && printf '# %s\n\n' "${line//$'\n'/$'\n'# }"
 
         start=0
         while (( start < ${#_silErrRows[@]} )); do
@@ -305,12 +345,17 @@ function logErrGrouped {
                 seen[$tag]=1
             done
             for tag in "${tags[@]}"; do
-                comment="# $tag: ${_silOutcomeMeaning[$tag]:-}"
-                printf '%s\n' "${comment:0:80}"
+                logComment "$tag: ${_silOutcomeMeaning[$tag]:-}"
                 for (( j = start; j < end; j++ )); do
                     [[ "${_silErrRows[j]%%"$_silSep"*}" == "$tag" ]] || continue
                     uri="${_silErrRows[j]#*"$_silSep"}"
-                    logSettingsChanged "${_silErrSettings[j]}"
+                    if [[ -n "${_silMetricTags[$tag]:-}" && -n "${_silErrDetails[j]:-}" ]]; then
+                        printf '\n'
+                        logSettingsChanged "${_silErrSettings[j]}"
+                        logComment "${_silErrDetails[j]}"
+                    else
+                        logSettingsChanged "${_silErrSettings[j]}"
+                    fi
                     printf '%s\n' "$uri"
                 done
                 printf '\n'
@@ -385,7 +430,7 @@ function logHalted {
 #######################################
 function logFinish {
     [[ -n "$_silMdLog" ]] || return 0
-    local row tag hash uri comment nFailed=0
+    local row tag hash uri nFailed=0
     logErrBegin
     for row in "${_silLogRows[@]}"; do
         isSuccessTag "${row%%"$_silSep"*}" || nFailed=$(( nFailed + 1 ))
@@ -430,8 +475,9 @@ function logFinish {
         printf '# No failures\n' >> "$_silErrLog"
     fi
     if [[ -n "$_silLogHaltNote" ]]; then
-        comment="# Stopped: $_silLogHaltNote"
-        printf '\n# Stopped early; the rest of the manifest did not run\n%s\n' \
-            "${comment:0:80}" >> "$_silErrLog"
+        {
+            printf '\n# Stopped early; the rest of the manifest did not run\n'
+            logComment "Stopped: $_silLogHaltNote"
+        } >> "$_silErrLog"
     fi
 }

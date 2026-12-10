@@ -124,6 +124,23 @@ assert_no_temp_files() {
   assert_output "$kept"
 }
 
+# bats test_tags=UI-04
+@test "a rejected shrink reports a SHRINKMINQUAL resize among what it measured" {
+  SIL_SHRINK=$(( 25 * 1024 ))
+  SIL_SHRINKMINQUAL=80
+  SIL_SHRINKMINPSNR=99
+  local rc=0
+  shrinkImage big.png kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  mapfile -t lines <<< "$_silShrinkFailDetail"
+  assert_equal "${#lines[@]}" 3
+  assert_regex "${lines[0]}" "^PSNR [0-9.]+ dB <- below SHRINKMINPSNR$"
+  assert_regex "${lines[1]}" "^[0-9.]+ [KM]?B -> [0-9.]+ KB, resized 600x400 -> [0-9]+x[0-9]+ \(quality [0-9]+\)$"
+  assert_equal "${lines[2]}" "SHRINKMINPSNR=99   SHRINK=25KB   SHRINKMINQUAL=80"
+  assert_equal "$_silFailHints" "SHRINK SHRINKMINPSNR SHRINKMINQUAL"
+  assert_no_temp_files
+}
+
 @test "SHRINKMINQUAL of 0 never reduces resolution" {
   SIL_SHRINK=$(( 25 * 1024 ))
   SIL_SHRINKMINQUAL=0
@@ -197,6 +214,7 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+# bats test_tags=UI-04
 @test "a conversion that damages the image is rejected" {
   convert -size 600x400 -seed 9 plasma:fractal other.png
   ## Stand-in convert whose JPEG encoding produces a different picture
@@ -207,11 +225,15 @@ assert_no_temp_files() {
       command convert "$@"
     fi
   }
-  run shrinkImage big.png kept
-  assert_failure 2
-  assert_output --partial "too far from the original: PSNR"
-  assert_output --partial "SHRINKMINPSNR 30 dB"
-  assert_output --partial "retry with a larger SHRINK, or a lower SHRINKMINPSNR"
+  local rc=0
+  shrinkImage big.png kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  ## What failed, what was measured, and the settings involved (UI-04)
+  mapfile -t lines <<< "$_silShrinkFailDetail"
+  assert_equal "${#lines[@]}" 3
+  assert_regex "${lines[0]}" "^PSNR [0-9.]+ dB <- below SHRINKMINPSNR$"
+  assert_regex "${lines[1]}" "^[0-9.]+ [KM]?B -> [0-9.]+ KB, JPEG quality [0-9]+$"
+  assert_equal "${lines[2]}" "SHRINKMINPSNR=30   SHRINK=100KB   SHRINKMINQUAL=${SIL_SHRINKMINQUAL}"
   assert_no_temp_files
 }
 
@@ -507,11 +529,14 @@ assert_no_temp_files() {
     fi
   }
   SIL_SHRINKVID=LOW
-  run shrinkImage anim.gif kept
-  assert_failure 2
-  assert_output --partial "too far from the original: PSNR"
-  assert_output --partial "SHRINKVIDPSNR 18 dB"
-  assert_output --partial "retry with a higher SHRINKVID, or a lower SHRINKVIDPSNR"
+  local rc=0
+  shrinkImage anim.gif kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  mapfile -t lines <<< "$_silShrinkFailDetail"
+  assert_regex "${lines[0]}" "^PSNR [0-9.]+ dB <- below SHRINKVIDPSNR$"
+  assert_regex "${lines[1]}" "^.* -> .* AVIF$"
+  assert_equal "${lines[2]}" "SHRINKVIDPSNR=18   SHRINKVID=LOW"
+  assert_equal "$_silFailHints" "SHRINKVIDPSNR SHRINKVID"
   assert_no_temp_files
 }
 
@@ -524,7 +549,10 @@ assert_no_temp_files() {
   assert_not_equal "$kept" anim.gif
   [[ "$_silShrinkNote" == *" AVIF (saved "*"%, PSNR "*" dB)" ]]
   SIL_SHRINKVIDPSNR=99
-  run shrinkImage anim.gif kept
-  assert_failure 2
-  assert_output --partial "SHRINKVIDPSNR 99 dB"
+  local rc=0
+  shrinkImage anim.gif kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  assert_regex "$_silShrinkFailDetail" "SHRINKVIDPSNR=99   SHRINKVID=HIGH$"
+  ## SHRINKVID is already at its best, so only SHRINKVIDPSNR is advised
+  assert_equal "$_silFailHints" "SHRINKVIDPSNR"
 }

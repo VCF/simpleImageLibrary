@@ -25,6 +25,14 @@ See these documents for more detail:
 
 ### Changed
 
+* A `SHRINKFAIL` gives, on three lines, the PSNR and the limit it fell below,
+  the sizes before and after with the JPEG quality reached (or the
+  `SHRINKMINQUAL` resize), and the settings involved. The manifest's `.err`
+  file now keeps this, and a `NOMATCH`'s PSNR, above each URI, where before it
+  gave only a general reason. Its comments wrap at 80 characters rather than
+  being cut off
+* Advice on which settings to change to reload failed images is given once,
+  at the end of the run and at the top of the `.err` file
 * Shrunk images and animations are checked with PSNR instead of their
   fingerprints. The fingerprint check wrongly rejected sound shrinks of images
   with a large flat background (`SHRINKFAIL`), and could not see color damage

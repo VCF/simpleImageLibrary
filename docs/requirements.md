@@ -60,6 +60,42 @@ See [parameters.md](./parameters.md) for details on parameter specification
 
 See also [REQ-02](#req-02) for accepted mechanisms to specify parameters
 
+<a id="ui-04"></a>
+# UI-04 Actionable feedback for load failures
+
+* If an image fails to load because it can't meet a limit the user sets, the
+  terminal output, and for manifests the error log (`.err`,
+  [REQ-08](#req-08)), give enough to adjust the settings and load it on retry:
+  * The parameter(s) responsible for the failure
+  * The value set for each
+  * The values actually measured while loading the image
+* This covers:
+  * `SHRINKFAIL`, given on three lines: the PSNR and the limit it fell below
+    (`SHRINKMINPSNR`, or `SHRINKVIDPSNR`); the sizes before and after, and the
+    JPEG quality reached or how `SHRINKMINQUAL` resized the image; then the
+    settings involved, as `NAME=value`:
+
+    ```
+    [!] [SHRINKFAIL] PSNR 23.4 dB <- below SHRINKMINPSNR
+          2.3 MB -> 394.1 KB, resized 1600x2000 -> 1138x1423 (quality 42)
+          SHRINKMINPSNR=30   SHRINK=400KB   SHRINKMINQUAL=40
+    ```
+
+  * `NOMATCH`: the PSNR measured against `REFETCHPSNR`
+* Advice on which parameters to change is given once, for all the failures
+  together, rather than with each: at the end of the terminal output, and in
+  the error log before the failed URIs. It names only the parameters the
+  failures involved:
+
+  ```
+  To reload failed images, try one or more of:
+    * Increase SHRINK (maximum allowed image size)
+    * Decrease SHRINKMINPSNR (similarity between original image and altered one)
+    * Decrease SHRINKMINQUAL (overall image quality measure)
+  ```
+* The goal is to let the user decide which parameters to change, balancing the
+  criteria involved: generally good quality against small file size
+
 <a id="req-01"></a>
 # REQ-01 Command line operation
 
@@ -491,8 +527,13 @@ characters.
       the same folder
     * With no failures, it holds only its header and `# No failures`
     * Failed URIs are written one per line, grouped by reason. Each group starts
-      with a comment of 80 characters or less giving the reason tag and its
-      meaning, and URIs keep their manifest order within it
+      with a comment giving the reason tag and its meaning, and URIs keep their
+      manifest order within it
+    * A failure to a limit the user sets (`SHRINKFAIL`, `NOMATCH`) is set apart
+      by a blank line, with its own detail ([UI-04](#ui-04)) as a comment just
+      before its URI. Advice on the parameters to change for these comes before
+      the failed URIs
+    * Comments are wrapped to lines of 80 characters or less
     * A `TAG` or `UNTAG` cleared in the manifest is written as `TAG=` or
       `UNTAG=` before the next failed URI it applied to
     * Failures from before a parameter was first set are kept before it: groups

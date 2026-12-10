@@ -17,6 +17,44 @@ declare -g _silOutcome="" _silOutcomeDetail="" _silOutcomeHash=""
 ## Set by reportOutcome: the most recent URI's outcome, for manifest logs
 declare -g _silLastOutcome="" _silLastDetail="" _silLastHash=""
 
+## Set by reportOutcome: the parameters to change for the most recent
+## URI to load (_silFailHints), and for any failure this run, as keys
+declare -g _silLastHints=""
+declare -gA _silRunHints=()
+
+## Reload advice for each parameter a failed check names (UI-04), in the
+## order it is given
+declare -ga _silHintOrder=(SHRINK SHRINKVID SHRINKMINPSNR SHRINKVIDPSNR
+    SHRINKMINQUAL REFETCHPSNR)
+declare -gA _silHintText=(
+    [SHRINK]="Increase SHRINK (maximum allowed image size)"
+    [SHRINKVID]="Increase SHRINKVID (animation quality: LOW, MEDIUM, HIGH)"
+    [SHRINKMINPSNR]="Decrease SHRINKMINPSNR (similarity between original image and altered one)"
+    [SHRINKVIDPSNR]="Decrease SHRINKVIDPSNR (similarity of altered animation to original)"
+    [SHRINKMINQUAL]="Decrease SHRINKMINQUAL (overall image quality measure)"
+    [REFETCHPSNR]="Decrease REFETCHPSNR (how closely a download must match)"
+)
+
+#######################################
+# Advice on which parameters to change to load images that failed a
+# check (UI-04), given once for all of them.
+# Globals:
+#   _silHintOrder, _silHintText
+# Arguments:
+#   $@ - Parameters named by the failures, in any order, repeats allowed
+# Outputs:
+#   The advice lines to STDOUT; nothing if no parameters are given
+#######################################
+function reloadAdvice {
+    local p named=" $* "
+    [[ -n "${*// /}" ]] || return 0
+    printf 'To reload failed images, try one or more of:\n'
+    for p in "${_silHintOrder[@]}"; do
+        [[ "$named" == *" $p "* ]] && printf '  * %s\n' "${_silHintText[$p]}"
+    done
+    return 0
+}
+
 #######################################
 # Test whether an outcome tag is a success.
 # Arguments:
@@ -35,24 +73,32 @@ function isSuccessTag {
 #######################################
 # Count and report the outcome for a URI.
 # Globals:
-#   _silOutcomes; sets _silLastOutcome, _silLastDetail, _silLastHash
+#   _silOutcomes, _silRunHints; sets _silLastOutcome, _silLastDetail,
+#   _silLastHash, _silLastHints; clears _silFailHints
 # Arguments:
 #   $1 - Outcome tag (REQ-08), eg ADDED or NOTFOUND
-#   $2 - Explanation (optional)
+#   $2 - Explanation (optional); later lines are indented under the first
 #   $3 - Hash of the resulting image (optional)
 # Outputs:
-#   One line to STDERR: msgInfo for success, msgWarn for failure
+#   The outcome to STDERR: msgInfo for success, msgWarn for failure
 #######################################
 function reportOutcome {
+    local p
     _silLastOutcome="$1"
     _silLastDetail="${2:-}"
     _silLastHash="${3:-}"
+    _silLastHints=""
     _silOutcomes[$1]=$(( ${_silOutcomes[$1]:-0} + 1 ))
     if isSuccessTag "$1"; then
         msgInfo "  [$1]${2:+ $2}"
     else
-        msgWarn "  [!] [$1]${2:+ $2}"
+        _silLastHints="$_silFailHints"
+        for p in $_silFailHints; do
+            _silRunHints[$p]=1
+        done
+        msgWarn "  [!] [$1]${2:+ ${2//$'\n'/$'\n'        }}"
     fi
+    _silFailHints=""
 }
 
 #######################################
@@ -116,6 +162,7 @@ function ingestFile {
     local file="$1" source="$2" replace="${3:-}"
     local format rc kept fp match hash mime psnr
     _silOutcomeHash=""
+    _silFailHints=""
 
     msgStatus "  Checking image"
     format="$(imageFormat "$file")"
@@ -183,7 +230,7 @@ function ingestFile {
 # must be at least REFETCHPSNR. The download is compared as fetched,
 # before any shrinking, as the stored image may itself be shrunk.
 # Globals:
-#   SIL_REFETCHPSNR
+#   SIL_REFETCHPSNR; sets _silFailHints on a PSNR mismatch
 # Arguments:
 #   $1 - The download
 #   $2 - Hash of the stored image
@@ -205,6 +252,7 @@ function refetchMatches {
     printf -v "$_var" 'PSNR %s dB' "$_psnr"
     awk -v p="$_psnr" -v m="$_min" 'BEGIN { exit !(p >= m) }' && return 0
     printf -v "$_var" 'PSNR %s dB < REFETCHPSNR %s' "$_psnr" "$_min"
+    _silFailHints="REFETCHPSNR"
     return 1
 }
 
@@ -485,7 +533,8 @@ function ingestURI {
 # (as +added/-removed TAGGED, '/-removed' only when some were), and how
 # long they took.
 # Globals:
-#   _silOutcomes, _silSuccessTags, _silTagsAdded, _silTagsRemoved
+#   _silOutcomes, _silSuccessTags, _silTagsAdded, _silTagsRemoved,
+#   _silRunHints
 # Arguments:
 #   $1 - Optional start mark (clockMark); adds the elapsed time
 # Outputs:
@@ -507,6 +556,9 @@ function outcomeSummary {
         ok="${ok:+$ok, }$tag TAGGED"
     fi
     msgInfo "Done: ${ok:-nothing added}${1:+. $(elapsedText "$1")}"
-    (( nFailed )) && msgWarn "[!] $nFailed failed: $failed"
+    (( nFailed )) || return 0
+    msgWarn "[!] $nFailed failed: $failed"
+    tag="$(reloadAdvice "${!_silRunHints[@]}")"
+    [[ -n "$tag" ]] && msgNote "[i] $tag"
     return 0
 }

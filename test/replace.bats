@@ -467,7 +467,7 @@ https://example.com/old/small.png"
   run processURI "$SMALL"
   assert_failure
   assert_output --partial "[SHRINKFAIL]"
-  assert_output --partial "SHRINKMINPSNR 99"
+  assert_output --partial "SHRINKMINPSNR=99"
   assert_exists "$(storedImagePath "$SMALL" png)"
   assert_not_exists lib/replacedWithHigherRes
 }

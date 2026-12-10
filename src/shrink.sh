@@ -5,6 +5,11 @@ srcLib "image"
 ## Set when shrinking is rejected (SHRINKFAIL): why, for the outcome
 declare -g _silShrinkFailDetail=""
 
+## Set with a failed check (verifyShrunk, refetchMatches): the parameters
+## to change for the image to pass, space separated, for the reload advice
+## (UI-04). Taken, and cleared, by reportOutcome
+declare -g _silFailHints=""
+
 ## Set by resizeForQuality: how SHRINKMINQUAL resized the image, for
 ## _silShrinkNote. Empty when it was not resized
 declare -g _silShrinkResize=""
@@ -139,29 +144,25 @@ function resizeForQuality {
 # an animation SHRINKVIDPSNR. Animations need a lower bar: AV1 smooths
 # away GIF dithering and grain, which looks clean but costs PSNR.
 # Globals:
-#   SIL_SHRINKMINSAVE, SIL_SHRINKMINPSNR, SIL_SHRINKVIDPSNR; sets
-#   _silShrinkNote,
-#   _silShrinkFailDetail
+#   SIL_SHRINK, SIL_SHRINKVID, SIL_SHRINKMINSAVE, SIL_SHRINKMINPSNR,
+#   SIL_SHRINKVIDPSNR, SIL_SHRINKMINQUAL, _silShrinkResize; sets
+#   _silShrinkNote, _silShrinkFailDetail, _silFailHints
 # Arguments:
 #   $1 - Reference image the shrunk copy should match
 #   $2 - Shrunk copy
 #   $3 - Size of the original, in bytes
 #   $4 - Parameter that controls this shrink (SHRINK or SHRINKVID), for
 #        advice when the check fails
-# Outputs:
-#   A warning to STDERR if the copy fails its check
 # Returns:
 #   0 if the shrunk copy should be kept; 1 to keep the original instead;
-#   2 if the shrunk copy failed its check (see _silShrinkFailDetail)
+#   2 if the shrunk copy failed its check (see _silShrinkFailDetail, which
+#   gives the settings involved and what was measured, UI-04)
 #######################################
 function verifyShrunk {
     local ref="$1" out="$2" srcBytes="$3" param="$4"
-    local outBytes saved psnr="" psnrNote="" retry="a larger SHRINK"
+    local outBytes saved psnr="" psnrNote="" seen q target
     local psnrParam=SHRINKMINPSNR minPsnr
-    if [[ "$param" == SHRINKVID ]]; then
-        psnrParam=SHRINKVIDPSNR
-        retry="a higher SHRINKVID"
-    fi
+    [[ "$param" == SHRINKVID ]] && psnrParam=SHRINKVIDPSNR
     minPsnr="SIL_$psnrParam"
     minPsnr="${!minPsnr:-0}"
     outBytes="$(stat -c %s -- "$out")"
@@ -179,10 +180,31 @@ function verifyShrunk {
         if [[ "$psnr" == identical ]]; then
             psnrNote=", identical"
         elif awk -v p="$psnr" -v m="$minPsnr" 'BEGIN { exit !(p < m) }'; then
-            _silShrinkFailDetail="Shrunk copy too far from original (PSNR $psnr dB < $psnrParam $minPsnr); try another $param"
-            msgWarn "[!] Shrunk image is too far from the original: PSNR $psnr dB, under
-    $psnrParam $minPsnr dB; the conversion may have damaged it. Not added;
-    retry with $retry, or a lower $psnrParam (0 turns the check off)"
+            ## Three lines (UI-04): what failed, what was measured, and the
+            ## settings involved
+            seen="$(humanSize "$srcBytes") -> $(humanSize "$outBytes")"
+            if [[ "$param" == SHRINKVID ]]; then
+                seen+=" AVIF"
+                target="SHRINKVID=$SIL_SHRINKVID"
+                _silFailHints="SHRINKVIDPSNR"
+                [[ "$SIL_SHRINKVID" != HIGH ]] && _silFailHints+=" SHRINKVID"
+            else
+                if [[ -n "$_silShrinkResize" ]]; then
+                    seen+="$_silShrinkResize"
+                elif q="$(identify -format '%Q' "$out" 2> /dev/null)"; then
+                    seen+=", JPEG quality $q"
+                fi
+                target="$(humanSize "$SIL_SHRINK")"
+                target="${target/.0 / }"
+                target="SHRINK=${target// /}"
+                _silFailHints="SHRINK SHRINKMINPSNR"
+                if (( ${SIL_SHRINKMINQUAL:-0} > 0 )); then
+                    target+="   SHRINKMINQUAL=$SIL_SHRINKMINQUAL"
+                    _silFailHints+=" SHRINKMINQUAL"
+                fi
+            fi
+            printf -v _silShrinkFailDetail '%s\n%s\n%s' \
+                "PSNR $psnr dB <- below $psnrParam" "$seen" "$psnrParam=$minPsnr   $target"
             return 2
         else
             psnrNote=", PSNR $psnr dB"

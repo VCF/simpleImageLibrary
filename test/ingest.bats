@@ -301,6 +301,31 @@ assert_no_temp_files() {
   run outcomeSummary
   assert_output --partial "Done: 1 ADDED, 1 DUPE"
   assert_output --partial "1 failed: 1 NOFILE"
+  ## No failed check, so no advice on settings
+  refute_output --partial "To reload"
+}
+
+# bats test_tags=UI-04
+@test "outcomeSummary ends with advice on the settings failed checks name" {
+  _silFailHints="SHRINKMINPSNR SHRINK"
+  reportOutcome SHRINKFAIL "PSNR 20 dB <- below SHRINKMINPSNR"$'\n'"Second line" 2> /dev/null
+  _silFailHints="SHRINK"
+  reportOutcome SHRINKFAIL "Again" 2> /dev/null
+  reportOutcome NOFILE "File not found" 2> /dev/null
+  assert_equal "$_silFailHints" ""
+  run outcomeSummary
+  assert_line --index 1 --partial "3 failed: 1 NOFILE, 2 SHRINKFAIL"
+  assert_line --index 2 --partial "[i] To reload failed images, try one or more of:"
+  assert_line --index 3 "  * Increase SHRINK (maximum allowed image size)"
+  assert_line --index 4 --partial "  * Decrease SHRINKMINPSNR (similarity"
+  assert_equal "${#lines[@]}" 5
+}
+
+# bats test_tags=UI-04
+@test "an outcome's later lines are indented under its tag" {
+  run reportOutcome SHRINKFAIL "First"$'\n'"Second"
+  assert_line --index 0 --partial "  [!] [SHRINKFAIL] First"
+  assert_line --index 1 --partial "        Second"
 }
 
 @test "outcomeSummary counts tags added and removed, not those already had" {

@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-832 tests (682 BATS, 150 browser), 0 without a requirement tag. Requirements 55/56 tagged, parameters and aliases 52/52 named, outcomes 29/29 named.
+836 tests (686 BATS, 150 browser), 0 without a requirement tag. Requirements 56/57 tagged, parameters and aliases 52/52 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -27,14 +27,15 @@ Exempt (test/traceExempt.txt):
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 66 | help 13, params 53 |
+| UI-04 | Actionable feedback for load failures | 6 | ingest 2, manifest 2, shrink 2 |
 | REQ-01 | Command line operation | 41 | help 13, sil 28 |
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
 | REQ-05 | Image hashing, fingerprints and storage | 124 | copy 1, image 33, index 17, ingest 13, maintain 16, manifest 1, replace 38, sil 5 |
 | REQ-06 | Manifest files | 48 | gif 2, manifest 33, sil 8, web 5 |
-| REQ-07 | Image shrinking | 45 | ingest 2, manifest 1, replace 1, shrink 41 |
-| REQ-08 | Handling issues and problems during image processing | 77 | copy 8, fetch 4, ingest 19, manifest 26, replace 18, sil 2 |
+| REQ-07 | Image shrinking | 46 | ingest 2, manifest 1, replace 1, shrink 42 |
+| REQ-08 | Handling issues and problems during image processing | 80 | copy 8, fetch 4, ingest 21, manifest 27, replace 18, sil 2 |
 | REQ-09 | Library maintenance | 46 | maintain 46 |
 | REQ-10 | Git-friendly libraries | 18 | gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
 | REQ-11 | Changing and removing images | 72 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49, utils 1 |
@@ -99,13 +100,13 @@ Exempt (test/traceExempt.txt):
 | NAME | 40 | RENAME (3) |
 | REBUILD | 40 |  |
 | REFETCH | 18 |  |
-| REFETCHPSNR | 2 |  |
+| REFETCHPSNR | 3 |  |
 | REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 19 |  |
 | SHARED | 11 |  |
-| SHRINK | 40 |  |
-| SHRINKMINPSNR | 6 |  |
-| SHRINKMINQUAL | 5 |  |
+| SHRINK | 42 |  |
+| SHRINKMINPSNR | 9 |  |
+| SHRINKMINQUAL | 8 |  |
 | SHRINKMINSAVE | 6 |  |
 | SHRINKTRIGGER | 5 |  |
 | SHRINKVID | 19 |  |
@@ -125,7 +126,7 @@ Exempt (test/traceExempt.txt):
 | Tag | Kind | Tests |
 | --- | --- | ---: |
 | ADDED | success | 38 |
-| SHRINK | success | 40 |
+| SHRINK | success | 42 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 7 |
 | DUPE | success | 29 |
@@ -142,14 +143,14 @@ Exempt (test/traceExempt.txt):
 | BADIMAGE | failure | 3 |
 | UNSUPPORTED | failure | 2 |
 | TORFAIL | failure | 1 |
-| NOFILE | failure | 17 |
+| NOFILE | failure | 19 |
 | UNREADABLE | failure | 1 |
 | NOHASH | failure | 6 |
 | NOTSTORED | failure | 6 |
 | NOSOURCE | failure | 3 |
-| NOMATCH | failure | 4 |
+| NOMATCH | failure | 5 |
 | STOREFAIL | failure | 4 |
-| SHRINKFAIL | failure | 2 |
+| SHRINKFAIL | failure | 4 |
 | NOLIBRARY | failure | 3 |
 | NEEDSANSWER | failure | 2 |
 | NOTMOVED | failure | 2 |
