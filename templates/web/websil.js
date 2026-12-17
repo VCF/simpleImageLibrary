@@ -140,6 +140,16 @@
     include: [], exclude: [], dateFrom: '', dateTo: '',
     sizeMin: null, sizeMax: null, type: '', sort: 'date-desc', onlySelected: false,
   };
+  /** @type {Map<string, number>} Day -> images added then that pass every filter but the dates. */
+  let dayCounts = new Map();
+  /** Whether Add To has been clicked, showing the `to` picker while it is empty. */
+  let addingTo = false;
+  /** The date field the calendar sets, dateFrom or dateTo. */
+  let calField = 'dateFrom';
+  /** The first day of the month the calendar shows, YYYY-MM-01. */
+  let calMonth = '';
+  /** Images in a day from which the calendar's dots stop growing. */
+  const DOT_MAX = 50;
   /** Where per-browser display settings are kept, for every library. */
   const PREFS_KEY = 'websil:prefs';
   /** Per-browser display settings: fit (tiles), layout and theme. */
@@ -435,15 +445,18 @@
   function applyFilters() {
     const s = state;
     const inc = s.include.map(termMatcher), exc = s.exclude.map(termMatcher);
-    const view = images.filter((im) =>
+    const anyDay = images.filter((im) =>
       inc.every((m) => m(im)) &&
       !exc.some((m) => m(im)) &&
-      (!s.dateFrom || (im.date && im.date >= s.dateFrom)) &&
-      (!s.dateTo || (im.date && im.date <= s.dateTo)) &&
       (s.sizeMin === null || im.bytes >= s.sizeMin) &&
       (s.sizeMax === null || im.bytes <= s.sizeMax) &&
       (!s.type || im.ext === s.type) &&
       (!s.onlySelected || selected.has(im.hash)));
+    dayCounts = new Map();
+    for (const im of anyDay) if (im.date) dayCounts.set(im.date, (dayCounts.get(im.date) || 0) + 1);
+    // `from` alone is that one day; `to` alone is every day up to it
+    const last = s.dateTo || s.dateFrom;
+    const view = last ? anyDay.filter((im) => im.date && im.date >= s.dateFrom && im.date <= last) : anyDay;
     const byHash = (a, b) => (a.hash < b.hash ? -1 : 1);
     const byDay = (a, b) => (a.date || '').localeCompare(b.date || '');
     // Named images first, by name ignoring case, then shared names by number
@@ -475,6 +488,7 @@
     renderChips();
     renderTreeMarks();
     resetGrid();
+    if (!$('calendar').hidden) renderCalendar();
   }
 
   /**
@@ -2277,12 +2291,24 @@
 
   /**
    * Read the date, size, type and sort controls into the state, marking a
-   * size that can't be read. Doesn't refilter.
+   * date or size that can't be read. Doesn't refilter.
    * @returns {void}
    */
   function syncFilterInputs() {
-    state.dateFrom = $('dateFrom').value;
-    state.dateTo = $('dateTo').value;
+    let from = parseDay($('dateFrom').value), to = parseDay($('dateTo').value);
+    if (from && to && from > to) [from, to] = [to, from];
+    for (const [id, day] of [['dateFrom', from], ['dateTo', to]]) {
+      if (day) $(id).value = dayText(day);
+      $(id).parentElement.style.borderColor = $(id).value.trim() && !day ? 'var(--exclude)' : '';
+    }
+    state.dateFrom = from;
+    state.dateTo = to;
+    const dated = Boolean(from || to);
+    const showTo = Boolean($('dateTo').value) || (addingTo && dated);
+    $('toPicker').hidden = !showTo;
+    $('addTo').hidden = !dated || showTo;
+    $('dayBack').hidden = $('dayOn').hidden = !dated;
+    if (!showTo) { addingTo = false; calField = 'dateFrom'; }
     state.sizeMin = parseSize($('sizeMin').value);
     state.sizeMax = parseSize($('sizeMax').value);
     state.type = $('typeSel').value;
@@ -2290,6 +2316,294 @@
     for (const id of ['sizeMin', 'sizeMax']) {
       $(id).style.borderColor = $(id).value && parseSize($(id).value) === null ? 'var(--exclude)' : '';
     }
+  }
+
+  // --------------------------------------------------------- date filter
+
+  /**
+   * Whether text is a real day written YYYY-MM-DD.
+   * @param {string} text
+   * @returns {boolean} false for eg 2026-02-30
+   */
+  function isDay(text) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(text) && !isNaN(Date.parse(text)) &&
+      new Date(text).toISOString().slice(0, 10) === text;
+  }
+
+  /**
+   * Read a day as typed in a date box.
+   * @param {string} text - MM/DD/YYYY, leading zeros optional, or YYYY-MM-DD
+   * @returns {string} YYYY-MM-DD, or '' if empty or not a day
+   */
+  function parseDay(text) {
+    const t = text.trim();
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+    const day = m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : t;
+    return isDay(day) ? day : '';
+  }
+
+  /**
+   * A day as the date boxes show it.
+   * @param {string} day - YYYY-MM-DD, or ''
+   * @returns {string} MM/DD/YYYY, or ''
+   */
+  function dayText(day) {
+    return day.replace(/^(\d+)-(\d+)-(\d+)$/, '$2/$3/$1');
+  }
+
+  /**
+   * The day some days after another. Worked out in UTC, so a change to or
+   * from summer time can't skip or repeat a day.
+   * @param {string} day - YYYY-MM-DD
+   * @param {number} n - Days to add; negative for earlier
+   * @returns {string} YYYY-MM-DD
+   */
+  function addDays(day, n) {
+    const d = new Date(day);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  /**
+   * The first day of the month some months after a day's.
+   * @param {string} day - YYYY-MM-DD
+   * @param {number} n - Months to add; negative for earlier
+   * @returns {string} YYYY-MM-01
+   */
+  function addMonths(day, n) {
+    const d = new Date(day.slice(0, 8) + '01');
+    d.setUTCMonth(d.getUTCMonth() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  /**
+   * Today, where the user is (see TIME_ZONE).
+   * @returns {string} YYYY-MM-DD
+   */
+  function today() {
+    const f = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date()).forEach((p) => { f[p.type] = p.value; });
+    return `${f.year}-${f.month}-${f.day}`;
+  }
+
+  /**
+   * The width of a calendar day's dot. Its area, rather than its width,
+   * grows evenly with the count, as that is what the eye compares; one
+   * image still gets a dot large enough to see behind the number.
+   * @param {number} n - Images that day
+   * @returns {number} CSS pixels; 0 for no images
+   */
+  function dotSize(n) {
+    if (!n) return 0;
+    const least = 12, most = 31;
+    const share = (Math.min(n, DOT_MAX) - 1) / (DOT_MAX - 1);
+    return Math.sqrt(least ** 2 + share * (most ** 2 - least ** 2));
+  }
+
+  /**
+   * The first and last days the calendar shows: whole weeks, from Sunday,
+   * covering its month.
+   * @returns {string[]} [first, last], YYYY-MM-DD
+   */
+  function calendarSpan() {
+    const end = addDays(addMonths(calMonth, 1), -1);
+    return [addDays(calMonth, -new Date(calMonth).getUTCDay()), addDays(end, 6 - new Date(end).getUTCDay())];
+  }
+
+  /**
+   * Draw the calendar for calMonth, from the date filter and dayCounts,
+   * keeping the keyboard's focus on the same control.
+   * @returns {void}
+   */
+  function renderCalendar() {
+    const cal = $('calendar');
+    const had = cal.contains(document.activeElement) ? document.activeElement.dataset : null;
+    const { dateFrom, dateTo } = state;
+    const now = today();
+    const [first, last] = calendarSpan();
+    const format = (day, options) => new Date(day).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+    const button = (label, text, months) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      b.dataset.months = months;
+      return b;
+    };
+
+    const months = document.createElement('div');
+    months.className = 'months';
+    const title = document.createElement('strong');
+    title.textContent = format(calMonth, { month: 'long', year: 'numeric' });
+    months.append(button('Previous year', '«', -12), button('Previous month', '‹', -1), title,
+      button('Next month', '›', 1), button('Next year', '»', 12));
+
+    const days = document.createElement('div');
+    days.className = 'days';
+    for (const letter of 'SMTWTFS') {
+      const s = document.createElement('span');
+      s.textContent = letter;
+      days.append(s);
+    }
+    for (let day = first; day <= last; day = addDays(day, 1)) {
+      const n = dayCounts.get(day) || 0;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.day = day;
+      b.textContent = Number(day.slice(8));
+      b.title = `${n.toLocaleString()} image${n === 1 ? '' : 's'}`;
+      b.setAttribute('aria-label', `${format(day, { dateStyle: 'long' })}, ${b.title}`);
+      b.tabIndex = -1;
+      b.style.setProperty('--dot', dotSize(n) + 'px');
+      const sel = day === dateFrom || day === dateTo;
+      b.className = 'day';
+      b.classList.toggle('none', !n);
+      b.classList.toggle('other', day.slice(0, 7) !== calMonth.slice(0, 7));
+      b.classList.toggle('within', Boolean(dateFrom && dateTo) && day > dateFrom && day < dateTo);
+      b.classList.toggle('today', day === now);
+      b.classList.toggle('sel', sel);
+      b.setAttribute('aria-pressed', sel);
+      days.append(b);
+    }
+    // Tab reaches one day, and the arrow keys the rest
+    const stop = [state[calField], now, calMonth].find((d) => d >= first && d <= last);
+    days.querySelector(`[data-day="${stop}"]`).tabIndex = 0;
+
+    // Each dot is for exactly its number, but the last, where they stop growing
+    const scale = document.createElement('div');
+    scale.className = 'scale';
+    scale.append('Images:');
+    for (const n of [0, 1, 25, DOT_MAX]) {
+      const s = document.createElement('span');
+      s.textContent = n === DOT_MAX ? n + '+' : n;
+      s.classList.toggle('none', !n);
+      s.style.setProperty('--dot', dotSize(n) + 'px');
+      scale.append(s);
+    }
+
+    cal.replaceChildren(months, days, scale);
+    if (dateFrom || dateTo) {
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'clear';
+      clear.textContent = 'Clear date filter';
+      cal.append(clear);
+    }
+    $('calFrom').setAttribute('aria-expanded', calField === 'dateFrom');
+    $('calTo').setAttribute('aria-expanded', calField === 'dateTo');
+    if (had) {
+      const same = had.day ? cal.querySelector(`[data-day="${had.day}"]`)
+        : had.months ? cal.querySelector(`[data-months="${had.months}"]`) : null;
+      (same || days.querySelector('[tabindex="0"]')).focus();
+    }
+  }
+
+  /**
+   * Turn the calendar to a day's month, unless the day is already in view.
+   * @param {string} day - YYYY-MM-DD, or '' to leave it
+   * @returns {void}
+   */
+  function showDay(day) {
+    const [first, last] = calendarSpan();
+    if (day && (day < first || day > last)) calMonth = addMonths(day, 0);
+  }
+
+  /**
+   * Open the calendar for a date field, at its day, else the other field's,
+   * else the last day with images, else today.
+   * @param {string} field - dateFrom or dateTo
+   * @returns {void}
+   */
+  function openCalendar(field) {
+    calField = field;
+    const newest = [...dayCounts.keys()].reduce((a, b) => (a > b ? a : b), '');
+    calMonth = addMonths(state[field] || state.dateFrom || state.dateTo || newest || today(), 0);
+    $('calendar').hidden = false;
+    renderCalendar();
+  }
+
+  /**
+   * Close the calendar, if open.
+   * @returns {void}
+   */
+  function closeCalendar() {
+    $('calendar').hidden = true;
+    for (const id of ['calFrom', 'calTo']) $(id).setAttribute('aria-expanded', false);
+  }
+
+  /**
+   * Set the date filter, and refilter.
+   * @param {string} from - YYYY-MM-DD, or ''
+   * @param {string} to - YYYY-MM-DD, or ''
+   * @returns {void}
+   */
+  function setDates(from, to) {
+    $('dateFrom').value = dayText(from);
+    $('dateTo').value = dayText(to);
+    syncFilterInputs();
+    if (!$('calendar').hidden) showDay(state[calField]);
+    applyFilters();
+  }
+
+  /**
+   * Connect the date filter's boxes, buttons and calendar.
+   * @returns {void}
+   */
+  function wireDates() {
+    for (const id of ['dateFrom', 'dateTo']) {
+      $(id).addEventListener('change', () => {
+        // Emptying the `to` box brings back Add To
+        if (id === 'dateTo' && !$(id).value.trim()) { $(id).value = ''; addingTo = false; }
+        syncFilterInputs();
+        if (!$('calendar').hidden) showDay(state[calField]);
+        applyFilters();
+      });
+    }
+    for (const [id, field] of [['calFrom', 'dateFrom'], ['calTo', 'dateTo']]) {
+      $(id).addEventListener('click', () => {
+        if (!$('calendar').hidden && calField === field) closeCalendar(); else openCalendar(field);
+      });
+    }
+    $('addTo').addEventListener('click', () => {
+      addingTo = true;
+      syncFilterInputs();
+      openCalendar('dateTo');
+      $('dateTo').focus();
+    });
+    for (const [id, n] of [['dayBack', -1], ['dayOn', 1]]) {
+      $(id).addEventListener('click', () => {
+        const { dateFrom, dateTo } = state;
+        setDates(dateFrom && addDays(dateFrom, n), dateTo && addDays(dateTo, n));
+      });
+    }
+    $('calendar').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.day) {
+        setDates(calField === 'dateFrom' ? b.dataset.day : state.dateFrom, calField === 'dateTo' ? b.dataset.day : state.dateTo);
+      } else if (b.dataset.months) {
+        calMonth = addMonths(calMonth, Number(b.dataset.months));
+        renderCalendar();
+      } else {
+        addingTo = false;
+        setDates('', '');
+      }
+    });
+    $('calendar').addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      const from = e.target.dataset.day;
+      if (!step || !from) return;
+      e.preventDefault();
+      const day = addDays(from, step);
+      showDay(day);
+      renderCalendar();
+      $('calendar').querySelector(`[data-day="${day}"]`).focus();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!$('calendar').hidden && !$('dates').contains(e.target)) closeCalendar();
+    });
   }
 
   // --------------------------------------------------------- page address
@@ -2407,8 +2721,7 @@
           if (!value) no('no tag given');
           break;
         case 'from': case 'to':
-          if (/^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value)) &&
-              new Date(value).toISOString().slice(0, 10) === value) set[key] = value;
+          if (isDay(value)) set[key] = value;
           else no('not a date, as YYYY-MM-DD');
           break;
         case 'min': case 'max':
@@ -2446,6 +2759,7 @@
     state.exclude = exc;
     $('dateFrom').value = set.from;
     $('dateTo').value = set.to;
+    addingTo = false;
     $('sizeMin').value = set.min;
     $('sizeMax').value = set.max;
     $('typeSel').value = set.type;
@@ -2654,7 +2968,8 @@
     $('filterBox').addEventListener('click', () => $('filterInput').focus());
     $('tagBox').addEventListener('click', () => $('tagInput').focus());
 
-    for (const id of ['dateFrom', 'dateTo', 'typeSel', 'sizeMin', 'sizeMax']) $(id).addEventListener('change', readFilterInputs);
+    wireDates();
+    for (const id of ['typeSel', 'sizeMin', 'sizeMax']) $(id).addEventListener('change', readFilterInputs);
     // A select sends no event when its current choice is picked again, so
     // Shuffle is there for a new order while Random stays chosen
     $('sortSel').addEventListener('change', () => {
@@ -2690,11 +3005,17 @@
     // focus is often outside it), or a click outside it
     const setPop = (open) => {
       $('filterPop').hidden = !open;
+      if (!open) closeCalendar();
       $('filterBtn').setAttribute('aria-expanded', open);
-      // Under its button, as far as the toolbar's edge allows
-      const bar = $('bar').getBoundingClientRect();
-      $('filterPop').style.right = Math.max(8, bar.right - $('filterBtn').getBoundingClientRect().right - 40) + 'px';
+      placePop();
     };
+    // Under its button, as far as the toolbar's edges allow
+    const placePop = () => {
+      const bar = $('bar').getBoundingClientRect();
+      const under = Math.max(8, bar.right - $('filterBtn').getBoundingClientRect().right - 40);
+      $('filterPop').style.right = Math.max(0, Math.min(under, $('bar').clientWidth - $('filterPop').offsetWidth)) + 'px';
+    };
+    window.addEventListener('resize', placePop);
     $('filterBtn').addEventListener('click', () => setPop($('filterPop').hidden));
     document.addEventListener('pointerdown', (e) => {
       if (!$('filterPop').hidden && !$('filterPop').contains(e.target) && !$('filterBtn').contains(e.target)) setPop(false);
@@ -2715,6 +3036,7 @@
     }).observe($('bar'));
     $('resetBtn').addEventListener('click', () => {
       for (const id of ['dateFrom', 'dateTo', 'sizeMin', 'sizeMax', 'typeSel']) $(id).value = '';
+      addingTo = false;
       state.include = []; state.exclude = [];
       readFilterInputs();
     });
@@ -2906,6 +3228,12 @@
       }
       // Escape in the filter box closes its help as well as its list
       if (e.key === 'Escape' && !$('filterHelp').hidden) { setFilterHelp(false); return; }
+      // Escape closes the calendar first, then the drawer it is in
+      if (e.key === 'Escape' && !$('calendar').hidden) {
+        closeCalendar();
+        $(calField === 'dateTo' ? 'calTo' : 'calFrom').focus();
+        return;
+      }
       // Escape closes the settings drawer wherever the focus is, and does
       // nothing else, so it doesn't also clear the selection
       if (e.key === 'Escape' && !$('filterPop').hidden) {

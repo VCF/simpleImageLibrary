@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-836 tests (686 BATS, 150 browser), 0 without a requirement tag. Requirements 56/57 tagged, parameters and aliases 52/52 named, outcomes 29/29 named.
+847 tests (686 BATS, 161 browser), 0 without a requirement tag. Requirements 56/57 tagged, parameters and aliases 52/52 named, outcomes 29/29 named.
 
 ## Gaps
 
@@ -58,8 +58,8 @@ Exempt (test/traceExempt.txt):
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
-| WEB-12 | Settings drawer | 6 | web/test_settings 6 |
-| WEB-13 | Date filter | 3 | web/test_settings 3 |
+| WEB-12 | Settings drawer | 8 | web/test_settings 8 |
+| WEB-13 | Date filter | 14 | web/test_settings 14 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 3 | web/test_settings 3 |
 | WEB-16 | Sort order | 5 | web/test_settings 3, web/test_websil 2 |
@@ -93,7 +93,7 @@ Exempt (test/traceExempt.txt):
 | GITWEB | 10 | WEBGIT (2) |
 | HEADLESS | 8 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 146 |  |
+| LIBRARY | 151 |  |
 | LINK | 26 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 14 | MV (1), SILMOVE (2) |
@@ -114,7 +114,7 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 140 | TAGS (5) |
+| TAG | 141 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 23 | UNTAGS (1) |

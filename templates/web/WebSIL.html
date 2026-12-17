@@ -81,7 +81,14 @@
 
   <div id="filterPop" class="pop" hidden>
     <label for="dateFrom"><svg class="i sm"><use href="#i-calendar"/></svg>Added</label>
-    <div class="pair"><input type="date" id="dateFrom" aria-label="Added from"><span>–</span><input type="date" id="dateTo" aria-label="Added to"></div>
+    <div class="dates" id="dates">
+      <button type="button" id="dayBack" title="A day earlier" aria-label="A day earlier" hidden>←</button>
+      <span class="datebox"><input id="dateFrom" placeholder="MM/DD/YYYY" autocomplete="off" aria-label="Added from"><button type="button" id="calFrom" aria-expanded="false" aria-controls="calendar" title="Calendar" aria-label="Calendar, added from"><svg class="i sm"><use href="#i-calendar"/></svg></button></span>
+      <button type="button" id="addTo" title="Extend your date filter to a multi-date range" hidden>Add To</button>
+      <span id="toPicker" hidden>–<span class="datebox"><input id="dateTo" placeholder="MM/DD/YYYY" autocomplete="off" aria-label="Added to"><button type="button" id="calTo" aria-expanded="false" aria-controls="calendar" title="Calendar" aria-label="Calendar, added to"><svg class="i sm"><use href="#i-calendar"/></svg></button></span></span>
+      <button type="button" id="dayOn" title="A day later" aria-label="A day later" hidden>→</button>
+      <div id="calendar" class="cal" role="dialog" aria-label="Calendar" hidden></div>
+    </div>
     <label for="sizeMin"><svg class="i sm"><use href="#i-weight"/></svg>Size</label>
     <div class="pair"><input id="sizeMin" placeholder="min" title="eg 200kb, 1.5mb; a bare number is KB"><span>–</span><input id="sizeMax" placeholder="max" title="eg 200kb, 1.5mb; a bare number is KB"></div>
     <label for="typeSel"><svg class="i sm"><use href="#i-type"/></svg>Type</label>

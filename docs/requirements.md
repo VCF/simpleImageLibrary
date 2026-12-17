@@ -1159,7 +1159,9 @@ The WEB requirements name the page's parts as follows
 
 * The settings button (tooltip "Dates, size, type, sort, tiles and layout")
   opens the settings drawer under it. It closes from its button, Escape
-  (wherever the focus is), or a click outside it
+  (wherever the focus is), or a click outside it. Escape closes the calendar
+  ([WEB-13](#web-13)) first, if open. The drawer and calendar stay within the
+  window, however narrow
 * It holds, in order, the date ([WEB-13](#web-13)), size ([WEB-14](#web-14)) and
   type ([WEB-15](#web-15)) filters, Sort ([WEB-16](#web-16)), Tiles
   ([WEB-17](#web-17)) and Layout ([WEB-18](#web-18)). A change applies at once
@@ -1174,9 +1176,38 @@ The WEB requirements name the page's parts as follows
 <a id="web-13"></a>
 # WEB-13 Date filter
 
-* Added, from and to, picked with the browser's date picker, shows images added
-  on those days and between. Either may be left empty
-* With either set, images with no date are left out
+* Added filters by the day images were added. It starts as one empty date
+  picker, which filters nothing
+* A picker is a `MM/DD/YYYY` text box, no wider than its date, with a calendar
+  icon that opens or closes the calendar. `YYYY-MM-DD` can also be typed. A date
+  that can't be read is outlined in red, and not applied
+* The first picker sets `from`. Alone, it shows only the images added that day
+* With a date set, these appear:
+  * `Add To`, right of the picker ("Extend your date filter to a multi-date
+    range"). It is replaced by a second picker, which works as the first but
+    sets `to`, and shows the images added on both days and between. Dates given
+    in the wrong order are swapped
+  * `←` before the pickers and `→` after them, which move `from`, and `to` if
+    set, a day earlier or later
+* `to` alone, eg from a page address, shows images added up to and on that day
+* The calendar:
+  * Shows a month in whole weeks from Sunday, including the days of the months
+    before and after that fall in them, paler but working the same. Weekends
+    look like weekdays. Buttons step a month or a year
+  * Opens at the month of the date set, else of the last day with images
+  * Choosing a day sets the picker's date. The calendar stays open
+  * Draws a dot behind each day's number, its area growing evenly from 1 image
+    to 50, and the same from there on. Days with no images have no dot, and a
+    paler number. Hovering a day gives its exact count
+  * Counts the images that pass the other filters (tags, size, type and only
+    selected), whatever the dates
+  * Has a scale under the days, `Images: 0, 1, 25, 50+`, each number on its dot
+  * Outlines today, fills the days chosen with the accent color (blue by
+    default), and tints those between them
+  * Ends with `Clear date filter`, while a date is set, which clears both
+  * Arrow keys move between days. Escape, or a click outside it, closes it;
+    Escape again closes the drawer
+* With either date set, images with no date are left out
 * In the page's address as `from` and `to` ([WEB-20](#web-20))
 
 <a id="web-14"></a>

@@ -39,9 +39,6 @@ def drawer(page):
 def set_input(page, field, value):
     """Set a drawer field as the user would, ending with its change event.
 
-    Date fields are set directly, as the browser's date picker would leave
-    them; typing into one depends on the browser's locale.
-
     Args:
         page: The WebSIL fixture, with the drawer open.
         field: The field's id, eg 'sizeMin' or 'dateFrom'.
@@ -50,14 +47,10 @@ def set_input(page, field, value):
     Returns:
         None
     """
-    if field.startswith("date"):
-        page.driver.execute_script(
-            "const f = document.getElementById(arguments[0]); f.value = arguments[1];"
-            "f.dispatchEvent(new Event('change', {bubbles: true}));", field, value)
-        return
     box = page.el(f"#{field}")
-    box.clear()
-    box.send_keys(value, Keys.TAB)
+    # Not clear(), which sends a change event of its own
+    box.send_keys(Keys.CONTROL, "a")
+    box.send_keys(Keys.DELETE, value, Keys.TAB)
 
 
 def built_day(page):
@@ -169,6 +162,8 @@ def test_dot_and_summary_count_the_filters_set(page):
         ("sizeMax", "1gb", "2 filters set"),    # as do the sizes
     ]
     for field, value, summary in steps:
+        if field == "dateTo":
+            page.el("#addTo").click()
         set_input(page, field, value)
         page.wait(lambda d: page.el("#filterSummary").text == summary)
         assert page.visible("#filterDot")
@@ -209,21 +204,123 @@ def test_reset_clears_the_filters_but_not_sort_tiles_or_layout(page):
     assert page.el('#layoutSeg button[data-layout="tags"]').get_attribute("aria-pressed") == "true"
 
 
-# --- WEB-13 date filter --------------------------------------------------
+@pytest.mark.req("WEB-12", "WEB-13")
+@pytest.mark.parametrize("width", [360, 500, 700])
+def test_drawer_and_calendar_fit_a_narrow_window(page, width):
+    if not hasattr(page.driver, "execute_cdp_cmd"):
+        pytest.skip("needs Chromium, to set the page's width")
+    size = page.driver.get_window_size()
+    try:
+        # Chrome won't make a window this narrow, but will a page
+        page.driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+            "width": width, "height": 800, "deviceScaleFactor": 1, "mobile": False})
+        busy_calendar(page, "from=2021-02-04&to=2021-02-11")
+        for part in ("#filterPop", "#calTo", "#dayOn", "#calendar"):
+            left, right = page.driver.execute_script(
+                "const r = document.querySelector(arguments[0]).getBoundingClientRect();"
+                "return [r.left, r.right]", part)
+            assert 0 <= left < right <= width, part
+    finally:
+        page.driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+        page.driver.set_window_size(size["width"], size["height"])
+
 
 @pytest.mark.req("WEB-13")
-@pytest.mark.parametrize("field, offset, count", [
-    ("dateFrom", 0, "3"),
-    ("dateFrom", 1, "0 / 3"),
-    ("dateTo", 0, "3"),
-    ("dateTo", -1, "0 / 3"),
-])
-def test_date_filter_includes_its_days(page, field, offset, count):
+def test_empty_date_box_fits_its_placeholder(page):
     opened(page)
-    day = built_day(page) + datetime.timedelta(days=offset)
     drawer(page)
-    set_input(page, field, day.isoformat())
-    page.wait_count(count)
+    text, room = page.driver.execute_script(
+        "const b = document.getElementById('dateFrom'), s = getComputedStyle(b);"
+        "const c = document.createElement('canvas').getContext('2d');"
+        "c.font = s.font;"
+        "return [c.measureText(b.placeholder).width,"
+        " b.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]")
+    assert text <= room
+
+
+# --- WEB-13 date filter --------------------------------------------------
+
+def cal_day(page, day):
+    """A day's button in the open calendar.
+
+    Args:
+        page: The WebSIL fixture, with the calendar open.
+        day: YYYY-MM-DD.
+
+    Returns:
+        WebElement
+    """
+    return page.el(f'#calendar [data-day="{day}"]')
+
+
+def dates(page):
+    """The text of the date boxes shown.
+
+    Args:
+        page: The WebSIL fixture, with the drawer open.
+
+    Returns:
+        list[str]: eg ['02/10/2021'], or with `to` showing, two.
+    """
+    return [page.el(f"#{f}").get_attribute("value") for f in ("dateFrom", "dateTo")
+            if page.el(f"#{f}").is_displayed()]
+
+
+def dot(page, selector):
+    """The width of the dot behind a calendar day or scale number.
+
+    Args:
+        page: The WebSIL fixture, with the calendar open.
+        selector: CSS selector of the day or number.
+
+    Returns:
+        float: CSS pixels.
+    """
+    image, size = page.driver.execute_script(
+        "const s = getComputedStyle(document.querySelector(arguments[0]));"
+        "return [s.backgroundImage, s.getPropertyValue('--dot')]", selector)
+    assert ("radial-gradient" in image) == (size != "0px")
+    return float(size.replace("px", ""))
+
+
+def busy_calendar(page, settings="from=2021-02-10"):
+    """Open the busy library (see BUSY in conftest.py) and its calendar.
+
+    Args:
+        page: The WebSIL fixture.
+        settings: The page address's settings.
+
+    Returns:
+        WebSIL: The page.
+    """
+    page.open(settings, library="busy")
+    drawer(page)
+    page.el("#calFrom").click()
+    page.wait(lambda d: page.visible("#calendar"))
+    return page
+
+
+@pytest.mark.req("WEB-13")
+def test_date_filter_starts_as_one_empty_picker(page):
+    opened(page)
+    drawer(page)
+    assert dates(page) == [""]
+    assert page.el("#dateFrom").get_attribute("placeholder") == "MM/DD/YYYY"
+    for hidden in ("#addTo", "#dayBack", "#dayOn", "#calendar"):
+        assert not page.visible(hidden)
+
+
+@pytest.mark.req("WEB-13")
+@pytest.mark.parametrize("settings, count", [
+    ("from=2021-02-10", 25),                 # that day only
+    ("from=2021-02-10&to=2021-02-12", 135),
+    ("from=2021-02-12&to=2021-02-10", 135),  # swapped
+    ("to=2021-02-10", 28),                   # up to that day
+    ("from=2021-02-09", 0),
+])
+def test_dates_filter_the_days_they_include(page, settings, count):
+    page.open(settings, library="busy")
+    page.wait_count(f"{count} / 144")
 
 
 @pytest.mark.req("WEB-13")
@@ -231,25 +328,153 @@ def test_date_filter_leaves_out_undated_images(page):
     page.open(library="undated")
     page.wait_count("3")
     day = built_day(page).isoformat()
-    drawer(page)
-    set_input(page, "dateTo", day)
+    page.open(f"to={day}", library="undated")
     page.wait_count("2 / 3")
     assert image_hash(page, "Animal/Dog") not in shown(page)
+    drawer(page)
     set_input(page, "dateTo", "")
     page.wait_count("3")
+    assert dates(page) == [""]
 
 
 @pytest.mark.req("WEB-13", "WEB-20")
 def test_dates_are_in_the_address(page):
-    day = built_day(opened(page))
-    later = (day + datetime.timedelta(days=1)).isoformat()
+    page.open("from=2021-02-10&to=2021-02-11", library="busy")
+    page.wait_count("75 / 144")
+    assert address(page) == "from=2021-02-10&to=2021-02-11"
     drawer(page)
-    set_input(page, "dateFrom", day.isoformat())
-    set_input(page, "dateTo", later)
-    assert address(page) == f"from={day.isoformat()}&to={later}"
-    page.open(f"from={later}")
-    page.wait_count("0 / 3")
-    assert page.el("#dateFrom").get_attribute("value") == later
+    assert dates(page) == ["02/10/2021", "02/11/2021"]
+
+
+@pytest.mark.req("WEB-13")
+@pytest.mark.parametrize("text, reads", [
+    ("2/3/2021", True), ("2021-02-03", True),
+    ("02/30/2021", False), ("13/01/2021", False), ("soon", False),
+])
+def test_dates_can_be_typed(page, text, reads):
+    page.open(library="busy")
+    drawer(page)
+    set_input(page, "dateFrom", text)
+    page.wait_count("1 / 144" if reads else "144")
+    assert dates(page) == ["02/03/2021" if reads else text]
+    outline = page.driver.execute_script(
+        "return document.getElementById('dateFrom').parentElement.style.borderColor")
+    assert outline == ("" if reads else "var(--exclude)")
+
+
+@pytest.mark.req("WEB-13")
+def test_choosing_days_makes_a_range_then_clears_it(page):
+    busy_calendar(page, "")
+    # With no date set, it opens at the last day with images, the library's own
+    assert page.visible(f'#calendar [data-day="{built_day(page)}"]')
+    assert not page.all("#calendar .clear")
+    page.open("from=2021-02-12", library="busy")
+    drawer(page)
+    page.el("#calFrom").click()
+    cal_day(page, "2021-02-10").click()
+    page.wait_count("25 / 144")
+    assert dates(page) == ["02/10/2021"]
+    assert page.visible("#calendar")
+    assert page.el("#addTo").get_attribute("title") == \
+        "Extend your date filter to a multi-date range"
+    page.el("#addTo").click()
+    assert not page.visible("#addTo")
+    page.wait_count("25 / 144")
+    cal_day(page, "2021-02-12").click()
+    page.wait_count("135 / 144")
+    assert dates(page) == ["02/10/2021", "02/12/2021"]
+    chosen = [d.text for d in page.all("#calendar .day.sel")]
+    assert chosen == ["10", "12"]
+    assert [d.text for d in page.all("#calendar .day.within")] == ["11"]
+    assert page.el("#calendar .clear").text == "Clear date filter"
+    page.el("#calendar .clear").click()
+    page.wait_count("144")
+    assert dates(page) == [""]
+    assert not page.visible("#dayBack")
+
+
+@pytest.mark.req("WEB-13")
+def test_arrows_move_the_dates_a_day(page):
+    page.open("from=2021-02-28", library="busy")
+    drawer(page)
+    page.el("#dayOn").click()
+    assert dates(page) == ["03/01/2021"]
+    page.el("#dayBack").click()
+    page.el("#addTo").click()
+    set_input(page, "dateTo", "03/05/2021")
+    page.wait_count("0 / 144")
+    page.el("#dayOn").click()
+    page.wait_count("3 / 144")
+    assert dates(page) == ["03/01/2021", "03/06/2021"]
+
+
+@pytest.mark.req("WEB-13")
+def test_calendar_shows_whole_weeks(page):
+    busy_calendar(page)
+    days = [d.get_attribute("data-day") for d in page.all("#calendar .day")]
+    assert (days[0], days[-1], len(days)) == ("2021-01-31", "2021-03-06", 35)
+    others = [d.get_attribute("data-day") for d in page.all("#calendar .day.other")]
+    assert others == ["2021-01-31"] + [f"2021-03-0{n}" for n in range(1, 7)]
+    # They have dots and can be chosen, as any other day
+    assert dot(page, '[data-day="2021-03-06"]') > 0
+    cal_day(page, "2021-03-06").click()
+    page.wait_count("3 / 144")
+
+
+@pytest.mark.req("WEB-13")
+def test_calendar_dots_grow_to_fifty_images(page):
+    busy_calendar(page, "from=2021-02-01")
+    scale = page.el("#calendar .scale")
+    assert scale.text.split() == ["Images:", "0", "1", "25", "50+"]
+    marks = [dot(page, f"#calendar .scale span:nth-of-type({n})") for n in range(1, 5)]
+    assert marks[0] == 0
+    assert marks == sorted(set(marks))
+    sizes = [dot(page, f'[data-day="2021-02-{d}"]') for d in ("02", "03", "10", "11", "12")]
+    assert sizes == marks + marks[-1:]          # 0, 1, 25, 50 and 60 images
+    assert cal_day(page, "2021-02-12").get_attribute("title") == "60 images"
+    assert cal_day(page, "2021-02-03").get_attribute("title") == "1 image"
+
+
+@pytest.mark.req("WEB-13")
+def test_calendar_counts_only_images_passing_the_other_filters(page):
+    day = built_day(opened(page))
+    page.open(f"from={day}&tag=Meme")
+    drawer(page)
+    page.el("#calFrom").click()
+    assert cal_day(page, day).get_attribute("title") == "2 images"
+    assert "today" in cal_day(page, page.driver.execute_script(
+        "return new Date().toLocaleDateString('sv')")).get_attribute("class")
+
+
+@pytest.mark.req("WEB-13")
+def test_calendar_steps_by_month_year_and_arrow_key(page):
+    busy_calendar(page)
+    title = "#calendar .months strong"
+    for label, shows in [("Next month", "March 2021"), ("Next year", "March 2022"),
+                         ("Previous month", "February 2022"), ("Previous year", "February 2021")]:
+        page.el(f'#calendar [title="{label}"]').click()
+        assert page.el(title).text == shows
+    cal_day(page, "2021-02-10").send_keys(Keys.ARROW_DOWN)
+    for _ in range(3):
+        page.driver.switch_to.active_element.send_keys(Keys.ARROW_DOWN)
+    page.driver.switch_to.active_element.send_keys(Keys.ARROW_RIGHT)
+    assert page.el(title).text == "March 2021"
+    page.driver.switch_to.active_element.send_keys(Keys.ENTER)
+    assert dates(page) == ["03/11/2021"]
+
+
+@pytest.mark.req("WEB-13", "WEB-12")
+def test_calendar_closes_before_the_drawer(page):
+    busy_calendar(page)
+    ActionChains(page.driver).send_keys(Keys.ESCAPE).perform()
+    assert not page.visible("#calendar")
+    assert page.visible("#filterPop")
+    page.el("#calFrom").click()
+    page.el("#filterSummary").click()
+    assert not page.visible("#calendar")
+    assert page.visible("#filterPop")
+    ActionChains(page.driver).send_keys(Keys.ESCAPE).perform()
+    assert not page.visible("#filterPop")
 
 
 # --- WEB-14 size filter --------------------------------------------------

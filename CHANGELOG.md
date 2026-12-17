@@ -22,9 +22,16 @@ See these documents for more detail:
   score. `0` turns the check off
 * `REFETCHPSNR` (default `18`): how closely a `REFETCH` of a hash must match
   the stored image to replace it
+* WebSIL: the date filter has its own calendar, with a dot behind each day
+  that grows with the images added then that pass the other filters. `←` and
+  `→` move the dates a day at a time, and `Clear date filter` clears them
 
 ### Changed
 
+* WebSIL: the date filter starts as a single date, showing that day only;
+  `Add To` makes it a range. A bookmarked address with `from` but no `to` now
+  shows that one day, where before it showed every day since
+* WebSIL: date boxes are only as wide as their date, always `MM/DD/YYYY`
 * A `SHRINKFAIL` gives, on three lines, the PSNR and the limit it fell below,
   the sizes before and after with the JPEG quality reached (or the
   `SHRINKMINQUAL` resize), and the settings involved. The manifest's `.err`
@@ -53,6 +60,8 @@ See these documents for more detail:
 
 ### Fixed
 
+* WebSIL: the settings drawer no longer opens partly off the left edge of a
+  narrow window
 * WebSIL: Ctrl+click (Cmd+click on a Mac) on a tag in the tag tree filters
   it exactly, as Alt+click does; many Linux desktops take Alt+click to move
   the window, so it never reached the page

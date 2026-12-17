@@ -23,6 +23,7 @@
   --select: #f5c542;
   --pending: #5fd08f;
   --op: #c792ea;
+  --heat: #22a855;
   --bar: var(--accent);
   --glass: rgb(22 25 30 / 0.72);
   --tile: 180px;
@@ -35,7 +36,7 @@
     --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
     --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
     --accent: var(--accL); --accentInk: var(--accInkL);
-    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5;
+    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --heat: #16a34a;
     --glass: rgb(255 255 255 / 0.75);
     color-scheme: light;
   }
@@ -44,7 +45,7 @@
   --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
   --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
   --accent: var(--accL); --accentInk: var(--accInkL);
-  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5;
+  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --heat: #16a34a;
   --glass: rgb(255 255 255 / 0.75);
   color-scheme: light;
 }
@@ -161,7 +162,7 @@ svg.i.sm { width: 15px; height: 15px; }
 
 /* Dates, size, type, sort and tiles, under the filter button */
 .pop {
-  position: absolute; z-index: 21; top: calc(100% + 8px); right: 60px; width: 420px; max-width: calc(100vw - 24px);
+  position: absolute; z-index: 21; top: calc(100% + 8px); right: 60px; width: 420px; max-width: 100%;
   display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center;
   padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
   box-shadow: 0 14px 40px rgb(0 0 0 / 0.4); font-size: 13px;
@@ -170,6 +171,47 @@ svg.i.sm { width: 15px; height: 15px; }
 .pop .pair { display: flex; align-items: center; gap: 4px; }
 .pop .pair input { width: 100%; min-width: 0; padding: 3px 6px; }
 .pop select { padding: 3px 6px; }
+.dates { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dates > button { padding: 3px 6px; }
+#toPicker { display: inline-flex; align-items: center; gap: 4px; }
+.datebox { display: inline-flex; align-items: center; background: var(--raise); border: 1px solid var(--line); border-radius: 7px; }
+.datebox:focus-within { border-color: var(--accent); }
+.datebox input { width: 84px; padding: 3px 0 3px 6px; border: 0; background: none; outline: none; font-variant-numeric: tabular-nums; }
+/* MM/DD/YYYY is wider than any date, in most fonts */
+.datebox input:placeholder-shown { width: 102px; }
+.datebox button { padding: 4px 5px; border: 0; background: none; color: var(--ink2); }
+.datebox button:hover, .datebox button[aria-expanded="true"] { color: var(--accent); }
+
+/* The date filter's calendar. A dot behind each day grows with its images:
+   websil.js sets its width as --dot, also for the scale below. It is painted
+   in the day's own background, so nothing can come between them; the day's
+   other states set only the color under it */
+.cal {
+  position: absolute; z-index: 1; top: calc(100% + 6px); left: 0; width: 262px; padding: 10px;
+  border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.cal .months { display: flex; align-items: center; margin-bottom: 4px; }
+.cal .months strong { flex: 1; text-align: center; }
+.cal .months button { padding: 2px 8px; border: 0; background: none; color: var(--ink2); }
+.cal .months button:hover { color: var(--ink); }
+.cal .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px 0; text-align: center; }
+.cal .days > span { color: var(--ink2); }
+.cal .day, .cal .scale span {
+  --fill: color-mix(in srgb, var(--heat) 45%, var(--panel));
+  display: grid; place-items: center; height: 32px; padding: 0; border: 0; border-radius: 7px;
+  background: radial-gradient(circle, var(--fill) calc(var(--dot) / 2 - 0.5px), transparent calc(var(--dot) / 2 + 0.5px));
+  font-variant-numeric: tabular-nums;
+}
+.cal .day.none, .cal .scale span.none { background-image: none; }
+.cal .day:hover { background-color: var(--raise2); }
+.cal .day.none { color: var(--ink2); }
+.cal .day.other { opacity: 0.55; }
+.cal .day.within { background-color: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 0; }
+.cal .day.today { box-shadow: inset 0 0 0 2px var(--ink); border-radius: 7px; font-weight: 700; }
+.cal .day.sel { background: var(--accent); color: var(--accentInk); font-weight: 700; opacity: 1; }
+.cal .scale { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--ink2); font-size: 12px; }
+.cal .scale span { min-width: 32px; color: var(--ink); }
+.cal .clear { display: block; width: 100%; margin-top: 8px; }
 .pop .seg { justify-self: start; }
 .pop .foot {
   grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center;
@@ -480,6 +522,7 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
 @media (max-width: 640px) {
   :root { --tile: 110px; }
   .brand { display: none; }
+  .cal { left: auto; right: 0; }
   #bar .tools { flex-wrap: wrap; }
   #bar .search { order: 1; flex-basis: 100%; margin: 2px 0 0; }
   #tree { position: fixed; inset: 0 30% 0 0; z-index: 10; width: auto; }

@@ -98,6 +98,12 @@ def pytest_configure(config):
         "markers", "req(*ids): requirement IDs from docs/requirements.md")
 
 
+# Images the `busy` library adds, by day. February 2021 starts on a Monday, so
+# its calendar runs from January 31 to March 6
+BUSY = {"2021-01-31": 2, "2021-02-03": 1, "2021-02-10": 25, "2021-02-11": 50,
+        "2021-02-12": 60, "2021-03-06": 3}
+
+
 @pytest.fixture(scope="session")
 def site(tmp_path_factory):
     """Build the test library, plus one whose page data was never built.
@@ -115,7 +121,8 @@ def site(tmp_path_factory):
         with animated.gif's size given as transparent.png's),
         `hexaccent` (lib with WEBACCENT #3366cc), `ratio` (lib with
         WEBPIXELRATIO 1.5), `bare` (lib with transparent.png untagged
-        and animated.gif unnamed) and `video` (VIDEO_MANIFEST's library).
+        and animated.gif unnamed), `busy` (lib with untagged GIFs added to
+        its data, see BUSY) and `video` (VIDEO_MANIFEST's library).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -148,6 +155,11 @@ def site(tmp_path_factory):
     variant(root, "bare",
             (r'(\["[0-9a-f]+","png",185564,"[0-9-]+",)\[[0-9,]+\]', r"\1[]"),
             (r'(\["[0-9a-f]+","gif",25353,"[0-9-]+",\[[0-9,]*\]),"[^"]*"', r"\1"))
+    rows = "".join(
+        f"for (let i = 0; i < {n}; i++) window.SIL_DATA.images.push("
+        f"['{day.replace('-', '')}' + String(i).padStart(32, '0'), 'gif', 1000, '{day}', []]);\n"
+        for day, n in BUSY.items())
+    variant(root, "busy", (r"\Z", "\n" + rows))
     return root
 
 

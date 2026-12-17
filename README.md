@@ -238,7 +238,8 @@ not even a network connection.
   given a more specific tag. The `?` button in the filter box explains it all,
   with examples. Images
   can also be filtered by the date added, size and type, and sorted by date,
-  size or at random, from the filter button beside the tag box
+  size or at random, from the filter button beside the tag box. The date
+  filter's calendar shows which days have images, and roughly how many
 * **Bookmark** a view: the bookmark button in the filter box puts the
   filters, sort, tiles, layout and tag tree in the page's address, after a `#`, to
   copy or bookmark. Only settings changed from their defaults are written,
