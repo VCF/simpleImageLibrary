@@ -138,6 +138,9 @@ it helps audio. Any case for it is a discussion point in task 3.
 
 # Out of scope: writing metadata into files
 
+> **Superseded 2026-12-18:** SIL may update metadata, keeping to each
+> store's licence. See "Settled questions".
+
 Updating the files' own metadata (ID3 / Vorbis tags) is of interest, as is
 writing EXIF into images, but it is a **future topic** for both media and is
 out of scope for this work.
@@ -1006,3 +1009,10 @@ Further measurements and a suggested design are in
   work): a feature like `MAKEGIF`, to be specified later (2026-12-18)
 * Automatic artist / album organization through the existing tag structure:
   to be specified later (2026-12-18)
+* **Metadata updates** (tags, art) are allowed, keeping to each store's
+  licence: store identifiers such as Amazon's UITS frame are never removed or
+  changed. Purchased files already carry art, so this isn't needed yet
+  (2026-12-18)
+* **Commercial audio** (marked as sold by a store in its metadata) is kept
+  out of git through the library's ignore rules, to avoid sharing it by
+  accident (2026-12-18)

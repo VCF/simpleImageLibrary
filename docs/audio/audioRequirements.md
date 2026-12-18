@@ -5,7 +5,9 @@ draft requirements. Once the requirements are written into
 
 Status: **in progress**. Foundations settled 2026-12-18; drafts for an MVP
 of loading audio (AUD-01 to AUD-03 and the lines they add to existing
-requirements) are at the end, ready for review
+requirements) are at the end, ready for review. Revised the same day: metadata updates allowed,
+commercial audio kept out of git, the ID defined by SIL's own rule, and
+`REFETCH` for audio
 
 # Using this file
 
@@ -69,6 +71,11 @@ Full wording in `audioLibrary.md`, "Settled questions".
 * Exact duplicates by ID are a `DUPE`; fingerprints deferred, informative only
 * `CHECK` verifies audio with ffmpeg
 * Album art lives inside the audio file
+* SIL may update a file's metadata (tags, art), as long as it keeps to the
+  store's licence: store identifiers (e.g. Amazon's UITS frame) are never
+  removed or changed. Purchased files come with art, so this isn't needed
+  yet
+* Commercial audio is kept out of git (draft below, REQ-10)
 * A plain-folder export (like `MAKEGIF`) and automatic artist / album tags
   come later
 
@@ -81,52 +88,69 @@ audio) is drafted in AUD-01.
 
 Points raised but not settled. None of them blocks the MVP drafts below.
 
-* **Album art inside the file.** Files that already carry art (Amazon,
-  Bandcamp) need nothing. Adding art to a file that has none (the CD rip's
-  `folder.jpg`) means writing into the file, which the proposal put out of
-  scope ("writing metadata into files"). Findings so far:
-  * ffmpeg can add a cover to MP3, FLAC and M4A without re-encoding, and the
-    audio ID stays the same (tested for MP3), so the stored name and `CHECK`
-    are unaffected. But the file is then no longer stored exactly as loaded
-  * ffmpeg 6.1 (Ubuntu 24.04) can't add a cover to Ogg ("Unsupported codec
-    id"). Ogg covers are a Vorbis comment (`METADATA_BLOCK_PICTURE`, a
-    base64 FLAC picture block), which SIL would have to build itself.
-    Untested
-  * A purchased Amazon file must keep its UITS frame (task 1, licensing):
-    check that rewriting the tags keeps the frame before ever doing it
+* **Album art inside the file.** Updating metadata is now allowed (settled
+  above); purchased files already carry art, so this is for files without it
+  (e.g. the CD rip's `folder.jpg`). Tested 2026-12-18, with ffmpeg alone, no
+  new package:
+  * MP3, FLAC, M4A: added as a cover-picture stream (`-disposition:v
+    attached_pic`), without re-encoding
+  * Ogg Vorbis and Opus: ffmpeg 6.1 can't add a picture stream to Ogg
+    ("Unsupported codec id"), but Ogg has a standard place for art: a Vorbis
+    comment `METADATA_BLOCK_PICTURE`, holding a FLAC picture block (type 3
+    for a front cover, MIME type, size, then the image) in base64. SIL builds
+    the block with `printf` and `base64`, and ffmpeg writes it from an
+    `ffmetadata` file, since a cover is too large for a command-line
+    argument (311 KB of text for a 233 KB JPEG). The file's own tags must be
+    written back with it (`-map_metadata 0:s:a:0` into the same file),
+    otherwise they are lost; `-metadata:s:a:0 encoder=` stops ffmpeg adding
+    its own. ffprobe then shows the cover as an attached picture, and
+    extracting it gives back the same JPEG byte for byte
+  * In every case the audio ID stayed the same, so the stored name and
+    `CHECK` are unaffected; the file's `sha1sum` changes
+  * Amazon's UITS frame survived ffmpeg rewriting an MP3's tags unchanged. But
+    ffmpeg drops the ID3v1 trailer unless given `-write_id3v1 1`
+  * (Other tools, not needed: `vorbiscomment` in `vorbis-tools`, `metaflac`
+    in `flac`, `opustags`, `kid3-cli`)
   * WebSIL can't read art from inside a file (`file://` refuses `fetch`), so
     `BUILDWEB` would extract a copy for the page's icons into `web/`, kept
     out of git and remade from the files
-* **Git (H5).** The MVP stores audio in git like any image file. Open: the
-  size (80 GB for 10,000 MP3s; git keeps every version), and that purchased
-  files may not be shared at all, and carry the buyer's transaction IDs
-  (task 1). Options in `audioLibrary.md` H5 (git-annex, Git LFS, separate
-  libraries, as is). Decide before a library holding purchases is shared
+* **Git (H5).** Commercial audio is kept out of git (draft REQ-10 below).
+  Still open:
+  * The size of everything else (git keeps every version). Options in
+    `audioLibrary.md` H5 (git-annex, Git LFS, separate libraries, as is)
+  * A user whose git remote is only their own backup loses commercial files
+    from it. A parameter to turn the rule off for a library may be wanted
+  * Is a Bandcamp file commercial? Its comment names the store, but free
+    downloads carry the same comment. The draft counts it, to be safe
+  * Markers for other stores (e.g. iTunes `ownr` / `apID`) can't be tested
+    without a sample
 * **Metadata file.** The MVP reads only the title. Since stored files are
   unchanged, all other metadata (artist, album, track and disc, year,
   genre, duration) can be read from the store at any time. So a metadata
   file for WebSIL and automatic tags can come later and be built from the
   stored files. The captured / ignored field list and the report of unknown
-  keys (names only, never values: M6) belong with it. One exception: the
-  source file's own modification time (M1) is lost once stored. If it is
-  wanted (mostly for MIDI and modules, later scope), it must be recorded at
-  load
+  keys (names only, never values: M6) belong with it. The source file's own
+  modification time (M1), lost once stored, is covered by a requirement the
+  user has pending
 * **Automatic artist and album tags** (next session): reserved top levels
   or not, the track artist (settled 2026-12-17), artist spellings and
   aliases (H2), `feat.`, and whether they count for `Untagged` (M2)
-* **ID depends on ffmpeg.** The ID covers the bytes ffmpeg's demuxer calls
-  audio, e.g. whether an MP3's Xing / Info frame or junk between frames is
-  left out. Packet boundaries don't matter, as the hash runs over all the
-  data in order. If an ffmpeg upgrade changed this, `CHECK` would report
-  each file affected and `REBUILD` would rename it: harmless alone, but two
-  computers on different ffmpeg versions sharing a library would rename back
-  and forth. A small generated clip committed to the tests, with its ID
-  pinned, would show such a change as a failing test
-* **A better-tagged copy** of a stored track has the same ID, so it is a
-  `DUPE` and discarded. As SIL doesn't edit tags, replacing the stored file
-  with it could be an option later, as `KEEPLARGER` is for images
-* **`REFETCH`** of an audio ID: `UNSUPPORTED` in the drafts. It could later
-  compare the download's ID instead of PSNR
+* **The ID no longer depends on ffmpeg's version for MP3 and FLAC.** The draft
+  AUD-02 defines the ID by which bytes it covers. Tested 2026-12-18: for all
+  18 MP3 samples and generated FLAC, ffmpeg's `-f hash` gives exactly the
+  SHA-1 of those bytes, so the two methods agree, and SIL can compute MP3 and
+  FLAC IDs itself with `head`, `tail`, `od` and `sha1sum`. Still open:
+  * Ogg, MP4 and WebM interleave audio with their own framing, so their IDs
+    come from ffmpeg. Committed test clips with pinned IDs catch a change.
+    The Ogg demuxer is simple and long stable, so the risk is low
+  * Untested MP3 variants: APE tags before the ID3v1 trailer, Fraunhofer's
+    `VBRI` header in place of `Xing`, junk between frames
+  * If the rule ever has to change, an ID version recorded in the library
+    (like `images/layout.txt`) would make the change a `REBUILD`, as a layout
+    change is
+* **A better-tagged local copy** of a stored track has the same ID, so it is
+  a `DUPE` and discarded. Replacing the stored file with it could be an
+  option, as `REFETCH` does for a URL (draft AUD-02)
 * Smaller points, to confirm while writing the later groups:
   * M4: document `./` for file names shaped like `NAME=VALUE` or in quotes
   * M5: mention `SHARED` for libraries read by a media server
@@ -153,14 +177,14 @@ WebSIL rows; check it off as each is written.
 
 # Existing requirements to amend
 
-Drafted below for the MVP: REQ-05, REQ-08, REQ-09, REQ-11, REQ-14, REQ-15,
-REQ-16, WEB-01, TECH-02. TAG-02 and TAG-03 apply to audio unchanged
+Drafted below for the MVP: REQ-05, REQ-08, REQ-09, REQ-10, REQ-11, REQ-14,
+REQ-15, REQ-16, WEB-01, TECH-02. TAG-02 and TAG-03 apply to audio unchanged
 (AUD-02). Still to do with the later groups:
 
 * **REQ-03 / REQ-04:** nothing in the MVP (audio arrives as images do); later
   perhaps sites that serve audio
 * **REQ-06:** manifests, for any new parameters
-* **REQ-10:** git files, per H5
+* **REQ-10:** git: the rest of H5
 * **REQ-13:** permissions apply to audio as stored files: likely no change
 * **WEB-15, WEB-16, WEB-18, WEB-23, WEB-27:** type filter, sort, layouts,
   queue and manifest identity, operation tags
@@ -176,8 +200,8 @@ REQ-16, WEB-01, TECH-02. TAG-02 and TAG-03 apply to audio unchanged
 * SIL is public: defaults must suit FAT32 / exFAT sticks, Macs and Windows
   clones (case-insensitive names, refused characters), not only ext4 / NFS
 * Purchased music must never enter SIL's own repository, e.g. as test files
-* Out of scope: writing metadata into files (but see album art above);
-  tracker modules (later scope)
+* Metadata may be written into files, keeping to each store's licence (never
+  remove or change store identifiers). Tracker modules are later scope
 
 # Draft requirements
 
@@ -218,8 +242,10 @@ hashes ([REQ-03](#req-03))
   and any other audio, e.g. raw AAC (`audio/x-hx-aac-adts`)
 * A file that is audio by its MIME type, but has no readable audio stream,
   or whose ID ([AUD-02](#aud-02)) can't be computed, is `BADIMAGE`
-* Audio is stored exactly as loaded: never shrunk, converted or retagged.
-  `SHRINK`, `SHRINKVID`, `FLATTEN` and `KEEPLARGER` don't apply to it
+* Audio is stored as loaded: never shrunk or converted. Its metadata changes
+  only when SIL is asked to change it (a later requirement), and never a
+  store's identifiers. `SHRINK`, `SHRINKVID`, `FLATTEN` and `KEEPLARGER` don't
+  apply to it
   ([REQ-07](#req-07)), and `THRESHOLD` doesn't, as audio is matched by ID
   rather than by fingerprint
 
@@ -229,10 +255,20 @@ hashes ([REQ-03](#req-03))
 Each stored audio file has one identifier, its **ID**: a SHA-1 of its audio
 stream, not of the whole file
 
-* The ID is `ffmpeg -i FILE -map 0:a -c copy -f hash -hash sha160 -`, as 40
-  lower-case hex characters. It ignores tags and cover art, so it stays the
-  same when a file is retagged, its art is added or removed, or its ID3
-  version changes. A file's `sha1sum` changes each time
+* The ID is a SHA-1, as 40 lower-case hex characters, of the file's audio
+  data, without its tags or cover art. So it stays the same when a file is
+  retagged, its art is added or removed, or its ID3 version changes, while
+  its `sha1sum` changes each time. Which bytes count is SIL's rule, not a
+  tool's, so a new tool version can't change an ID:
+  * MP3: the bytes after an ID3v2 tag and before an ID3v1 trailer, leaving
+    out the first frame if it is a `Xing` / `Info` header (it holds the
+    encoder's summary, not audio). Computed by SIL itself (`head`, `tail`,
+    `od`, `sha1sum`)
+  * FLAC: the bytes after the metadata blocks (where its tags and pictures
+    are). Computed by SIL itself
+  * Ogg, MP4, WebM and WAV: the audio packets in order, without the codec's
+    header packets: `ffmpeg -i FILE -map 0:a -c copy -f hash -hash sha160
+    -`. For MP3 and FLAC this gives the same ID as the rules above
 * Stored as images are ([REQ-05](#req-05)): `images/xx/<id>.<suffix>`, where
   `xx` is the first two characters of the ID and the suffix is from
   [AUD-01](#aud-01), eg `images/f1/f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.mp3`
@@ -252,6 +288,24 @@ stream, not of the whole file
   ([TAG-03](#tag-03)). Images and audio share one tag tree
 * `CHECK` and `REBUILD` verify and rename audio by its ID
   ([REQ-09](#req-09))
+* `REFETCH` ([REQ-05](#req-05) and `parameters.md`):
+  * With `REFETCH` on, an audio URL already recorded as a source is
+    downloaded again and identified by ID, as any new file is: `ADDED` or
+    `DUPE`
+  * `REFETCH` of an audio ID downloads it again from its recorded URL
+    sources, chosen as for images. Local sources are skipped, as they are
+    recorded by name only; with no URL source it is `NOSOURCE`
+  * A download with the same ID that is identical to the stored file is a
+    `DUPE`, and nothing changes. One with the same ID but different bytes
+    (e.g. new tags or art) replaces the stored file, which keeps its ID,
+    name, tags and date: `REFETCHED`. The replaced file is kept in
+    `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, as for
+    images
+  * A download with a different ID is `NOMATCH`, and nothing changes: without
+    fingerprints SIL can't tell a better copy of the same recording from
+    different audio. Once fingerprints exist
+    ([audioFingerprinting.md](audioFingerprinting.md)), a close match could
+    replace it instead
 
 <a id="aud-03"></a>
 # AUD-03 Audio names
@@ -301,7 +355,10 @@ Outcome names are kept; their meanings widen:
 * `BADIMAGE`: an image, video or audio file, but damaged, or for audio with
   no readable audio stream or no ID ([AUD-01](#aud-01))
 * `UNSUPPORTED`: add MIDI, tracker modules and other audio formats
-  ([AUD-01](#aud-01)), and `REFETCH` of an audio ID
+  ([AUD-01](#aud-01))
+* `REFETCHED`: for audio, the stored file was replaced by a download with the
+  same ID; reported with both file sizes ([AUD-02](#aud-02))
+* `NOMATCH`: for audio, the download has a different ID ([AUD-02](#aud-02))
 
 <a id="req-09-audio"></a>
 # REQ-09 (extends) Library maintenance
@@ -315,13 +372,50 @@ Outcome names are kept; their meanings widen:
   ([AUD-01](#aud-01)), as it does images by `sha1sum`, and regenerates the
   fingerprint index from images only
 * "Files not readable as images" become: not readable as images or audio
+* `CHECK` reports a stored commercial audio file missing from
+  `images/.gitignore`, and a line there for a file that isn't stored or isn't
+  commercial ([REQ-10](#req-10-audio)). `REBUILD` rewrites the file from the
+  stored audio
+* A tag link to commercial audio that isn't in this copy of the library (a
+  clone, where git left it out) is reported as a note, not a problem: it
+  doesn't make `CHECK` fail, and `REBUILD` leaves the link alone
+
+<a id="req-10-audio"></a>
+# REQ-10 (extends) Git-friendly libraries
+
+Commercial audio is kept out of git, so that purchased music isn't shared by
+accident
+
+* Audio is **commercial** if its metadata says it was sold by a store. The
+  markers, kept as a growing list:
+  * An ID3 `PRIV` frame owned by `www.amazon.com` (Amazon's UITS purchase
+    record, or its zero-filled placeholder)
+  * A comment starting `Amazon.com Song ID`
+  * A comment holding a `bandcamp.com` address
+* Markers are checked by their presence only: what they hold is never
+  copied into SIL's files, messages or reports (task 1)
+* Each stored commercial file is listed in `images/.gitignore`, a file SIL
+  keeps, one line per file, sorted by ID, after an explanatory header, eg
+  `/f1/f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.mp3`. Git reads a `.gitignore` in any folder. It is merged by
+  `union` ([REQ-10](#req-10)), so two clones adding files combine their lines
+* Everything else about a commercial file is shared as usual: its tag links,
+  name, source and date. A clone then has its links but not the file
+  ([REQ-09](#req-09-audio))
+* A line is added when the file is stored, and removed with it
+  ([REQ-11](#req-11)). A `COPY` or `MOVE` adds it in the target, which sees
+  the same markers
+* Git ignores only files it doesn't already track: one committed before it
+  was listed stays in the repository and its history. SIL doesn't run git
+  (REQ-10), so it can't check this. The first time a library gains a line,
+  a note says so
 
 <a id="req-11-audio"></a>
 # REQ-11 (extends) Changing and removing images
 
 * A local file identifies a stored audio file if it has the same ID
   ([AUD-02](#aud-02)), even if retagged. Removing audio removes the same
-  things as an image, apart from the fingerprint index line it doesn't have
+  things as an image, apart from the fingerprint index line it doesn't have,
+  and also its `images/.gitignore` line ([REQ-10](#req-10-audio))
 
 <a id="req-14-audio"></a>
 # REQ-14 (extends) Copying and moving images between libraries
@@ -360,3 +454,9 @@ Outcome names are kept; their meanings widen:
 * Tests show that the ID stays the same when a file is retagged, its art is
   added or removed, its ID3 version is changed or its ID3v1 trailer removed,
   while its `sha1sum` changes
+* Tests check that SIL's own MP3 and FLAC IDs equal ffmpeg's, and pin the IDs
+  of a few small committed clips (generated tones, a few KB each), so a tool
+  update that changed an ID fails a test
+* Commercial markers are tested on generated clips given a fake `PRIV` frame
+  or store comment, never on purchased files
+
