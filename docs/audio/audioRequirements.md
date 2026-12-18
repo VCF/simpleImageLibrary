@@ -148,6 +148,10 @@ Points raised but not settled. None of them blocks the MVP drafts below.
   * If the rule ever has to change, an ID version recorded in the library
     (like `images/layout.txt`) would make the change a `REBUILD`, as a layout
     change is
+* **Feedback for extracted tags** (TAG-04, backlog): the guidance for an
+  unsupported `@` field should end by saying where to ask for a new field, or
+  for a file's name to be read as a supported field (eg an issues page). Where
+  SIL takes feedback isn't decided
 * **A better-tagged local copy** of a stored track has the same ID, so it is
   a `DUPE` and discarded. Replacing the stored file with it could be an
   option, as `REFETCH` does for a URL (draft AUD-02)
@@ -164,7 +168,7 @@ IDs are placeholders.
 | Draft ID | Covers | Depends on |
 |---|---|---|
 | AUD-04 Audio metadata | the metadata file, captured / ignored fields, unknown keys, file date | above |
-| AUD-05 Artist and album tags | automatic tags through the existing tag structure | next session |
+| AUD-05 Artist and album tags | the first `@` fields ([TAG-04](#tag-04)): `Artist`, `Album`, and their aliases (H2) | TAG-04 |
 | AUD-06 Album art | art inside the file, adding art, copies for WebSIL | above |
 | AUD-07 Exporting to a plain folder | like `MAKEGIF`: no symlinks, names safe for FAT32, numbered for play order, optional transcoding | – |
 | AUD-08 Rendering MIDI | optional `fluidsynth`, renders in `web/render/`, out of git | task 2 |
@@ -333,7 +337,125 @@ the song rather than the ID
   the stored file, and isn't asked about, whatever its title. A `NAME` given
   for the file is used instead of its title, and applies as REQ-16 says
 
+<a id="tag-04"></a>
+# TAG-04 Extracted tags
+
+A tag level can be filled from the file's own metadata, so a manifest can file
+each file by eg its artist without the user typing it: `TAG=Music/@Artist`.
+This sets out the mechanism for all media; the fields themselves are added by
+later requirements, one or a few at a time
+
+* In a `TAG` value, `@` followed by a field name is a **field**: it is
+  replaced by that field's value from the file being tagged
+  * `TAG=@Artist` tags by the artist alone, eg `The Novas`
+  * Literal levels and fields mix: `TAG=Music/@Artist` gives `Music/The Novas`
+  * A level may combine fields and literal text: `TAG=Music/@Artist - @Album`
+    gives `Music/Dog Boys - Barking at the Moon`
+  * A field name is the run of letters and digits after the `@`, so it ends at
+    a space, `-`, `/` or anything else. The literal text around it is kept as
+    written, then the whole level is tidied as any tag is
+    ([TAG-03](#tag-03)): trimmed, runs of spaces made one
+* A field is requested by its name in the field list (below) without its
+  spaces: `Production Year` is `@ProductionYear`. Names are matched without
+  regard to case (`@ARTIST` is `@Artist`), but SIL always uses the list's
+  spelling, spaces and all, eg in `Unknown Artist` and `Unknown Production
+  Year`
+* Values are put in once and never read again for fields: an artist named
+  `@PolarBear` is not looked up as the field `PolarBear`. Its `@` is removed
+  as TAG-03 removes any character not allowed in a tag
+* A value is cleaned as a typed tag is ([TAG-03](#tag-03)), but a `/`, `:` or
+  `,` in it never makes a new level or a new tag: `AC/DC` is the level `ACDC`.
+  As the user didn't type the value, a change is a note (`msgNote`), not a
+  warning
+* A field SIL supports for this kind of file, but which the file lacks (or
+  which is empty, or empty once cleaned), gives `Unknown <Field>`, eg
+  `Unknown Artist`, with a note
+* An `@` anywhere but at the start of a field is refused: `[!] 'Mr@Frog': '@'
+  is a reserved character for extracted tags`. `Music/@Artist` and
+  `@Artist - @Album` are fields; `Mr@Frog` and `@` alone are not
+* If a field holds several values (eg two artists, or a Vorbis comment given
+  twice), the first is used. This may be revisited
+* A field SIL supports for other kinds of file, but not this one (eg
+  `@Artist` on an image in a manifest of songs and pictures), is left out of
+  that file's tags with a note. Its other tags are applied, and it isn't a
+  failure
+* A field SIL doesn't support for any kind of file is refused, with the
+  fields it does support for this file and those the file holds, eg:
+
+  ```
+  [42] ~/My Music/Star Boogie.mp3
+    [!] Unrecognized @Producer tag field.
+    Tag fields related to this file:
+    * Title: Star Boogie 1997
+    * Artist: The Novas
+    * Supported fields not in this file: Album, Track, Year
+    * Unsupported fields in this file: COPYRIGHT, Design, LimaAlg,
+      PX1, PX2, PX3, Veracity, ZZZ_UNUSED
+  ```
+
+  * Supported fields are shown with their values; unsupported fields by name
+    only, as their values may be personal (eg a store's purchase record).
+    Fields SIL deliberately ignores (below) are not listed
+  * If the name given is one of a supported field's source names, the
+    message suggests that field, eg `@TPE1` suggests `@Artist`
+* Fields are checked for each file, even where the fault doesn't depend on the
+  file (eg `Mr@Frog`), so the error log lists every file affected
+* A refused tag is a failure, `BADTAGFIELD` ([REQ-08](#req-08)): the file is
+  still stored and given its other tags, but not the refused one (as with
+  `NEEDSANSWER`). In a manifest it goes in the error log with the guidance
+  above as comments, so a corrected copy can be re-run. Processing continues
+* With no refusals, tags are applied and reported as any tag is
+  ([TAG-01](#tag-01)), with the values in place: `Tagged: Music/The Novas`
+* A field is read from the stored file, so a `DUPE`, or a hash URI (`FOUND`),
+  is tagged from the copy already in the library. A manifest of hashes can
+  then tag files already stored
+* `UNTAG` takes fields too, read the same way: `UNTAG=Music/@Artist`. `LINK`
+  and `REMAP` don't; an `@` in them is refused
+* **The field list**, `src/tagFields.tsv` in SIL (not in the library), is a
+  plain text file of three tab-separated columns. Lines starting with `#` are
+  comments
+  * Context: the kinds of file the row applies to, one or more of `Image`,
+    `Video` and `Audio`, separated by commas
+  * Field: the field's name as SIL spells it in tags: letters, digits and
+    single spaces, starting with a letter (eg `Artist`, `Production Year`).
+    Users write it after `@` without its spaces. No two fields may be the
+    same once spaces are removed, whatever their case
+  * Sources: the names the field is found under in files, separated by
+    commas, in order of preference: the first one the file holds is used, eg
+    `Audio\tArtist\tartist,TPE1,author` (`\t` a tab)
+  * A field may have several rows, for different contexts (eg images find an
+    `Artist` under other names than audio). No context repeats for one field
+  * Field `-` marks source names SIL has seen and chosen not to use, so
+    they aren't reported as unsupported, eg `Audio\t-\tencoder,compatible_brands`
+  * All names are matched without regard to case. Within one context, a
+    source name belongs to one field at most, so a file's field can never
+    mean two things. `CHECK` (or a test) refuses a list that breaks this
+* Reading a field: each kind of file has one function that reads all its
+  metadata names and values once (eg ffprobe's format and stream tags for
+  audio and video). Values then come from the field list. A field that needs
+  more (eg `Year` from a full date, `Track` from `3/12`) has its own function,
+  named in the requirement that adds it
+* When merged, `TAG` and `UNTAG` in [parameters.md](../parameters.md) gain a
+  line pointing here
+
 ## Lines for existing requirements
+
+<a id="tag-03-fields"></a>
+# TAG-03 (extends) Untagged images and tag names
+
+* `@` stays outside the characters a tag may hold, but is no longer quietly
+  removed from a typed tag: it starts a field ([TAG-04](#tag-04)), and an `@`
+  anywhere else is refused as `BADTAGFIELD`. One inside a field's value is
+  removed, as any other character is
+
+<a id="req-08-fields"></a>
+# REQ-08 (extends) Handling issues and problems
+
+* New failure reason: `BADTAGFIELD`, a `TAG` or `UNTAG` used an `@` field SIL
+  doesn't support for any kind of file, or an `@` out of place
+  ([TAG-04](#tag-04)). The file is still stored with its other tags; the
+  guidance goes in the error log as comments before its URI, as for
+  `SHRINKFAIL`
 
 <a id="req-05-audio"></a>
 # REQ-05 (extends) Image hashing, fingerprints and storage

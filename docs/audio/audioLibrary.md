@@ -1016,3 +1016,19 @@ Further measurements and a suggested design are in
 * **Commercial audio** (marked as sold by a store in its metadata) is kept
   out of git through the library's ignore rules, to avoid sharing it by
   accident (2026-12-18)
+* **Extracted tags:** `@Field` in a `TAG` value is filled from the file's
+  metadata (`TAG=Music/@Artist - @Album`), case-insensitive, not recursive;
+  a missing supported field gives `Unknown <Field>`; an unsupported field or a
+  misplaced `@` is a failure logged to `.err` with guidance, and processing
+  continues. Fields come from a three-column list (context, SIL field, source
+  names), with an ignore list to quiet the report of unsupported fields. This
+  is the "known, captured / known, ignored" list above. Drafted as TAG-04 in
+  [audioRequirements.md](audioRequirements.md) (2026-12-18)
+  * Field names in the list keep their spaces (`Production Year`), and are
+    requested without them (`@ProductionYear`) (2026-12-18)
+  * A field supported for other kinds of file but not this one is skipped
+    with a note, not a failure (2026-12-18)
+  * A field with several values uses the first, for now (2026-12-18)
+  * Faults are checked per file, even `Mr@Frog`, so the error log is
+    exhaustive (2026-12-18)
+  * Where users send feedback on fields: backlog (2026-12-18)
