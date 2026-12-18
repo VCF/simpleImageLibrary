@@ -354,6 +354,242 @@ Others:
 | `openmpt123`, `xmp` | same names | no | module players / renderers, for task 2 |
 | `fluidsynth`, `timidity` | same names | no | MIDI renderers, for task 2 |
 
+# Findings: playback in WebSIL (task 2)
+
+Tested 2026-12-17 in headless Firefox 162 and Chromium 158 (Linux Mint, the
+`.deb` builds), with a probe page opened both from `file://` and from
+Python's `http.server`. It used the task 1 samples and short clips made
+with ffmpeg, all muted. Unmuted playback and the autoplay policy were tested
+with and without the browsers' autoplay settings. Media keys, the desktop's
+now-playing controls and background tabs could not be tested headlessly;
+what is said about them below is the browsers' documented behaviour, still
+to be confirmed in a real session.
+
+## Formats
+
+| Format | Firefox | Chromium |
+|---|---|---|
+| MP3 | plays | plays |
+| Ogg Vorbis | plays | plays |
+| Opus (`.opus`, Ogg, WebM) | plays | plays |
+| FLAC (`.flac`, in Ogg) | plays | plays |
+| AAC (`.m4a`; raw `.aac`) | plays (raw `.aac` duration 10% long) | plays |
+| WAV | plays | plays |
+| MIDI, tracker module | error: no decoder | error: no decoder |
+
+* Every format in the initial scope and the "later" list plays natively.
+  `canPlayType` gives "maybe" in Firefox for MP3 and FLAC even though both
+  play, so the page should not rely on it
+* Both browsers trim the MP3 encoder delay: a 1.000 s clip reports 1.000 s
+* An `<audio>` element plays any of these. One kept for the whole page
+  (rather than one per track) is simplest
+
+## Hosting: `file://` vs a server
+
+`file://` is the better host for audio, which suits WEB-01:
+
+| | `file://` | Python `http.server` |
+|---|---|---|
+| Seeking | works in both | Chromium: **none at all**; Firefox: works, but MP3 only within the part downloaded so far |
+| Duration | exact in both | Chromium: Ogg wrong (3 s clip said 0.57 s), Opus and Ogg FLAC unknown |
+| `fetch` / XHR of a file | **refused** in both | works |
+| Web Audio from an `<audio>` element | silence in both (cross-origin) | real samples |
+
+* The server column is about Python 3.12's `http.server`, which has no
+  HTTP Range support. The WebSIL tests use it (`test/web/conftest.py`), and
+  a user might use `python3 -m http.server` to share a library. The test
+  server needs Range support before any test can seek
+* Because `fetch` is refused on `file://`, **the page cannot read a file's
+  bytes**: no tags, no embedded art, no decoding. Everything it shows must
+  come from SIL's data files, as for images
+* Web Audio gets silence on `file://`. That rules out a level meter or
+  visualizer and true gapless playback (below). Volume still works on the
+  element. ReplayGain could be applied as volume, but only to make tracks
+  quieter: volume can't go above 1, so positive gains are capped
+* Both browsers count `file://` as a secure context, so Media Session is
+  available
+
+## Autoplay
+
+* Both refuse unmuted `play()` with no user gesture. Headless Chromium
+  refused even muted playback; Firefox allows muted
+  (`getAutoplayPolicy` says `allowed-muted`)
+* A click on Play, a tile or a key is the gesture that starts playback. Both
+  browsers then remember that the user has interacted with the page, so
+  starting the next track from the `ended` event should be allowed. Not
+  testable headlessly: confirm early in implementation. Reusing the same
+  one or two elements, rather than creating new ones, is the safe pattern
+
+## Moving between tracks (gapless)
+
+Measured from the `ended` event of one 1 s clip to the `playing` event of the
+next:
+
+| Method | Firefox | Chromium |
+|---|---|---|
+| Two elements, the next loaded ahead | 0 ms | 1 ms |
+| One element, `src` changed | 1–6 ms | 8–15 ms |
+
+* Two elements, alternating, with the next track loaded ahead, give the
+  shortest gap. This matches the full window view, which already loads the
+  next image ahead (WEB-04)
+* The events don't measure what is heard, which adds output latency, so
+  even two elements are not truly gapless. True gapless needs Web Audio
+  with decoded data, which `file://` rules out. Albums meant to play
+  continuously (live, classical, DJ mixes) will have a short break between
+  tracks. I suggest accepting this
+* **Background tabs:** playback continues in a hidden tab. Timers in hidden
+  tabs are throttled (Chromium: once a second, and once a minute after 5
+  minutes, except while the tab is playing sound). So the playlist must move
+  on from the `ended` event, never from a timer
+
+## Media Session
+
+* `navigator.mediaSession` exists in both, on `file://` too
+* Set `metadata` (title, artist, album, artwork) for each track, and
+  handlers for `play`, `pause`, `previoustrack`, `nexttrack` and `seekto`.
+  The keyboard's media keys and the desktop's now-playing controls (MPRIS on
+  Linux) then work
+* Untested: whether the desktop shows artwork given as a `file://` URL
+
+## Album art
+
+* The browser can't read embedded art: `fetch` is refused (above), and a
+  `<video>` element given an MP3 with a cover shows nothing (0×0 in both)
+* So SIL must extract it to an image file, at load.
+  `ffmpeg -i FILE -an -c:v copy` copies it byte for byte (task 1)
+* Proposed: one image per album folder. Use the source's `folder.jpg` (or
+  `cover.jpg` etc.) if there is one, otherwise extract the first track's
+  embedded art. It would be kept in the album folder as `folder.jpg`, the
+  convention other players and some file managers read. Extracting at load
+  means `BUILDWEB` never has to run ffmpeg. Where art is kept, and art that
+  differs between tracks of one album, are for task 3
+* The sample's art is 600–800 px and 24–260 KB, which is fine for 180 px
+  tiles. Tracks of one album share one file, which the browser loads once
+
+## MIDI
+
+| Option | Verdict |
+|---|---|
+| JavaScript synthesizer with a SoundFont | **No**: WEB-01 allows no vendored libraries, and a General MIDI SoundFont is large (FluidR3, 142 MB) |
+| Render to audio with `fluidsynth` | **Recommended**: `[0] Matrix.mid` (4:11) rendered in 4.9 s; 3.8 MB as Opus 128 kb/s |
+| Render with `timidity` | Works (7.5 s for the same file, using the same SoundFont) |
+| No playback | The fallback when no renderer is installed |
+
+* `fluidsynth` and `fluid-soundfont-gm` are in Ubuntu's universe
+  repository (2.3.4 and 3.1). Both should be optional: without them, a MIDI
+  file is listed but doesn't play, and a note gives the install command
+* The render peaked at 0 dB, so it may clip. Render with lower gain (`-g`)
+* The sound depends on the SoundFont, so a render is **derived**, not part
+  of the library: keep it in `web/` (e.g. `web/render/`), out of git
+  (WEB-02), made by `BUILDWEB` for any MIDI file that has none yet. Collections
+  of MIDI files are small, so the cost is a few seconds per new file
+
+## Tracker modules (later scope)
+
+* **ffmpeg already renders them**, through libopenmpt (`libopenmpt0t64`,
+  installed with ffmpeg): `Awakening 3.58.mod` rendered in 3.5 s, its
+  length exact (238.2 s). No new package is needed; `openmpt123` and `xmp`
+  are in the repositories if ever wanted
+* libopenmpt as WebAssembly (what chiptune web players use) is ruled out
+  by WEB-01, as for a MIDI synthesizer
+* So modules can be handled like MIDI: rendered into `web/render/`
+
+## How audio reaches the page
+
+* Today `BUILDWEB` writes `web/imageData.js` from `find` over `images/` and
+  the tag links. It never opens an image, so it is fast
+* Audio needs per-track metadata. ffprobe took **45 ms a file** over NFS (18
+  MP3s in 0.81 s), so probing at each build would take about 7–8 minutes
+  for 10,000 tracks
+* Proposed: extract metadata once, at load, into a library file, and have
+  `BUILDWEB` only read it. It belongs with the loader's list of captured
+  fields (see "Settled questions")
+* A separate `web/audioData.js`, also loaded with `<script src>`, would keep
+  image-only libraries as they are. Each row would hold path, suffix, bytes,
+  date added, tags, title, artist, album, disc, track, release year,
+  duration and art. Artist, album and art would be numbers indexing lists,
+  as tags are now. At about 120 bytes a row, 50,000 tracks make about 6 MB,
+  which is fine
+* **Identity:** the queue and manifest name images by hash (WEB-23). Audio
+  has none, so a queued change has to name a file some other way. A path
+  relative to `audio/` is the obvious choice, but a tag move changes it.
+  A short ID given at load would not change. This ties into task 3's
+  hashing question
+
+## On the page
+
+* **Tiles:** the album art, fitted or filled as for images (WEB-17); with no
+  art, a note glyph and the title. A label as for video, e.g. `♪ mp3`. The
+  tooltip: title, artist, album, track, release year, duration, tags
+* **Layout:** a third layout, **By Album**, like By Tag (WEB-18): a header
+  `Artist / Album (year)` over the tracks in disc and track order
+* **Full window view:** the art large, with the player's controls. The info
+  line (WEB-05) shows `track n/total`, title, artist, album, year, duration
+  and tags. The keys stay as for images: Space plays or pauses, Left and
+  Right go to the previous and next track. Shift+Left and Shift+Right could
+  seek 10 s
+* **Filters:** the type filter (WEB-15) already works by suffix. It could
+  add *All images* and *All audio* above the suffixes, which saves a new
+  filter. The date filter works as it is (date added, TAG-02). New: a
+  release year range. Tags and size work as they are
+* **Sort:** a new *Album order* (artist, album, disc, track), which suits
+  audio best. Name sorts by title. Newest, Oldest, Largest, Smallest and
+  Random work as they are. Possible later: Artist, Release year, Duration
+* **Statistics** (WEB-10): the total playing time
+
+## Mixed libraries and the slideshow
+
+Proposed: keep the player separate from the view.
+
+* A **player bar** in the toolbar holds the **playlist**: the audio the
+  filters showed, in the sort order, when Play was pressed. It is a fixed
+  snapshot, so changing the filters while music plays doesn't jump to
+  another track. A button refills it from the current filters
+* The player keeps going while the user browses, filters, or runs the image
+  slideshow. That gives "images shown while music plays" without mixing the
+  two in one sequence
+* The Slideshow button (WEB-07) runs images as now. If the filters show only
+  audio, it fills the playlist and plays it
+* In the full window view of an image, stepping and the slideshow skip
+  audio entries. Otherwise a mixed filter would stop at every track
+* The alternative, one sequence where a track plays until it ends and then
+  the slideshow moves on, mixes two kinds of timing and is harder to
+  explain. Not recommended
+
+## Testing headlessly
+
+* pytest and Selenium in Chromium, as now. Add
+  `--autoplay-policy=no-user-gesture-required`, as headless Chromium refused
+  even muted playback, and `--mute-audio`
+* Make the clips with ffmpeg at test time, as `video_clip` does, so the
+  repository holds no binary audio. 1 s clips are enough: `ended` fired
+  reliably in both browsers, so the playlist moving on can be tested
+* The test server must support HTTP Range, or Chromium can't seek and reports
+  wrong durations. That means a small Range handler in `conftest.py`
+* Media Session: check that `metadata` and the action handlers are set.
+  The keys themselves can't be pressed in a headless browser
+* Firefox: no repository package provides `geckodriver` for the `.deb`
+  Firefox. Mint's `firefox-geckodriver` is an empty transitional package;
+  only the Firefox snap includes the driver (`firefox.geckodriver`). So on
+  this machine Selenium runs Chromium only. The probe instead ran Firefox
+  headless and had the page post its results back to a small local server.
+  That needs no driver, and could cover a few Firefox checks if wanted
+
+## Needs a requirement
+
+* Formats played natively, and which are rendered (MIDI, later modules)
+* Album art: extracted at load, where kept, and the fallback order
+* MIDI rendering: optional dependency, the message when it is missing, where
+  renders live
+* Metadata extracted at load, and the audio data file for WebSIL
+* How the queue and manifest name an audio file (identity, above)
+* The player bar and playlist; By Album layout; Album order sort; the type
+  filter's groups; the release year filter
+* The slideshow with audio, and skipping audio in the image view
+* Media Session support
+* Accepting short breaks between tracks (no true gapless) on `file://`
+
 # Settled questions
 
 * Core structure is `audio/$ARTIST/$ALBUM`, with no `Artist` level; tags use

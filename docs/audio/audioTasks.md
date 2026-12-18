@@ -6,7 +6,7 @@ session.
 | # | Task | Status |
 |---|------|--------|
 | 1 | Explore sample metadata | done 2026-12-17 |
-| 2 | Playback in WebSIL | not started |
+| 2 | Playback in WebSIL | done 2026-12-17 |
 | 3 | Review the proposal | not started |
 
 # 1. Explore sample metadata
