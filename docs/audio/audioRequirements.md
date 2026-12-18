@@ -10,7 +10,9 @@ commercial audio kept out of git, the ID defined by SIL's own rule, and
 `REFETCH` for audio. Also drafted: extracted tags (TAG-04, with `|`
 fallback), the audio fields (TAG-05) and source fields (TAG-06,
 `CLEANUNDERSCORE`), ready for review. They span all media, so they merge
-into `docs/requirements.md` with the first group that uses them
+into `docs/requirements.md` with the first group that uses them. Then
+automatic tags (TAG-07: `AUTOTAG`, `AUDIOAUTOTAG`, `IMAGEAUTOTAG`), and
+queueing field tags in WebSIL (WEB-33), drafted for review
 
 # Using this file
 
@@ -21,8 +23,8 @@ into `docs/requirements.md` with the first group that uses them
   * One that extends an existing requirement keeps that ID (e.g. `REQ-10`
     for git), and gives only the lines to add or change
   * One that fits an existing category better takes that prefix and its next
-    free number, e.g. `WEB-33` onward for playback in WebSIL (`WEB-32` is
-    the last today)
+    free number, e.g. `WEB-34` onward for playback in WebSIL (`WEB-33` is
+    drafted for fields)
 * Merging into `docs/requirements.md`: a group at a time, just before it is
   implemented. `make trace` reads only `docs/requirements.md`, so tests
   tagged with an ID still here would show as tagging an unknown requirement.
@@ -176,7 +178,7 @@ IDs are placeholders.
 | AUD-07 Exporting to a plain folder | like `MAKEGIF`: no symlinks, names safe for FAT32, numbered for play order, optional transcoding | – |
 | AUD-08 Rendering MIDI | optional `fluidsynth`, renders in `web/render/`, out of git | task 2 |
 | – Acoustic fingerprints | [audioFingerprinting.md](audioFingerprinting.md) | deferred |
-| WEB-33.. Playing audio | player bar and playlist, By Album, Album order, type filter groups, release year filter, Media Session, slideshow with audio, no true gapless, `web/audioData.js` | AUD-04 |
+| WEB-34.. Playing audio | player bar and playlist, By Album, Album order, type filter groups, release year filter, Media Session, slideshow with audio, no true gapless, `web/audioData.js` | AUD-04 |
 | REQ-10 Git | per H5 | above |
 
 Task 2's "Needs a requirement" list in `audioLibrary.md` maps onto the
@@ -213,7 +215,7 @@ REQ-15, REQ-16, WEB-01, TECH-02. TAG-02 and TAG-03 apply to audio unchanged
 # Draft requirements
 
 Ready for review: enough to build an MVP that loads, stores, names, tags,
-checks and removes audio files. WebSIL leaves audio out until WEB-33 onward.
+checks and removes audio files. WebSIL leaves audio out until WEB-34 onward.
 
 <a id="aud-01"></a>
 # AUD-01 Audio files
@@ -425,7 +427,7 @@ later requirements, one or a few at a time
 
   * Supported fields are shown with their values; unsupported fields by name
     only, as their values may be personal (eg a store's purchase record).
-    Fields SIL deliberately ignores (below) are not listed
+    Names in the ignore list (below) are not listed
   * If the name given is one of a supported field's source names, the
     message suggests that field, eg `@TPE1` suggests `@Artist`
 * Fields are checked for each file, even where the fault doesn't depend on the
@@ -455,11 +457,17 @@ later requirements, one or a few at a time
     `Audio\tArtist\tartist,TPE1,author` (`\t` a tab)
   * A field may have several rows, for different contexts (eg images find an
     `Artist` under other names than audio). No context repeats for one field
-  * Field `-` marks source names SIL has seen and chosen not to use, so
-    they aren't reported as unsupported, eg `Audio\t-\tencoder,compatible_brands`
   * All names are matched without regard to case. Within one context, a
     source name belongs to one field at most, so a file's field can never
     mean two things. `CHECK` (or a test) refuses a list that breaks this
+* **The ignore list**, `src/tagFieldsIgnored.tsv` in SIL, holds source names
+  SIL has seen and chosen not to use, so they aren't listed as unsupported in
+  the guidance for a refused field. It only affects that message: no field
+  is read from it. It is laid out as the field list but without the Field
+  column: Context, then Sources, tab-separated, with `#` comments, eg
+  `Audio\tencoder,compatible_brands`
+  * Within one context, a name may not be both in the ignore list and a
+    field's source. `CHECK` (or a test) refuses lists that break this
 * Reading a field: each kind of file has one function that reads all its
   metadata names and values once (eg ffprobe's format and stream tags for
   audio and video). Values then come from the field list. A field that needs
@@ -545,7 +553,6 @@ The first fields for extracted tags ([TAG-04](#tag-04)), for audio files:
   | Audio | Composer | `composer`, `TCOM`, `©wrt` |
   | Audio | Published Year | `date`, `year`, `TDRC`, `TYER`, `©day` |
   | Audio | Original Year | `originaldate`, `originalyear`, `TDOR`, `TORY` |
-  | Audio | - | `encoder`, `major_brand`, `minor_version`, `compatible_brands`, `handler_name`, `vendor_id`, `language`, `duration`, `tracktotal`, `totaltracks`, `disctotal`, `totaldiscs`, `id3v2_priv.www.amazon.com` |
 
   * ffprobe gives the first source in each row for MP3, Ogg Vorbis, Opus,
     FLAC, M4A and WebM alike (tested 2026-12-18 with ffmpeg 6.1: it renames
@@ -557,9 +564,16 @@ The first fields for extracted tags ([TAG-04](#tag-04)), for audio files:
     case: Vorbis `DATE`, `YEAR`, `ORIGINALDATE` and `TRACKTOTAL`; ID3 `TDOR`
     (v2.4) and `TORY` (v2.3); and Picard's `TXXX:originalyear`, shown as
     `originalyear`
-  * The ignored names are ffmpeg's own technical tags, track and disc totals
-    (`Track` and `Disc` keep only the number) and Amazon's purchase record,
-    whose value must never be shown (REQ-10 draft)
+* The row this adds to the ignore list, `src/tagFieldsIgnored.tsv`
+  ([TAG-04](#tag-04)):
+
+  | Context | Sources |
+  |---|---|
+  | Audio | `encoder`, `major_brand`, `minor_version`, `compatible_brands`, `handler_name`, `vendor_id`, `language`, `duration`, `tracktotal`, `totaltracks`, `disctotal`, `totaldiscs`, `id3v2_priv.www.amazon.com` |
+
+  * These are ffmpeg's own technical tags, track and disc totals (`Track` and
+    `Disc` keep only the number) and Amazon's purchase record, whose value
+    must never be shown (REQ-10 draft)
 * Tests use ffmpeg-generated clips in each format above, tagged with
   `-metadata`, plus clips given raw names (Vorbis `TRACKNUMBER`, `TRACKTOTAL`,
   `DATE`, `ORIGINALDATE`; ID3 `TDOR`, `TORY`), and clips lacking each field
@@ -633,7 +647,139 @@ a manifest can file downloads by site, or files by their names:
     file's metadata, are always kept
   ```
 
+<a id="tag-07"></a>
+# TAG-07 Automatic tags
+
+Tags a library applies to every file it loads, filled from the file's fields
+([TAG-04](#tag-04)), so music files itself by artist and album without a `TAG`
+on each load
+
+* Three parameters, each holding tags in `TAG`'s format: several tags
+  separated by commas, with fields, literal text and `|` fallbacks as TAG-04
+  describes
+  * `AUTOTAG`: for every kind of file. Default: empty
+  * `AUDIOAUTOTAG`: for audio files, in place of `AUTOTAG`. Default:
+    `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear`
+  * `IMAGEAUTOTAG`: for images and video, in place of `AUTOTAG`. Default:
+    empty, until image fields exist
+* For each file, the one that applies is `AUDIOAUTOTAG` (for audio) or
+  `IMAGEAUTOTAG` (for images and video) if it isn't empty, else `AUTOTAG`. If
+  that is empty too, nothing is added. So with the defaults,
+  `AUTOTAG=People/@Artist` reaches only images and video: audio has its own
+  default. `AUDIOAUTOTAG=` clears that default, handing audio back to
+  `AUTOTAG`
+* Unlike `TAG`, they can be set in configuration files (`sil.conf`, REQ-02),
+  as they are rules for a library rather than for one file. They can also be
+  set on the command line and in manifests, and each, like any parameter,
+  replaces its earlier value
+* Automatic tags are applied only when a file is first stored (`ADDED`),
+  alongside any `TAG`. A file already in the library gets none: not a `DUPE`,
+  a hash URI (`FOUND`) or a `REFETCHED` file. Files stored before a rule was
+  set are tagged explicitly, with the same value as a `TAG` in a manifest of
+  their hashes, eg `TAG=Audio/@Artist/@Album` ([TAG-04](#tag-04))
+* A `COPY` or `MOVE` ([REQ-14](#req-14)) is first storage in the target: a copy
+  newly stored there gets the target's automatic tags, from the target's
+  settings, as it is shrunk by them. A duplicate already in the target gets
+  none
+* They are reported as `TAG`'s are ([TAG-01](#tag-01)), and are tags like any
+  other: a file with only automatic tags isn't `Untagged`
+  ([TAG-03](#tag-03)). With the default, no audio is `Untagged`
+* Fields are filled as for `TAG` ([TAG-04](#tag-04)), `Unknown <Field>`
+  placeholders included: a song with no artist goes under `Audio/Unknown
+  Artist/...`
+  * One exception: a tag holding a field SIL doesn't support for this kind of
+    file is left out quietly, without TAG-04's note, as it could never have a
+    value for that file. `AUTOTAG=People/@Artist` adds nothing to an image,
+    and says nothing. A fallback with a supported alternative is still used,
+    as TAG-04 says (`@Artist|@BaseName` gives an image its base name)
+* **Refused values halt SIL.** Faults that don't depend on the file are
+  found when the parameter is read, before any file it would apply to: a field
+  SIL doesn't support for any kind of file, `@` or `|` out of place, a reserved
+  tag (`Date`, `Untagged`), or a level left empty. As the rule would refuse the
+  same tag on every file that follows, SIL halts there, as for an invalid
+  parameter value, rather than give each file `BADTAGFIELD` (as TAG-04 does
+  for `TAG`)
+  * The message names the parameter and its value, then gives TAG-04's
+    guidance, without a file's own fields:
+
+    ```
+    [!] AUDIOAUTOTAG 'Audio/@Artst/@Album': unrecognized @Artst tag field
+        Supported fields: Album, Album Artist, Artist, Base Name, Composer,
+        Disc, Domain Name, Genre, Original Year, Published Year, Title, Track
+        Set in: ~/Music/sil/sil.conf
+        SIL stopped: an automatic tag applies to every file that follows
+    ```
+
+  * In a manifest, the logs are written with the results so far, and say
+    that the rest of the manifest didn't run ([REQ-08](#req-08)). The `.err`
+    file also holds the message as comments
+  * Characters the tag rules quietly remove or rename in literal text (eg
+    `Fun!` to `Fun`, [TAG-03](#tag-03)) are warned about once, when the
+    parameter is read, not for each file
+* In the `.err` file, the automatic tag parameters are written with the others
+  in effect ([REQ-08](#req-08)), so a retry uses the same rules
+* When merged, [parameters.md](../parameters.md) gains a section for each,
+  `templates/sil.conf` a commented example of each (with `AUDIOAUTOTAG`'s
+  default), and "Configuration files" notes that, unlike `TAG`, they may be
+  set there
+
+<a id="web-33"></a>
+# WEB-33 Queueing field tags
+
+WebSIL queues tags with fields ([TAG-04](#tag-04)) as it queues any tag, so
+`Audio/@Artist/@Album` can be added to a selection and SIL fills in each file's
+values when the manifest runs
+
+* The page can't read a file's metadata ([WEB-01](#web-01)), so it never knows
+  a field's value. It queues the tag as written, and SIL fills it in per file,
+  from the stored copy ([TAG-04](#tag-04): hashes are tagged from the library)
+* `BUILDWEB` writes the supported fields into the page's data: each field's
+  name as SIL spells it, the kinds of file it applies to (from
+  `src/tagFields.tsv`, plus `Base Name` and `Domain Name`, [TAG-06](#tag-06)).
+  Only names: no file's values
+* Where fields are taken: the selection bar's tag box ([WEB-31](#web-31)) and
+  the context menu's ([WEB-25](#web-25)), for both Add and Remove (`TAG` and
+  `UNTAG`). Not the filter box: images can't be filtered by values the page
+  doesn't have. An `@` typed there matches nothing
+* Autocomplete ([WEB-28](#web-28)): after `@`, the supported fields are listed
+  under the box by their requested names (`@AlbumArtist`), with the name as
+  SIL spells it beside them. Those supported for none of the target files are
+  listed after the others, dimmed. Picking one completes the field and leaves
+  the box open, so the user can go on typing (` - @Album`, `/`, `|@Title`)
+* Checked as the user picks or adds it, by TAG-04's rules, so the manifest
+  never holds a tag SIL would refuse. Refused with a toast saying why: a field
+  SIL doesn't support for any kind of file (with a suggestion where TAG-04
+  would give one, eg `@TPE1` → `@Artist`), `@` or `|` out of place, a literal
+  fallback that isn't last. Literal text is cleaned as any new tag is
+  ([WEB-28](#web-28), [TAG-03](#tag-03))
+* A tag whose fields none of the target files support (eg `@Artist` on images
+  only) is still queued, with a toast saying SIL will leave those files out,
+  as TAG-04 does
+* A field tag is a chip in its own color, distinct from the library's tags,
+  new tags and operation tags, with fields shown as written (`@Artist`). It
+  follows the queued tags on the info line ([WEB-05](#web-05)) in the same
+  color
+* Queued as any tag: one entry per value, in the manifest's tag changes
+  ([WEB-23](#web-23)), as a `TAG=` or `UNTAG=` block. A value with `|` needs no
+  quotes in a manifest. Queueing a value already queued for an image, or its
+  opposite, is handled as for any tag, by its text: `@Artist` and `@ARTIST`
+  are the same, as fields match without regard to case
+* As the page can't tell what a field tag became, it is done once the data is
+  rebuilt after it was queued, as operations are ([WEB-27](#web-27))
+* Field tags join the recent tags ([WEB-25](#web-25)), so a rule used once is
+  easy to repeat. They are not offered among the library's tags, and a value
+  filled in by SIL appears as a plain tag after the next `BUILDWEB`
+* Until WebSIL shows audio (WEB-34 onward), only `Base Name` and `Domain Name`
+  apply to the files it shows; the audio fields are listed dimmed
+
 ## Lines for existing requirements
+
+<a id="req-14-autotag"></a>
+# REQ-14 (extends) Copying and moving images between libraries
+
+* A copy newly stored in the target is given the target's automatic tags
+  ([TAG-07](#tag-07)), after the original's user tags. A duplicate already
+  there is not
 
 <a id="tag-03-fields"></a>
 # TAG-03 (extends) Untagged images and tag names
@@ -759,7 +905,7 @@ accident
 <a id="web-01-audio"></a>
 # WEB-01 (extends) WebSIL web page
 
-* Until WebSIL plays audio (WEB-33 onward), `BUILDWEB` leaves audio files
+* Until WebSIL plays audio (WEB-34 onward), `BUILDWEB` leaves audio files
   out of `web/imageData.js` and the page's statistics, and says how many it
   left out. The page is otherwise unchanged
 
