@@ -67,6 +67,35 @@ EOF
   assert_output --partial "do things"
 }
 
+# bats test_tags=TECH-01
+@test "requirePerlModule passes for present modules, halts with install hint" {
+  requirePerlModule Unicode::Normalize perl "test"
+  run requirePerlModule No::Such::ModuleXyz some-pkg "do things"
+  assert_failure
+  assert_output --partial "Required perl module 'No::Such::ModuleXyz' is not installed"
+  assert_output --partial "sudo apt install some-pkg"
+}
+
+## Every package SIL asks for when a tool is missing is in the README's
+## package table, with the command or module asked for, and the required
+## ones in its apt install line (TECH-01)
+# bats test_tags=TECH-01
+@test "the README lists every package SIL asks for, with its commands" {
+  local readme="$PROJECT_ROOT/README.md" tool pkg row apt found=0
+  apt="$(grep -m 1 '^ *sudo apt install git ' "$readme")"
+  while read -r tool pkg; do
+    found=$(( found + 1 ))
+    row="$(grep -F "| \`$pkg\` |" "$readme")" \
+      || fail "package '$pkg' (for $tool) isn't in the README's package table"
+    [[ "$row" == *"$tool"* ]] || fail "the README's row for '$pkg' doesn't name '$tool'"
+    if [[ "$row" == *"| Required |" ]]; then
+      [[ " $apt " == *" $pkg "* ]] || fail "required package '$pkg' isn't in the README's apt install line"
+    fi
+  done < <(grep -ohE 'require(Tool|PerlModule) [A-Za-z:]+ [a-z0-9.+-]+' \
+             "$PROJECT_ROOT/sil.sh" "$PROJECT_ROOT"/src/*.sh | awk '{print $2, $3}' | sort -u)
+  (( found > 5 )) || fail "found only $found packages SIL asks for"
+}
+
 # bats test_tags=UI-01
 @test "humanSize formats bytes" {
   run humanSize 500

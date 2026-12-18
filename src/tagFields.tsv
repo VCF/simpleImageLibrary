@@ -1,0 +1,14 @@
+# Tag fields read from a file's metadata (TAG-04), requested as @Field, eg
+# TAG=Music/@Artist. Three columns, separated by tabs:
+#
+#   Context  The kinds of file the row applies to: Image, Video, Audio,
+#            separated by commas
+#   Field    The field's name as SIL spells it in tags: letters, digits and
+#            single spaces, starting with a letter. Requested without its
+#            spaces (Album Artist is @AlbumArtist), in any case
+#   Sources  The names the field is found under in files, separated by
+#            commas, in order of preference. Matched in any case
+#
+# A field may have one row per context. Within one context, a source name
+# belongs to one field at most. Base Name and Domain Name are SIL's own
+# (TAG-06), and can't be listed here. test/fields.bats checks these rules

@@ -1117,3 +1117,26 @@ Further measurements and a suggested design are in
   any level including `sil.conf`; cleared with an empty value; applied only
   on first load; a field unsupported for the file means no name; a missing
   field gives `Unknown <Field>`. AUD-03 names audio through it (2026-12-18)
+* **Reading metadata:** ffprobe's `-of compact` output, which keeps tag
+  names as the file spells them (`my key.x`; `-of flat` rewrites it as
+  `my_key_x`) and escapes line breaks and `|` in values (`-of default`
+  doesn't, so a multi-line comment would give false names). No `jq` or other
+  new package. How it shows the NUL bytes of a `PRIV` frame is checked when
+  the audio fields are built (2026-12-18)
+* **`@` fields in `TAG`** are part of the MVP, not a later step: AUD-03's
+  "Fields in `TAG` itself could follow" is dropped (2026-12-18)
+* **Dependencies:** `perl` (for `Unicode::Normalize`, NFC) is the only new
+  package. As `perl-base` alone also gives a `perl` command, SIL checks for
+  the module itself (`perl -MUnicode::Normalize -e1`), not for the command.
+  The README lists every package SIL uses, with its commands, what for, and
+  whether it is required or optional, and a test fails if a package SIL asks
+  for (`requireTool`) is missing from it (2026-12-18)
+* **Commercial audio:** the draft REQ-10 markers are accepted for the MVP,
+  Bandcamp counted as commercial; a parameter to turn the rule off is
+  deferred (2026-12-18)
+* **Build order:** (1) the field mechanism, source fields, automatic tags and
+  names, and NFC, on images; (2) audio loading and storage, with `CHECK`,
+  `REBUILD`, `.gitignore` and the hash operations; (3) the audio fields and
+  the `AUDIOAUTOTAG` / `AUDIOAUTOTITLE` defaults. The audio defaults stay
+  empty until (3), as the fields they name don't exist before it
+  (2026-12-18)

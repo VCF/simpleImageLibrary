@@ -14,6 +14,10 @@ declare -gA _silOutcomes=()
 ## Set by ingestFile: outcome tag, explanation, and image hash
 declare -g _silOutcome="" _silOutcomeDetail="" _silOutcomeHash=""
 
+## Set by ingestURI: 1 if the URI's file was newly stored (ADDED or
+## SHRINK), for automatic names (REQ-17)
+declare -g _silStoredNew=0
+
 ## Set by reportOutcome: the most recent URI's outcome, for manifest logs
 declare -g _silLastOutcome="" _silLastDetail="" _silLastHash=""
 
@@ -382,6 +386,7 @@ Please choose URL to fetch (shown newest to oldest):" "${urls[@]:0:26}"; then
 #   0 if they are; halts (msgError) with install instructions otherwise
 #######################################
 function requireImageTools {
+    requirePerlModule Unicode::Normalize perl "read accented letters in names and tags"
     requireTool identify imagemagick "inspect images"
     requireTool findimagedupes findimagedupes "fingerprint images"
     requireTool ffmpeg ffmpeg "fingerprint animations and videos"
@@ -400,10 +405,14 @@ function requireImageTools {
 # With REMOVE or UNTAG, the URI must identify an image already stored
 # (knownImage), which is then removed or untagged; nothing is downloaded.
 # A NAME waiting for the next image (nameNextSet) is taken by this one,
-# and applied once it succeeds (applyName, REQ-16).
+# and applied once it succeeds (applyName, REQ-16); a newly stored image
+# without one is given its automatic name (applyAutoName, REQ-17). A tag
+# whose fields were refused (TAG-04) makes the outcome BADTAGFIELD, though
+# the image keeps its other tags.
 # Globals:
 #   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_REFETCH,
-#   SIL_KEEPLARGER; _silNameNext, _silNameNextSet
+#   SIL_KEEPLARGER; _silNameNext, _silNameNextSet; _silTagFieldFault,
+#   _silStoredNew
 # Arguments:
 #   $1 - URI
 #   $2 - Folder that relative paths are relative to (default: current
@@ -421,8 +430,12 @@ function processURI {
     _silNameMode=ask
     _silLastOutcome=""
     _silLastHash=""
+    _silTagFieldFault=""
+    _silStoredNew=0
     ingestURI "$@" || rv=1
-    if (( _silNameUsedSet )); then
+    if (( _silStoredNew && ! _silNameUsedSet )); then
+        applyAutoName "$_silLastHash" || rv=1
+    elif (( _silNameUsedSet )); then
         if flagIsSet REMOVE; then
             msgNote "[i] NAME ignored, as the image is removed"
         elif [[ -n "$_silLastHash" ]] && isSuccessTag "$_silLastOutcome"; then
@@ -435,6 +448,12 @@ function processURI {
                 rv=1
             fi
         fi
+    fi
+    ## After the name, which a stored image still takes. NEEDSANSWER, which
+    ## a retry needs a terminal for, is kept rather than replaced
+    if [[ -n "$_silTagFieldFault" ]] && isSuccessTag "$_silLastOutcome"; then
+        reviseOutcome BADTAGFIELD "$_silTagFieldFault"
+        rv=1
     fi
     return "$rv"
 }
@@ -452,11 +471,14 @@ function processURI {
 #######################################
 function ingestURI {
     local uri="$1" base="${2:-}" lineNum="${3:-}"
-    local kind path tmp hash stored rv isNew=0
+    local kind path tmp hash stored rv isNew=0 fresh=""
     msgInfo "${lineNum:+[$lineNum] }$uri"
     requireImageTools
 
     kind="$(uriKind "$uri" "$base")"
+    ## The source fields (TAG-06) take a hash's recorded source instead
+    _silFieldSource="$uri"
+    [[ "$kind" == hash ]] && _silFieldSource=""
     path="$uri"
     if [[ "$kind" == path && -n "$base" && "$path" != /* ]]; then
         path="$base/$path"
@@ -512,9 +534,11 @@ function ingestURI {
     [[ "$_silOutcome" == ADDED || "$_silOutcome" == SHRINK ]] && isNew=1
     if (( isNew )); then
         _silNameMode="set"
+        _silStoredNew=1
+        fresh=new
         dateTagImage "$_silOutcomeHash" || { msgWarn "[!] Could not apply the date tag"; rv=1; }
     fi
-    applyTags "$_silOutcomeHash" || rv=1
+    applyTags "$_silOutcomeHash" "$fresh" || rv=1
     if (( isNew && _silTagsApplied == 0 )); then
         if markUntagged "$_silOutcomeHash"; then
             msgInfo "  Tagged: $_silUntaggedTag"

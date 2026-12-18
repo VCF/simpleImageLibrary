@@ -157,8 +157,15 @@ types are:
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
-| `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF` are reserved |
-| `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag |
+| `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF` are reserved. `@Field` fills a level from the file, eg `Sites/@DomainName`; `@BaseName|Unnamed` falls back to the next with a value |
+| `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag. Takes `@Field`s as `TAG` does |
+| `AUTOTAG` | Tags | None | G L C M | Tags, as `TAG` with `@Field`s, given to every file when first stored, unless the setting for its kind below has a value |
+| `IMAGEAUTOTAG` | Tags | None | G L C M | As `AUTOTAG`, for images and videos, in its place |
+| `AUDIOAUTOTAG` | Tags | None | G L C M | As `AUTOTAG`, for audio files, in its place |
+| `AUTOTITLE` | Name | None | G L C M | A name, as `NAME` with `@Field`s, given to every file when first stored without a `NAME`, unless the setting for its kind below has a value, eg `@BaseName` |
+| `IMAGEAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for images and videos, in its place |
+| `AUDIOAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for audio files, in its place |
+| `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
 | `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only. `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
@@ -309,7 +316,7 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
 1. Install the tools SIL uses:
 
    ```bash
-   sudo apt install git curl file imagemagick findimagedupes ffmpeg
+   sudo apt install git curl file imagemagick findimagedupes ffmpeg perl util-linux
    ```
 
    To download through Tor, using `TOR` or onion addresses, also install
@@ -318,6 +325,21 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    ```bash
    sudo apt install torsocks
    ```
+
+   The packages, and what SIL uses each for. SIL stops with the command to
+   install one if it is missing when needed:
+
+   | Package | Commands | Used for | Needed |
+   | ------- | -------- | -------- | ------ |
+   | `git` | `git` | Getting SIL; keeping libraries in git (SIL itself doesn't run it) | Optional |
+   | `curl` | `curl` | Downloading images | Required |
+   | `file` | `file` | Telling formats apart by their content | Required |
+   | `imagemagick` | `identify`, `convert` | Inspecting, shrinking and fingerprinting images | Required |
+   | `findimagedupes` | `findimagedupes` | Fingerprinting images, to find duplicates | Required |
+   | `ffmpeg` | `ffmpeg`, `ffprobe` | Animations and videos: inspecting, fingerprinting, shrinking, GIF export | Required |
+   | `perl` | `perl`, with `Unicode::Normalize` | Reading accented letters in names and tags alike, however they were written (Ubuntu's `perl-base` alone lacks the module) | Required |
+   | `util-linux` | `flock` | Keeping two runs from using one library at once (installed on every Ubuntu) | Required |
+   | `torsocks` | `torsocks` | Downloading through Tor (`TOR`, onion addresses) | Optional |
 
 2. Get the code, wherever you would like to keep it. SIL needs the whole folder,
    not just the `sil` script. Either:

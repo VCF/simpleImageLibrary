@@ -60,6 +60,18 @@ Tags and images:
   CLEANTREE            Remove a parent tag from images with a tag below it,
                        eg Animal when Animal/Dog is there too (default off)
 
+Fields: @Field in TAG, UNTAG and the automatic settings is filled from the
+file, eg TAG=Sites/@DomainName; @BaseName|Unnamed uses the first with a value.
+Fields: @BaseName (file name), @DomainName (site)
+  AUTOTAG=TAGS         Tags given to every file when first stored
+  IMAGEAUTOTAG=TAGS    As AUTOTAG, for images and videos, in its place
+  AUDIOAUTOTAG=TAGS    As AUTOTAG, for audio, in its place
+  AUTOTITLE=NAME       Name given to every file when first stored, without a
+                       NAME, eg @BaseName
+  IMAGEAUTOTITLE=NAME  As AUTOTITLE, for images and videos, in its place
+  AUDIOAUTOTITLE=NAME  As AUTOTITLE, for audio, in its place
+  CLEANUNDERSCORE      Read _ as a space in @BaseName (default off)
+
 Shrinking:
   SHRINK=SIZE          Target size for still images, eg 500kb (default 0, off)
   SHRINKTRIGGER=N      Only shrink images at least N x SHRINK (default 2)

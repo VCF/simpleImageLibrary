@@ -31,6 +31,7 @@ declare -gA _silOutcomeMeaning=(
     [NOLIBRARY]="COPY or MOVE source or target is not a usable library"
     [NOTMOVED]="Copied, but kept in the source library; retry to finish the MOVE"
     [NEEDSANSWER]="Needs a yes or no, not asked (HEADLESS); retry at a terminal"
+    [BADTAGFIELD]="Stored, but a tag's @field was refused; correct the TAG and retry"
 )
 
 ## Separates fields in _silLogRows. Not a tab: read merges consecutive
@@ -43,8 +44,9 @@ declare -g _silErrLog="" _silMdLog="" _silLogName=""
 ## Whether this manifest's error log has replaced any from an earlier run
 declare -g _silErrBegun=0
 
-## Why the run halted part way, if it did (logHalted)
-declare -g _silLogHaltNote=""
+## Why the run halted part way, if it did (logHalted): the first line of
+## the message, and the whole message
+declare -g _silLogHaltNote="" _silLogHaltText=""
 declare -gA _silErrWritten=()
 declare -ga _silLogRows=()
 
@@ -54,10 +56,11 @@ declare -ga _silLogRows=()
 ## to change for it to load (_silLastHints) at the same index
 declare -ga _silErrRows=() _silErrSettings=() _silErrDetails=() _silErrHints=()
 
-## Failures to a measured limit the user sets, eg SHRINKMINPSNR. Their
-## detail, giving the settings involved and what was measured, is kept
-## with each URI when the error log is regrouped (UI-04)
-declare -gA _silMetricTags=([SHRINKFAIL]=1 [NOMATCH]=1)
+## Failures whose detail is kept with each URI when the error log is
+## regrouped: those to a measured limit the user sets, eg SHRINKMINPSNR,
+## giving the settings involved and what was measured (UI-04), and refused
+## tag fields, giving the guidance for each file (TAG-04)
+declare -gA _silMetricTags=([SHRINKFAIL]=1 [NOMATCH]=1 [BADTAGFIELD]=1)
 
 #######################################
 # A parameter's current value, written so it reads back the same from a
@@ -408,13 +411,14 @@ function logLegend {
 # when the user declines a LINK, so the results so far aren't lost. Run by
 # msgError (_silHaltHook).
 # Globals:
-#   Sets _silLogHaltNote
+#   Sets _silLogHaltNote, _silLogHaltText
 # Arguments:
 #   $1 - The message SIL is halting with; its first line is the reason
 # Outputs:
 #   As logFinish
 #######################################
 function logHalted {
+    _silLogHaltText="$1"
     _silLogHaltNote="${1%%$'\n'*}"
     _silLogHaltNote="${_silLogHaltNote#\[!\] }"
     logFinish
@@ -477,7 +481,10 @@ function logFinish {
     if [[ -n "$_silLogHaltNote" ]]; then
         {
             printf '\n# Stopped early; the rest of the manifest did not run\n'
-            logComment "Stopped: $_silLogHaltNote"
+            ## Its other lines, unindented, as logComment indents them
+            logComment "Stopped: $(while IFS= read -r line; do
+                printf '%s\n' "${line#"${line%%[! ]*}"}"
+            done <<< "${_silLogHaltText#\[!\] }")"
         } >> "$_silErrLog"
     fi
 }

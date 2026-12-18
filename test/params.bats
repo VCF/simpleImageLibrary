@@ -151,6 +151,28 @@ teardown() {
   assert_output --partial "requires a value"
 }
 
+# bats test_tags=TAG-07,REQ-17
+@test "an empty value clears the automatic tags and names" {
+  local p
+  for p in AUTOTAG AUDIOAUTOTAG IMAGEAUTOTAG AUTOTITLE AUDIOAUTOTITLE IMAGEAUTOTITLE; do
+    setParamToken "$p=x"
+    setParamToken "$p="
+    local var="SIL_$p"
+    assert_equal "$p=${!var}" "$p="
+  done
+  assert_equal "$SIL_CLEANUNDERSCORE" 0
+}
+
+@test "a parameter's check runs when it is set, with where it was found" {
+  _silParamCheck[AUTOTAG]=checkStub
+  # shellcheck disable=SC2317  # Called by setParamToken
+  checkStub() {
+    printf 'checked %s=%s from %s\n' "$1" "$2" "$3" >&2
+  }
+  run setParamToken "autotag = Sites" "my list.txt line 3"
+  assert_output "checked AUTOTAG=Sites from my list.txt line 3"
+}
+
 @test "unknown parameter warns and returns failure" {
   run setParamToken "BOGUS=1"
   assert_failure

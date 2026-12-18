@@ -209,12 +209,15 @@ function userTagPaths {
 # Name an image just copied into the target library (REQ-14, REQ-16). A
 # NAME given for it (nameTake) is applied as it is, as the image was given
 # by hash. Otherwise it takes the original's name, unless it was already
-# in the target with a name of its own, which it keeps.
+# in the target with a name of its own, which it keeps. A copy newly
+# stored in the target, whose original has no name, is given the target's
+# automatic name (applyAutoName, REQ-17).
 # Globals:
 #   SIL_LIBRARY (the target), _silNameUsed, _silNameUsedSet
 # Arguments:
 #   $1 - Image hash, in the target
 #   $2 - The original's name; empty if it has none
+#   $3 - 'new' if the copy was newly stored in the target
 # Outputs:
 #   What was done to STDERR
 # Returns:
@@ -223,7 +226,11 @@ function userTagPaths {
 function copyName {
     local hash="$1" name="$2" old
     (( _silNameUsedSet )) && { applyName "$hash" set; return; }
-    [[ -n "$name" ]] || return 0
+    if [[ -z "$name" ]]; then
+        [[ "${3:-}" == new ]] || return 0
+        applyAutoName "$hash"
+        return
+    fi
     old="$(nameOf "$hash")" || old=""
     if [[ -n "$old" ]]; then
         [[ "$old" == "$name" ]] || msgInfo "  Name kept: '$old' (the original is named '$name')"
@@ -242,7 +249,8 @@ function copyName {
 # the target's settings (SHRINK, THRESHOLD, KEEPLARGER etc, from its
 # sil.conf, then the command line and the manifest's settings so far): a
 # duplicate isn't stored again, but gains the copy's tags and sources. A
-# newly stored copy is dated today. The copy gets every user tag of the
+# newly stored copy is dated today, and given the target's automatic tags
+# and name (TAG-07, REQ-17). The copy gets every user tag of the
 # original (through the target's REMAP), its recorded sources, and its
 # name (copyName), unless a NAME was given for it. TAG, UNTAG and REMOVE
 # don't apply. A MOVE then removes the original, unless anything about the
@@ -264,7 +272,7 @@ function copyName {
 function copyStored {
     local hash="${1,,}" lineNum="$2"
     local mode="$_silCopyMode" src="$_silCopySource" tgt="$_silCopyTarget"
-    local srcFile srcName tmp source rv=0 isNew=0 newHash outcome detail verb
+    local srcFile srcName tmp source rv=0 isNew=0 fresh="" newHash outcome detail verb
     local -a tags sources
     local -A _copySaved=()
     shift 2
@@ -309,9 +317,10 @@ function copyStored {
     newHash="$_silOutcomeHash"
     outcome="$_silOutcome"
     detail="$_silOutcomeDetail"
+    [[ "$outcome" == ADDED || "$outcome" == SHRINK ]] && isNew=1 && fresh=new
 
-    ## Named before it is tagged, so its new links take the name
-    copyName "$newHash" "$srcName" || rv=1
+    ## Recorded first, as the source fields (TAG-06) of its automatic name
+    ## and tags are read from them
     for source in "${sources[@]}"; do
         if ! sourceRecord "$newHash" "$source"; then
             msgWarn "[!] Could not record its sources in $(sourcesFile)"
@@ -319,14 +328,17 @@ function copyStored {
             break
         fi
     done
-    if [[ "$outcome" == ADDED || "$outcome" == SHRINK ]]; then
-        isNew=1
+    _silFieldSource=""
+    ## Named before it is tagged, so its new links take the name
+    copyName "$newHash" "$srcName" "$fresh" || rv=1
+    if (( isNew )); then
         dateTagImage "$newHash" || { msgWarn "[!] Could not apply the date tag"; rv=1; }
     fi
-    ## Applied as a TAG, so the target's REMAPs and tag rules apply
+    ## Applied as a TAG, so the target's REMAPs and tag rules apply; then
+    ## the target's automatic tags, for a copy newly stored there (TAG-07)
     # shellcheck disable=SC2034  # Read by applyTags, in src/tags.sh
     printf -v SIL_TAG '%s' "$(IFS=,; printf '%s' "${tags[*]}")"
-    applyTags "$newHash" || rv=1
+    applyTags "$newHash" "$fresh" || rv=1
     if (( isNew && _silTagsApplied == 0 )); then
         markUntagged "$newHash" || { msgWarn "[!] Could not apply the $_silUntaggedTag tag"; rv=1; }
     elif [[ "$outcome" == DUPE ]]; then

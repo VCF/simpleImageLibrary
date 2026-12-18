@@ -1,0 +1,12 @@
+# Metadata names SIL has seen and chosen not to use (TAG-04), so the
+# guidance for a refused field doesn't list them as unsupported. No field
+# is read from here. Two columns, separated by tabs:
+#
+#   Context  The kinds of file the row applies to: Image, Video, Audio,
+#            separated by commas
+#   Sources  Names, separated by commas, matched in any case. A name ending
+#            in '*' is a prefix, ignoring every name starting with the rest
+#
+# Within one context, a name may not be both ignored here and a field's
+# source in tagFields.tsv, nor a source start with an ignored prefix.
+# test/fields.bats checks these rules

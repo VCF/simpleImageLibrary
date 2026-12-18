@@ -59,7 +59,42 @@ function namesFile {
 }
 
 #######################################
-# Clean a user-set name (REQ-16). Only letters (ASCII and Latin-1
+# Convert text to Unicode NFC, composed form (REQ-16, TAG-03), so a
+# letter a Mac or a tagger wrote decomposed ('a' and a combining mark) is
+# kept as the letter rather than losing its mark when cleaned. ASCII text
+# is returned as it is, without starting perl; so is text that isn't
+# valid UTF-8.
+# Arguments:
+#   $1 - Text
+#   $2 - Name of the variable to receive the converted text
+# Returns:
+#   0; halts (msgError) if perl's Unicode::Normalize is missing
+#######################################
+function nfcText {
+    local LC_ALL=C
+    local _nfc
+    if [[ "$1" != *[![:ascii:]]* ]]; then
+        printf -v "$2" '%s' "$1"
+        return 0
+    fi
+    requirePerlModule Unicode::Normalize perl "read accented letters in names and tags"
+    ## Decoded by perl itself, so that invalid UTF-8 is handed back as it
+    ## is: with -CA, NFC of an invalid string runs away with memory
+    if _nfc="$(perl -MUnicode::Normalize -e '
+            my $s = $ARGV[0];
+            utf8::decode($s) or exit 1;
+            $s = NFC($s);
+            utf8::encode($s);
+            print $s' -- "$1" 2> /dev/null)"; then
+        printf -v "$2" '%s' "$_nfc"
+    else
+        printf -v "$2" '%s' "$1"
+    fi
+}
+
+#######################################
+# Clean a user-set name (REQ-16). The name is first converted to NFC
+# (nfcText). Only letters (ASCII and Latin-1
 # accented, as in tags), digits, space and _ - . , + = @ % ^ are kept.
 # Any whitespace becomes a space, runs of spaces become one, and leading
 # and trailing spaces, '-' and '.' (leading only) are removed. Removed
@@ -72,15 +107,19 @@ function namesFile {
 #   $1 - Name as given
 #   $2 - Name of the variable to receive the clean name: empty if $1 is
 #        empty or only spaces, which clears a name
+#   $3 - 'quiet' to give no warnings or notes, for a caller that reports
+#        in its own words (eg a name filled from a file's fields, REQ-17)
 # Outputs:
-#   Warnings to STDERR
+#   Warnings to STDERR, unless quiet
 # Returns:
 #   0 on success, 1 if the name is refused
 #######################################
 function cleanName {
     local LC_ALL=C.UTF-8
-    local _given _name _stem _bytes
-    squeezeSpaces "$1" _given
+    local _given _name _stem _bytes _quiet=0
+    [[ "${3:-}" == quiet ]] && _quiet=1
+    nfcText "$1" _given
+    squeezeSpaces "$_given" _given
     squeezeSpaces "${_given//[^a-zA-Z0-9 _${_silNamePunct}${_silTagLatin1}-]/}" _name
     while [[ "$_name" == [-.\ ]* ]]; do
         _name="${_name:1}"
@@ -88,7 +127,7 @@ function cleanName {
 
     if [[ -z "$_name" ]]; then
         if [[ -n "$_given" ]]; then
-            msgWarn "[!] Name '$_given' refused: it has no characters allowed in names
+            (( _quiet )) || msgWarn "[!] Name '$_given' refused: it has no characters allowed in names
     (letters, digits, space and _ - . , + = @ % ^)"
             return 1
         fi
@@ -97,19 +136,19 @@ function cleanName {
     fi
     _stem="$(trim "${_name%%.*}")"
     if [[ "${_stem,,}" =~ ^(con|prn|aux|nul|com[0-9]|lpt[0-9])$ ]]; then
-        msgWarn "[!] Name '$_given' refused: Windows reserves the name '$_stem'"
+        (( _quiet )) || msgWarn "[!] Name '$_given' refused: Windows reserves the name '$_stem'"
         return 1
     fi
     if [[ "$_name" =~ ^[0-9A-Fa-f]{40}$ ]]; then
-        msgWarn "[!] Name '$_given' refused: it looks like an image hash"
+        (( _quiet )) || msgWarn "[!] Name '$_given' refused: it looks like an image hash"
         return 1
     fi
     _bytes="$(printf '%s' "$_name" | wc -c)"
     if (( _bytes > _silNameMaxBytes )); then
-        msgWarn "[!] Name refused: longer than $_silNameMaxBytes bytes ($_bytes): '$_given'"
+        (( _quiet )) || msgWarn "[!] Name refused: longer than $_silNameMaxBytes bytes ($_bytes): '$_given'"
         return 1
     fi
-    [[ "$_name" != "$_given" ]] && msgNote "[i] Name '$_given' changed to '$_name'"
+    (( _quiet )) || [[ "$_name" == "$_given" ]] || msgNote "[i] Name '$_given' changed to '$_name'"
     printf -v "$2" '%s' "$_name"
 }
 

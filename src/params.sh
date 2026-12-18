@@ -53,6 +53,13 @@ declare -gA _silParamType=(
     [STOPMOVE]=flag
     [MAKEGIF]=value
     [GIFFOLDER]=value
+    [AUTOTAG]=value
+    [AUDIOAUTOTAG]=value
+    [IMAGEAUTOTAG]=value
+    [AUTOTITLE]=value
+    [AUDIOAUTOTITLE]=value
+    [IMAGEAUTOTITLE]=value
+    [CLEANUNDERSCORE]=flag
 )
 
 ## Alias -> canonical name
@@ -96,6 +103,7 @@ declare -gA _silParamDefault=(
     [HEADLESS]=0
     [WEBACCENT]=blue
     [GIFFOLDER]=gifexport
+    [CLEANUNDERSCORE]=0
 )
 
 ## Accent colors WEBACCENT knows by name. WebSIL holds a dark and a light
@@ -112,7 +120,18 @@ declare -gA _silParamClearable=(
     [NAME]=1
     [COPY]=1
     [MOVE]=1
+    [AUTOTAG]=1
+    [AUDIOAUTOTAG]=1
+    [IMAGEAUTOTAG]=1
+    [AUTOTITLE]=1
+    [AUDIOAUTOTITLE]=1
+    [IMAGEAUTOTITLE]=1
 )
+
+## Parameter -> function that checks its value once set, halting if it
+## can't be used: setParamToken runs it with the name, value and where it
+## was found. Filled in by the libraries that own the checks (fields.sh)
+declare -gA _silParamCheck=()
 
 ## Parameters that only mean something in a manifest. Ignored with a
 ## warning on the command line, except COPY and MOVE, which halt, as the
@@ -340,13 +359,14 @@ function looksLikeParam {
 # Value parameters are trimmed and unquoted. An empty value clears a
 # parameter listed in _silParamClearable.
 # Globals:
-#   _silParamType, _silParamClearable; sets SIL_<NAME>
+#   _silParamType, _silParamClearable, _silParamCheck; sets SIL_<NAME>
 # Arguments:
 #   $1 - Token, eg 'tag = Meme' or 'TOR'
 #   $2 - Optional source description for messages
 # Returns:
 #   0 on success, 1 if the parameter is unrecognized.
-#   Halts (msgError) if a value is missing or invalid for its type.
+#   Halts (msgError) if a value is missing or invalid for its type, or
+#   refused by its check (_silParamCheck)
 #######################################
 function setParamToken {
     local token="$1"
@@ -396,6 +416,8 @@ function setParamToken {
     fi
 
     printf -v "SIL_$canon" '%s' "$value"
+    [[ -n "${_silParamCheck[$canon]:-}" ]] && "${_silParamCheck[$canon]}" "$canon" "$value" "$src"
+    return 0
 }
 
 #######################################

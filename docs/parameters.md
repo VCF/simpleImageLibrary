@@ -56,6 +56,10 @@ set in them; SIL warns and ignores those lines:
   or are one-time actions; use the command line or a manifest
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
 
+Unlike `TAG` and `NAME`, the automatic tags and names (`AUTOTAG`,
+`AUTOTITLE` and their image and audio forms) may be set in both: they are
+rules for a library, not for one image.
+
 | File                  | Hidden | Scope                                     |
 | --------------------- | ------ | ----------------------------------------- |
 | `~/.sil.conf`         | Yes    | User's global defaults, in `$HOME`        |
@@ -139,6 +143,26 @@ The tag parameter defines one or more tags within the library
 * `TAG=` (empty) clears an earlier `TAG` setting, eg partway through a
   manifest, so following images get no tags: tags they already have are kept,
   and only a new image becomes `Untagged`
+* `@Field` fills a level, or part of one, from the image being tagged
+  (`TAG-04`): `TAG=Sites/@DomainName` tags an image from
+  `https://www.example.com/a.jpg` as `Sites/example_com`
+  * The fields: `@BaseName`, the source's file name without its suffix, and
+    `@DomainName`, a URL's host with its dots as `_` (`TAG-06`). Names match
+    in any case
+  * Fields mix with literal text: `TAG=Files/@DomainName - @BaseName`
+  * `|` joins alternatives, the first with a value used:
+    `@BaseName|@DomainName`. The last may be literal text, used when none has a
+    value: `@BaseName|Unnamed`. Quote it on the command line, as the shell
+    takes `|` for a pipe: `sil 'TAG=Files/@BaseName|Unnamed' cat.png`
+  * A field the image lacks gives `Unknown <Field>`, eg `Unknown Domain Name`
+    for a local file, with a note. Values are cleaned as tags are, with a note
+    for a change; a `/` in a value never makes a new level
+  * An unknown field (`@Producer`), or an `@` or `|` anywhere else (`Mr@Frog`,
+    `Rock|Pop`), refuses that tag: the image is stored with its other tags, as
+    a `BADTAGFIELD` failure, with the fields it does have listed in the error
+    log
+  * Fields are read from the stored image, so a manifest of hashes can tag
+    images already in the library by their fields
 * Tagging an image results in a symlink being placed in the relevant tag folder,
   pointing by relative path to the image in `images`
   * Given `TAG=Animal/Dog` to image `f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.jpg`
@@ -357,6 +381,87 @@ below a tag
 * Whether the tree has been cleaned is kept in `<LIBRARY>/.tmp/cleantree`,
   removed by any run with `CLEANTREE` off. If it is lost, the tree is just
   checked again
+
+### AUTOTAG
+
+* Default: empty
+* Tags, as for `TAG`, with `@Field`s
+
+Tags given to every file when it is first stored (`TAG-07`), filled from its
+fields, so a library files its images without a `TAG` on each load:
+`AUTOTAG=Sites/@DomainName|Local`
+
+* Applied only to a newly stored file (`ADDED` or `SHRINK`), alongside any
+  `TAG`, and to a copy newly stored by `COPY` or `MOVE`, from the target's
+  settings. Not to a `DUPE`, a hash or a `REFETCH`: to tag files already
+  stored, use the same value as a `TAG` with their hashes
+* `IMAGEAUTOTAG` (images and videos) or `AUDIOAUTOTAG` (audio) is used in its
+  place when it has a value. With the defaults, all are empty and nothing is
+  added
+* Can be set anywhere, including `sil.conf`, as it is a rule for the library.
+  `AUTOTAG=` clears it
+* A field that doesn't apply to a kind of file leaves that tag out quietly
+* A value that would be refused for every file (an unknown field, `@` or `|`
+  out of place, a reserved tag such as `Date`) stops SIL where it is set,
+  naming the setting and where it was found. Literal text the tag rules change
+  (`Fun!` to `Fun`) is warned about once
+* A file given automatic tags isn't `Untagged`
+
+### IMAGEAUTOTAG
+
+* Default: empty
+* As `AUTOTAG`, for images and videos, used in its place when it has a value
+
+### AUDIOAUTOTAG
+
+* Default: empty, until SIL loads audio
+* As `AUTOTAG`, for audio files, used in its place when it has a value
+
+### AUTOTITLE
+
+* Default: empty
+* A name, as for `NAME`, with `@Field`s
+
+The name given to every file when it is first stored without a `NAME`
+(`REQ-17`), filled from its fields: `AUTOTITLE=@BaseName` names an image after
+its file
+
+* Applied only to a newly stored file (`ADDED` or `SHRINK`), and to a copy
+  newly stored by `COPY` or `MOVE` whose original has no name. A `NAME` given
+  for the file is used instead
+* `IMAGEAUTOTITLE` (images and videos) or `AUDIOAUTOTITLE` (audio) is used in
+  its place when it has a value
+* One name, not a list: `,` is part of it. `@BaseName|Untitled, live` is the
+  base name, or else `Untitled, live`
+* The filled name is cleaned as a `NAME` is, with a note for a change. One a
+  `NAME` would refuse (eg `CON`, or 40 hex characters) leaves the file unnamed,
+  with a note. Names shared by several files are numbered, as for `NAME`
+* Can be set anywhere, including `sil.conf`. `AUTOTITLE=` clears it
+* A value refused for every file (an unknown field, `@` or `|` out of place,
+  or literal text alone that a `NAME` would refuse) stops SIL where it is set
+
+### IMAGEAUTOTITLE
+
+* Default: empty
+* As `AUTOTITLE`, for images and videos, used in its place when it has a value
+
+### AUDIOAUTOTITLE
+
+* Default: empty, until SIL loads audio
+* As `AUTOTITLE`, for audio files, used in its place when it has a value
+
+### CLEANUNDERSCORE
+
+* Default: off
+* Flag parameter
+
+Read underscores as spaces in names SIL takes from file names and URLs
+
+* On: `@BaseName` (`TAG-06`), wherever it is used, has `_` replaced by a space
+  before it is cleaned. `Pat_Benatar_-_Shadows.png` gives `Pat Benatar -
+  Shadows`
+* Underscores typed in `TAG`, `NAME` and other values, and those in a file's
+  metadata, are always kept
 
 ## SHRINK
 

@@ -213,6 +213,34 @@ function requireTool {
       sudo apt install $2"
 }
 
+## Perl modules found by requirePerlModule, so each is looked for once
+declare -gA _silPerlModules=()
+
+#######################################
+# Halt with install instructions if a perl module is not available
+# (UI-01). A plain 'perl' command isn't enough: Ubuntu's perl-base gives
+# the command without most modules, which come with the 'perl' package.
+# Globals:
+#   _silPerlModules
+# Arguments:
+#   $1 - Module name, eg Unicode::Normalize
+#   $2 - Debian/Ubuntu package that provides it
+#   $3 - What SIL needs it for
+# Returns:
+#   0 if available; otherwise halts (msgError)
+#######################################
+function requirePerlModule {
+    [[ -n "${_silPerlModules[$1]:-}" ]] && return 0
+    if perl -M"$1" -e 1 2> /dev/null; then
+        _silPerlModules[$1]=1
+        return 0
+    fi
+    msgError "[!] Required perl module '$1' is not installed
+    It is needed to: $3
+    Install it with:
+      sudo apt install $2"
+}
+
 #######################################
 # Format a byte count for people, eg 512000 -> '500 KB'.
 # Arguments:

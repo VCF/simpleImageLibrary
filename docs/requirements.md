@@ -7,6 +7,13 @@ agent consumption
 * Utilize core bash functionality wherever possible
 * For more advanced behavior, rely on applications and utilities available from
   standard Debian / Ubuntu repositories.
+* Every package SIL uses is listed in the README's installation section, with
+  the commands it gives, what SIL uses it for, and whether it is required or
+  optional. A test fails if a package SIL asks for when a tool is missing
+  (`requireTool`, `requirePerlModule`) isn't in that list. A command alone
+  isn't always enough: Ubuntu's `perl-base` gives `perl` without the
+  `Unicode::Normalize` module that names and tags need ([REQ-16](#req-16)), so
+  SIL checks for the module itself
 * Modularize functionality to allow independent usage and ease testing
 * This codebase / repository _is_ the application. There is no compilation
 * Each library is simply a folder structure with images, symlinks to images, and
@@ -499,6 +506,7 @@ characters.
 | NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run ([REQ-14](#req-14)) |
 | NEEDSANSWER | SIL needed a yes or no, and `HEADLESS` was set, so didn't ask; the part needing it was left undone (eg a `NAME`, [REQ-16](#req-16)). Retry at a terminal |
 | NOTMOVED    | With `MOVE`, the image was copied but kept in the source, as part of the copy (eg a tag) failed, or it could not be removed; retrying finishes it |
+| BADTAGFIELD | A `TAG` or `UNTAG` used an `@` field SIL doesn't support for any kind of file, or an `@` or `|` out of place ([TAG-04](#tag-04)). The image is still stored, with its other tags; the guidance goes in the error log as comments before its URI, as for `SHRINKFAIL` |
 
 ## Reporting
 
@@ -748,6 +756,10 @@ from a manifest. See [parameters.md](./parameters.md) for both
   and name ([REQ-16](#req-16)), and is dated the day it is copied. A duplicate
   already in the target gains them, keeping its own date, and its own name if it
   has one. A `NAME` in the block names the next copy instead
+* A copy newly stored in the target is given the target's automatic tags
+  ([TAG-07](#tag-07)), after the original's user tags, and if the original has
+  no name, the target's automatic name ([REQ-17](#req-17)). A duplicate already
+  there is given neither
 * A move removes the original only once everything about its copy succeeded, so
   an image is never lost between libraries
 * [WEB-27](#web-27): WebSIL offers the reserved tags `SILCOPY` and `SILMOVE` to
@@ -826,6 +838,79 @@ name rather than by hash
   then has two lines; the last counts, and `CHECK` reports it
 * [WEB-29](#web-29): WebSIL shows names, numbers in another color, and queues
   `NAME=` lines, from the full window view's info line and the right-click menu
+* Files can also be named automatically from their fields ([REQ-17](#req-17))
+* Text is converted to Unicode NFC (composed form) before it is cleaned:
+  names, tags ([TAG-03](#tag-03)), field values ([TAG-04](#tag-04)) and literal
+  text, whether typed, read from a file's metadata or taken from a file name. A
+  Mac, and some taggers, write `ä` decomposed, as `a` and a combining mark. The
+  cleaning keeps Latin-1 letters but removes the mark, so without NFC
+  `Binärpilot` becomes `Binarpilot`, and a name or tag differs from the same one
+  typed on Linux
+  * NFC changes nothing visible, so it gives no warning or note
+  * Done with perl's `Unicode::Normalize`, in Ubuntu's `perl` package (not
+    `perl-base`, which gives the `perl` command alone), a dependency
+    ([TECH-01](#tech-01)). Text that isn't valid UTF-8 is left as it is
+* Latin-1 letters are kept as they are, as tags allow: `Binärpilot` stays
+  `Binärpilot` in names and tags. Case is matched across them (`BINÄRPILOT` is
+  `binärpilot`). Letters outside Latin-1 are still removed
+
+<a id="req-17"></a>
+# REQ-17 Automatic names
+
+A library can name every file it loads from the file's fields
+([TAG-04](#tag-04)), as [TAG-07](#tag-07) tags them, without a `NAME` on each
+load: `AUTOTITLE=@BaseName`
+
+* Three parameters, each holding one name in REQ-16's format
+  ([REQ-16](#req-16)), with fields, literal text and `|` fallbacks as TAG-04
+  describes
+  * `AUTOTITLE`: for every kind of file. Default: empty
+  * `AUDIOAUTOTITLE`: for audio files, in place of `AUTOTITLE`. Default: empty,
+    until SIL loads audio
+  * `IMAGEAUTOTITLE`: for images and video, in place of `AUTOTITLE`. Default:
+    empty
+* For each file, the one that applies is chosen as for TAG-07:
+  `AUDIOAUTOTITLE` (for audio) or `IMAGEAUTOTITLE` (for images and video) if it
+  isn't empty, else `AUTOTITLE`. If that is empty too, the file isn't named.
+  `IMAGEAUTOTITLE=` clears a value, handing images back to `AUTOTITLE`
+* As for TAG-07, they can be set at any level: configuration files (`sil.conf`,
+  [REQ-02](#req-02)), the command line and manifests, and each replaces its
+  earlier value
+* The value is one name, not a list: `,` is literal text, as REQ-16 allows it
+  in names, and there are no levels, so a literal fallback runs to the end of
+  the value (`@BaseName|Untitled, live`)
+* An automatic name is given only when a file is first stored (`ADDED` or
+  `SHRINK`). Not to a `DUPE`, a hash URI (`FOUND`) or a `REFETCHED` file,
+  whatever its fields, and nothing is asked
+* A `NAME` given for the file in the same load is used instead, as REQ-16 says
+* A `COPY` or `MOVE` ([REQ-14](#req-14)) gives the copy the original's name, as
+  REQ-16 says. A copy newly stored in the target without a name is given the
+  target's automatic name, from the target's settings, as it is given the
+  target's automatic tags
+* Fields are filled as for `TAG` ([TAG-04](#tag-04)):
+  * A name holding a field SIL doesn't support for this kind of file isn't
+    given, quietly, as for TAG-07. A fallback with a supported alternative is
+    still used
+  * A supported field the file lacks gives `Unknown <Field>`, with a note, eg
+    `Unknown Base Name` for a URL ending in `/`. Such files are numbered
+    `Unknown Base Name~1`, `Unknown Base Name~2` (REQ-16)
+* The filled name is cleaned by REQ-16's rules, not by tag rules: `.`, `,`,
+  `+` and the others REQ-16 allows are kept, and `/`, `~` and the rest are
+  removed, eg "AC/DC" becomes "ACDC" and "Don't Stop Believin'" becomes "Dont
+  Stop Believin". As the user didn't type the values, a change is a note, not a
+  warning
+* A filled name REQ-16 refuses (eg 40 hex characters, a device name, over 200
+  bytes) leaves the file unnamed, with a note: its links keep its hash
+* Names are numbered library-wide as REQ-16 says, eg `Intro~1`, `Intro~2`; the
+  user can rename with `NAME`
+* **Refused values halt SIL**, as for TAG-07: a field SIL doesn't support for
+  any kind of file, `@` or `|` out of place, or literal text alone that is
+  empty once cleaned or that REQ-16 refuses (eg `AUTOTITLE=CON`). The message
+  names the parameter, its value and where it was set, with TAG-04's guidance.
+  Literal text REQ-16 would change (eg `Live!` to `Live`) is warned about once,
+  when the parameter is read
+* In the `.err` file, the automatic name parameters are written with the others
+  in effect ([REQ-08](#req-08)), so a retry uses the same rules
 
 <a id="tag-01"></a>
 # TAG-01 Tagging
@@ -886,6 +971,257 @@ Every image can be found through `tags`, even one never given a tag
   names ([REQ-16](#req-16)): none leading or trailing, and no runs of it, as
   `Big  red  thing` and `Big red thing` would otherwise be two tags. See `TAG`
   in [parameters.md](parameters.md)
+* `@` stays outside the characters a tag may hold, but isn't quietly removed
+  from a typed tag: it starts a field ([TAG-04](#tag-04)), and an `@` anywhere
+  else is refused as `BADTAGFIELD`. One inside a field's value is removed, as
+  any other character is
+* `|` likewise: it joins fields as fallbacks ([TAG-04](#tag-04)), and is
+  refused as `BADTAGFIELD` anywhere else
+* Tags are converted to Unicode NFC before they are cleaned, as names are
+  ([REQ-16](#req-16))
+
+<a id="tag-04"></a>
+# TAG-04 Extracted tags
+
+A tag level can be filled from the file being tagged, so a manifest can file
+each one by eg where it came from without the user typing it:
+`TAG=Sites/@DomainName`. This sets out the mechanism for all kinds of file; the
+fields themselves are added by other requirements ([TAG-06](#tag-06)), one or a
+few at a time
+
+* In a `TAG` value, `@` followed by a field name is a **field**: it is
+  replaced by that field's value from the file being tagged
+  * `TAG=@DomainName` tags by the domain alone, eg `example_com`
+  * Literal levels and fields mix: `TAG=Sites/@DomainName` gives
+    `Sites/example_com`
+  * A level may combine fields and literal text: `TAG=Files/@DomainName -
+    @BaseName` gives `Files/example_com - Cats`
+  * A field name is the run of letters and digits after the `@`, so it ends at
+    a space, `-`, `/` or anything else. The literal text around it is kept as
+    written, then the whole level is tidied as any tag is
+    ([TAG-03](#tag-03)): trimmed, runs of spaces made one
+* **Fallback:** fields joined by `|` are alternatives, and the first with a
+  value is used: `TAG=@BaseName|@DomainName` gives the base name if the source
+  has one, else the domain name
+  * `|` joins only the fields on either side of it: `@BaseName|@DomainName -
+    x` is the base name or else the domain name, then ` - x`
+  * A field has no value when the file lacks it, when it is empty once cleaned,
+    when its reading function finds none, or when it isn't supported for this
+    kind of file. The next one is then tried, without a note
+  * The last alternative may be literal text, used when no field has a value:
+    `@BaseName|Unnamed`. It runs to the end of the level (the next `/` or
+    `,`), so a literal fallback ends its level. It is the user's own text, so it
+    is cleaned as a typed tag is, with a warning for a change
+    ([TAG-03](#tag-03)), and may hold no `@` or `|`
+  * With no literal text and no value, the first field that applies to the
+    file gives the placeholder, with a note: `Unknown Base Name`
+  * Every alternative is checked, even after one has a value: a field
+    unsupported for any kind of file anywhere in a fallback refuses the tag
+  * `|` anywhere else is refused: `[!] 'Rock|Pop': '|' is a reserved character
+    for field fallback`, and likewise `@BaseName|` or `|@BaseName`
+  * On the command line, a value with `|` must be quoted, or the shell takes it
+    as a pipe: `sil 'TAG=Files/@BaseName|Unnamed' cat.png`. A manifest needs
+    no quotes
+* A field is requested by its name without its spaces: `Base Name` is
+  `@BaseName`. Names are matched without regard to case (`@BASENAME` is
+  `@BaseName`), but SIL always uses the field's own spelling, spaces and all,
+  eg in `Unknown Base Name`
+* Values are put in once and never read again for fields: a file named
+  `@PolarBear.png` is not looked up as the field `PolarBear`. Its `@` is
+  removed as TAG-03 removes any character not allowed in a tag
+* A value is cleaned as a typed tag is ([TAG-03](#tag-03)), but a `/`, `:` or
+  `,` in it never makes a new level or a new tag: `AC/DC` is the level `ACDC`.
+  As the user didn't type the value, a change is a note, not a warning, given
+  once for each file
+* A field SIL supports for this kind of file, but which the file lacks (or
+  which is empty, or empty once cleaned), gives `Unknown <Field>`, eg `Unknown
+  Domain Name` for a local file, with a note
+* An `@` anywhere but at the start of a field is refused: `[!] 'Mr@Frog': '@'
+  is a reserved character for extracted tags`. A field starts after anything
+  but a letter or digit: `Files/@BaseName` and `@DomainName - @BaseName` are
+  fields; `Mr@Frog` and `@` alone are not
+* If a field holds several values, the first is used. This may be revisited
+* A field SIL supports for other kinds of file, but not this one, is left out
+  of that file's tags with a note. Its other tags are applied, and it isn't a
+  failure
+* A field SIL doesn't support for any kind of file is refused, with the fields
+  it does support for this file and those the file holds, eg:
+
+  ```
+  [42] ~/Pictures/Star Boogie.png
+    [!] [BADTAGFIELD] Tag 'Music/@Producer' not applied: unrecognized
+        @Producer tag field.
+        Tag fields related to this file:
+        * Base Name: Star Boogie
+        * Domain Name: none (a local file)
+  ```
+
+  * Supported fields are shown with their values, then `Supported fields not
+    in this file`, then `Unsupported fields in this file`: metadata names the
+    file holds that no field reads, by name only, as their values may be
+    personal (eg a store's purchase record). Names in the ignore list (below)
+    are not listed
+  * If the name given is one of a supported field's source names, the
+    message suggests that field, eg `Did you mean @Artist?` for `@TPE1`
+* Fields are checked for each file, even where the fault doesn't depend on the
+  file (eg `Mr@Frog`), so the error log lists every file affected
+* A refused tag is a failure, `BADTAGFIELD` ([REQ-08](#req-08)): the file is
+  still stored and given its other tags, but not the refused one, and takes a
+  `NAME` given for it. In a manifest it goes in the error log with the
+  guidance above as comments, so a corrected copy can be re-run. Processing
+  continues
+* With no refusals, tags are applied and reported as any tag is
+  ([TAG-01](#tag-01)), with the values in place: `Tagged: Sites/example_com`
+* A field is read from the stored file, so a `DUPE`, or a hash URI (`FOUND`),
+  is tagged from the copy already in the library. A manifest of hashes can
+  then tag files already stored
+* `UNTAG` takes fields too, read the same way: `UNTAG=Sites/@DomainName`.
+  `LINK` and `REMAP` don't; an `@` or `|` in them is refused
+* **The field list**, `src/tagFields.tsv` in SIL (not in the library), is a
+  plain text file of three tab-separated columns. Lines starting with `#` are
+  comments
+  * Context: the kinds of file the row applies to, one or more of `Image`,
+    `Video` and `Audio`, separated by commas
+  * Field: the field's name as SIL spells it in tags: letters, digits and
+    single spaces, starting with a letter (eg `Artist`, `Production Year`).
+    Users write it after `@` without its spaces. No two fields may be the
+    same once spaces are removed, whatever their case
+  * Sources: the names the field is found under in files, separated by
+    commas, in order of preference: the first one the file holds is used, eg
+    `Audio\tArtist\tartist,TPE1,author` (`\t` a tab)
+  * A field may have several rows, for different contexts. No context repeats
+    for one field
+  * All names are matched without regard to case. Within one context, a
+    source name belongs to one field at most, so a file's field can never
+    mean two things. A test refuses a list that breaks this
+* **The ignore list**, `src/tagFieldsIgnored.tsv` in SIL, holds source names
+  SIL has seen and chosen not to use, so they aren't listed as unsupported in
+  the guidance for a refused field. It only affects that message: no field is
+  read from it. It is laid out as the field list but without the Field
+  column: Context, then Sources, tab-separated, with `#` comments
+  * A name ending in `*` is a prefix: it ignores every name starting with the
+    rest, eg `id3v2_priv.*`. `*` is allowed nowhere else, and only in the
+    ignore list, never in the field list
+  * Within one context, a name may not be both in the ignore list and a
+    field's source, nor a field's source start with an ignored prefix. A test
+    refuses lists that break this
+* Reading a field: each kind of file has one function that reads all its
+  metadata names and values once. Values then come from the field list. Images
+  and video have no metadata fields yet, so nothing is read from them
+  * Values may hold line breaks and NUL bytes, so the reading function reads an
+    output format that escapes them, and a line in a value is never taken for a
+    new name. Names keep the file's spelling
+  * A field that needs more (eg a year from a full date) has its own function,
+    named in the requirement that adds it
+
+<a id="tag-06"></a>
+# TAG-06 Source tag fields
+
+Fields filled from where the file came from rather than from its metadata, so
+a manifest can file downloads by site, or files by their names:
+`TAG=Sites/@DomainName`
+
+* Two fields, for every kind of file: `@BaseName` and `@DomainName`. They work
+  as metadata fields do ([TAG-04](#tag-04)): they mix with literal text and
+  other fields, fall back with `|`, and give `Unknown Base Name` or `Unknown
+  Domain Name`, with a note, when the source doesn't give a value
+* **Base Name** is the source's file name, without its folders or suffix
+  * A local file: `~/My Pictures/You're Crazy Dude.png` gives `Youre Crazy
+    Dude`
+  * A URL: the last part of its path, after the query (`?...`) and fragment
+    (`#...`) are removed, and `%` escapes decoded, with `+` read as a space:
+    `https://example.com/img/You%27re+Crazy+Dude.png?w=600` gives `Youre
+    Crazy Dude`. A path that ends in `/`, or has no last part, has no base
+    name
+  * The name is cleaned as a name is ([REQ-16](#req-16)), and then as any
+    field's value ([TAG-04](#tag-04)). A name REQ-16 refuses (eg 40 hex
+    characters) has no base name. `+` in a URL is always a space, so `C++
+    Notes.png` gives `C Notes`
+* **Domain Name** is the URL's host name, lower case, without a leading
+  `www.`, a port, or any user name or password before `@` (never used: it may
+  hold a password). Its dots become `_`, as tags don't allow `.`
+  ([TAG-03](#tag-03)): `https://media.example.com/blah/q63afaf.jpg` gives
+  `media_example_com`, and `https://www.example.com:8080/a.jpg` gives
+  `example_com`. A local file has no domain name
+* The source is the one given in this load: the local file or URL a `DUPE`
+  arrived from, not the stored file's first source. For a hash URI, which
+  isn't a source, and for a copy ([REQ-14](#req-14)), it is the file's most
+  recent line in `images/sources.txt` ([REQ-05](#req-05)). A local file is
+  recorded there as `file:<name>`, which still gives a base name
+* `CLEANUNDERSCORE` turns underscores into spaces in names taken from file
+  names and URLs: `@BaseName`, wherever it is used (`TAG`, automatic tags and
+  names). `https://example.com/img/You%27re_Crazy_Dude.png` then gives `Youre
+  Crazy Dude`. Underscores the user types (in `TAG`, `NAME` or literal text)
+  and those in metadata are kept
+* `Base Name` and `Domain Name` are SIL's own: the field list
+  (`src/tagFields.tsv`) can't use them, and a test refuses a list that does.
+  The guidance for a refused field ([TAG-04](#tag-04)) lists them with the
+  file's values, eg `* Base Name: Star Boogie`
+
+<a id="tag-07"></a>
+# TAG-07 Automatic tags
+
+Tags a library applies to every file it loads, filled from the file's fields
+([TAG-04](#tag-04)), so files are filed without a `TAG` on each load:
+`AUTOTAG=Sites/@DomainName`
+
+* Three parameters, each holding tags in `TAG`'s format: several tags
+  separated by commas, with fields, literal text and `|` fallbacks as TAG-04
+  describes
+  * `AUTOTAG`: for every kind of file. Default: empty
+  * `AUDIOAUTOTAG`: for audio files, in place of `AUTOTAG`. Default: empty,
+    until SIL loads audio
+  * `IMAGEAUTOTAG`: for images and video, in place of `AUTOTAG`. Default:
+    empty
+* For each file, the one that applies is `AUDIOAUTOTAG` (for audio) or
+  `IMAGEAUTOTAG` (for images and video) if it isn't empty, else `AUTOTAG`. If
+  that is empty too, nothing is added. `IMAGEAUTOTAG=` clears a value, handing
+  images back to `AUTOTAG`
+* Unlike `TAG`, they can be set in configuration files (`sil.conf`,
+  [REQ-02](#req-02)), as they are rules for a library rather than for one file.
+  They can also be set on the command line and in manifests, and each, like any
+  parameter, replaces its earlier value
+* Automatic tags are applied only when a file is first stored (`ADDED` or
+  `SHRINK`), alongside any `TAG`. A file already in the library gets none: not
+  a `DUPE`, a hash URI (`FOUND`) or a `REFETCHED` file. Files stored before a
+  rule was set are tagged explicitly, with the same value as a `TAG` in a
+  manifest of their hashes ([TAG-04](#tag-04))
+* A `COPY` or `MOVE` ([REQ-14](#req-14)) is first storage in the target: a copy
+  newly stored there gets the target's automatic tags, from the target's
+  settings, as it is shrunk by them. A duplicate already in the target gets
+  none
+* They are reported as `TAG`'s are ([TAG-01](#tag-01)), and are tags like any
+  other: a file with only automatic tags isn't `Untagged` ([TAG-03](#tag-03))
+* Fields are filled as for `TAG` ([TAG-04](#tag-04)), `Unknown <Field>`
+  placeholders included
+  * One exception: a tag holding a field SIL doesn't support for this kind of
+    file is left out quietly, without TAG-04's note, as it could never have a
+    value for that file. A fallback with a supported alternative is still used
+* **Refused values halt SIL.** Faults that don't depend on the file are found
+  when the parameter is read, before any file it would apply to: a field SIL
+  doesn't support for any kind of file, `@` or `|` out of place, a reserved
+  tag (`Date`, `Untagged`), or a level left empty. As the rule would refuse the
+  same tag on every file that follows, SIL halts there, as for an invalid
+  parameter value, rather than give each file `BADTAGFIELD` (as TAG-04 does
+  for `TAG`)
+  * The message names the parameter and its value, then gives TAG-04's
+    guidance, without a file's own fields:
+
+    ```
+    [!] AUTOTAG 'Sites/@Domian': unrecognized @Domian tag field
+        Supported fields: Base Name, Domain Name
+        Set in: ~/Pictures/sil/sil.conf line 3
+        SIL stopped: an automatic tag applies to every file that follows
+    ```
+
+  * In a manifest, the logs are written with the results so far, and say
+    that the rest of the manifest didn't run ([REQ-08](#req-08)). The `.err`
+    file also holds the message as comments
+  * Characters the tag rules quietly remove or rename in literal text (eg
+    `Fun!` to `Fun`, [TAG-03](#tag-03)) are warned about once, when the
+    parameter is read, not for each file
+* In the `.err` file, the automatic tag parameters are written with the others
+  in effect ([REQ-08](#req-08)), so a retry uses the same rules
 
 <a id="web-01"></a>
 # WEB-01 WebSIL web page

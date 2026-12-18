@@ -38,6 +38,26 @@ metadata is read, and NFC before cleaning names and tags
   edits rather than read whole. Once merged, a group here is reduced to a
   pointer
 
+# Implementation plan (settled 2026-12-18)
+
+The MVP is built in three steps, each merged into `docs/requirements.md` just
+before it is built, with its tests:
+
+1. **Fields on images** (built 2026-12-18): NFC, the field mechanism (TAG-04),
+   source fields (TAG-06, `CLEANUNDERSCORE`), `BADTAGFIELD`, automatic tags
+   (TAG-07) and names (REQ-17), and the README's package list with its test.
+   All six automatic parameters exist, but `AUDIOAUTOTAG` and
+   `AUDIOAUTOTITLE` default to empty until step 3
+2. **Audio storage:** AUD-01, AUD-02, REQ-09 (`CHECK`, `REBUILD`), REQ-10
+   (`images/.gitignore`), REQ-11, REQ-14, REQ-15, the `BUILDWEB` guard
+   (WEB-01), TECH-02's test clips
+3. **Audio fields:** TAG-05, the audio defaults of TAG-07 and REQ-17, AUD-03
+
+Also decided: metadata is read with ffprobe `-of compact` (TAG-04); `perl` is
+checked by its module (`perl -MUnicode::Normalize -e1`), as `perl-base` gives
+the command alone; the draft commercial markers (REQ-10) are accepted for
+the MVP. Full wording in `audioLibrary.md`, "Settled questions".
+
 # Read first
 
 1. [audioLibrary.md](audioLibrary.md): the proposal, then the findings of
@@ -372,154 +392,18 @@ the song rather than the ID
   or many `Intro~N`, are accepted; the user can rename, eg `NAME=The Last
   Stand - Intro`
 * So the MVP needs REQ-17 and the field mechanism of TAG-04, with `@Title`
-  ([TAG-05](#tag-05)) and `@BaseName` ([TAG-06](#tag-06)). Fields in `TAG`
-  itself could follow
+  ([TAG-05](#tag-05)) and `@BaseName` ([TAG-06](#tag-06))
 
 <a id="tag-04"></a>
 # TAG-04 Extracted tags
 
-A tag level can be filled from the file's own metadata, so a manifest can file
-each file by eg its artist without the user typing it: `TAG=Music/@Artist`.
-This sets out the mechanism for all media; the fields themselves are added by
-later requirements, one or a few at a time
+Merged into `docs/requirements.md` (step 1, 2026-12-18). Left for step 3, with
+the audio fields:
 
-* In a `TAG` value, `@` followed by a field name is a **field**: it is
-  replaced by that field's value from the file being tagged
-  * `TAG=@Artist` tags by the artist alone, eg `The Novas`
-  * Literal levels and fields mix: `TAG=Music/@Artist` gives `Music/The Novas`
-  * A level may combine fields and literal text: `TAG=Music/@Artist - @Album`
-    gives `Music/Dog Boys - Barking at the Moon`
-  * A field name is the run of letters and digits after the `@`, so it ends at
-    a space, `-`, `/` or anything else. The literal text around it is kept as
-    written, then the whole level is tidied as any tag is
-    ([TAG-03](#tag-03)): trimmed, runs of spaces made one
-* **Fallback:** fields joined by `|` are alternatives, and the first with a
-  value is used: `TAG=Year/@OriginalYear|@PublishedYear` gives the original
-  year if the file has one, else the published year
-  * `|` joins only the fields on either side of it: `@AlbumArtist|@Artist -
-    @Album` is the album artist or else the artist, then ` - `, then the album
-  * A field has no value when the file lacks it, when it is empty once cleaned,
-    when its reading function finds none (eg no year in the date), or when it
-    isn't supported for this kind of file. The next one is then tried, without
-    a note
-  * The last alternative may be literal text, used when no field has a value:
-    `@OriginalYear|@PublishedYear|Undated`. It runs to the end of the level
-    (the next `/` or `,`), so a literal fallback ends its level. It is the
-    user's own text, so it is cleaned as a typed tag is, with a warning for a
-    change ([TAG-03](#tag-03)), and may hold no `@` or `|`
-  * With no literal text and no value, the first field gives the placeholder,
-    with a note: `Unknown Original Year`
-  * Every alternative is checked, even after one has a value: a field
-    unsupported for any kind of file anywhere in a fallback refuses the tag
-  * `|` anywhere else is refused: `[!] 'Rock|Pop': '|' is a reserved character
-    for field fallback`, and likewise `@Artist|` or `|@Artist`
-  * On the command line, a value with `|` must be quoted, or the shell takes it
-    as a pipe: `sil 'TAG=Year/@OriginalYear|@PublishedYear' song.mp3`. A
-    manifest needs no quotes
-* A field is requested by its name in the field list (below) without its
-  spaces: `Production Year` is `@ProductionYear`. Names are matched without
-  regard to case (`@ARTIST` is `@Artist`), but SIL always uses the list's
-  spelling, spaces and all, eg in `Unknown Artist` and `Unknown Production
-  Year`
-* Values are put in once and never read again for fields: an artist named
-  `@PolarBear` is not looked up as the field `PolarBear`. Its `@` is removed
-  as TAG-03 removes any character not allowed in a tag
-* A value is cleaned as a typed tag is ([TAG-03](#tag-03)), but a `/`, `:` or
-  `,` in it never makes a new level or a new tag: `AC/DC` is the level `ACDC`.
-  As the user didn't type the value, a change is a note (`msgNote`), not a
-  warning
-* A field SIL supports for this kind of file, but which the file lacks (or
-  which is empty, or empty once cleaned), gives `Unknown <Field>`, eg
-  `Unknown Artist`, with a note
-* An `@` anywhere but at the start of a field is refused: `[!] 'Mr@Frog': '@'
-  is a reserved character for extracted tags`. `Music/@Artist` and
-  `@Artist - @Album` are fields; `Mr@Frog` and `@` alone are not
-* If a field holds several values (eg two artists, or a Vorbis comment given
-  twice), the first is used. This may be revisited
-* A field SIL supports for other kinds of file, but not this one (eg
-  `@Artist` on an image in a manifest of songs and pictures), is left out of
-  that file's tags with a note. Its other tags are applied, and it isn't a
-  failure
-* A field SIL doesn't support for any kind of file is refused, with the
-  fields it does support for this file and those the file holds, eg:
-
-  ```
-  [42] ~/My Music/Star Boogie.mp3
-    [!] Unrecognized @Producer tag field.
-    Tag fields related to this file:
-    * Title: Star Boogie 1997
-    * Artist: The Novas
-    * Base Name: Star Boogie
-    * Domain Name: none (a local file)
-    * Supported fields not in this file: Album, Album Artist, Composer,
-      Disc, Genre, Original Year, Published Year, Track
-    * Unsupported fields in this file: COPYRIGHT, Design, LimaAlg,
-      PX1, PX2, PX3, Veracity, ZZZ_UNUSED
-  ```
-
-  * Supported fields are shown with their values; unsupported fields by name
-    only, as their values may be personal (eg a store's purchase record).
-    Names in the ignore list (below) are not listed
-  * If the name given is one of a supported field's source names, the
-    message suggests that field, eg `@TPE1` suggests `@Artist`
-* Fields are checked for each file, even where the fault doesn't depend on the
-  file (eg `Mr@Frog`), so the error log lists every file affected
-* A refused tag is a failure, `BADTAGFIELD` ([REQ-08](#req-08)): the file is
-  still stored and given its other tags, but not the refused one (as with
-  `NEEDSANSWER`). In a manifest it goes in the error log with the guidance
-  above as comments, so a corrected copy can be re-run. Processing continues
-* With no refusals, tags are applied and reported as any tag is
-  ([TAG-01](#tag-01)), with the values in place: `Tagged: Music/The Novas`
-* A field is read from the stored file, so a `DUPE`, or a hash URI (`FOUND`),
-  is tagged from the copy already in the library. A manifest of hashes can
-  then tag files already stored
-* `UNTAG` takes fields too, read the same way: `UNTAG=Music/@Artist`. `LINK`
-  and `REMAP` don't; an `@` in them is refused
-* **The field list**, `src/tagFields.tsv` in SIL (not in the library), is a
-  plain text file of three tab-separated columns. Lines starting with `#` are
-  comments
-  * Context: the kinds of file the row applies to, one or more of `Image`,
-    `Video` and `Audio`, separated by commas
-  * Field: the field's name as SIL spells it in tags: letters, digits and
-    single spaces, starting with a letter (eg `Artist`, `Production Year`).
-    Users write it after `@` without its spaces. No two fields may be the
-    same once spaces are removed, whatever their case
-  * Sources: the names the field is found under in files, separated by
-    commas, in order of preference: the first one the file holds is used, eg
-    `Audio\tArtist\tartist,TPE1,author` (`\t` a tab)
-  * A field may have several rows, for different contexts (eg images find an
-    `Artist` under other names than audio). No context repeats for one field
-  * All names are matched without regard to case. Within one context, a
-    source name belongs to one field at most, so a file's field can never
-    mean two things. `CHECK` (or a test) refuses a list that breaks this
-* **The ignore list**, `src/tagFieldsIgnored.tsv` in SIL, holds source names
-  SIL has seen and chosen not to use, so they aren't listed as unsupported in
-  the guidance for a refused field. It only affects that message: no field
-  is read from it. It is laid out as the field list but without the Field
-  column: Context, then Sources, tab-separated, with `#` comments, eg
-  `Audio\tencoder,compatible_brands`
-  * A name ending in `*` is a prefix: it ignores every name starting with the
-    rest, eg `id3v2_priv.*` ignores `id3v2_priv.PeakValue` and
-    `id3v2_priv.www.amazon.com`. `*` is allowed nowhere else, and only in the
-    ignore list, never in the field list
-  * Within one context, a name may not be both in the ignore list and a
-    field's source, nor a field's source start with an ignored prefix.
-    `CHECK` (or a test) refuses lists that break this
-* Reading a field: each kind of file has one function that reads all its
-  metadata names and values once (eg ffprobe's format and stream tags for
-  audio and video). Values then come from the field list.
-  * Values may hold line breaks (an FMA comment runs over several lines, with
-    CRLF) and NUL bytes (Amazon's purchase record). The function reads an
-    output format that escapes them, so a line in a value is never taken for
-    a new name. Names keep their spelling: ffprobe's `-of flat` rewrites `.`
-    and spaces to `_` (`id3v2_priv_PeakValue`), so the lists' names would have
-    to follow it, or another format be used
-  * For audio, it reads the file's tags and the audio stream's, never a cover
-    picture's stream, which has tags of its own (eg `comment=Cover (front)`)
-  * A field that needs more (eg `Year` from a full date, `Track` from `3/12`)
-    has its own function, named in the requirement that adds it
-* When merged, `TAG` and `UNTAG` in [parameters.md](../parameters.md) gain a
-  line pointing here
+* Audio's metadata function: ffprobe `-of compact`, reading the file's tags
+  and the audio stream's, never a cover picture's stream (eg its `comment=Cover
+  (front)`). Check how it shows the NUL bytes of a `PRIV` frame
+* `fileKind` gains the audio suffixes (AUD-01), so `Audio` fields apply
 
 <a id="tag-05"></a>
 # TAG-05 Audio tag fields
@@ -645,204 +529,27 @@ some join the ignore list is for the metadata requirement (AUD-04)
 <a id="tag-06"></a>
 # TAG-06 Source tag fields
 
-Fields filled from where the file came from rather than from its metadata, so
-a manifest can file downloads by site, or files by their names:
-`TAG=Sites/@DomainName`
-
-* Two fields, for every kind of file (images, video and audio): `@BaseName`
-  and `@DomainName`. They work as metadata fields do ([TAG-04](#tag-04)):
-  they mix with literal text and other fields, fall back with `|`, and give
-  `Unknown Base Name` or `Unknown Domain Name`, with a note, when the source
-  doesn't give a value
-* **Base Name** is the source's file name, without its folders or suffix
-  * A local file: `~/My Pictures/You're Crazy Dude.png` gives `Youre Crazy
-    Dude`
-  * A URL: the last part of its path, after the query (`?...`) and fragment
-    (`#...`) are removed, and `%` escapes decoded, with `+` read as a space:
-    `https://example.com/img/You%27re+Crazy+Dude.png?w=600` gives `Youre
-    Crazy Dude`. A path that ends in `/`, or has no last part, has no base
-    name
-  * The name is cleaned as a name taken from a title is ([AUD-03](#aud-03),
-    [REQ-16](#req-16)), and then as any field's value ([TAG-04](#tag-04)). A
-    name REQ-16 refuses (eg 40 hex characters) has no base name. `+` in a URL
-    is always a space, so `C++ Notes.png` gives `C Notes`
-* **Domain Name** is the URL's host name, lower case, without a leading
-  `www.`, a port, or any user name or password before `@` (never used: it may
-  hold a password). Its dots become `_`, as tags don't allow `.`
-  ([TAG-03](#tag-03)): `https://media.example.com/blah/q63afaf.jpg` gives
-  `media_example_com`, and `https://www.example.com:8080/a.jpg` gives
-  `example_com`. A local file has no domain name
-* The source is the one given in this load: the local file or URL a `DUPE`
-  arrived from, not the stored file's first source. For a hash URI, which
-  isn't a source, it is the image's most recent line in `images/sources.txt`
-  ([REQ-05](#req-05)). A local file is recorded there as `file:<name>`, which
-  still gives a base name
-* `CLEANUNDERSCORE` turns underscores into spaces in names taken from file
-  names and URLs: `@BaseName`, wherever it is used (`TAG`, automatic tags and
-  names, eg an audio file's name when it has no title, [AUD-03](#aud-03)).
-  `https://example.com/img/You%27re_Crazy_Dude.png` then gives `Youre Crazy
-  Dude`. Underscores the user types (in `TAG`, `NAME` or literal text) and
-  those in metadata are kept
-* `Base Name` and `Domain Name` are SIL's own: the field list
-  (`src/tagFields.tsv`) can't use them, and `CHECK` (or a test) refuses a
-  list that does. The guidance for a refused field ([TAG-04](#tag-04)) lists
-  them with the file's values, eg `* Base Name: Star Boogie`
-* When merged, [parameters.md](../parameters.md) gains `CLEANUNDERSCORE`:
-
-  ```
-  ## CLEANUNDERSCORE
-
-  * Default: off
-  * Flag parameter
-
-  Read underscores as spaces in names SIL takes from file names and URLs
-
-  * On: `@BaseName` (TAG-06), wherever it is used, including the default
-    name of an audio file with no title (AUD-03, REQ-17), has `_` replaced
-    by a space before it is cleaned.
-    `Pat_Benatar_-_Shadows.mp3` gives `Pat Benatar - Shadows`
-  * Underscores typed in `TAG`, `NAME` and other values, and those in a
-    file's metadata, are always kept
-  ```
+Merged into `docs/requirements.md` (step 1, 2026-12-18), with `CLEANUNDERSCORE`
+in `parameters.md`. Its mention of an audio file's default name comes with
+AUD-03 (step 3)
 
 <a id="tag-07"></a>
 # TAG-07 Automatic tags
 
-Tags a library applies to every file it loads, filled from the file's fields
-([TAG-04](#tag-04)), so music files itself by artist and album without a `TAG`
-on each load
-
-* Three parameters, each holding tags in `TAG`'s format: several tags
-  separated by commas, with fields, literal text and `|` fallbacks as TAG-04
-  describes
-  * `AUTOTAG`: for every kind of file. Default: empty
-  * `AUDIOAUTOTAG`: for audio files, in place of `AUTOTAG`. Default:
-    `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear`
-  * `IMAGEAUTOTAG`: for images and video, in place of `AUTOTAG`. Default:
-    empty, until image fields exist
-* For each file, the one that applies is `AUDIOAUTOTAG` (for audio) or
-  `IMAGEAUTOTAG` (for images and video) if it isn't empty, else `AUTOTAG`. If
-  that is empty too, nothing is added. So with the defaults,
-  `AUTOTAG=People/@Artist` reaches only images and video: audio has its own
-  default. `AUDIOAUTOTAG=` clears that default, handing audio back to
-  `AUTOTAG`
-* Unlike `TAG`, they can be set in configuration files (`sil.conf`, REQ-02),
-  as they are rules for a library rather than for one file. They can also be
-  set on the command line and in manifests, and each, like any parameter,
-  replaces its earlier value
-* Automatic tags are applied only when a file is first stored (`ADDED`),
-  alongside any `TAG`. A file already in the library gets none: not a `DUPE`,
-  a hash URI (`FOUND`) or a `REFETCHED` file. Files stored before a rule was
-  set are tagged explicitly, with the same value as a `TAG` in a manifest of
-  their hashes, eg `TAG=Audio/@Artist/@Album` ([TAG-04](#tag-04))
-* A `COPY` or `MOVE` ([REQ-14](#req-14)) is first storage in the target: a copy
-  newly stored there gets the target's automatic tags, from the target's
-  settings, as it is shrunk by them. A duplicate already in the target gets
-  none
-* They are reported as `TAG`'s are ([TAG-01](#tag-01)), and are tags like any
-  other: a file with only automatic tags isn't `Untagged`
-  ([TAG-03](#tag-03)). With the default, no audio is `Untagged`
-* Fields are filled as for `TAG` ([TAG-04](#tag-04)), `Unknown <Field>`
-  placeholders included: a song with no artist goes under `Audio/Unknown
-  Artist/...`
-  * One exception: a tag holding a field SIL doesn't support for this kind of
-    file is left out quietly, without TAG-04's note, as it could never have a
-    value for that file. `AUTOTAG=People/@Artist` adds nothing to an image,
-    and says nothing. A fallback with a supported alternative is still used,
-    as TAG-04 says (`@Artist|@BaseName` gives an image its base name)
-* **Refused values halt SIL.** Faults that don't depend on the file are
-  found when the parameter is read, before any file it would apply to: a field
-  SIL doesn't support for any kind of file, `@` or `|` out of place, a reserved
-  tag (`Date`, `Untagged`), or a level left empty. As the rule would refuse the
-  same tag on every file that follows, SIL halts there, as for an invalid
-  parameter value, rather than give each file `BADTAGFIELD` (as TAG-04 does
-  for `TAG`)
-  * The message names the parameter and its value, then gives TAG-04's
-    guidance, without a file's own fields:
-
-    ```
-    [!] AUDIOAUTOTAG 'Audio/@Artst/@Album': unrecognized @Artst tag field
-        Supported fields: Album, Album Artist, Artist, Base Name, Composer,
-        Disc, Domain Name, Genre, Original Year, Published Year, Title, Track
-        Set in: ~/Music/sil/sil.conf
-        SIL stopped: an automatic tag applies to every file that follows
-    ```
-
-  * In a manifest, the logs are written with the results so far, and say
-    that the rest of the manifest didn't run ([REQ-08](#req-08)). The `.err`
-    file also holds the message as comments
-  * Characters the tag rules quietly remove or rename in literal text (eg
-    `Fun!` to `Fun`, [TAG-03](#tag-03)) are warned about once, when the
-    parameter is read, not for each file
-* In the `.err` file, the automatic tag parameters are written with the others
-  in effect ([REQ-08](#req-08)), so a retry uses the same rules
-* When merged, [parameters.md](../parameters.md) gains a section for each,
-  `templates/sil.conf` a commented example of each (with `AUDIOAUTOTAG`'s
-  default), and "Configuration files" notes that, unlike `TAG`, they may be
-  set there
+Merged into `docs/requirements.md` (step 1, 2026-12-18), with all three
+parameters. Left for step 3: `AUDIOAUTOTAG`'s default,
+`Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear` (empty until
+then), its `templates/sil.conf` example, and writing `AUDIOAUTOTAG=` in the
+`.err` file when the default was cleared (`logSettings` writes only values
+that aren't empty)
 
 <a id="req-17"></a>
 # REQ-17 Automatic names
 
-A library can name every file it loads from the file's fields
-([TAG-04](#tag-04)), as [TAG-07](#tag-07) tags them, so songs are named after
-their titles without a `NAME` on each load: `AUTOTITLE=@Disc-@Track @Title`
-
-* Three parameters, each holding one name in REQ-16's format
-  ([REQ-16](#req-16)), with fields, literal text and `|` fallbacks as TAG-04
-  describes
-  * `AUTOTITLE`: for every kind of file. Default: empty
-  * `AUDIOAUTOTITLE`: for audio files, in place of `AUTOTITLE`. Default:
-    `@Title|@BaseName`, so audio is always named if it can be
-  * `IMAGEAUTOTITLE`: for images and video, in place of `AUTOTITLE`. Default:
-    empty
-* For each file, the one that applies is chosen as for TAG-07:
-  `AUDIOAUTOTITLE` (for audio) or `IMAGEAUTOTITLE` (for images and video) if it
-  isn't empty, else `AUTOTITLE`. If that is empty too, the file isn't named.
-  `AUDIOAUTOTITLE=` clears the default, handing audio back to `AUTOTITLE`
-* As for TAG-07, they can be set at any level: configuration files (`sil.conf`,
-  [REQ-02](#req-02)), the command line and manifests, and each replaces its
-  earlier value
-* The value is one name, not a list: `,` is literal text, as REQ-16 allows it
-  in names, and there are no levels, so a literal fallback runs to the end of
-  the value (`@Title|Untitled, live`)
-* An automatic name is given only when a file is first stored (`ADDED`). Not to
-  a `DUPE`, a hash URI (`FOUND`) or a `REFETCHED` file, whatever its fields, and
-  nothing is asked
-* A `NAME` given for the file in the same load is used instead, as REQ-16 says
-* A `COPY` or `MOVE` ([REQ-14](#req-14)) gives the copy the original's name, as
-  REQ-16 says. A copy newly stored in the target without a name is given the
-  target's automatic name, from the target's settings, as it is given the
-  target's automatic tags
-* Fields are filled as for `TAG` ([TAG-04](#tag-04)):
-  * A name holding a field SIL doesn't support for this kind of file isn't
-    given, quietly, as for TAG-07: `AUTOTITLE=@Artist - @Title` doesn't name
-    an image. A fallback with a supported alternative is still used
-    (`@Title|@BaseName` names an image by its base name)
-  * A supported field the file lacks gives `Unknown <Field>`, with a note. So
-    a song whose title is `Unknown Title` has neither a title tag nor a base name
-    (eg a URL ending in `/`), and such songs are numbered `Unknown Title~1`,
-    `Unknown Title~2` (REQ-16)
-* The filled name is cleaned by REQ-16's rules, not by tag rules: `.`, `,`,
-  `+` and the others REQ-16 allows are kept, and `/`, `~` and the rest are
-  removed, eg "AC/DC" becomes "ACDC" and "Don't Stop Believin'" becomes "Dont
-  Stop Believin". As the user didn't type the values, a change is a note
-  (`msgNote`), not a warning
-* A filled name REQ-16 refuses (eg 40 hex characters, a device name, over 200
-  bytes) leaves the file unnamed, with a note: its links keep its ID or hash
-* Names are numbered library-wide as REQ-16 says, across images and audio
-  alike, eg `Intro~1`, `Intro~2`; the user can rename with `NAME`
-* **Refused values halt SIL**, as for TAG-07: a field SIL doesn't support for
-  any kind of file, `@` or `|` out of place, or a value that is empty or
-  REQ-16 would refuse once its literal text is cleaned. The message names the
-  parameter, its value and where it was set, with TAG-04's guidance. Literal
-  text REQ-16 would change (eg `Live!` to `Live`) is warned about once, when the
-  parameter is read
-* In the `.err` file, the automatic name parameters are written with the others
-  in effect ([REQ-08](#req-08)), so a retry uses the same rules
-* When merged, [parameters.md](../parameters.md) gains a section for each,
-  `templates/sil.conf` a commented example of each (with `AUDIOAUTOTITLE`'s
-  default), and "Configuration files" notes that they may be set there
+Merged into `docs/requirements.md` (step 1, 2026-12-18), with all three
+parameters. Left for step 3: `AUDIOAUTOTITLE`'s default, `@Title|@BaseName`
+(empty until then), and `AUDIOAUTOTITLE=` in the `.err` file when cleared, as
+for TAG-07
 
 <a id="web-33"></a>
 # WEB-33 Queueing field tags
@@ -898,30 +605,17 @@ values when the manifest runs
 <a id="req-14-autotag"></a>
 # REQ-14 (extends) Copying and moving images between libraries
 
-* A copy newly stored in the target is given the target's automatic tags
-  ([TAG-07](#tag-07)), after the original's user tags. A duplicate already
-  there is not
+Merged (step 1, 2026-12-18)
 
 <a id="tag-03-fields"></a>
 # TAG-03 (extends) Untagged images and tag names
 
-* `@` stays outside the characters a tag may hold, but is no longer quietly
-  removed from a typed tag: it starts a field ([TAG-04](#tag-04)), and an `@`
-  anywhere else is refused as `BADTAGFIELD`. One inside a field's value is
-  removed, as any other character is
-* `|` likewise: it joins fields as fallbacks ([TAG-04](#tag-04)), and is
-  refused as `BADTAGFIELD` anywhere else
-* Tags are converted to Unicode NFC before they are cleaned, as names are
-  ([REQ-16](#req-16-audio))
+Merged (step 1, 2026-12-18)
 
 <a id="req-08-fields"></a>
 # REQ-08 (extends) Handling issues and problems
 
-* New failure reason: `BADTAGFIELD`, a `TAG` or `UNTAG` used an `@` field SIL
-  doesn't support for any kind of file, or an `@` or `|` out of place
-  ([TAG-04](#tag-04)). The file is still stored with its other tags; the
-  guidance goes in the error log as comments before its URI, as for
-  `SHRINKFAIL`
+Merged: `BADTAGFIELD` (step 1, 2026-12-18)
 
 <a id="req-05-audio"></a>
 # REQ-05 (extends) Image hashing, fingerprints and storage
@@ -1024,28 +718,13 @@ accident
 <a id="req-16-audio"></a>
 # REQ-16 (extends) Image names
 
-* Files can be named automatically from their fields ([REQ-17](#req-17)),
-  and audio is by default, from its title ([AUD-03](#aud-03)). Images and
-  audio share one set of names: numbering
-  (`~N`) and case-insensitive matching run across both
+NFC, Latin-1 letters and automatic names merged (step 1, 2026-12-18). Left for
+step 3, with audio:
+
+* Audio is named by default, from its title ([AUD-03](#aud-03)). Images and
+  audio share one set of names: numbering (`~N`) and case-insensitive matching
+  run across both
 * A link takes its stored file's suffix, eg `Joy~2.mp3`
-* Text is converted to Unicode NFC (composed form) before it is cleaned:
-  names, tags ([TAG-03](#tag-03-fields)), field values ([TAG-04](#tag-04))
-  and literal text, whether typed, read from a file's metadata or taken from
-  a file name. A Mac, and some taggers, write `ä` decomposed, as `a` and a
-  combining mark. The cleaning keeps Latin-1 letters but removes the mark, so
-  without NFC `Binärpilot` becomes `Binarpilot` (tested 2026-12-18), and a
-  name or tag differs from the same one typed on Linux
-  * NFC changes nothing visible, so it gives no warning or note
-  * Done with perl's `Unicode::Normalize` (in Ubuntu's `perl` package, not
-    `perl-base`), a new dependency (TECH-01). `uconv -x any-nfc`
-    (`icu-devtools`) would also do
-* Latin-1 letters are kept as they are, as REQ-16 and TAG-03 already allow:
-  `Binärpilot` stays `Binärpilot` in names and tags. Case is matched across
-  them (`BINÄRPILOT` is `binärpilot` under `C.UTF-8`). Letters outside Latin-1
-  are still removed; transliterating them (`Ł` to `L`) instead could come
-  later, and ASCII names for players that can't show accents belong to the
-  plain-folder export (AUD-07), not to the library
 
 <a id="web-01-audio"></a>
 # WEB-01 (extends) WebSIL web page

@@ -276,7 +276,8 @@ EOF
   parseManifest work/m.txt 2> /dev/null || true
   run grep -v '^#' work/m.txt.err
   assert_line --index 0 "LIBRARY=$(realpath lib)"
-  assert_line --index 1 "FLATTEN=off"
+  assert_line --index 1 "CLEANUNDERSCORE=off"
+  assert_line --index 2 "FLATTEN=off"
   assert_line "TAG=Before"
   assert_line "TAG=After"
   assert_line "missing-a.png"
@@ -294,7 +295,8 @@ EOF
   parseManifest work/m.txt 2> /dev/null || true
   run sed -n '/^[A-Z]/,$p' work/m.txt.err
   assert_line --index 0 "LIBRARY=$(realpath lib)"
-  assert_line --index 1 "FLATTEN=off"
+  assert_line --index 1 "CLEANUNDERSCORE=off"
+  assert_line --index 2 "FLATTEN=off"
   run grep -A2 '^TOR=' work/m.txt.err
   assert_output "TOR=off
 

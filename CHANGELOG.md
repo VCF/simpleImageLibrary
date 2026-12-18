@@ -26,6 +26,21 @@ See these documents for more detail:
   that grows with the images added then that pass the other filters. `←` and
   `→` move the dates a day at a time, and `Clear date filter` clears them
 
+* `@Field` in `TAG` and `UNTAG` fills a tag from the image:
+  `TAG=Sites/@DomainName` files a download by its site, and `@BaseName` takes
+  the file's name. `@BaseName|Unnamed` falls back to the next with a value. An
+  unknown field, or an `@` or `|` anywhere else, refuses that tag as the new
+  failure `BADTAGFIELD`, with the image's fields listed in the error log
+* `AUTOTAG` and `IMAGEAUTOTAG`: tags, with fields, given to every new image;
+  `AUTOTITLE` and `IMAGEAUTOTITLE`: a name, with fields, given to every new
+  image without a `NAME`. They can be set in `sil.conf`, and a copy newly
+  stored by `COPY` or `MOVE` gets the target's. A value that can't work stops
+  SIL where it is set. `AUDIOAUTOTAG` and `AUDIOAUTOTITLE` are ready for audio
+* `CLEANUNDERSCORE`: read `_` as a space in names taken from file names
+* The README lists each package SIL uses and what for. `perl` is now needed
+  (for its `Unicode::Normalize` module), and SIL says how to install it if
+  missing
+
 ### Changed
 
 * WebSIL: the date filter starts as a single date, showing that day only;
@@ -58,6 +73,14 @@ See these documents for more detail:
 * WebSIL: Backspace in the selection bar's empty tag box no longer removes
   the last tag picked, which was easy to do by accident; a tag's × removes it
 
+* `@` and `|` in a typed tag are refused (`BADTAGFIELD`) instead of quietly
+  removed, as they now mark fields. The image is still stored, with its
+  other tags. `LINK` and `REMAP` refuse them too
+* Accented letters written decomposed (`a` and a combining mark, as Macs and
+  some taggers write them) are kept as the letter in names and tags, instead
+  of losing their accent: `Binärpilot` stays `Binärpilot`
+* A manifest stopped part way writes the whole reason into its error log
+
 ### Fixed
 
 * WebSIL: the settings drawer no longer opens partly off the left edge of a
@@ -89,6 +112,11 @@ See these documents for more detail:
   TECH-02 sets out the test tooling; every test now tags a requirement
 * Removed `setTilda`, which nothing in SIL called
 * Changelog upkeep set out in `docs/conventions.md`
+* Requirements TAG-04 (extracted tags), TAG-06 (source fields), TAG-07
+  (automatic tags) and REQ-17 (automatic names), with tests in
+  `test/fields.bats`; the field lists are `src/tagFields.tsv` and
+  `src/tagFieldsIgnored.tsv`, checked by a test. A test checks the README's
+  package list against what SIL asks for
 
 ## 1.0.0 - 2026-12-05
 

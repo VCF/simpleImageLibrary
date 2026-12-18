@@ -8,25 +8,21 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-847 tests (686 BATS, 161 browser), 0 without a requirement tag. Requirements 56/57 tagged, parameters and aliases 52/52 named, outcomes 29/29 named.
+885 tests (724 BATS, 161 browser), 0 without a requirement tag. Requirements 61/61 tagged, parameters and aliases 59/59 named, outcomes 30/30 named.
 
 ## Gaps
 
 None.
 
-Exempt (test/traceExempt.txt):
-
-- TECH-01 - A design principle (keep it simple), checked in review, not by tests
-
 ## Requirements
 
 | ID | Requirement | Tests | By file |
 | --- | --- | ---: | --- |
-| TECH-01 | Keep it simple | 0 |  |
+| TECH-01 | Keep it simple | 2 | utils 2 |
 | TECH-02 | Testing | 32 | coverage 5, jobs 10, traceability 8, web/test_jscoverage 9 |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
-| UI-03 | Parameters and command line usage | 66 | help 13, params 53 |
+| UI-03 | Parameters and command line usage | 68 | help 13, params 55 |
 | UI-04 | Actionable feedback for load failures | 6 | ingest 2, manifest 2, shrink 2 |
 | REQ-01 | Command line operation | 41 | help 13, sil 28 |
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
@@ -35,18 +31,22 @@ Exempt (test/traceExempt.txt):
 | REQ-05 | Image hashing, fingerprints and storage | 124 | copy 1, image 33, index 17, ingest 13, maintain 16, manifest 1, replace 38, sil 5 |
 | REQ-06 | Manifest files | 48 | gif 2, manifest 33, sil 8, web 5 |
 | REQ-07 | Image shrinking | 46 | ingest 2, manifest 1, replace 1, shrink 42 |
-| REQ-08 | Handling issues and problems during image processing | 80 | copy 8, fetch 4, ingest 21, manifest 27, replace 18, sil 2 |
+| REQ-08 | Handling issues and problems during image processing | 82 | copy 8, fetch 4, fields 2, ingest 21, manifest 27, replace 18, sil 2 |
 | REQ-09 | Library maintenance | 46 | maintain 46 |
 | REQ-10 | Git-friendly libraries | 18 | gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
 | REQ-11 | Changing and removing images | 72 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49, utils 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
-| REQ-14 | Copying and moving images between libraries | 33 | copy 32, tags 1 |
+| REQ-14 | Copying and moving images between libraries | 34 | copy 32, fields 1, tags 1 |
 | REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 84 | copy 5, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
+| REQ-16 | Image names | 86 | copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
+| REQ-17 | Automatic names | 7 | fields 6, params 1 |
 | TAG-01 | Tagging | 26 | sil 2, tags 24 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
-| TAG-03 | Untagged images and tag names | 17 | copy 1, ingest 3, replace 1, tags 12 |
+| TAG-03 | Untagged images and tag names | 19 | copy 1, fields 2, ingest 3, replace 1, tags 12 |
+| TAG-04 | Extracted tags | 14 | fields 14 |
+| TAG-06 | Source tag fields | 4 | fields 4 |
+| TAG-07 | Automatic tags | 9 | fields 8, params 1 |
 | WEB-01 | WebSIL web page | 27 | copy 1, maintain 1, web 23, web/test_websil 2 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
@@ -84,24 +84,31 @@ Exempt (test/traceExempt.txt):
 
 | Parameter | Tests | Aliases (tests) |
 | --- | ---: | --- |
+| AUDIOAUTOTAG | 2 |  |
+| AUDIOAUTOTITLE | 1 |  |
+| AUTOTAG | 9 |  |
+| AUTOTITLE | 8 |  |
 | BUILDWEB | 35 |  |
 | CHECK | 31 |  |
 | CLEANTREE | 9 |  |
-| COPY | 30 | CP (2), SILCOPY (4) |
+| CLEANUNDERSCORE | 4 |  |
+| COPY | 31 | CP (2), SILCOPY (4) |
 | FLATTEN | 6 |  |
 | GIFFOLDER | 5 |  |
 | GITWEB | 10 | WEBGIT (2) |
 | HEADLESS | 8 |  |
+| IMAGEAUTOTAG | 4 |  |
+| IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 151 |  |
-| LINK | 26 |  |
+| LIBRARY | 158 |  |
+| LINK | 27 |  |
 | MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 14 | MV (1), SILMOVE (2) |
-| NAME | 40 | RENAME (3) |
+| NAME | 50 | RENAME (3) |
 | REBUILD | 40 |  |
 | REFETCH | 18 |  |
 | REFETCHPSNR | 3 |  |
-| REMAP | 19 | MAP (1), MAPTAG (1), TAGMAP (1) |
+| REMAP | 20 | MAP (1), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 19 |  |
 | SHARED | 11 |  |
 | SHRINK | 42 |  |
@@ -114,10 +121,10 @@ Exempt (test/traceExempt.txt):
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 141 | TAGS (5) |
+| TAG | 147 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 23 | UNTAGS (1) |
+| UNTAG | 24 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
 
@@ -125,12 +132,12 @@ Exempt (test/traceExempt.txt):
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 38 |
+| ADDED | success | 39 |
 | SHRINK | success | 42 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 7 |
-| DUPE | success | 29 |
-| FOUND | success | 14 |
+| DUPE | success | 32 |
+| FOUND | success | 15 |
 | REMOVED | success | 14 |
 | COPIED | success | 8 |
 | MOVED | success | 14 |
@@ -141,7 +148,7 @@ Exempt (test/traceExempt.txt):
 | HTTPERROR | failure | 1 |
 | NOTIMAGE | failure | 3 |
 | BADIMAGE | failure | 3 |
-| UNSUPPORTED | failure | 2 |
+| UNSUPPORTED | failure | 3 |
 | TORFAIL | failure | 1 |
 | NOFILE | failure | 19 |
 | UNREADABLE | failure | 1 |
@@ -154,6 +161,7 @@ Exempt (test/traceExempt.txt):
 | NOLIBRARY | failure | 3 |
 | NEEDSANSWER | failure | 2 |
 | NOTMOVED | failure | 2 |
+| BADTAGFIELD | failure | 1 |
 
 ## Tests without a requirement tag
 

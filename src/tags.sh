@@ -3,6 +3,8 @@
 srcLib "index"
 ## Link names (REQ-16), and _silTagLatin1, the letters allowed in tags
 srcLib "names"
+## Fields in tags (TAG-04) and automatic tags (TAG-07)
+srcLib "fields"
 
 ## Reserved top-level tag for date tags (TAG-02); users can't apply it
 declare -g _silDateTag="Date"
@@ -43,7 +45,8 @@ declare -gA _silRemapSource=()
 declare -g _silRemapsLibrary=""
 
 #######################################
-# Split a TAG value into tag paths. Tags are separated by commas; levels
+# Split a TAG value into tag paths. The value is first converted to NFC
+# (nfcText). Tags are separated by commas; levels
 # within a tag by '/' or ':'. Whitespace around each tag and level is
 # removed, as are empty levels, and within a level any run of whitespace
 # becomes one space (squeezeSpaces). Levels keep only the characters
@@ -67,9 +70,10 @@ declare -g _silRemapsLibrary=""
 #######################################
 function parseTags {
     local LC_ALL=C.UTF-8
-    local tag level clean path given rv=0
+    local value tag level clean path given rv=0
     local -a tags levels
-    IFS=',' read -r -a tags <<< "$1"
+    nfcText "$1" value
+    IFS=',' read -r -a tags <<< "$value"
     for tag in "${tags[@]}"; do
         IFS='/:' read -r -a levels <<< "$tag"
         path=""
@@ -493,12 +497,17 @@ function parseUserTags {
 }
 
 #######################################
-# Apply every tag in SIL_TAG to a stored image. An image given any tag
-# loses its Untagged tag (TAG-03).
+# Apply every tag in SIL_TAG to a stored image, its fields filled from the
+# image (TAG-04), and for a newly stored image the automatic tags for its
+# kind (TAG-07). An image given any tag loses its Untagged tag (TAG-03). A
+# tag with a field refused is left out, and recorded in _silTagFieldFault
+# (BADTAGFIELD).
 # Globals:
-#   SIL_TAG; sets _silTagsApplied, adds to _silTagsAdded
+#   SIL_TAG, SIL_*AUTOTAG; sets _silTagsApplied, adds to _silTagsAdded and
+#   _silTagFieldFault
 # Arguments:
 #   $1 - Image hash
+#   $2 - 'new' if the image has just been stored, for automatic tags
 # Outputs:
 #   Applied tags, marking any the image already had '(existed)', and
 #   problems, to STDERR
@@ -506,11 +515,19 @@ function parseUserTags {
 #   0 on success, 1 if any tag could not be applied
 #######################################
 function applyTags {
-    local tags tag link existed rv=0 applied=""
+    local tags tag link existed rv=0 applied="" given="" auto="" param var
     _silTagsApplied=0
-    [[ -n "${SIL_TAG:-}" ]] || return 0
+    if [[ "${2:-}" == new ]] && fieldsFor "$1" \
+        && param="$(autoFieldParam "$_silFieldFileKind" TAG)"; then
+        var="SIL_$param"
+        expandFieldTags "${!var}" "$1" AUTO auto || rv=1
+    fi
+    if [[ -n "${SIL_TAG:-}" ]]; then
+        expandFieldTags "$SIL_TAG" "$1" TAG given || rv=1
+    fi
+    [[ -n "$given" || -n "$auto" ]] || return "$rv"
     syncRemaps || rv=1
-    tags="$(parseUserTags "$SIL_TAG" TAG)" || rv=1
+    tags="$(parseUserTags "$given${given:+${auto:+,}}$auto" TAG)" || rv=1
     while IFS= read -r tag; do
         [[ -n "$tag" ]] || continue
         existed=""
@@ -684,9 +701,9 @@ function untagImage {
 }
 
 #######################################
-# Remove every tag in SIL_UNTAG from a stored image. '*' removes all of
-# its tags, except its date tag. An image left with no tags is given the
-# Untagged tag (TAG-03).
+# Remove every tag in SIL_UNTAG from a stored image, its fields filled from
+# the image (TAG-04). '*' removes all of its tags, except its date tag. An
+# image left with no tags is given the Untagged tag (TAG-03).
 # Globals:
 #   SIL_UNTAG, SIL_LIBRARY; adds to _silTagsRemoved
 # Arguments:
@@ -697,7 +714,7 @@ function untagImage {
 #   0 on success, 1 if any tag could not be used
 #######################################
 function applyUntags {
-    local tags tag link root rv=0 removed="" absent=""
+    local tags tag link root rv=0 removed="" absent="" given
     [[ -n "${SIL_UNTAG:-}" ]] || return 0
     if [[ ",$SIL_UNTAG," =~ ,[[:space:]]*\*[[:space:]]*, ]]; then
         root="$(realpath -- "$SIL_LIBRARY/tags")"
@@ -719,7 +736,8 @@ function applyUntags {
     fi
 
     syncRemaps || rv=1
-    tags="$(parseUserTags "$SIL_UNTAG" UNTAG)" || rv=1
+    expandFieldTags "$SIL_UNTAG" "$1" UNTAG given || rv=1
+    tags="$(parseUserTags "$given" UNTAG)" || rv=1
     while IFS= read -r tag; do
         [[ -n "$tag" ]] || continue
         if untagImage "$1" "$tag"; then
@@ -939,7 +957,8 @@ function moveTagContents {
 
 #######################################
 # Split a 'SOURCE -> TARGET' value (LINK, REMAP) into two tag paths. Neither
-# may be a reserved tag (reservedTag).
+# may be a reserved tag (reservedTag), or hold '@' or '|', which only TAG
+# and UNTAG take, for fields (TAG-04).
 # Arguments:
 #   $1 - Parameter name, for messages
 #   $2 - Value, eg 'Politics -> Meme/Politics'
@@ -957,6 +976,10 @@ function parseTagPair {
     if [[ "$_value" != *"->"* || "$_value" == *"->"*"->"* ]]; then
         msgWarn "[!] $_param needs a source and target, eg: $_param='Source -> Target'
     Got: $_value$_where"
+        return 1
+    fi
+    if [[ "$_value" == *[@\|]* ]]; then
+        msgWarn "[!] $_param takes no fields: '@' and '|' are reserved for TAG and UNTAG: $_value$_where"
         return 1
     fi
     _src="$(parseTags "${_value%%->*}")"
