@@ -14,7 +14,10 @@ into `docs/requirements.md` with the first group that uses them. Then
 automatic tags (TAG-07: `AUTOTAG`, `AUDIOAUTOTAG`, `IMAGEAUTOTAG`), and
 queueing field tags in WebSIL (WEB-33), drafted for review. Then automatic
 names (REQ-17: `AUTOTITLE`, `AUDIOAUTOTITLE`, `IMAGEAUTOTITLE`), which AUD-03
-now relies on for naming audio, so the MVP needs the field mechanism too
+now relies on for naming audio, so the MVP needs the field mechanism too.
+Then, from three Free Music Archive (FMA) samples: licence notices kept like
+store identifiers, more ignored names (`TDAT`, `id3v2_priv.*` by prefix), how
+metadata is read, and NFC before cleaning names and tags
 
 # Using this file
 
@@ -81,7 +84,9 @@ Full wording in `audioLibrary.md`, "Settled questions".
 * SIL may update a file's metadata (tags, art), as long as it keeps to the
   store's licence: store identifiers (e.g. Amazon's UITS frame) are never
   removed or changed. Purchased files come with art, so this isn't needed
-  yet
+  yet. Nor are copyright and licence notices (eg a Creative Commons licence in
+  `TCOP`), which Bandcamp's terms and Creative Commons licences require to be
+  kept intact (added the same day, from the FMA samples)
 * Commercial audio is kept out of git (draft below, REQ-10)
 * A plain-folder export (like `MAKEGIF`) and automatic artist / album tags
   come later
@@ -131,6 +136,18 @@ Points raised but not settled. None of them blocks the MVP drafts below.
     downloads carry the same comment. The draft counts it, to be safe
   * Markers for other stores (e.g. iTunes `ownr` / `apID`) can't be tested
     without a sample
+  * FMA files aren't commercial: their comment names `freemusicarchive.org`,
+    which isn't a marker, so they go into git. That suits the three samples,
+    under CC BY-NC-SA 3.0 US (sharing allowed if not commercial, notices
+    intact), but FMA tracks carry each artist's own licence, and some don't
+    allow sharing. Whether to judge "shareable" by licence (eg a
+    `creativecommons.org` licence in `TCOP`) rather than by store is open.
+    Sharing by store marker alone is a guard against accidents, not a
+    licence check
+  * FMA's terms (s.6(e), read 2026-12-18) forbid "automated requests" to the
+    site, and s.6(d) "deep links" to its MP3 files from other sites. A manifest
+    of many FMA URLs, or a `REFETCH` of them, could count as the first. A note
+    in the manual, at least
 * **Metadata file.** The MVP reads only the title. Since stored files are
   unchanged, all other metadata (artist, album, track and disc, year,
   genre, duration) can be read from the store at any time. So a metadata
@@ -139,6 +156,11 @@ Points raised but not settled. None of them blocks the MVP drafts below.
   keys (names only, never values: M6) belong with it. The source file's own
   modification time (M1), lost once stored, is covered by a requirement the
   user has pending
+  * FMA files keep their licence in `copyright` (`TCOP`), eg "Attribution-
+    Noncommercial-Share Alike 3.0 United States: http://creativecommons.org/
+    ...". It was left out of TAG-05 as free form and often empty, but here it
+    is meaningful: a candidate for a later `@License` field, or for judging
+    what may be shared (Git, above)
 * **Automatic artist and album tags** (next session): reserved top levels
   or not, the track artist (settled 2026-12-17), artist spellings and
   aliases (H2), `feat.`, and whether they count for `Untagged` (M2)
@@ -151,7 +173,12 @@ Points raised but not settled. None of them blocks the MVP drafts below.
     come from ffmpeg. Committed test clips with pinned IDs catch a change.
     The Ogg demuxer is simple and long stable, so the risk is low
   * Untested MP3 variants: APE tags before the ID3v1 trailer, Fraunhofer's
-    `VBRI` header in place of `Xing`, junk between frames
+    `VBRI` header in place of `Xing`, junk between frames, and ID3v2.4's
+    footer and appended tags (none in the sample)
+  * Tested 2026-12-18 with the three FMA samples, where SIL's rule and
+    ffmpeg's agree: ID3v2.4 tags, a file with no ID3v1 trailer, CBR 320 kb/s
+    files with no `Xing` / `Info` header (so no frame is left out), and an old
+    LAME's `Info` header
   * If the rule ever has to change, an ID version recorded in the library
     (like `images/layout.txt`) would make the change a `REBUILD`, as a layout
     change is
@@ -175,9 +202,9 @@ IDs are placeholders.
 | Draft ID | Covers | Depends on |
 |---|---|---|
 | AUD-04 Audio metadata | the metadata file, captured / ignored fields, unknown keys, file date | above |
-| AUD-05 Artist aliases | spellings and aliases of artists (H2), `feat.`; the fields themselves are drafted as [TAG-05](#tag-05) | TAG-05 |
+| AUD-05 Artist aliases | spellings and aliases of artists (H2), `feat.`; the fields themselves are drafted as [TAG-05](#tag-05). Example: an FMA file's artist is `Binärpilot` and its album artist `Binaerpilot`; matching that treats `ä`, `ae` and `a` alike could suggest aliases | TAG-05 |
 | AUD-06 Album art | art inside the file, adding art, copies for WebSIL | above |
-| AUD-07 Exporting to a plain folder | like `MAKEGIF`: no symlinks, names safe for FAT32, numbered for play order, optional transcoding | – |
+| AUD-07 Exporting to a plain folder | like `MAKEGIF`: no symlinks, names safe for FAT32, numbered for play order, optional transcoding, optional ASCII names (`Binärpilot` to `Binarpilot`) for players that can't show accents | – |
 | AUD-08 Rendering MIDI | optional `fluidsynth`, renders in `web/render/`, out of git | task 2 |
 | – Acoustic fingerprints | [audioFingerprinting.md](audioFingerprinting.md) | deferred |
 | WEB-34.. Playing audio | player bar and playlist, By Album, Album order, type filter groups, release year filter, Media Session, slideshow with audio, no true gapless, `web/audioData.js` | AUD-04 |
@@ -198,6 +225,8 @@ REQ-16. TAG-02 and TAG-03 apply to audio unchanged
 * **REQ-06:** manifests, for any new parameters
 * **REQ-10:** git: the rest of H5
 * **REQ-13:** permissions apply to audio as stored files: likely no change
+* **TECH-01:** `perl` joins the dependencies, for NFC
+  ([REQ-16](#req-16-audio)); not drafted as its own block
 * **WEB-15, WEB-16, WEB-18, WEB-23, WEB-27:** type filter, sort, layouts,
   queue and manifest identity, operation tags
 
@@ -213,7 +242,8 @@ REQ-16. TAG-02 and TAG-03 apply to audio unchanged
   clones (case-insensitive names, refused characters), not only ext4 / NFS
 * Purchased music must never enter SIL's own repository, e.g. as test files
 * Metadata may be written into files, keeping to each store's licence (never
-  remove or change store identifiers). Tracker modules are later scope
+  remove or change store identifiers, or copyright and licence notices).
+  Tracker modules are later scope
 
 # Draft requirements
 
@@ -256,7 +286,8 @@ hashes ([REQ-03](#req-03))
   or whose ID ([AUD-02](#aud-02)) can't be computed, is `BADIMAGE`
 * Audio is stored as loaded: never shrunk or converted. Its metadata changes
   only when SIL is asked to change it (a later requirement), and never a
-  store's identifiers. `SHRINK`, `SHRINKVID`, `FLATTEN` and `KEEPLARGER` don't
+  store's identifiers or a copyright or licence notice (eg `TCOP`, or a
+  comment naming the licence). `SHRINK`, `SHRINKVID`, `FLATTEN` and `KEEPLARGER` don't
   apply to it
   ([REQ-07](#req-07)), and `THRESHOLD` doesn't, as audio is matched by ID
   rather than by fingerprint
@@ -467,13 +498,26 @@ later requirements, one or a few at a time
   is read from it. It is laid out as the field list but without the Field
   column: Context, then Sources, tab-separated, with `#` comments, eg
   `Audio\tencoder,compatible_brands`
+  * A name ending in `*` is a prefix: it ignores every name starting with the
+    rest, eg `id3v2_priv.*` ignores `id3v2_priv.PeakValue` and
+    `id3v2_priv.www.amazon.com`. `*` is allowed nowhere else, and only in the
+    ignore list, never in the field list
   * Within one context, a name may not be both in the ignore list and a
-    field's source. `CHECK` (or a test) refuses lists that break this
+    field's source, nor a field's source start with an ignored prefix.
+    `CHECK` (or a test) refuses lists that break this
 * Reading a field: each kind of file has one function that reads all its
   metadata names and values once (eg ffprobe's format and stream tags for
-  audio and video). Values then come from the field list. A field that needs
-  more (eg `Year` from a full date, `Track` from `3/12`) has its own function,
-  named in the requirement that adds it
+  audio and video). Values then come from the field list.
+  * Values may hold line breaks (an FMA comment runs over several lines, with
+    CRLF) and NUL bytes (Amazon's purchase record). The function reads an
+    output format that escapes them, so a line in a value is never taken for
+    a new name. Names keep their spelling: ffprobe's `-of flat` rewrites `.`
+    and spaces to `_` (`id3v2_priv_PeakValue`), so the lists' names would have
+    to follow it, or another format be used
+  * For audio, it reads the file's tags and the audio stream's, never a cover
+    picture's stream, which has tags of its own (eg `comment=Cover (front)`)
+  * A field that needs more (eg `Year` from a full date, `Track` from `3/12`)
+    has its own function, named in the requirement that adds it
 * When merged, `TAG` and `UNTAG` in [parameters.md](../parameters.md) gain a
   line pointing here
 
@@ -570,17 +614,29 @@ The first fields for extracted tags ([TAG-04](#tag-04)), for audio files:
 
   | Context | Sources |
   |---|---|
-  | Audio | `encoder`, `major_brand`, `minor_version`, `compatible_brands`, `handler_name`, `vendor_id`, `language`, `duration`, `tracktotal`, `totaltracks`, `disctotal`, `totaldiscs`, `id3v2_priv.www.amazon.com` |
+  | Audio | `encoder`, `major_brand`, `minor_version`, `compatible_brands`, `handler_name`, `vendor_id`, `language`, `duration`, `tracktotal`, `totaltracks`, `disctotal`, `totaldiscs`, `TDAT`, `id3v2_priv.*` |
 
   * These are ffmpeg's own technical tags, track and disc totals (`Track` and
-    `Disc` keep only the number) and Amazon's purchase record, whose value
-    must never be shown (REQ-10 draft)
+    `Disc` keep only the number), and ID3 `PRIV` frames by prefix: Amazon's
+    purchase record, whose value must never be shown (REQ-10 draft), and
+    Windows Media Player's `PeakValue` and `AverageLevel` (FMA samples)
+  * `TDAT` is ignored, and is never a source for a year. In the FMA samples
+    (ID3v2.4) ffprobe shows a full timestamp under it, a copy of `date`. In
+    ID3v2.3 it is the day and month as `DDMM`, four digits that `audioYear`
+    would read as a year (`1002`)
+  * The `date` itself may be a time of upload rather than of release: FMA
+    gives `2017-02-10T15:08:16`. Its year is still the Published Year
 * Tests use ffmpeg-generated clips in each format above, tagged with
   `-metadata`, plus clips given raw names (Vorbis `TRACKNUMBER`, `TRACKTOTAL`,
-  `DATE`, `ORIGINALDATE`; ID3 `TDOR`, `TORY`), and clips lacking each field
+  `DATE`, `ORIGINALDATE`; ID3 `TDOR`, `TORY`), and clips lacking each field.
+  Also: ID3v2.3 and v2.4 clips with a `TDAT` and no date (no Published Year),
+  a multi-line comment, a `PRIV` frame and a cover picture with its own
+  `comment`, none of which may reach a field or the list of unsupported
+  fields
 
 Seen in the sample (task 1) and deliberately not fields: `copyright` (`TCOP`,
-free form, often empty), `comment` (a store URL or Amazon's Song ID),
+free form, often empty in purchases; FMA files keep their licence there, a
+candidate for a later field), `comment` (a store URL or Amazon's Song ID),
 `performer` (`TPE3`, empty or wrong), `TSRC` (ISRC), MusicBrainz IDs, sort
 names (`ARTISTSORT`, `ALBUMARTISTSORT`) and `DISCID`. They are not ignored
 either, so they are still listed as unsupported fields in the file. Whether
@@ -855,6 +911,8 @@ values when the manifest runs
   removed, as any other character is
 * `|` likewise: it joins fields as fallbacks ([TAG-04](#tag-04)), and is
   refused as `BADTAGFIELD` anywhere else
+* Tags are converted to Unicode NFC before they are cleaned, as names are
+  ([REQ-16](#req-16-audio))
 
 <a id="req-08-fields"></a>
 # REQ-08 (extends) Handling issues and problems
@@ -924,6 +982,10 @@ accident
   * A comment holding a `bandcamp.com` address
 * Markers are checked by their presence only: what they hold is never
   copied into SIL's files, messages or reports (task 1)
+* Other audio, including free downloads such as the Free Music Archive's
+  (comment naming `freemusicarchive.org`), isn't commercial and is shared
+  through git as images are. Its licence is the user's to respect: SIL keeps
+  its copyright and licence notices intact ([AUD-01](#aud-01))
 * Each stored commercial file is listed in `images/.gitignore`, a file SIL
   keeps, one line per file, sorted by ID, after an explanatory header, eg
   `/f1/f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.mp3`. Git reads a `.gitignore` in any folder. It is merged by
@@ -967,6 +1029,23 @@ accident
   audio share one set of names: numbering
   (`~N`) and case-insensitive matching run across both
 * A link takes its stored file's suffix, eg `Joy~2.mp3`
+* Text is converted to Unicode NFC (composed form) before it is cleaned:
+  names, tags ([TAG-03](#tag-03-fields)), field values ([TAG-04](#tag-04))
+  and literal text, whether typed, read from a file's metadata or taken from
+  a file name. A Mac, and some taggers, write `ä` decomposed, as `a` and a
+  combining mark. The cleaning keeps Latin-1 letters but removes the mark, so
+  without NFC `Binärpilot` becomes `Binarpilot` (tested 2026-12-18), and a
+  name or tag differs from the same one typed on Linux
+  * NFC changes nothing visible, so it gives no warning or note
+  * Done with perl's `Unicode::Normalize` (in Ubuntu's `perl` package, not
+    `perl-base`), a new dependency (TECH-01). `uconv -x any-nfc`
+    (`icu-devtools`) would also do
+* Latin-1 letters are kept as they are, as REQ-16 and TAG-03 already allow:
+  `Binärpilot` stays `Binärpilot` in names and tags. Case is matched across
+  them (`BINÄRPILOT` is `binärpilot` under `C.UTF-8`). Letters outside Latin-1
+  are still removed; transliterating them (`Ł` to `L`) instead could come
+  later, and ASCII names for players that can't show accents belong to the
+  plain-folder export (AUD-07), not to the library
 
 <a id="web-01-audio"></a>
 # WEB-01 (extends) WebSIL web page
@@ -990,4 +1069,10 @@ accident
   update that changed an ID fails a test
 * Commercial markers are tested on generated clips given a fake `PRIV` frame
   or store comment, never on purchased files
+* Free downloads (eg Creative Commons tracks from FMA) aren't committed
+  either: their licences require credit and notices, and may not allow
+  sharing at all
+* NFC: a name, a typed tag and a field value given in decomposed form (`a`
+  and a combining mark) give the same name or tag as the composed form, with
+  no warning ([REQ-16](#req-16-audio))
 

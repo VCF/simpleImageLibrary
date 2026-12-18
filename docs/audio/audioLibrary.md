@@ -24,6 +24,9 @@ Sample files to explore are in `/abyss/Common/ToFile/Pending Music/`:
 * 17 MP3s from Amazon Digital Music (`NN - Title.mp3`)
 * `Pat_Benatar/Best_Shots/`: an old CD rip, Ogg files plus `folder.jpg`
 * `MIDI MOD/`: one MIDI file and two tracker modules (`.mod`, later scope)
+* Added 2026-12-18, from the Free Music Archive (FMA): `Alien Operator -
+  Acid Planet.mp3`, `Alien Operator - Alien Operator.mp3` and `Binärpilot -
+  Ah Celebrate.mp3`. See "Findings: Free Music Archive samples"
 
 # What carries over from images
 
@@ -273,6 +276,63 @@ Licensing (store terms checked 2026-12-17):
 The UITS media hash did not match a SHA-256 of the file's audio bytes (with
 the ID3 tags removed), so it cannot serve as a ready-made duplicate key
 without knowing exactly what it covers.
+
+## Free Music Archive samples
+
+Explored 2026-12-18: three MP3s, two by Alien Operator (album "Acid Planet
+Zuberon", tracks 2 and 3) and one by Binärpilot ("Remember C64?", track 6).
+
+| Field | FMA (MP3) |
+|---|---|
+| Tag format | ID3v2.4, UTF-8 text (genre UTF-16 in two); ID3v1 trailer in 2 of 3 |
+| Artist / album artist | TPE1 / TPE2; `Binärpilot` / `Binaerpilot` in one file |
+| Album, title, track | TALB, TIT2, TRCK as a bare number ("2"), no total |
+| Date | TDRC as a full timestamp ("2017-02-10 15:08:16"): the upload, not the release. ffprobe gives it as `date` with a `T`, and again as `TDAT` |
+| Genre | "Acid", "Chip Music" |
+| Copyright | TCOP holds the licence: "Attribution-Noncommercial-Share Alike 3.0 United States: http://creativecommons.org/licenses/by-nc-sa/3.0/us/" |
+| Comment | several lines, CRLF: `URL:` (the track's FMA page), `Comments:`, `Curator:`, `Copyright:` (the licence again) |
+| Other | `PRIV` frames `PeakValue` and `AverageLevel` (Windows Media Player) in 2 of 3 |
+| Embedded art | JPEG 1000×1000, 570 KB, in 2 of 3; the picture's stream has its own `comment=Cover (front)` |
+| Audio | CBR 320 kb/s with no `Xing` header (2); CBR 192 kb/s, LAME 3.93 with `Info` header (1); 44.1 kHz stereo |
+
+* SIL's MP3 ID rule (AUD-02 draft) gives ffmpeg's ID for all three: the
+  first ID3v2.4 files, and the first without an ID3v1 trailer
+* `TDAT` holds a full timestamp here, but in ID3v2.3 it is `DDMM`, so it is
+  ignored, never read as a year (TAG-05 draft)
+* The file names are `Artist - Title.mp3`, as Bandcamp's. FMA's own URL for
+  Binärpilot drops the letter (`Binrpilot`)
+* `ä` is a Latin-1 letter, which REQ-16 and TAG-03 already keep. The file
+  name and tags are in composed form (NFC). Decomposed `ä` (as a Mac writes)
+  would lose its mark in SIL's cleaning, so text is to be converted to NFC
+  first (REQ-16 draft)
+* Nothing personal, no DRM, no store identifiers
+
+Licensing (FMA terms, https://freemusicarchive.org/terms_of_use, undated,
+read 2026-12-18; CC BY-NC-SA 3.0 US legal code):
+
+* FMA adds no terms of its own to a track: each carries its artist's licence
+  (s.7, s.11(a)), and its License Guide says FMA "cannot alter nor change the
+  terms of a music licence". Licences vary by track, so "from FMA" doesn't
+  mean "shareable"
+* The three samples are CC BY-NC-SA 3.0 US: copying and sharing are allowed
+  when not "primarily intended for or directed toward commercial advantage"
+  (s.4(c)). Every copy must keep "all copyright notices" intact, credit the
+  author and title, and include the licence or its URI (s.4(a), 4(d)).
+  Adaptations must be labelled and shared under the same licence (s.3(b),
+  4(b))
+* Nothing on tags, identifiers or DRM, beyond s.4(a)'s ban on adding
+  "technological measures". Whether editing tags or adding art makes an
+  adaptation isn't said; it seems unlikely, as the recording is unchanged
+* FMA forbids "automated requests" to the site (s.6(e)) and "deep links" to
+  its MP3 files from other sites (s.6(d))
+* Compared with the stores: more open than Amazon (personal use only, no
+  sharing, identifiers untouchable) and Bandcamp (personal use only,
+  "maintain all copyright notices")
+* Consequences for SIL: keep copyright and licence notices intact, as store
+  identifiers are kept (see "Settled questions"). FMA files carry no
+  commercial marker, so they go into git (REQ-10 draft), which these
+  samples' licence allows. They aren't committed to SIL's own repository as
+  test files
 
 ## MIDI and modules
 
@@ -1013,6 +1073,15 @@ Further measurements and a suggested design are in
   licence: store identifiers such as Amazon's UITS frame are never removed or
   changed. Purchased files already carry art, so this isn't needed yet
   (2026-12-18)
+  * Copyright and licence notices (eg a Creative Commons licence in `TCOP`
+    or the comment) are kept intact too, as Bandcamp's terms and Creative
+    Commons licences require (2026-12-18, from the FMA samples)
+* **Accented letters:** Latin-1 letters stay as they are (`Binärpilot`), as
+  REQ-16 and TAG-03 already allow; no downgrading to `a` or `ae` in the
+  library. Text is converted to NFC before cleaning. ASCII names, if wanted,
+  belong to the plain-folder export (2026-12-18)
+* **More ignored names** (TAG-05): `TDAT`, and `PRIV` frames by the prefix
+  `id3v2_priv.*`, a new form in the ignore list (2026-12-18)
 * **Commercial audio** (marked as sold by a store in its metadata) is kept
   out of git through the library's ignore rules, to avoid sharing it by
   accident (2026-12-18)
