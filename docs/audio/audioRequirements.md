@@ -12,7 +12,9 @@ fallback), the audio fields (TAG-05) and source fields (TAG-06,
 `CLEANUNDERSCORE`), ready for review. They span all media, so they merge
 into `docs/requirements.md` with the first group that uses them. Then
 automatic tags (TAG-07: `AUTOTAG`, `AUDIOAUTOTAG`, `IMAGEAUTOTAG`), and
-queueing field tags in WebSIL (WEB-33), drafted for review
+queueing field tags in WebSIL (WEB-33), drafted for review. Then automatic
+names (REQ-17: `AUTOTITLE`, `AUDIOAUTOTITLE`, `IMAGEAUTOTITLE`), which AUD-03
+now relies on for naming audio, so the MVP needs the field mechanism too
 
 # Using this file
 
@@ -187,7 +189,8 @@ WebSIL rows; check it off as each is written.
 # Existing requirements to amend
 
 Drafted below for the MVP: REQ-05, REQ-08, REQ-09, REQ-10, REQ-11, REQ-14,
-REQ-15, REQ-16, WEB-01, TECH-02. TAG-02 and TAG-03 apply to audio unchanged
+REQ-15, REQ-16, WEB-01, TECH-02. REQ-17 (automatic names) is new, beside
+REQ-16. TAG-02 and TAG-03 apply to audio unchanged
 (AUD-02). Still to do with the later groups:
 
 * **REQ-03 / REQ-04:** nothing in the MVP (audio arrives as images do); later
@@ -322,26 +325,24 @@ stream, not of the whole file
 A newly stored audio file is named after its title, so its tag links read as
 the song rather than the ID
 
-* The name is set as with `NAME` ([REQ-16](#req-16)): kept in
-  `images/names.txt`, and given to every tag link, eg
+* Audio is named by automatic names ([REQ-17](#req-17)), whose default for
+  audio, `AUDIOAUTOTITLE=@Title|@BaseName`, gives its title, or else its
+  source's file name. The name is kept in `images/names.txt` and given to
+  every tag link, as with `NAME` ([REQ-16](#req-16)), eg
   `tags/Driving/Shadows of the Night.ogg`
 * The title is read with ffprobe from the file's tags (MP3 `TIT2`, Vorbis
-  `TITLE`, MP4 `©nam`). Ogg keeps tags on the audio stream rather than on the
-  file, so both are read
-* With no title, the file name its source gives is used (a local file, or the
-  last part of a URL's path), without its suffix, as for `@BaseName`
+  `TITLE`, MP4 `©nam`), as `@Title` ([TAG-05](#tag-05)). Ogg keeps tags on the
+  audio stream rather than on the file, so both are read
+* The base name is the file name its source gives (a local file, or the last
+  part of a URL's path), without its suffix: `@BaseName`
   ([TAG-06](#tag-06)). With `CLEANUNDERSCORE`, its underscores become spaces
-* The name is cleaned by REQ-16's rules, eg "Don't Stop Believin'" becomes
-  "Dont Stop Believin". As the user didn't type it, a change is reported as a
-  note (`msgNote`), not a warning. A title REQ-16 refuses (eg 40 hex
-  characters) leaves the file unnamed, with a note: its links keep its ID
-* Names are numbered library-wide as REQ-16 says, across images and audio
-  alike: a `Joy.jpg` and a `Joy.mp3` become `Joy~1` and `Joy~2`. Several in
-  one tag folder (`Joy~1.ogg`, `Joy~2.ogg`), or many `Intro~N`, are accepted;
-  the user can rename, eg `NAME=The Last Stand - Intro`
-* A title only names a file when it is first stored. A `DUPE` never renames
-  the stored file, and isn't asked about, whatever its title. A `NAME` given
-  for the file is used instead of its title, and applies as REQ-16 says
+* Images and audio share one set of names: a `Joy.jpg` and a `Joy.mp3` become
+  `Joy~1` and `Joy~2`. Several in one tag folder (`Joy~1.ogg`, `Joy~2.ogg`),
+  or many `Intro~N`, are accepted; the user can rename, eg `NAME=The Last
+  Stand - Intro`
+* So the MVP needs REQ-17 and the field mechanism of TAG-04, with `@Title`
+  ([TAG-05](#tag-05)) and `@BaseName` ([TAG-06](#tag-06)). Fields in `TAG`
+  itself could follow
 
 <a id="tag-04"></a>
 # TAG-04 Extracted tags
@@ -621,8 +622,8 @@ a manifest can file downloads by site, or files by their names:
   ([REQ-05](#req-05)). A local file is recorded there as `file:<name>`, which
   still gives a base name
 * `CLEANUNDERSCORE` turns underscores into spaces in names taken from file
-  names and URLs: `@BaseName`, and the file name an audio file is named
-  after when it has no title ([AUD-03](#aud-03)).
+  names and URLs: `@BaseName`, wherever it is used (`TAG`, automatic tags and
+  names, eg an audio file's name when it has no title, [AUD-03](#aud-03)).
   `https://example.com/img/You%27re_Crazy_Dude.png` then gives `Youre Crazy
   Dude`. Underscores the user types (in `TAG`, `NAME` or literal text) and
   those in metadata are kept
@@ -640,8 +641,9 @@ a manifest can file downloads by site, or files by their names:
 
   Read underscores as spaces in names SIL takes from file names and URLs
 
-  * On: `@BaseName` (TAG-06), and an audio file's name when it has no
-    title (AUD-03), have `_` replaced by a space before they are cleaned.
+  * On: `@BaseName` (TAG-06), wherever it is used, including the default
+    name of an audio file with no title (AUD-03, REQ-17), has `_` replaced
+    by a space before it is cleaned.
     `Pat_Benatar_-_Shadows.mp3` gives `Pat Benatar - Shadows`
   * Underscores typed in `TAG`, `NAME` and other values, and those in a
     file's metadata, are always kept
@@ -722,6 +724,69 @@ on each load
   `templates/sil.conf` a commented example of each (with `AUDIOAUTOTAG`'s
   default), and "Configuration files" notes that, unlike `TAG`, they may be
   set there
+
+<a id="req-17"></a>
+# REQ-17 Automatic names
+
+A library can name every file it loads from the file's fields
+([TAG-04](#tag-04)), as [TAG-07](#tag-07) tags them, so songs are named after
+their titles without a `NAME` on each load: `AUTOTITLE=@Disc-@Track @Title`
+
+* Three parameters, each holding one name in REQ-16's format
+  ([REQ-16](#req-16)), with fields, literal text and `|` fallbacks as TAG-04
+  describes
+  * `AUTOTITLE`: for every kind of file. Default: empty
+  * `AUDIOAUTOTITLE`: for audio files, in place of `AUTOTITLE`. Default:
+    `@Title|@BaseName`, so audio is always named if it can be
+  * `IMAGEAUTOTITLE`: for images and video, in place of `AUTOTITLE`. Default:
+    empty
+* For each file, the one that applies is chosen as for TAG-07:
+  `AUDIOAUTOTITLE` (for audio) or `IMAGEAUTOTITLE` (for images and video) if it
+  isn't empty, else `AUTOTITLE`. If that is empty too, the file isn't named.
+  `AUDIOAUTOTITLE=` clears the default, handing audio back to `AUTOTITLE`
+* As for TAG-07, they can be set at any level: configuration files (`sil.conf`,
+  [REQ-02](#req-02)), the command line and manifests, and each replaces its
+  earlier value
+* The value is one name, not a list: `,` is literal text, as REQ-16 allows it
+  in names, and there are no levels, so a literal fallback runs to the end of
+  the value (`@Title|Untitled, live`)
+* An automatic name is given only when a file is first stored (`ADDED`). Not to
+  a `DUPE`, a hash URI (`FOUND`) or a `REFETCHED` file, whatever its fields, and
+  nothing is asked
+* A `NAME` given for the file in the same load is used instead, as REQ-16 says
+* A `COPY` or `MOVE` ([REQ-14](#req-14)) gives the copy the original's name, as
+  REQ-16 says. A copy newly stored in the target without a name is given the
+  target's automatic name, from the target's settings, as it is given the
+  target's automatic tags
+* Fields are filled as for `TAG` ([TAG-04](#tag-04)):
+  * A name holding a field SIL doesn't support for this kind of file isn't
+    given, quietly, as for TAG-07: `AUTOTITLE=@Artist - @Title` doesn't name
+    an image. A fallback with a supported alternative is still used
+    (`@Title|@BaseName` names an image by its base name)
+  * A supported field the file lacks gives `Unknown <Field>`, with a note. So
+    a song whose title is `Unknown Title` has neither a title tag nor a base name
+    (eg a URL ending in `/`), and such songs are numbered `Unknown Title~1`,
+    `Unknown Title~2` (REQ-16)
+* The filled name is cleaned by REQ-16's rules, not by tag rules: `.`, `,`,
+  `+` and the others REQ-16 allows are kept, and `/`, `~` and the rest are
+  removed, eg "AC/DC" becomes "ACDC" and "Don't Stop Believin'" becomes "Dont
+  Stop Believin". As the user didn't type the values, a change is a note
+  (`msgNote`), not a warning
+* A filled name REQ-16 refuses (eg 40 hex characters, a device name, over 200
+  bytes) leaves the file unnamed, with a note: its links keep its ID or hash
+* Names are numbered library-wide as REQ-16 says, across images and audio
+  alike, eg `Intro~1`, `Intro~2`; the user can rename with `NAME`
+* **Refused values halt SIL**, as for TAG-07: a field SIL doesn't support for
+  any kind of file, `@` or `|` out of place, or a value that is empty or
+  REQ-16 would refuse once its literal text is cleaned. The message names the
+  parameter, its value and where it was set, with TAG-04's guidance. Literal
+  text REQ-16 would change (eg `Live!` to `Live`) is warned about once, when the
+  parameter is read
+* In the `.err` file, the automatic name parameters are written with the others
+  in effect ([REQ-08](#req-08)), so a retry uses the same rules
+* When merged, [parameters.md](../parameters.md) gains a section for each,
+  `templates/sil.conf` a commented example of each (with `AUDIOAUTOTITLE`'s
+  default), and "Configuration files" notes that they may be set there
 
 <a id="web-33"></a>
 # WEB-33 Queueing field tags
@@ -897,8 +962,9 @@ accident
 <a id="req-16-audio"></a>
 # REQ-16 (extends) Image names
 
-* Audio files are named too, automatically from their titles
-  ([AUD-03](#aud-03)). Images and audio share one set of names: numbering
+* Files can be named automatically from their fields ([REQ-17](#req-17)),
+  and audio is by default, from its title ([AUD-03](#aud-03)). Images and
+  audio share one set of names: numbering
   (`~N`) and case-insensitive matching run across both
 * A link takes its stored file's suffix, eg `Joy~2.mp3`
 

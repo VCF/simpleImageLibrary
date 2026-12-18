@@ -1042,3 +1042,9 @@ Further measurements and a suggested design are in
     and its dots become `_` (`media_example_com`). `CLEANUNDERSCORE` (flag,
     default off) turns `_` into spaces in names taken from file names and
     URLs; typed underscores are kept (2026-12-18)
+* **Automatic names** (REQ-17), as automatic tags are: `AUTOTITLE` (default
+  empty), `AUDIOAUTOTITLE` (default `@Title|@BaseName`) and `IMAGEAUTOTITLE`
+  (default empty), the specific one taking precedence when not empty; set at
+  any level including `sil.conf`; cleared with an empty value; applied only
+  on first load; a field unsupported for the file means no name; a missing
+  field gives `Unknown <Field>`. AUD-03 names audio through it (2026-12-18)
