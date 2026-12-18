@@ -7,7 +7,7 @@ session.
 |---|------|--------|
 | 1 | Explore sample metadata | done 2026-12-17 |
 | 2 | Playback in WebSIL | done 2026-12-17 |
-| 3 | Review the proposal | not started |
+| 3 | Review the proposal | done 2026-12-18 |
 
 # 1. Explore sample metadata
 

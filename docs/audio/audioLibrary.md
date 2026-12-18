@@ -590,6 +590,374 @@ Proposed: keep the player separate from the view.
 * Media Session support
 * Accepting short breaks between tracks (no true gapless) on `file://`
 
+# Review of the proposal (task 3)
+
+Reviewed 2026-12-18 against the findings of tasks 1 and 2 and the image
+requirements. The checks below ran on copies of the samples: an audio-stream
+checksum before and after tag edits, Chromaprint fingerprints of a re-encode
+and of different recordings, loudness, and how `file(1)` and SIL's current
+format check see audio files.
+
+Problems are ranked **critical** (shapes the design: settle before anything
+else), **high** (will bite with real collections), **medium** and **low**.
+The numbers (C1, H2, ...) are referred to in the questions at the end.
+
+## Critical
+
+**C1. An audio file has no identity.** The image side relies on the hash
+throughout. Broken tag links are repaired by the file name they point to
+(REQ-09). `REMOVE` and `UNTAG` find a stored image by hash, source or
+identical file (REQ-11). `COPY` and `MOVE` accept only hashes (REQ-14). The
+WebSIL queue and manifest name images by hash (WEB-23), and sources and
+names are keyed by it (REQ-05, REQ-16). An audio file's only name is its
+path, which a move changes. Without an identity:
+
+* A file moved in a file manager breaks every tag link to it, and nothing
+  records where it went
+* A WebSIL manifest can't name a file. A path relative to `audio/` breaks on
+  a move, and REQ-06 reads relative paths against the manifest's own folder
+  (often Downloads), not the library
+* A file loaded twice is stored twice
+* The metadata file that feeds WebSIL (task 2) has no stable key, so git
+  can't merge it line by line
+
+Suggestion: give each file an **ID taken from a checksum of its audio
+stream**, not of the whole file:
+`ffmpeg -i FILE -map 0:a -c copy -f hash -hash sha160 -`. Tested: the ID
+stayed the same after changing the title and artist, removing the cover art,
+rewriting ID3v2.3 as v2.4 and cutting off Amazon's ID3v1 trailer, and for an
+Ogg file whose TITLE was changed. The file's `sha1sum` changed every time.
+It takes 0.1 s for an 8 MB MP3.
+
+* This keeps "no hashing" as the proposal meant it: files are not named or
+  stored by hash, and there are no fingerprints on the normal path. The ID
+  only identifies
+* Kept in an index, e.g. `audio/tracks.txt` with lines `<id> <path>`, and
+  accepted wherever a hash URI is. A 40-hex SHA-1 has the same shape as an
+  image hash, so one URI form would serve both
+* `CHECK` can't verify an ID with `sha1sum`; it needs ffmpeg and a read of
+  the whole file: about 17 minutes for 10,000 tracks on a local disk, more
+  over NFS. It could be an option rather than part of every `CHECK`
+
+**C2. Tag links collide.** An image's tag links are named by its hash, or
+by its name numbered `~1`, `~2` (REQ-16). The proposal implies an audio
+link is named after the file, which is unique only within one album folder.
+A tag folder gathers tracks from many albums, and so does each day of
+`tags/Date`. "Heartbreaker" exists by Pat Benatar and by Led Zeppelin, and
+every album has an "Intro". In the sample, the Amazon `07 - Shadows Of The
+Night.mp3` and the rip's `Shadows_of_the_Night.ogg` differ only in suffix
+and case once names are cleaned up. Suggestion: name links
+`Artist - Title.ext` from the metadata, numbered `~N` on a clash, ignoring
+case, as REQ-16 does. The file name in the album folder is unaffected.
+
+**C3. The `audio/` move tag can't carry real names, and a move isn't a
+tag.** TAG-03 allows only letters, digits, space, `_` and `-` in tags. The
+sample's albums include "Greatest Hits (2024 Remaster)", "Touch (Reissue -
+Deluxe Edition)" and "The Last Stand (10th Anniversary Edition)"; common
+artists include "AC/DC", "Guns N' Roses" and "Earth, Wind & Fire".
+`TAG=audio/Journey/Greatest Hits (2024 Remaster)` would be cleaned to
+`Greatest Hits 2024 Remaster` and would move the file into a new folder
+beside the real one. And none of the tag machinery fits a move:
+
+* `UNTAG`, `UNTAG=*`, `LINK` and `REMAP` (REQ-11) would mean nothing, or
+  something wrong
+* `Untagged` (TAG-03) and the tag tree (WEB-21) would treat a move as a tag
+* The queue's rule that an addition cancels a queued removal (WEB-23) has no
+  meaning for a move
+* `audio` becomes a word users can't have as an ordinary tag
+
+Suggestion: a parameter of its own, e.g. `PLACE=Artist/Album`, following the
+folder name rules (H1) and applying to later URIs as `TAG` does. In WebSIL
+it would be an operation like those of WEB-27 (say `SILPLACE`) that asks for
+the place. The same parameter serves files with no metadata at load (MIDI,
+modules, old rips): set the place up front instead of moving the files
+later.
+
+## High
+
+**H1. Folder and file names need their own character rules.** Metadata holds
+characters that file systems refuse, and that the name rules remove:
+
+* `/` appears in a sample title ("Suffer the Little Children / Hell Is for
+  Children (live)") and in artists ("AC/DC"); `"` in another sample title
+  ("Invincible (Theme From "The Legend of Billie Jean")"). `:` `?` `*` are
+  common in titles and refused by FAT32, exFAT, NTFS and SMB shares
+* `'`, `(`, `)`, `&`, `!` and `[ ]` are everywhere ("Don't Stop Believin'",
+  "Summer Of '69", "St. Elmo's Fire (Man In Motion)", "Africa [Clean]").
+  REQ-16 removes them ("Dont Stop Believin"), and TAG-03 removes more
+* REQ-16 and TAG-03 allow only Latin-1 letters. A Japanese, Cyrillic or Greek
+  artist name would be emptied, and every such artist would land in
+  `Unknown Artist`
+* Leading dots ("...And Justice for All") make hidden folders. Windows
+  refuses trailing dots and spaces, and device names (`CON`, `AUX`)
+* Macs write Unicode in decomposed form (NFD): "Björk" from a Mac and from
+  Linux would make two folders
+* Length: ext4 allows 255 bytes per name and FAT32 255 characters; some
+  Windows tools stop at 260 characters for the whole path. Classical titles
+  can pass 200 bytes. "The Best Of Asia 20th Century Masters The Millennium
+  Collection" (sample) is 63
+
+Suggestion: for folder and file names (not tags), keep UTF-8, normalize to
+NFC, and replace only what some file system refuses (`/ \ : * ? " < > |`
+and control characters), for example `/` with `-` and `"` with `'`. Remove
+leading dots and trailing dots and spaces, add a prefix to a device name, and
+cut each part to a limit, e.g. 100 bytes, at a character boundary. The
+metadata file keeps the exact strings for WebSIL to show. This departs from
+REQ-16 deliberately (Q3).
+
+**H2. One artist, many spellings.** The sample has "Eurythmics, Annie
+Lennox, Dave Stewart". Elsewhere: "The Beatles" and "Beatles", "Pat
+Benatar" and "PAT BENATAR", "Artist feat. Other". Splitting at commas would
+be wrong ("Earth, Wind & Fire", "Crosby, Stills, Nash & Young"). On a file
+system that ignores case (Mac, Windows, FAT32, and a git clone on any of
+them), "Pat Benatar" and "Pat benatar" are one folder, and git can't check
+both out. Suggestions:
+
+* Match an existing folder ignoring case (after NFC), and reuse its
+  spelling: the first in wins, as names are matched ignoring case (REQ-16)
+* Remove a trailing ` feat. X`, ` ft. X` or ` featuring X` from the folder
+  name, keeping the full string in the metadata
+* An alias file the user edits, as `RemappedTags.txt` is for tags (REQ-11):
+  `Eurythmics, Annie Lennox, Dave Stewart` → `Eurythmics`, applied at load
+* The load report lists each new artist folder, and flags names with `,`,
+  `&`, `/` or `feat`, so the user can add aliases early
+* MusicBrainz artist IDs (on the rip only) can join spellings where present
+* No automatic handling of a leading "The"
+
+**H3. Collisions and order inside an album folder.**
+
+* Amazon names don't carry the disc number. Disc 1 and disc 2 of Bryan
+  Adams' "Anthology" (disc 1/2 in the sample) both have `01 - ...` names: no
+  clash unless the titles match too, but the discs interleave in a file
+  manager's name order
+* Two tracks with one title in one album: a studio and a live version, or a
+  deluxe edition's demo of the same song if the title doesn't say so
+* Untagged rips named `Track 01.mp3` from different CDs all go to `Unknown
+  Artist/Unknown Album/` and clash for certain
+* Cleanup that drops the track number loses album order, in a file manager
+  and in any player that plays a folder by name, and makes same-title clashes
+  more likely
+
+Suggestion: a clash is numbered `~N` as in REQ-16. It never overwrites, and
+is never a duplicate unless the ID matches (C1). Cleanup should rewrite the
+number rather than drop it: `07 Title.mp3`, or `2-07 Title.mp3` on a
+multi-disc album. A file with no album metadata keeps its name.
+
+**H4. Location and metadata drift apart.** The place is set from the
+metadata at load. Later:
+
+* The user edits tags with another program (Picard, EasyTag). The file's
+  `sha1sum` changes but its ID (C1) doesn't; the folder no longer matches
+  the artist. Should SIL move the file?
+* The user moves the file in a file manager: its tag links break (C1)
+* The file is loaded again, from another folder or a fresh download
+
+Suggestion: **the place is decided once, at load, and changes only by an
+explicit move**: `PLACE`, the alias file, or a file-manager move that
+`REBUILD` then records. Loading a file again finds it by ID as a duplicate:
+it gains any new tags and keeps its place and date, as an image `DUPE`
+does. `CHECK` reports files whose size or modification time differs from
+the index (metadata edited since load), and audio files missing from the
+index. `REBUILD` re-reads their metadata and relinks moved files by ID, but
+doesn't move anything back.
+
+**H5. Library size and git (REQ-10).** The sample's MP3s average 8.3 MB
+(Ogg 3.7 MB), so 10,000 tracks is about 80 GB. With git, every clone
+holds all of it, and history keeps every file ever removed (REQ-10's known
+limits). Git handles large binary files poorly (long repacks and clones).
+And purchased files may not be shared at all (task 1, licensing). Options:
+
+* Keep `audio/` out of git and share only tags and metadata. Tag links to
+  audio then dangle in a clone
+* git-annex (10.20240129) or Git LFS (3.4.1), both in the repositories: git
+  holds pointers, and the content lives elsewhere. git-annex already works
+  with symlinks and needs no server
+* Separate audio libraries, so an image library's repository stays small
+* Audio files in git as they are, accepting the size
+
+At least, the audio index and metadata files should be merged by `union` in
+`.gitattributes`, as `sources.txt` is (Q9).
+
+**H6. Recognizing audio by content.** SIL judges a file's format by its
+content (REQ-04). `file(1)` gives `audio/mpeg`, `audio/ogg`, `audio/midi`,
+`audio/x-mod` and `audio/x-m4a` for MP3, Ogg, MIDI, a module and an M4A.
+That makes the MIME type a good first test, and it covers MIDI, which
+ffprobe can't read. But an audio-only MP4 or WebM (Opus in WebM is common
+in downloads) is `video/mp4` or `video/webm`. SIL's video check
+(`videoFormat` in `src/image.sh`) then finds no video stream, so the file
+would fail as a damaged video. The rule needs to be: a video container with
+an audio stream and no video stream other than cover art is audio. Today an
+audio file fails as `NOTIMAGE`; it needs its own path, and the outcome names
+and messages in REQ-08 assume images.
+
+## Medium
+
+**M1. File dates and REBUILD.** Task 1 found that the file date may be the
+only clue to a MIDI file's or module's age. But `REBUILD` dates an undated
+image by its file's modification time (REQ-09), which storing sets. A module
+stored with its 1990 modification time would be dated 1990 in `tags/Date`.
+Suggestion: record the original file date in the metadata at load, and set
+the modification time as for images.
+
+**M2. Automatic tags.**
+
+* Put them under reserved top-level tags, as `Date` is: e.g. `Genre/Rock`,
+  `Released/1989`. If users can't apply them with `TAG` (as for `Date`), the
+  tree stays a true copy of the metadata, and `REBUILD` can remake it
+* Genre needs TAG-03's characters ("Dance & DJ" becomes "Dance DJ"),
+  matching ignoring case, and a map for numeric ID3v1 genres (`(17)`),
+  which older rips may have
+* Leave composer, label, ISRC and the like out of tags: they would add a tag
+  for each person. WebSIL can filter on them from the data
+* A release year tag helps in a file manager, but WebSIL's year filter
+  (task 2) doesn't need it, and the year is often the edition's, not the
+  original release's (task 1)
+* `Untagged` (TAG-03): automatic tags shouldn't count, so `Untagged` still
+  means "the user hasn't tagged it"
+* Shared tag tree (leaning shared): suggest yes. A tag such as `Favorites`
+  across images and music is natural, and WebSIL's type filter separates
+  them. But every action that walks tags (`CHECK`, `REBUILD`, `BUILDWEB`,
+  `UNTAG`, `REMAP`) must tell links into `audio/` from links into `images/`,
+  and `CHECK`'s image rules (links named by REQ-16, targets named by hash)
+  must not apply to audio
+* Size: Date, Genre and Released make three links a track, 30,000 for
+  10,000 tracks. That is fine, but every tag walk reads them
+
+**M3. Album art.**
+
+* Spreading a compilation by track artist (settled) gives many one-track
+  album folders: "Soft Rock Classics" could become 25, each with a copy of
+  one `folder.jpg` (git stores identical files once). WebSIL's By Album
+  layout (task 2) should group by album and album artist, not by folder, or
+  the compilation is never seen whole
+* A second load into an existing album folder may bring different art:
+  keep the first, and report it
+* Tracks of one album with different art (singles collections, some
+  compilations): use folder art for the album, and keep per-track art only
+  where it differs, in a derived cache named by the art's own `sha1sum`
+  (e.g. `web/art/`), so each picture is kept once
+* `CHECK` must accept `folder.jpg` (and whichever other names are adopted) in
+  album folders, rather than reporting it as an unexpected file
+
+**M4. Manifest lines that look like something else.** REQ-06 reads a line
+shaped `NAME=VALUE` as a parameter (reported and ignored if unknown), and a
+line in quotes as a name (REQ-16). Music file names hit both: `E=MC2.mp3`
+is taken as an unknown parameter `E` (`looksLikeParam` in `src/params.sh`),
+and a file named `"Heroes".mp3` would be read as a name. Images have the same
+problem, but song titles make it far more likely. Starting the path with
+`./` avoids it. Suggest saying so in the manual, or treating such a line as
+a file when a file of that name exists.
+
+**M5. Permissions (REQ-13).** The default, `600` / `700`, stops a media
+server that runs as its own user (MiniDLNA, for example) from reading the
+music. `SHARED` solves it, but the manual should say so for audio libraries.
+
+**M6. Personal data in later formats.** Task 1 covers Amazon's UITS block.
+For later AAC support: songs bought from the iTunes Store carry the buyer's
+name and Apple ID email in the clear (in iTunes-specific MP4 atoms such as
+`ownr` and `apID`; widely reported, but there is no sample here to
+check). The captured / ignored field list (settled) keeps them
+out of SIL's data, since only captured fields are written. Make sure the
+loader's report of unknown keys gives key names only, not values, as logs
+may be kept or shared.
+
+## Low
+
+**L1. ReplayGain in WebSIL.** The page can only lower volume (task 2).
+Measured with ffmpeg's `ebur128` filter (0.8 s a track): Sabaton is
+-7.8 LUFS and the Pat Benatar rip -12.1 LUFS. Normalizing to ReplayGain 2's
+-18 LUFS needs -10.2 dB and -5.9 dB, both fine; quiet recordings
+(classical, -23 LUFS) would need gain and stay quiet. Computing it at load
+adds 0.8 s a track. Optional.
+
+**L2. Untested browser behaviour.** Task 2 couldn't test headlessly
+whether the next track may start from `ended` without a new click, or the
+desktop's now-playing controls. The player bar depends on the first:
+confirm it in a real browser before building anything else on it.
+
+## Duplicates
+
+Options:
+
+| Option | Finds | Cost | Verdict |
+|---|---|---|---|
+| None | nothing | none | leaves C1 unsolved |
+| Name / metadata match (artist + title, ignoring case) | same song, any version | free, from the metadata | false matches: the sample's two "Shadows of the Night" match by title but are 218 s and 262 s long. A note in the load report at most |
+| Audio-stream checksum | the same audio, retagged | 0.1 s, reads the whole file | **recommended**, as the ID (C1); an ID match is a `DUPE` |
+| Acoustic fingerprint (Chromaprint) | the same recording, any encoding | 0.5 s a track (decodes it); about 8 KB a track | worth having later, for reports only |
+
+The fingerprint needs no new package: ffmpeg's own `chromaprint` muxer
+(`-f chromaprint`) works. `fpcalc` is in `libchromaprint-tools` (1.5.1) if
+ever wanted. Measured as the share of differing fingerprint bits at the best
+alignment:
+
+| Pair | Differing bits |
+|---|---|
+| CD rip "Shadows of the Night" vs the same re-encoded to MP3 (LAME `-q:a 6`) | 1.2% |
+| CD rip vs Amazon "Shadows Of The Night" (262 s vs 218 s) | 13.7% |
+| "Shadows of the Night" vs "We Belong" (different songs) | 48% |
+
+Unrelated audio is near 50% (chance), and a re-encode near 0. The 13.7%
+between the Amazon and rip tracks points to the same recording in a
+different edit or master, not another performance.
+
+"Same song" vs "same recording": SIL should not decide this for the user.
+
+* Same audio (ID match): a `DUPE`, as for images
+* Same recording (fingerprint close, e.g. under 5%): stored, with a note in
+  the load report; it may be a better copy. Something like `KEEPLARGER`
+  (prefer the higher bitrate or the lossless file) could follow later
+* Same song, another recording (remaster, live, edit): not a duplicate.
+  Metadata and the By Album layout show it
+
+## Opportunities
+
+* **Playlists.** A tag is already an unordered playlist: a folder of links
+  that most players can open. For order, derived M3U files per tag (relative
+  paths, in album order), written by `BUILDWEB` or an action of their own.
+  Hand-made ordered M3U files can be kept by the user, and SIL can rewrite
+  their paths after a move, once moves are recorded (C1)
+* **Export to a plain folder.** Copy chosen tags or albums to a USB stick or
+  phone as an ordinary tree: no symlinks, names safe for FAT32 (H1),
+  numbered for play order (H3), and optionally transcoded (e.g. Ogg to MP3)
+  for players that lack a format. Most portable players need exactly this
+* **Store tags.** An automatic `Store/Amazon` or `Store/Bandcamp` tag,
+  detected from the UITS frame and the comment's store URL. A `COPY` to a
+  library meant for sharing could then leave purchases out (task 1,
+  licensing)
+* **MusicBrainz / AcoustID lookup** for untagged rips: needs the network
+  (and `TOR`, as for URLs: REQ-04). Results would go into SIL's own
+  metadata, not the file, since writing to files is out of scope. Later
+* **ReplayGain** (L1)
+* **Lyrics:** an `.lrc` file kept beside the track. None in the sample; low
+  priority
+* **Album art in the image library.** Extracted art could also be stored as
+  an ordinary image (hashed, de-duplicated, tagged e.g. `Album Art`),
+  linking the two sides. `folder.jpg` stays a real file, not a link, so that
+  players and exports still find it
+
+## Questions to settle before requirements
+
+1. **Identity (C1):** adopt the audio-stream checksum as the ID? SHA-1, for
+   one URI form with image hashes?
+2. **Index:** `audio/tracks.txt` (`<id> <path>`), merged by `union`?
+3. **Name rules (H1):** UTF-8 with only refused characters replaced, or
+   REQ-16's rules for consistency? Which limit for each part?
+4. **Moves (C3):** a `PLACE` parameter and a WebSIL operation instead of
+   the `audio/` tag?
+5. **Tag link names (C2):** `Artist - Title.ext`, numbered `~N`?
+6. **Artists (H2):** an alias file, first spelling wins, `feat.` removed?
+7. **Cleanup (H3):** rewrite numbers as `07 Title` / `2-07 Title` rather
+   than drop them? Should cleanup be the default?
+8. **Drift (H4):** the place is fixed after load unless explicitly moved?
+9. **Git (H5):** audio in git as is, git-annex or Git LFS, kept out of git,
+   or separate audio libraries?
+10. **Automatic tags (M2):** which ones (Genre, Released, Store)? Reserved
+    top levels? Not counted for `Untagged`?
+11. **Duplicates:** exact matches by ID now, fingerprint reports later?
+12. **Album art (M3):** folder art only, or a per-track cache too?
+13. **Tag tree:** confirm one tree shared with images
+
 # Settled questions
 
 * Core structure is `audio/$ARTIST/$ALBUM`, with no `Artist` level; tags use
