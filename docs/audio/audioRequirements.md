@@ -7,7 +7,10 @@ Status: **in progress**. Foundations settled 2026-12-18; drafts for an MVP
 of loading audio (AUD-01 to AUD-03 and the lines they add to existing
 requirements) are at the end, ready for review. Revised the same day: metadata updates allowed,
 commercial audio kept out of git, the ID defined by SIL's own rule, and
-`REFETCH` for audio
+`REFETCH` for audio. Also drafted: extracted tags (TAG-04, with `|`
+fallback), the audio fields (TAG-05) and source fields (TAG-06,
+`CLEANUNDERSCORE`), ready for review. They span all media, so they merge
+into `docs/requirements.md` with the first group that uses them
 
 # Using this file
 
@@ -168,7 +171,7 @@ IDs are placeholders.
 | Draft ID | Covers | Depends on |
 |---|---|---|
 | AUD-04 Audio metadata | the metadata file, captured / ignored fields, unknown keys, file date | above |
-| AUD-05 Artist and album tags | the first `@` fields ([TAG-04](#tag-04)): `Artist`, `Album`, and their aliases (H2) | TAG-04 |
+| AUD-05 Artist aliases | spellings and aliases of artists (H2), `feat.`; the fields themselves are drafted as [TAG-05](#tag-05) | TAG-05 |
 | AUD-06 Album art | art inside the file, adding art, copies for WebSIL | above |
 | AUD-07 Exporting to a plain folder | like `MAKEGIF`: no symlinks, names safe for FAT32, numbered for play order, optional transcoding | – |
 | AUD-08 Rendering MIDI | optional `fluidsynth`, renders in `web/render/`, out of git | task 2 |
@@ -324,7 +327,8 @@ the song rather than the ID
   `TITLE`, MP4 `©nam`). Ogg keeps tags on the audio stream rather than on the
   file, so both are read
 * With no title, the file name its source gives is used (a local file, or the
-  last part of a URL's path), without its suffix
+  last part of a URL's path), without its suffix, as for `@BaseName`
+  ([TAG-06](#tag-06)). With `CLEANUNDERSCORE`, its underscores become spaces
 * The name is cleaned by REQ-16's rules, eg "Don't Stop Believin'" becomes
   "Dont Stop Believin". As the user didn't type it, a change is reported as a
   note (`msgNote`), not a warning. A title REQ-16 refuses (eg 40 hex
@@ -355,6 +359,29 @@ later requirements, one or a few at a time
     a space, `-`, `/` or anything else. The literal text around it is kept as
     written, then the whole level is tidied as any tag is
     ([TAG-03](#tag-03)): trimmed, runs of spaces made one
+* **Fallback:** fields joined by `|` are alternatives, and the first with a
+  value is used: `TAG=Year/@OriginalYear|@PublishedYear` gives the original
+  year if the file has one, else the published year
+  * `|` joins only the fields on either side of it: `@AlbumArtist|@Artist -
+    @Album` is the album artist or else the artist, then ` - `, then the album
+  * A field has no value when the file lacks it, when it is empty once cleaned,
+    when its reading function finds none (eg no year in the date), or when it
+    isn't supported for this kind of file. The next one is then tried, without
+    a note
+  * The last alternative may be literal text, used when no field has a value:
+    `@OriginalYear|@PublishedYear|Undated`. It runs to the end of the level
+    (the next `/` or `,`), so a literal fallback ends its level. It is the
+    user's own text, so it is cleaned as a typed tag is, with a warning for a
+    change ([TAG-03](#tag-03)), and may hold no `@` or `|`
+  * With no literal text and no value, the first field gives the placeholder,
+    with a note: `Unknown Original Year`
+  * Every alternative is checked, even after one has a value: a field
+    unsupported for any kind of file anywhere in a fallback refuses the tag
+  * `|` anywhere else is refused: `[!] 'Rock|Pop': '|' is a reserved character
+    for field fallback`, and likewise `@Artist|` or `|@Artist`
+  * On the command line, a value with `|` must be quoted, or the shell takes it
+    as a pipe: `sil 'TAG=Year/@OriginalYear|@PublishedYear' song.mp3`. A
+    manifest needs no quotes
 * A field is requested by its name in the field list (below) without its
   spaces: `Production Year` is `@ProductionYear`. Names are matched without
   regard to case (`@ARTIST` is `@Artist`), but SIL always uses the list's
@@ -388,7 +415,10 @@ later requirements, one or a few at a time
     Tag fields related to this file:
     * Title: Star Boogie 1997
     * Artist: The Novas
-    * Supported fields not in this file: Album, Track, Year
+    * Base Name: Star Boogie
+    * Domain Name: none (a local file)
+    * Supported fields not in this file: Album, Album Artist, Composer,
+      Disc, Genre, Original Year, Published Year, Track
     * Unsupported fields in this file: COPYRIGHT, Design, LimaAlg,
       PX1, PX2, PX3, Veracity, ZZZ_UNUSED
   ```
@@ -438,6 +468,171 @@ later requirements, one or a few at a time
 * When merged, `TAG` and `UNTAG` in [parameters.md](../parameters.md) gain a
   line pointing here
 
+<a id="tag-05"></a>
+# TAG-05 Audio tag fields
+
+The first fields for extracted tags ([TAG-04](#tag-04)), for audio files:
+`TAG=Music/@Artist/@Album` files a song by its artist and album
+
+* Ten fields, in the context `Audio`:
+
+  | Field | Requested as |
+  |---|---|
+  | Artist | `@Artist` |
+  | Album Artist | `@AlbumArtist` |
+  | Album | `@Album` |
+  | Disc | `@Disc` |
+  | Track | `@Track` |
+  | Title | `@Title` |
+  | Genre | `@Genre` |
+  | Composer | `@Composer` |
+  | Published Year | `@PublishedYear` |
+  | Original Year | `@OriginalYear` |
+
+* **Artist** is the track artist (MP3 `TPE1`, Vorbis `ARTIST`): on a
+  compilation each song goes under its own performer. Joint credits
+  ("Eurythmics, Annie Lennox, Dave Stewart") are kept as one value; aliases
+  (H2) are a later requirement
+* **Album Artist** is the artist of the whole album (MP3 `TPE2`), eg
+  "VARIOUS ARTISTS" on a compilation. Many files lack it: `@AlbumArtist|@Artist`
+  ([TAG-04](#tag-04)) keeps an album together under one name where it can
+* **Album** is used as it is, edition and all: "Greatest Hits (2024
+  Remaster)" stays apart from "Greatest Hits"
+* **Track** and **Disc** are numbers, without the album's total
+  * Read by `audioNumber` (in `src/audio.sh`): a value starting with digits
+    gives that number, without leading zeros, eg `3` from `3/12` or `03`.
+    Anything else (eg a vinyl side's `A1`) is `Unknown Track` or `Unknown
+    Disc`, with a note
+  * A track is given at least two digits (`03`, `12`, `104`), so tag folders
+    sort in album order in a file manager, as Amazon's file names do. A disc
+    is not (`1`, `2`): few sets reach ten
+  * Both are meant to be combined with other fields, eg `@Disc-@Track
+    @Title` gives `2-07 Summer of 69`. On its own, a level of `01`, `02` from
+    every album means little
+* **Title** is read from the same tags as the file's name
+  ([AUD-03](#aud-03)), but is never replaced by the source's file name: a file
+  with no title tag is `Unknown Title`. `@Title|@BaseName`
+  ([TAG-06](#tag-06)) gives the file name instead
+* **Genre** is used as the file gives it, a store's category in purchases
+  ("Rock", "Dance & DJ"). ffprobe shows an ID3v1 genre number (`(17)`) by its
+  name (`Rock`), so SIL needs no map (tested 2026-12-18). Several genres in
+  one value ("Rock; Pop") are kept as one, cleaned to `Rock Pop`
+* **Composer** is used as it is. Amazon gives one name even for songs with
+  several writers
+* **Published Year** is the year of this edition, from the file's date. It may
+  be a reissue's (Boston's 1976 debut says 2014), not the first release's
+* **Original Year** is the year of the first release, where the file records
+  it (mostly files tagged by MusicBrainz Picard). None of the sample files
+  has it. `@OriginalYear|@PublishedYear` gives the best year the file has
+* Both years are read by `audioYear` (in `src/audio.sh`): a value starting
+  with four digits gives those digits, eg `1989` from `1989-10-10` or iTunes'
+  `2014-01-01T08:00:00Z`. Anything else is `Unknown Published Year` or
+  `Unknown Original Year`, with a note
+* Each field is read from the file's tags and its audio stream's tags, as
+  ffprobe gives them ([AUD-03](#aud-03): Ogg keeps tags on the stream). When
+  both hold a value, the file's is used
+* The rows these add to `src/tagFields.tsv`, sources in order of preference:
+
+  | Context | Field | Sources |
+  |---|---|---|
+  | Audio | Artist | `artist`, `TPE1`, `©ART` |
+  | Audio | Album Artist | `album_artist`, `albumartist`, `album artist`, `TPE2`, `aART` |
+  | Audio | Album | `album`, `TALB`, `©alb` |
+  | Audio | Disc | `disc`, `discnumber`, `TPOS`, `disk` |
+  | Audio | Track | `track`, `tracknumber`, `TRCK`, `trkn` |
+  | Audio | Title | `title`, `TIT2`, `©nam` |
+  | Audio | Genre | `genre`, `TCON`, `©gen`, `gnre` |
+  | Audio | Composer | `composer`, `TCOM`, `©wrt` |
+  | Audio | Published Year | `date`, `year`, `TDRC`, `TYER`, `©day` |
+  | Audio | Original Year | `originaldate`, `originalyear`, `TDOR`, `TORY` |
+  | Audio | - | `encoder`, `major_brand`, `minor_version`, `compatible_brands`, `handler_name`, `vendor_id`, `language`, `duration`, `tracktotal`, `totaltracks`, `disctotal`, `totaldiscs`, `id3v2_priv.www.amazon.com` |
+
+  * ffprobe gives the first source in each row for MP3, Ogg Vorbis, Opus,
+    FLAC, M4A and WebM alike (tested 2026-12-18 with ffmpeg 6.1: it renames
+    `TPE1`, `TPE2`, `TPOS`, Vorbis `TRACKNUMBER`, `ALBUMARTIST` and
+    `DISCNUMBER`, MP4 `©ART` and so on). The raw names after it are there for
+    a reader that doesn't rename them, and so that `@TPE1` suggests
+    `@Artist` ([TAG-04](#tag-04))
+  * Passed through unrenamed, and found as names match without regard to
+    case: Vorbis `DATE`, `YEAR`, `ORIGINALDATE` and `TRACKTOTAL`; ID3 `TDOR`
+    (v2.4) and `TORY` (v2.3); and Picard's `TXXX:originalyear`, shown as
+    `originalyear`
+  * The ignored names are ffmpeg's own technical tags, track and disc totals
+    (`Track` and `Disc` keep only the number) and Amazon's purchase record,
+    whose value must never be shown (REQ-10 draft)
+* Tests use ffmpeg-generated clips in each format above, tagged with
+  `-metadata`, plus clips given raw names (Vorbis `TRACKNUMBER`, `TRACKTOTAL`,
+  `DATE`, `ORIGINALDATE`; ID3 `TDOR`, `TORY`), and clips lacking each field
+
+Seen in the sample (task 1) and deliberately not fields: `copyright` (`TCOP`,
+free form, often empty), `comment` (a store URL or Amazon's Song ID),
+`performer` (`TPE3`, empty or wrong), `TSRC` (ISRC), MusicBrainz IDs, sort
+names (`ARTISTSORT`, `ALBUMARTISTSORT`) and `DISCID`. They are not ignored
+either, so they are still listed as unsupported fields in the file. Whether
+some join the ignore list is for the metadata requirement (AUD-04)
+
+<a id="tag-06"></a>
+# TAG-06 Source tag fields
+
+Fields filled from where the file came from rather than from its metadata, so
+a manifest can file downloads by site, or files by their names:
+`TAG=Sites/@DomainName`
+
+* Two fields, for every kind of file (images, video and audio): `@BaseName`
+  and `@DomainName`. They work as metadata fields do ([TAG-04](#tag-04)):
+  they mix with literal text and other fields, fall back with `|`, and give
+  `Unknown Base Name` or `Unknown Domain Name`, with a note, when the source
+  doesn't give a value
+* **Base Name** is the source's file name, without its folders or suffix
+  * A local file: `~/My Pictures/You're Crazy Dude.png` gives `Youre Crazy
+    Dude`
+  * A URL: the last part of its path, after the query (`?...`) and fragment
+    (`#...`) are removed, and `%` escapes decoded, with `+` read as a space:
+    `https://example.com/img/You%27re+Crazy+Dude.png?w=600` gives `Youre
+    Crazy Dude`. A path that ends in `/`, or has no last part, has no base
+    name
+  * The name is cleaned as a name taken from a title is ([AUD-03](#aud-03),
+    [REQ-16](#req-16)), and then as any field's value ([TAG-04](#tag-04)). A
+    name REQ-16 refuses (eg 40 hex characters) has no base name. `+` in a URL
+    is always a space, so `C++ Notes.png` gives `C Notes`
+* **Domain Name** is the URL's host name, lower case, without a leading
+  `www.`, a port, or any user name or password before `@` (never used: it may
+  hold a password). Its dots become `_`, as tags don't allow `.`
+  ([TAG-03](#tag-03)): `https://media.example.com/blah/q63afaf.jpg` gives
+  `media_example_com`, and `https://www.example.com:8080/a.jpg` gives
+  `example_com`. A local file has no domain name
+* The source is the one given in this load: the local file or URL a `DUPE`
+  arrived from, not the stored file's first source. For a hash URI, which
+  isn't a source, it is the image's most recent line in `images/sources.txt`
+  ([REQ-05](#req-05)). A local file is recorded there as `file:<name>`, which
+  still gives a base name
+* `CLEANUNDERSCORE` turns underscores into spaces in names taken from file
+  names and URLs: `@BaseName`, and the file name an audio file is named
+  after when it has no title ([AUD-03](#aud-03)).
+  `https://example.com/img/You%27re_Crazy_Dude.png` then gives `Youre Crazy
+  Dude`. Underscores the user types (in `TAG`, `NAME` or literal text) and
+  those in metadata are kept
+* `Base Name` and `Domain Name` are SIL's own: the field list
+  (`src/tagFields.tsv`) can't use them, and `CHECK` (or a test) refuses a
+  list that does. The guidance for a refused field ([TAG-04](#tag-04)) lists
+  them with the file's values, eg `* Base Name: Star Boogie`
+* When merged, [parameters.md](../parameters.md) gains `CLEANUNDERSCORE`:
+
+  ```
+  ## CLEANUNDERSCORE
+
+  * Default: off
+  * Flag parameter
+
+  Read underscores as spaces in names SIL takes from file names and URLs
+
+  * On: `@BaseName` (TAG-06), and an audio file's name when it has no
+    title (AUD-03), have `_` replaced by a space before they are cleaned.
+    `Pat_Benatar_-_Shadows.mp3` gives `Pat Benatar - Shadows`
+  * Underscores typed in `TAG`, `NAME` and other values, and those in a
+    file's metadata, are always kept
+  ```
+
 ## Lines for existing requirements
 
 <a id="tag-03-fields"></a>
@@ -447,12 +642,14 @@ later requirements, one or a few at a time
   removed from a typed tag: it starts a field ([TAG-04](#tag-04)), and an `@`
   anywhere else is refused as `BADTAGFIELD`. One inside a field's value is
   removed, as any other character is
+* `|` likewise: it joins fields as fallbacks ([TAG-04](#tag-04)), and is
+  refused as `BADTAGFIELD` anywhere else
 
 <a id="req-08-fields"></a>
 # REQ-08 (extends) Handling issues and problems
 
 * New failure reason: `BADTAGFIELD`, a `TAG` or `UNTAG` used an `@` field SIL
-  doesn't support for any kind of file, or an `@` out of place
+  doesn't support for any kind of file, or an `@` or `|` out of place
   ([TAG-04](#tag-04)). The file is still stored with its other tags; the
   guidance goes in the error log as comments before its URI, as for
   `SHRINKFAIL`

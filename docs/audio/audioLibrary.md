@@ -1032,3 +1032,13 @@ Further measurements and a suggested design are in
   * Faults are checked per file, even `Mr@Frog`, so the error log is
     exhaustive (2026-12-18)
   * Where users send feedback on fields: backlog (2026-12-18)
+  * **Fallback:** `@A|@B` uses the first field with a value; the last
+    alternative may be literal text (`|Undated`); otherwise `Unknown <first
+    field>` (2026-12-18)
+  * **Audio fields** (TAG-05): Artist, Album Artist, Album, Disc, Track,
+    Title, Genre, Composer, Published Year, Original Year (2026-12-18)
+  * **Source fields** (TAG-06): `@BaseName` and `@DomainName`, a new
+    requirement rather than part of TAG-04. A domain drops a leading `www.`
+    and its dots become `_` (`media_example_com`). `CLEANUNDERSCORE` (flag,
+    default off) turns `_` into spaces in names taken from file names and
+    URLs; typed underscores are kept (2026-12-18)
