@@ -59,6 +59,9 @@ in its entirety:
 
 # Storage layout
 
+> **Superseded 2026-12-18:** audio is stored in `images/` by its audio ID,
+> as images are, and browsed through tags. See "Settled questions".
+
 A library gains an `audio/` folder once it holds at least one audio file. The
 core structure is `audio/$ARTIST/$ALBUM/file`:
 
@@ -125,6 +128,9 @@ audio file in the browser, ...) is for tasks 2 and 3.
   the file (a "tag move") rather than adding a second location
 
 # No hashing
+
+> **Superseded 2026-12-18:** audio is stored in `images/` by its audio ID,
+> as images are, and browsed through tags. See "Settled questions".
 
 Audio files are **not** hashed. For images, hashing is an organizational
 layer for managing large collections and tracking duplicates; it is not clear
@@ -901,6 +907,9 @@ Unrelated audio is near 50% (chance), and a re-encode near 0. The 13.7%
 between the Amazon and rip tracks points to the same recording in a
 different edit or master, not another performance.
 
+Further measurements and a suggested design are in
+[audioFingerprinting.md](audioFingerprinting.md).
+
 "Same song" vs "same recording": SIL should not decide this for the user.
 
 * Same audio (ID match): a `DUPE`, as for images
@@ -960,17 +969,40 @@ different edit or master, not another performance.
 
 # Settled questions
 
-* Core structure is `audio/$ARTIST/$ALBUM`, with no `Artist` level; tags use
-  the existing `tags/` folder (2026-12-17)
+* ~~Core structure is `audio/$ARTIST/$ALBUM`, with no `Artist` level; tags use
+  the existing `tags/` folder (2026-12-17)~~ Replaced on 2026-12-18 (below)
 * `.ogm` in the first draft meant `.ogg` (2026-12-17)
-* `$ARTIST` is the **track artist** (TPE1 / ARTIST), not the album artist:
+* (Recorded for the `audio/` layout, now dropped; may still apply to
+  automatic artist tags) `$ARTIST` is the **track artist** (TPE1 / ARTIST), not the album artist:
   the performer is the most informative first level, and a compilation is
   spread out by performer on purpose (2026-12-17)
 * Metadata keys will be handled through a growing list of **known,
   captured** and **known, ignored** fields. The loader reports any key on
   neither list so that it can be considered, and the same list records how
   each field is normalized (2026-12-17)
-* Album art: both embedded and folder images; it must work as the WebSIL icon
-  (2026-12-17)
+* ~~Album art: both embedded and folder images; it must work as the WebSIL icon
+  (2026-12-17)~~ Narrowed on 2026-12-18 (below)
 * Tracker modules (`.mod`) are a later scope, not the initial one
   (2026-12-17)
+* **Storage and identity:** audio is stored in `images/`, as images are:
+  `images/xx/<id>.<suffix>`, where the ID is a SHA-1 of the audio stream
+  (`ffmpeg ... -map 0:a -c copy -f hash -hash sha160`), not of the whole
+  file. One 40-hex URI form serves images and audio. There is no `audio/`
+  folder and no path index; browsing is through the existing tags
+  (2026-12-18)
+* `images/` keeps its name, though it now holds all media (2026-12-18)
+* `CHECK` verifies audio IDs with ffmpeg; its cost is accepted (2026-12-18)
+* **Names:** audio uses REQ-16 names unchanged, taken from the title: the same
+  characters and cleaning, and `~N` numbering across the whole library
+  whatever the folder or media type (`Joy.jpg` and `Joy.mp3` become `Joy~1`
+  and `Joy~2`). Several `Joy~N` in one tag folder, or many `Intro~N`, are
+  accepted. The user can rename, e.g. "The Last Stand - Intro" (2026-12-18)
+* **Duplicates:** exact matches by ID are a `DUPE`. Acoustic fingerprints are
+  deferred, and when built only inform, never halt a load
+  ([audioFingerprinting.md](audioFingerprinting.md)) (2026-12-18)
+* **Album art:** kept inside the audio file. No `folder.jpg` handling
+  (2026-12-18). Open points are in [audioRequirements.md](audioRequirements.md)
+* **Plain-folder export** (e.g. for a USB stick, where symlinks don't
+  work): a feature like `MAKEGIF`, to be specified later (2026-12-18)
+* Automatic artist / album organization through the existing tag structure:
+  to be specified later (2026-12-18)
