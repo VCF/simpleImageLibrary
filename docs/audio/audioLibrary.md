@@ -1054,7 +1054,9 @@ Further measurements and a suggested design are in
   folder and no path index; browsing is through the existing tags
   (2026-12-18)
 * `images/` keeps its name, though it now holds all media (2026-12-18)
-* `CHECK` verifies audio IDs with ffmpeg; its cost is accepted (2026-12-18)
+* `CHECK` verifies audio IDs with ffmpeg; its cost is accepted (2026-12-18).
+  Since refined: MP3 and FLAC IDs are computed by SIL's own rule, the rest
+  with ffmpeg (AUD-02)
 * **Names:** audio uses REQ-16 names unchanged, taken from the title: the same
   characters and cleaning, and `~N` numbering across the whole library
   whatever the folder or media type (`Joy.jpg` and `Joy.mp3` become `Joy~1`

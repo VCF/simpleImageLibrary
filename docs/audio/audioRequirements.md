@@ -3,25 +3,9 @@ decisions made and still to make, what is not yet ready, and (at the end)
 draft requirements. Once the requirements are written into
 `docs/requirements.md`, this file can be removed or reduced to a pointer.
 
-Status: **MVP built** on branch `audio-mvp` (2026-12-18): all three steps of
-the implementation plan, with every MVP draft merged into
-`docs/requirements.md`. Next: the requirements still to write (below),
-starting with whichever the user picks. History: foundations settled
-2026-12-18; drafts for an MVP
-of loading audio (AUD-01 to AUD-03 and the lines they add to existing
-requirements) are at the end, ready for review. Revised the same day: metadata updates allowed,
-commercial audio kept out of git, the ID defined by SIL's own rule, and
-`REFETCH` for audio. Also drafted: extracted tags (TAG-04, with `|`
-fallback), the audio fields (TAG-05) and source fields (TAG-06,
-`CLEANUNDERSCORE`), ready for review. They span all media, so they merge
-into `docs/requirements.md` with the first group that uses them. Then
-automatic tags (TAG-07: `AUTOTAG`, `AUDIOAUTOTAG`, `IMAGEAUTOTAG`), and
-queueing field tags in WebSIL (WEB-33), drafted for review. Then automatic
-names (REQ-17: `AUTOTITLE`, `AUDIOAUTOTITLE`, `IMAGEAUTOTITLE`), which AUD-03
-now relies on for naming audio, so the MVP needs the field mechanism too.
-Then, from three Free Music Archive (FMA) samples: licence notices kept like
-store identifiers, more ignored names (`TDAT`, `id3v2_priv.*` by prefix), how
-metadata is read, and NFC before cleaning names and tags
+Status: **MVP built** on branch `audio-mvp` (2026-12-18) and reviewed; every
+MVP draft is merged into `docs/requirements.md`. Next: the review's follow-up
+tasks (below), one per session. Still a draft here: WEB-33
 
 # Using this file
 
@@ -79,7 +63,7 @@ and tests, in this order:
    (method under "Album art inside the file" below). Fix the misnamed test
    in `test/audio.bats` ("... survive retagging and art", which adds art to
    FLAC only). WAV and `.weba` have no art support for now
-3. **Docs pass:**
+3. **Docs pass.** *(Done 2026-12-19.)*
    * REQ-05: audio is checked by ID, MP3 and FLAC by SIL's own rule, the rest
      with ffmpeg (not "with ffmpeg"); same in `audioLibrary.md`'s settled
      question
@@ -183,7 +167,8 @@ Full wording in `audioLibrary.md`, "Settled questions".
 * Names are REQ-16's, from the title, with its characters, cleaning and
   library-wide `~N` numbering, across images and audio alike
 * Exact duplicates by ID are a `DUPE`; fingerprints deferred, informative only
-* `CHECK` verifies audio with ffmpeg
+* `CHECK` verifies audio by its ID: MP3 and FLAC by SIL's own rule, the rest
+  with ffmpeg
 * Album art lives inside the audio file
 * SIL may update a file's metadata (tags, art), as long as it keeps to the
   store's licence: store identifiers (e.g. Amazon's UITS frame) are never
@@ -332,8 +317,6 @@ REQ-16. TAG-02 and TAG-03 apply to audio unchanged
 * **REQ-06:** manifests, for any new parameters
 * **REQ-10:** git: the rest of H5
 * **REQ-13:** permissions apply to audio as stored files: likely no change
-* **TECH-01:** `perl` joins the dependencies, for NFC
-  ([REQ-16](#req-16-audio)); not drafted as its own block
 * **WEB-15, WEB-16, WEB-18, WEB-23, WEB-27:** type filter, sort, layouts,
   queue and manifest identity, operation tags
 

@@ -1,23 +1,29 @@
 Project requirements for Simple Image Library (SIL), formated for both human and
 agent consumption
 
+* "Image" in the older requirements means any stored file (image, video or
+  audio), as in `images/`, image names and the image layout, unless the text is
+  about pictures alone (eg shrinking or fingerprints). Audio's own rules are
+  under AUD ([AUD-01](#aud-01))
+
 <a id="tech-01"></a>
 # TECH-01 Keep it simple
 
-* Utilize core bash functionality wherever possible
-* For more advanced behavior, rely on applications and utilities available from
-  standard Debian / Ubuntu repositories.
+* Use core bash wherever possible
+* Beyond that, use only tools from the standard Debian / Ubuntu repositories,
+  eg ImageMagick, ffmpeg (ffprobe, for video and audio) and perl. Python is
+  for tests only ([TECH-02](#tech-02))
 * Every package SIL uses is listed in the README's installation section, with
   the commands it gives, what SIL uses it for, and whether it is required or
   optional. A test fails if a package SIL asks for when a tool is missing
-  (`requireTool`, `requirePerlModule`) isn't in that list. A command alone
-  isn't always enough: Ubuntu's `perl-base` gives `perl` without the
-  `Unicode::Normalize` module that names and tags need ([REQ-16](#req-16)), so
-  SIL checks for the module itself
+  (`requireTool`, `requirePerlModule`) isn't in that list
+  * A command alone isn't always enough: Ubuntu's `perl-base` gives `perl`
+    without the `Unicode::Normalize` module that NFC needs
+    ([TAG-03](#tag-03)), so SIL checks for the module itself
 * Modularize functionality to allow independent usage and ease testing
 * This codebase / repository _is_ the application. There is no compilation
-* Each library is simply a folder structure with images, symlinks to images, and
-  some basic utility functions.
+* Each library is simply a folder structure: stored files, symlinks to them
+  (tags), and a few plain text files
 
 <a id="tech-02"></a>
 # TECH-02 Testing
@@ -53,9 +59,14 @@ agent consumption
 * Free downloads (eg Creative Commons tracks from FMA) aren't committed
   either: their licences require credit and notices, and may not allow
   sharing at all
+* Fields ([TAG-05](#tag-05)) are tested on clips in each format, tagged with
+  `-metadata`, plus clips given raw names, clips lacking each field, ID3v2.3
+  and v2.4 clips with a `TDAT` and no date, and a clip with a multi-line
+  comment, a `PRIV` frame and a cover picture, none of which may reach a field
+  or the list of unsupported fields
 * NFC: a name, a typed tag and a field value given in decomposed form (`a`
   and a combining mark) give the same name or tag as the composed form, with
-  no warning ([REQ-16](#req-16-audio))
+  no warning ([TAG-03](#tag-03))
 
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
@@ -215,8 +226,9 @@ Each stored image has two identifiers with different jobs:
     of FAT32 USB drives (about 13,000 SIL names per folder), shell globs, file
     managers and network shares, while a whole-library walk (`CHECK`,
     `BUILDWEB`) reads only 257 folders, which matters over NFS or SMB
-* Any stored image can be checked against its name with `sha1sum`, and any
-  stored audio file with ffmpeg ([AUD-02](#aud-02), [REQ-09](#req-09))
+* Any stored image can be checked against its name with `sha1sum`. A stored
+  audio file is checked by its ID ([AUD-02](#aud-02), [REQ-09](#req-09)): MP3
+  and FLAC by SIL's own rule, the rest with ffmpeg
 
 ## Image layout
 
@@ -936,17 +948,8 @@ name rather than by hash
 * Audio is named by default, from its title ([AUD-03](#aud-03)). Images and
   audio share one set of names: numbering (`~N`) and case-insensitive matching
   run across both. A link takes its stored file's suffix, eg `Joy~2.mp3`
-* Text is converted to Unicode NFC (composed form) before it is cleaned:
-  names, tags ([TAG-03](#tag-03)), field values ([TAG-04](#tag-04)) and literal
-  text, whether typed, read from a file's metadata or taken from a file name. A
-  Mac, and some taggers, write `ä` decomposed, as `a` and a combining mark. The
-  cleaning keeps Latin-1 letters but removes the mark, so without NFC
-  `Binärpilot` becomes `Binarpilot`, and a name or tag differs from the same one
-  typed on Linux
-  * NFC changes nothing visible, so it gives no warning or note
-  * Done with perl's `Unicode::Normalize`, in Ubuntu's `perl` package (not
-    `perl-base`, which gives the `perl` command alone), a dependency
-    ([TECH-01](#tech-01)). Text that isn't valid UTF-8 is left as it is
+* Names are converted to Unicode NFC before they are cleaned, as tags are
+  ([TAG-03](#tag-03))
 * Latin-1 letters are kept as they are, as tags allow: `Binärpilot` stays
   `Binärpilot` in names and tags. Case is matched across them (`BINÄRPILOT` is
   `binärpilot`). Letters outside Latin-1 are still removed
@@ -1075,8 +1078,17 @@ Every image can be found through `tags`, even one never given a tag
   any other character is
 * `|` likewise: it joins fields as fallbacks ([TAG-04](#tag-04)), and is
   refused as `BADTAGFIELD` anywhere else
-* Tags are converted to Unicode NFC before they are cleaned, as names are
-  ([REQ-16](#req-16))
+* Text is converted to Unicode NFC (composed form) before it is cleaned:
+  tags, names ([REQ-16](#req-16)), field values ([TAG-04](#tag-04)) and literal
+  text, whether typed, read from a file's metadata or taken from a file name. A
+  Mac, and some taggers, write `ä` decomposed, as `a` and a combining mark. The
+  cleaning keeps Latin-1 letters but removes the mark, so without NFC
+  `Binärpilot` becomes `Binarpilot`, and a name or tag differs from the same one
+  typed on Linux
+  * NFC changes nothing visible, so it gives no warning or note
+  * Done with perl's `Unicode::Normalize`, in Ubuntu's `perl` package, a
+    dependency ([TECH-01](#tech-01)). Text that isn't valid UTF-8 is left as
+    it is
 
 <a id="tag-04"></a>
 # TAG-04 Extracted tags
@@ -1262,9 +1274,9 @@ artist and album
   * Both are meant to be combined with other fields, eg `@Disc-@Track
     @Title` gives `2-07 Summer of 69`. On its own, a level of `01`, `02` from
     every album means little
-* **Title** is read from the same tags as the file's name
-  ([AUD-03](#aud-03)), but is never replaced by the source's file name: a file
-  with no title tag is `Unknown Title`. `@Title|@BaseName`
+* **Title** gives an audio file its name by default ([AUD-03](#aud-03)), but
+  is never replaced by the source's file name: a file with no title tag is
+  `Unknown Title`. `@Title|@BaseName`
   ([TAG-06](#tag-06)) gives the file name instead
 * **Genre** is used as the file gives it, a store's category in purchases
   ("Rock", "Dance & DJ"). ffprobe shows an MP3's ID3v1 genre number (`(17)`)
@@ -1333,11 +1345,7 @@ artist and album
   `TSRC` (ISRC), MusicBrainz IDs, sort names (`ARTISTSORT`, `ALBUMARTISTSORT`)
   and `DISCID`. They are not ignored either, so they are listed as unsupported
   fields in the guidance for a refused field, by name only
-* Tests use ffmpeg-generated clips in each format above, tagged with
-  `-metadata`, plus clips given raw names, clips lacking each field, ID3v2.3
-  and v2.4 clips with a `TDAT` and no date, and a clip with a multi-line
-  comment, a `PRIV` frame and a cover picture, none of which may reach a field
-  or the list of unsupported fields
+* Tests: [TECH-02](#tech-02), "Audio"
 
 <a id="tag-06"></a>
 # TAG-06 Source tag fields
@@ -1563,25 +1571,15 @@ A newly stored audio file is named after its title, so its tag links read as
 the song rather than the ID
 
 * Audio is named by automatic names ([REQ-17](#req-17)), whose default for
-  audio, `AUDIOAUTOTITLE=@Title|@BaseName`, gives its title, or else its
-  source's file name. The name is kept in `images/names.txt` and given to
-  every tag link, as with `NAME` ([REQ-16](#req-16)), eg
-  `tags/Driving/Shadows of the Night.ogg`
-* The title is read with ffprobe from the file's tags (MP3 `TIT2`, Vorbis
-  `TITLE`, MP4 `©nam`), as `@Title` ([TAG-05](#tag-05)). Ogg keeps tags on the
-  audio stream rather than on the file, so both are read
-* The base name is the file name its source gives (a local file, or the last
-  part of a URL's path), without its suffix: `@BaseName`
-  ([TAG-06](#tag-06)). With `CLEANUNDERSCORE`, its underscores become spaces
-* The title is cleaned as any automatic name is ([REQ-17](#req-17)), eg
-  "AC/DC: Live?" becomes "ACDC Live", with a note
-* Images and audio share one set of names: a `Joy.jpg` and a `Joy.mp3` become
-  `Joy~1` and `Joy~2`. Several in one tag folder (`Joy~1.ogg`, `Joy~2.ogg`),
-  or many `Intro~N`, are accepted; the user can rename, eg `NAME=The Last
-  Stand - Intro`
-* A `NAME` given for the file is used instead, as for any file. `AUDIOAUTOTITLE=`
-  clears the default, handing audio back to `AUTOTITLE`; with that empty too,
-  audio links keep the ID as their name
+  audio, `AUDIOAUTOTITLE=@Title|@BaseName`, gives its title
+  ([TAG-05](#tag-05)), or else its source's file name ([TAG-06](#tag-06)), eg
+  `tags/Driving/Shadows of the Night.ogg`. A `NAME` given for the file is used
+  instead. `AUDIOAUTOTITLE=` clears the default, handing audio back to
+  `AUTOTITLE`; with that empty too, audio links keep the ID as their name
+* Images and audio share one set of names ([REQ-16](#req-16)): a `Joy.jpg` and
+  a `Joy.mp3` become `Joy~1` and `Joy~2`. Several in one tag folder
+  (`Joy~1.ogg`, `Joy~2.ogg`), or many `Intro~N`, are accepted; the user can
+  rename, eg `NAME=The Last Stand - Intro`
 
 <a id="web-01"></a>
 # WEB-01 WebSIL web page
