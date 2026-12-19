@@ -370,6 +370,14 @@ makeVideo() {
   assert_output 120x120
 }
 
+@test "imageDimensions reads a rotated phone video, whose stream has side data" {
+  ffmpeg -v error -i "$PROJECT_ROOT/test/data/images/animated.gif" -pix_fmt yuv420p clip.mp4 < /dev/null
+  ffmpeg -v error -nostdin -display_rotation 90 -i clip.mp4 -c copy "rotated clip.mp4"
+  run imageDimensions "rotated clip.mp4"
+  assert_success
+  assert_output 120x120
+}
+
 @test "imageDimensions fails for something unreadable" {
   run imageDimensions "$PROJECT_ROOT/test/data/images/not-an-image.jpg"
   assert_failure

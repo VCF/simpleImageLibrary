@@ -79,10 +79,11 @@ function audioFormat {
     if [[ "$mime" == video/* ]]; then
         ## V (not v) skips cover art, which containers store as a video stream
         [[ -z "$(ffprobe -v error -select_streams V:0 -show_entries stream=codec_type \
-            -of csv=p=0 "file:$1" < /dev/null 2> /dev/null)" ]] || return 1
+            -of default=nw=1:nk=1 "file:$1" < /dev/null 2> /dev/null)" ]] || return 1
     fi
+    ## Not csv: side data (eg ReplayGain) adds empty fields to a stream's line
     codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name \
-        -of csv=p=0 "file:$1" < /dev/null 2> /dev/null)"
+        -of default=nw=1:nk=1 "file:$1" < /dev/null 2> /dev/null)"
     if [[ -z "$codec" ]]; then
         ## An MP4 or WebM with neither stream is left to videoFormat to call
         ## damaged
@@ -169,9 +170,9 @@ function mp3AudioRange {
         else
             side=$(( mono ? 9 : 17 ))
         fi
-        tag="$(dd if="$1" bs=1 skip=$(( start + 4 + side )) count=4 status=none 2> /dev/null)"
+        tag="$(dd if="$1" bs=1 skip=$(( start + 4 + side )) count=4 status=none 2> /dev/null | tr "\0" " ")"
         [[ "$tag" == Xing || "$tag" == Info ]] \
-            || tag="$(dd if="$1" bs=1 skip=$(( start + 36 )) count=4 status=none 2> /dev/null)"
+            || tag="$(dd if="$1" bs=1 skip=$(( start + 36 )) count=4 status=none 2> /dev/null | tr "\0" " ")"
         if [[ "$tag" == Xing || "$tag" == Info || "$tag" == VBRI ]]; then
             if (( version == 3 )); then rates=("${_silMp3Rate1[@]}"); else rates=("${_silMp3Rate2[@]}"); fi
             kbps="${rates[$(( b[2] >> 4 ))]:-0}"

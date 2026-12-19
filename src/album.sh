@@ -465,7 +465,7 @@ function audioMedia {
 #   0 if it has art, 1 if not
 #######################################
 function audioHasArt {
-    ffprobe -v error -show_entries stream_disposition=attached_pic -of csv=p=0 "file:$1" \
+    ffprobe -v error -show_entries stream_disposition=attached_pic -of default=nw=1:nk=1 "file:$1" \
         < /dev/null 2> /dev/null | grep -qx 1
 }
 
@@ -549,7 +549,7 @@ function albumPrepare {
         fi
     fi
     (( mark )) || [[ -n "$art" ]] || return 0
-    codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 \
+    codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=nw=1:nk=1 \
         "file:$file" < /dev/null 2> /dev/null)"
     [[ "$format" == OGG && "$codec" == flac ]] && format=OGGFLAC
 

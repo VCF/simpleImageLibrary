@@ -80,7 +80,7 @@ function videoFormat {
     printf '%s\n' "$format"
     ## V (not v) skips cover art, which containers store as a video stream
     [[ -n "$(ffprobe -v error -select_streams V:0 -show_entries stream=codec_type \
-        -of csv=p=0 "file:$1" < /dev/null 2> /dev/null)" ]] || return 2
+        -of default=nw=1:nk=1 "file:$1" < /dev/null 2> /dev/null)" ]] || return 2
 }
 
 #######################################
@@ -174,7 +174,7 @@ function frameDurations {
             | awk '{ printf "%.2f\n", ($1 > 0 ? $1 : 10) / 100 }'
     elif [[ "$2" == GIF || "$2" == AVIF ]] || isVideoFormat "$2"; then
         ffprobe -v error -select_streams V:0 \
-            -show_entries packet=duration_time -of csv=p=0 "file:$1" \
+            -show_entries packet=duration_time -of default=nw=1:nk=1 "file:$1" \
             < /dev/null 2> /dev/null
     fi
 }
@@ -225,7 +225,7 @@ function imageDimensions {
     format="$(imageFormat "$1")"
     if [[ "$format" == GIF ]] || isVideoFormat "$format"; then
         dims="$(ffprobe -v error -select_streams V:0 -show_entries stream=width,height \
-            -of csv=p=0:s=x "file:$1" < /dev/null 2> /dev/null)"
+            -of default=nw=1:nk=1 "file:$1" < /dev/null 2> /dev/null | paste -sd x)"
     else
         dims="$(identify -format '%wx%h' "$(magickInput "$1")[0]" 2> /dev/null)"
     fi
@@ -362,7 +362,7 @@ function hasTransparency {
 #######################################
 function hasAudio {
     [[ -n "$(ffprobe -v error -select_streams a -show_entries stream=index \
-        -of csv=p=0 "file:$1" < /dev/null 2> /dev/null)" ]]
+        -of default=nw=1:nk=1 "file:$1" < /dev/null 2> /dev/null)" ]]
 }
 
 #######################################

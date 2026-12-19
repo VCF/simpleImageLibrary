@@ -3,6 +3,8 @@
 
 # shellcheck disable=SC2030,SC2031,SC2034
 
+bats_require_minimum_version 1.5.0
+
 load test_helper
 
 setup() {
@@ -70,6 +72,13 @@ teardown() {
   assert_output MP4
 }
 
+@test "an MP3 with ReplayGain, which ffprobe gives as stream side data, is MP3" {
+  makeClip mp3 "a gain clip" -metadata "REPLAYGAIN_TRACK_GAIN=-6.00 dB"
+  run audioFormat "a gain clip"
+  assert_success
+  assert_output MP3
+}
+
 @test "MIDI, raw AAC and other audio are unsupported" {
   makeClip midi "a midi"
   run audioFormat "a midi"
@@ -113,6 +122,13 @@ teardown() {
   done
   makeClip mp3 "no xing" -write_xing 0
   assert_equal "$(audioId "no xing" MP3)" "$(ffmpegAudioId "clip mp3")"
+}
+
+@test "finding an MP3's audio bytes without a Xing header writes nothing to STDERR" {
+  makeClip mp3 "no xing" -write_xing 0
+  run --separate-stderr mp3AudioRange "no xing"
+  assert_success
+  assert_equal "$stderr" ""
 }
 
 ## Check that every file given has the same ID, and a different sha1sum
