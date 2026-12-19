@@ -161,7 +161,7 @@ types are:
 | `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag. Takes `@Field`s as `TAG` does |
 | `AUTOTAG` | Tags | None | G L C M | Tags, as `TAG` with `@Field`s, given to every file when first stored, unless the setting for its kind below has a value |
 | `IMAGEAUTOTAG` | Tags | None | G L C M | As `AUTOTAG`, for images and videos, in its place |
-| `AUDIOAUTOTAG` | Tags | `Audio/@Artist/@Album,Audio/Year/@OriginalYear\|@PublishedYear\|Unknown Year` | G L C M | As `AUTOTAG`, for audio files, in its place. Audio fields: `@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear`, `@OriginalYear` |
+| `AUDIOAUTOTAG` | Tags | `Audio/@Artist/@Album,Audio/Year/@OriginalYear\|@PublishedYear\|Unknown Year,Source/@Source` | G L C M | As `AUTOTAG`, for audio files, in its place. Audio fields: `@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear`, `@OriginalYear`, `@Source` |
 | `AUTOTITLE` | Name | None | G L C M | A name, as `NAME` with `@Field`s, given to every file when first stored without a `NAME`, unless the setting for its kind below has a value, eg `@BaseName` |
 | `IMAGEAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for images and videos, in its place |
 | `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |

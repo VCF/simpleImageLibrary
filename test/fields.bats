@@ -73,13 +73,14 @@ tagDirs() {
 @test "fieldListProblems refuses lists that break the rules" {
   printf 'Image\tMaker\tmake\nImage\tmaker\tother\nImage\tMaker\tx\n' > f1.tsv
   printf 'Image\tBase Name\tbn\nPhone\tModel\tmodel\nImage\tTwo  Spaces\ta\n' >> f1.tsv
-  printf 'Image\tLens\tlens*\nImage\tKit\tmake\nImage\tShort\n' >> f1.tsv
+  printf 'Image\tLens\tlens*\nImage\tKit\tmake\nImage\tShort\nAudio\tSource\tsrc\n' >> f1.tsv
   printf 'Image\tsoftware*,le*ns\nImage\tlens*\nImage\tMAKE\n' > i1.tsv
   run fieldListProblems f1.tsv i1.tsv
   assert_failure
   assert_line --partial "'maker' is the same field as 'Maker'"
   assert_line --partial "'Maker' already has a row for Image"
   assert_line --partial "'Base Name' is SIL's own field"
+  assert_line --partial "'Source' is SIL's own field"
   assert_line --partial "context 'Phone' isn't one of"
   assert_line --partial "field 'Two  Spaces' must be letters and digits"
   assert_line --partial "'*' isn't allowed in the field list"

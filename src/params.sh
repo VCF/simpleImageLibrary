@@ -104,7 +104,7 @@ declare -gA _silParamDefault=(
     [WEBACCENT]=blue
     [GIFFOLDER]=gifexport
     [CLEANUNDERSCORE]=0
-    [AUDIOAUTOTAG]="Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year"
+    [AUDIOAUTOTAG]="Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source"
     [AUDIOAUTOTITLE]="@Title|@BaseName"
 )
 

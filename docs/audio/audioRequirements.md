@@ -74,7 +74,9 @@ and tests, in this order:
      TAG-06, REQ-17)
    * This file: shorten the status paragraph; drop TECH-01 from "Existing
      requirements to amend" (done); add the backlog items below
-4. **`@Source` field.** A reader function (no metadata name), giving
+4. **`@Source` field.** *(Done 2026-12-19: in TAG-05, the file's digital
+   source, a store or later physical media; no marker gives `Unknown
+   Source`.)* A reader function (no metadata name), giving
    `Amazon` or `Bandcamp` from the store markers `isCommercialAudio` checks,
    and `Free Music Archive` from its comment; it grows as markers are
    learned. Default becomes

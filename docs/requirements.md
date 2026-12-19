@@ -64,6 +64,9 @@ agent consumption
   and v2.4 clips with a `TDAT` and no date, and a clip with a multi-line
   comment, a `PRIV` frame and a cover picture, none of which may reach a field
   or the list of unsupported fields
+* `@Source` ([TAG-05](#tag-05)) is tested on clips given each store's
+  marker, and on one with none (`Unknown Source`); its markers' values never
+  reach a tag, a note or the guidance
 * NFC: a name, a typed tag and a field value given in decomposed form (`a`
   and a combining mark) give the same name or tag as the composed form, with
   no warning ([TAG-03](#tag-03))
@@ -719,8 +722,9 @@ date with `git pull`, and can add images themselves and `git push`
 Commercial audio is kept out of git, so that purchased music isn't shared by
 accident
 
-* Audio is **commercial** if its metadata says it was sold by a store. The
-  markers, kept as a growing list:
+* Audio is **commercial** if its metadata says it was sold by a store: it
+  holds a store marker for Amazon or Bandcamp, from the list in
+  [TAG-05](#tag-05)'s `Source`, kept as a growing list:
   * An ID3 `PRIV` frame owned by `www.amazon.com` (Amazon's UITS purchase
     record, or its zero-filled placeholder)
   * A comment starting `Amazon.com Song ID`
@@ -1238,7 +1242,7 @@ The first fields for extracted tags ([TAG-04](#tag-04)) read from a file's
 metadata, for audio files: `TAG=Music/@Artist/@Album` files a song by its
 artist and album
 
-* Ten fields, in the context `Audio`:
+* Eleven fields, in the context `Audio`:
 
   | Field | Requested as |
   |---|---|
@@ -1252,6 +1256,7 @@ artist and album
   | Composer | `@Composer` |
   | Published Year | `@PublishedYear` |
   | Original Year | `@OriginalYear` |
+  | Source | `@Source` |
 
 * **Artist** is the track artist (MP3 `TPE1`, Vorbis `ARTIST`): on a
   compilation each song goes under its own performer. Joint credits
@@ -1297,6 +1302,26 @@ artist and album
   with four digits gives those digits, eg `1989` from `1989-10-10` or iTunes'
   `2014-01-01T08:00:00Z`. Anything else has no value, with a note (`[i]
   Published Year 'circa' isn't a year`)
+* **Source** is the file's digital source: the online store it came from, or
+  later the physical medium (a CD rip). It isn't where it was loaded from,
+  which is [TAG-06](#tag-06)'s `@BaseName` and `@DomainName`. It is read by
+  `audioStore` (in `src/audio.sh`) from store markers, kept as a growing
+  list, and is the first the file's tags hold:
+
+  | Source | Marker |
+  |---|---|
+  | `Amazon` | an ID3 `PRIV` frame owned by `www.amazon.com`, or a comment starting `Amazon.com Song ID` |
+  | `Bandcamp` | a comment holding a `bandcamp.com` address |
+  | `Free Music Archive` | a comment holding `freemusicarchive.org` |
+
+  * The same markers tell commercial audio ([REQ-10](#req-10)): Amazon's and
+    Bandcamp's are, the Free Music Archive's isn't
+  * Markers are checked by their presence only: their values (Amazon's
+    holds a transaction ID) are never shown
+  * It has no metadata name, so it isn't in the field list
+    (`src/tagFields.tsv`), which can't use it. A file with no marker has no
+    value, giving `Unknown Source` with a note ([TAG-04](#tag-04)), eg in
+    the default automatic tag `Source/@Source` ([TAG-07](#tag-07))
 * Each field is read from the file's tags and its audio stream's tags
   ([TAG-04](#tag-04): Ogg keeps tags on the stream). When both hold a value,
   the file's is used
@@ -1386,6 +1411,8 @@ a manifest can file downloads by site, or files by their names:
   names). `https://example.com/img/You%27re_Crazy_Dude.png` then gives `Youre
   Crazy Dude`. Underscores the user types (in `TAG`, `NAME` or literal text)
   and those in metadata are kept
+* `@Source` ([TAG-05](#tag-05)), despite its name, is not one of these: it
+  is an audio file's digital source (a store), read from its metadata
 * Audio with no title tag is named after its base name by default
   ([AUD-03](#aud-03)), `AUDIOAUTOTITLE=@Title|@BaseName`
 * `Base Name` and `Domain Name` are SIL's own: the field list
@@ -1405,9 +1432,9 @@ Tags a library applies to every file it loads, filled from the file's fields
   describes
   * `AUTOTAG`: for every kind of file. Default: empty
   * `AUDIOAUTOTAG`: for audio files, in place of `AUTOTAG`. Default:
-    `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year`
-    ([TAG-05](#tag-05)), eg `Audio/Pat Benatar/Get Nervous` and
-    `Audio/Year/1982`
+    `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source`
+    ([TAG-05](#tag-05)), eg `Audio/Pat Benatar/Get Nervous`,
+    `Audio/Year/1982` and `Source/Amazon`
   * `IMAGEAUTOTAG`: for images and video, in place of `AUTOTAG`. Default:
     empty
 * For each file, the one that applies is `AUDIOAUTOTAG` (for audio) or

@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-943 tests (782 BATS, 161 browser), 0 without a requirement tag. Requirements 65/65 tagged, parameters and aliases 59/59 named, outcomes 30/30 named.
+946 tests (785 BATS, 161 browser), 0 without a requirement tag. Requirements 65/65 tagged, parameters and aliases 59/59 named, outcomes 30/30 named.
 
 ## Gaps
 
@@ -40,14 +40,14 @@ None.
 | REQ-14 | Copying and moving images between libraries | 36 | copy 34, fields 1, tags 1 |
 | REQ-15 | Exporting as GIF | 28 | gif 21, index 4, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 89 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
-| REQ-17 | Automatic names | 12 | audioFields 5, fields 6, params 1 |
+| REQ-17 | Automatic names | 13 | audioFields 6, fields 6, params 1 |
 | TAG-01 | Tagging | 26 | sil 2, tags 24 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 19 | copy 1, fields 2, ingest 3, replace 1, tags 12 |
 | TAG-04 | Extracted tags | 14 | fields 14 |
-| TAG-05 | Audio tag fields | 10 | audioFields 10 |
+| TAG-05 | Audio tag fields | 12 | audioFields 12 |
 | TAG-06 | Source tag fields | 4 | fields 4 |
-| TAG-07 | Automatic tags | 14 | audioFields 5, fields 8, params 1 |
+| TAG-07 | Automatic tags | 15 | audioFields 6, fields 8, params 1 |
 | AUD-01 | Audio files | 8 | audio 5, audioLoad 3 |
 | AUD-02 | Audio identity and storage | 14 | audio 8, audioLoad 6 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
@@ -104,7 +104,7 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 185 |  |
+| LIBRARY | 186 |  |
 | LINK | 27 |  |
 | MAKEGIF | 22 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
@@ -125,7 +125,7 @@ None.
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 157 | TAGS (6) |
+| TAG | 158 | TAGS (6) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 25 | UNTAGS (1) |

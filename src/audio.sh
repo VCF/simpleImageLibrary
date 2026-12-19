@@ -373,28 +373,55 @@ function audioYear {
     printf -v "$2" '%s' "${BASH_REMATCH[1]}"
 }
 
+## Stores whose files are commercial (REQ-10), as audioStore names them
+declare -ga _silCommercialStores=(Amazon Bandcamp)
+
+#######################################
+# The store a tag marks its file as coming from (TAG-05's Source; REQ-10),
+# a growing list. Markers are checked by their presence only; what they hold
+# is never passed on, as Amazon's holds the purchase's transaction ID.
+#   * Amazon: an ID3 PRIV frame owned by www.amazon.com (its UITS purchase
+#     record), or a comment starting 'Amazon.com Song ID'
+#   * Bandcamp: a comment holding a bandcamp.com address
+#   * Free Music Archive: a comment holding freemusicarchive.org
+# Arguments:
+#   $1 - Tag name, as the file spells it
+#   $2 - Tag value
+#   $3 - Name of the variable to receive the store
+# Returns:
+#   0 if the tag is a store marker, 1 if not
+#######################################
+function audioStore {
+    local _asS=""
+    case "${1,,}" in
+        id3v2_priv.www.amazon.com) _asS=Amazon ;;
+        comment)
+            if [[ "$2" == "Amazon.com Song ID"* ]]; then
+                _asS=Amazon
+            elif [[ "${2,,}" == *bandcamp.com* ]]; then
+                _asS=Bandcamp
+            elif [[ "${2,,}" == *freemusicarchive.org* ]]; then
+                _asS="Free Music Archive"
+            fi
+            ;;
+    esac
+    [[ -n "$_asS" ]] || return 1
+    printf -v "$3" '%s' "$_asS"
+}
+
 #######################################
 # Test whether audio is commercial (REQ-10): marked in its metadata as sold
-# by a store. Markers are checked by their presence only; what they hold is
-# never passed on, as Amazon's holds the purchase's transaction ID.
-#   * An ID3 PRIV frame owned by www.amazon.com (its UITS purchase record)
-#   * A comment starting 'Amazon.com Song ID'
-#   * A comment holding a bandcamp.com address
+# by a store (audioStore, _silCommercialStores).
 # Arguments:
 #   $1 - Audio file path
 # Returns:
 #   0 if commercial, 1 otherwise
 #######################################
 function isCommercialAudio {
-    local name value
+    local name value store
     while IFS=$'\t' read -r name value; do
-        case "${name,,}" in
-            id3v2_priv.www.amazon.com) return 0 ;;
-            comment)
-                [[ "$value" == "Amazon.com Song ID"* || "${value,,}" == *bandcamp.com* ]] \
-                    && return 0
-                ;;
-        esac
+        audioStore "$name" "$value" store || continue
+        [[ " ${_silCommercialStores[*]} " == *" $store "* ]] && return 0
     done < <(audioTags "$1")
     return 1
 }

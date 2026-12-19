@@ -276,7 +276,7 @@ EOF
   parseManifest work/m.txt 2> /dev/null || true
   run grep -v '^#' work/m.txt.err
   assert_line --index 0 "LIBRARY=$(realpath lib)"
-  assert_line --index 1 "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year"
+  assert_line --index 1 "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source"
   assert_line --index 2 "AUDIOAUTOTITLE=@Title|@BaseName"
   assert_line --index 3 "CLEANUNDERSCORE=off"
   assert_line --index 4 "FLATTEN=off"
@@ -297,7 +297,7 @@ EOF
   parseManifest work/m.txt 2> /dev/null || true
   run sed -n '/^[A-Z]/,$p' work/m.txt.err
   assert_line --index 0 "LIBRARY=$(realpath lib)"
-  assert_line --index 1 "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year"
+  assert_line --index 1 "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source"
   assert_line --index 2 "AUDIOAUTOTITLE=@Title|@BaseName"
   assert_line --index 3 "CLEANUNDERSCORE=off"
   assert_line --index 4 "FLATTEN=off"

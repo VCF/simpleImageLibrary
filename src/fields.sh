@@ -21,8 +21,11 @@ declare -g _silFieldIgnoreFile="$myDir/src/tagFieldsIgnored.tsv"
 ## Kinds of file a field can apply to, as written in the lists
 declare -ga _silFieldContexts=(Image Video Audio)
 
-## SIL's own fields (TAG-06), for every kind of file: key -> name
-declare -gA _silFieldOwn=([basename]="Base Name" [domainname]="Domain Name")
+## SIL's own fields, read by SIL rather than named in the field list: key
+## -> name. Each is for every kind of file (TAG-06's), unless
+## _silFieldOwnKind names the one it is for (TAG-05's Source)
+declare -gA _silFieldOwn=([basename]="Base Name" [domainname]="Domain Name" [source]="Source")
+declare -gA _silFieldOwnKind=([source]=Audio)
 
 ## Fields whose value is read from the metadata by a function of their own
 ## (TAG-05): key -> 'function|what it reads', the second for the note when
@@ -46,8 +49,9 @@ declare -g _silFieldsLoaded=0
 
 ## The file fields are being read from (fieldsFor): its hash, its source
 ## (as recorded, or as given in this load), its kind, and its metadata:
-## name (lower case) -> value, and the names as the file spells them
-declare -g _silFieldHash="" _silFieldSrc="" _silFieldFileKind=""
+## name (lower case) -> value, and the names as the file spells them; and
+## for audio, the store its first store marker names (TAG-05's Source)
+declare -g _silFieldHash="" _silFieldSrc="" _silFieldFileKind="" _silFieldStore=""
 declare -gA _silFieldMeta=()
 declare -ga _silFieldMetaNames=()
 
@@ -89,7 +93,7 @@ function fieldsLoad {
     _silFieldsLoaded=1
     for key in "${!_silFieldOwn[@]}"; do
         _silFieldName[$key]="${_silFieldOwn[$key]}"
-        _silFieldKind[$key]=" ${_silFieldContexts[*]} "
+        _silFieldKind[$key]=" ${_silFieldOwnKind[$key]:-${_silFieldContexts[*]}} "
     done
     while IFS=$'\t' read -r ctx field sources || [[ -n "$ctx" ]]; do
         [[ -z "$ctx" || "$ctx" == \#* ]] && continue
@@ -285,7 +289,7 @@ function fileMetadata {
 # recent recorded one. Kept until another file or source is asked for.
 # Globals:
 #   _silFieldSource; sets _silFieldHash, _silFieldSrc, _silFieldFileKind,
-#   _silFieldMeta, _silFieldMetaNames
+#   _silFieldMeta, _silFieldMetaNames, _silFieldStore
 # Arguments:
 #   $1 - Hash of the stored file
 # Returns:
@@ -303,10 +307,14 @@ function fieldsFor {
     _silFieldMeta=()
     _silFieldMetaNames=()
     _silFieldNoted=()
+    _silFieldStore=""
     while IFS=$'\t' read -r name value; do
         [[ -n "$name" ]] || continue
         _silFieldMetaNames+=("$name")
         [[ -n "${_silFieldMeta[${name,,}]+x}" ]] || _silFieldMeta[${name,,}]="$value"
+        if [[ -z "$_silFieldStore" && "$_silFieldFileKind" == Audio ]]; then
+            audioStore "$name" "$value" _silFieldStore || :
+        fi
     done < <(fileMetadata "$file" "$_silFieldFileKind")
 }
 
@@ -402,7 +410,8 @@ function fieldApplies {
 # file or its source gives it, before cleaning. For a metadata field, the
 # first of its sources the file holds with a value.
 # Globals:
-#   _silFieldSrc, _silFieldFileKind, _silFieldSources, _silFieldMeta
+#   _silFieldSrc, _silFieldFileKind, _silFieldSources, _silFieldMeta,
+#   _silFieldStore
 # Arguments:
 #   $1 - Field key
 #   $2 - Name of the variable to receive the value
@@ -415,6 +424,7 @@ function fieldRaw {
     case "$_key" in
         basename)   sourceBaseName "$_silFieldSrc" _v || return 1 ;;
         domainname) sourceDomain "$_silFieldSrc" _v || return 1 ;;
+        source)     _v="$_silFieldStore" ;;
         *)
             IFS=',' read -r -a _srcs <<< "${_silFieldSources[$_silFieldFileKind|$_key]:-}"
             for _src in "${_srcs[@]}"; do
@@ -644,7 +654,7 @@ function fieldGuidance {
     fi
     printf 'Tag fields related to this file:\n'
     for key in "${keys[@]}"; do
-        [[ -n "${_silFieldOwn[$key]:-}" ]] && continue
+        [[ -n "${_silFieldOwn[$key]:-}" && -z "${_silFieldOwnKind[$key]:-}" ]] && continue
         fieldApplies "$key" || continue
         if fieldRaw "$key" v; then
             printf '* %s: %s\n' "${_silFieldName[$key]}" "$v"

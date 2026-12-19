@@ -185,6 +185,39 @@ line two" -metadata "id3v2_priv.www.example.com=secret-order-42"
   assert_output --partial "Did you mean @Artist?"
 }
 
+@test "@Source names each store from its marker; no marker gives Unknown Source" {
+  local f
+  makeClip mp3 "uits.mp3" -t 0.2 -metadata 'id3v2_priv.www.amazon.com=\x00secret-order-42'
+  makeClip mp3 "song id.mp3" -t 0.3 -metadata "comment=Amazon.com Song ID: 987654"
+  makeClip vorbis "band.ogg" -metadata "COMMENT=Visit https://duck.Bandcamp.com"
+  makeClip flac "band.flac" -metadata "comment=https://duck.bandcamp.com"
+  makeClip mp3 "fma.mp3" -t 0.4 -metadata "comment=URL: https://freemusicarchive.org/music/Duck
+Curator: Someone"
+  for f in uits.mp3:Amazon "song id.mp3:Amazon" band.ogg:Bandcamp band.flac:Bandcamp \
+    "fma.mp3:Free Music Archive"; do
+    readClipFields "${f%%:*}"
+    run fillAudio "Source/@Source"
+    assert_output "Source/${f#*:}"
+    refute_output --partial "secret-order-42"
+    refute_output --partial "987654"
+  done
+  makeClip mp3 "plain.mp3" -t 0.6 -metadata "comment=Recorded at home"
+  readClipFields "plain.mp3"
+  run fillAudio "@Source"
+  assert_line "Unknown Source"
+  assert_line --partial "[i] No Source for this file"
+}
+
+@test "guidance gives the Source, never a marker's value" {
+  makeClip mp3 "song id.mp3" -metadata "comment=Amazon.com Song ID: 987654"
+  silAudioRun "TAG=Music/@Producer" "song id.mp3"
+  assert_output --partial "* Source: Amazon"
+  refute_output --partial "987654"
+  makeClip flac "plain.flac" -metadata title=Joy
+  silAudioRun "TAG=Music/@Producer" "plain.flac"
+  assert_output --regexp "Supported fields not in this file: [^"$'\n'"]*Source"
+}
+
 @test "art in any format keeps the ID, stays in the stored file, and is never a field" {
   local kind muxer id stored art
   for kind in mp3:mp3 flac:flac aac:ipod vorbis:ogg opus:ogg; do
@@ -221,11 +254,24 @@ line two" -metadata "id3v2_priv.www.example.com=secret-order-42"
     -metadata "artist=Pat Benatar" -metadata "album=Get Nervous" -metadata date=1982
   silAudioRun "in put/track 3.mp3"
   assert_success
-  assert_output --partial "Tagged: Audio/Pat Benatar/Get Nervous, Audio/Year/1982"
+  assert_output --partial "Tagged: Audio/Pat Benatar/Get Nervous, Audio/Year/1982, Source/Unknown Source"
   assert_output --partial "Named: 'Shadows of the Night' (AUDIOAUTOTITLE)"
   assert_link_exists "$SIL_LIBRARY/tags/Audio/Pat Benatar/Get Nervous/Shadows of the Night.mp3"
   assert_link_exists "$SIL_LIBRARY/tags/Audio/Year/1982/Shadows of the Night.mp3"
   assert_not_exists "$SIL_LIBRARY/tags/Untagged"
+}
+
+@test "by default audio is also tagged by its source" {
+  makeClip mp3 "in put/bought.mp3" -metadata title=Joy -metadata "comment=Amazon.com Song ID: 987654"
+  silAudioRun "in put/bought.mp3"
+  assert_success
+  assert_output --partial "Source/Amazon"
+  refute_output --partial "987654"
+  assert_link_exists "$SIL_LIBRARY/tags/Source/Amazon/Joy.mp3"
+  makeClip vorbis "in put/home.ogg" -metadata title=Home
+  silAudioRun "in put/home.ogg"
+  assert_success
+  assert_link_exists "$SIL_LIBRARY/tags/Source/Unknown Source/Home.ogg"
 }
 
 @test "the original year wins; untitled audio is named by its file name" {
@@ -260,7 +306,7 @@ line two" -metadata "id3v2_priv.www.example.com=secret-order-42"
   printf 'missing one.mp3\n' > "kept.txt"
   silAudioRun "kept.txt"
   run cat "kept.txt.err"
-  assert_line "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year"
+  assert_line "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source"
   assert_line "AUDIOAUTOTITLE=@Title|@BaseName"
   printf 'AUDIOAUTOTAG=\nAUDIOAUTOTITLE=\nmissing one.mp3\n' > "cleared.txt"
   silAudioRun "cleared.txt"

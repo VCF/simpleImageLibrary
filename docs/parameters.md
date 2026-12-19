@@ -414,13 +414,16 @@ fields, so a library files its images without a `TAG` on each load:
 
 ### AUDIOAUTOTAG
 
-* Default: `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year`
+* Default:
+  `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source`
 * As `AUTOTAG`, for audio files, used in its place when it has a value
 
-The default files each song by artist and album, and by year, eg
-`Audio/Pat Benatar/Get Nervous` and `Audio/Year/1982`. The audio fields are
-`@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`, `@Title`, `@Genre`,
-`@Composer`, `@PublishedYear` and `@OriginalYear` (`TAG-05`)
+The default files each song by artist and album, by year, and by where the
+file came from, eg `Audio/Pat Benatar/Get Nervous`, `Audio/Year/1982` and
+`Source/Amazon` (`Source/Unknown Source` when no store is recognized). The
+audio fields are `@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`,
+`@Title`, `@Genre`, `@Composer`, `@PublishedYear`, `@OriginalYear` and
+`@Source` (`TAG-05`)
 
 * `AUDIOAUTOTAG=` clears the default, handing audio back to `AUTOTAG`. A
   retry file written after that keeps `AUDIOAUTOTAG=`, so the retry doesn't

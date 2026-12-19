@@ -48,8 +48,10 @@ See these documents for more detail:
   says how many files it left out
 * Audio fields, read from a file's tags: `@Artist`, `@AlbumArtist`, `@Album`,
   `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear` and
-  `@OriginalYear`. By default new audio is tagged
-  `Audio/<Artist>/<Album>` and `Audio/Year/<year>`, and named by its title
+  `@OriginalYear`; and `@Source`, the store it came from (`Amazon`,
+  `Bandcamp` or `Free Music Archive`). By default new audio is tagged
+  `Audio/<Artist>/<Album>`, `Audio/Year/<year>` and `Source/<store>` (or
+  `Source/Unknown Source`), and named by its title
   (or else its file name), so its tag links read as the song. Images and audio
   share names, numbered `Joy~1`, `Joy~2` across both. `AUDIOAUTOTAG=` and
   `AUDIOAUTOTITLE=` turn the defaults off

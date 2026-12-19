@@ -64,12 +64,13 @@ Fields: @Field in TAG, UNTAG and the automatic settings is filled from the
 file, eg TAG=Sites/@DomainName; @BaseName|Unnamed uses the first with a value.
 Fields: @BaseName (file name), @DomainName (site); for audio @Artist,
   @AlbumArtist, @Album, @Disc, @Track, @Title, @Genre, @Composer,
-  @PublishedYear, @OriginalYear
+  @PublishedYear, @OriginalYear, @Source (store)
   AUTOTAG=TAGS         Tags given to every file when first stored
   IMAGEAUTOTAG=TAGS    As AUTOTAG, for images and videos, in its place
   AUDIOAUTOTAG=TAGS    As AUTOTAG, for audio, in its place. Default:
                        Audio/@Artist/@Album,
-                       Audio/Year/@OriginalYear|@PublishedYear|Unknown Year
+                       Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,
+                       Source/@Source
   AUTOTITLE=NAME       Name given to every file when first stored, without a
                        NAME, eg @BaseName
   IMAGEAUTOTITLE=NAME  As AUTOTITLE, for images and videos, in its place
