@@ -17,6 +17,10 @@ setup() {
   srcLib "library"
   srcLib "maintain"
   resetParams
+  ## Links named by ID and no automatic tags, so these tests see storage
+  ## alone; audio names and tags are tested in audioFields.bats
+  SIL_AUDIOAUTOTITLE=""
+  SIL_AUDIOAUTOTAG=""
   SIL_LIBRARY="$TEST_SANDBOX/my  lib"
   initLibrary "$SIL_LIBRARY" 2> /dev/null
   mkdir -p "some  clips"

@@ -933,6 +933,9 @@ name rather than by hash
 * [WEB-29](#web-29): WebSIL shows names, numbers in another color, and queues
   `NAME=` lines, from the full window view's info line and the right-click menu
 * Files can also be named automatically from their fields ([REQ-17](#req-17))
+* Audio is named by default, from its title ([AUD-03](#aud-03)). Images and
+  audio share one set of names: numbering (`~N`) and case-insensitive matching
+  run across both. A link takes its stored file's suffix, eg `Joy~2.mp3`
 * Text is converted to Unicode NFC (composed form) before it is cleaned:
   names, tags ([TAG-03](#tag-03)), field values ([TAG-04](#tag-04)) and literal
   text, whether typed, read from a file's metadata or taken from a file name. A
@@ -959,8 +962,8 @@ load: `AUTOTITLE=@BaseName`
   ([REQ-16](#req-16)), with fields, literal text and `|` fallbacks as TAG-04
   describes
   * `AUTOTITLE`: for every kind of file. Default: empty
-  * `AUDIOAUTOTITLE`: for audio files, in place of `AUTOTITLE`. Default: empty,
-    until SIL loads audio
+  * `AUDIOAUTOTITLE`: for audio files, in place of `AUTOTITLE`. Default:
+    `@Title|@BaseName` ([AUD-03](#aud-03))
   * `IMAGEAUTOTITLE`: for images and video, in place of `AUTOTITLE`. Default:
     empty
 * For each file, the one that applies is chosen as for TAG-07:
@@ -1004,7 +1007,8 @@ load: `AUTOTITLE=@BaseName`
   Literal text REQ-16 would change (eg `Live!` to `Live`) is warned about once,
   when the parameter is read
 * In the `.err` file, the automatic name parameters are written with the others
-  in effect ([REQ-08](#req-08)), so a retry uses the same rules
+  in effect ([REQ-08](#req-08)), so a retry uses the same rules, a cleared
+  default with no value (`AUDIOAUTOTITLE=`), as for TAG-07
 
 <a id="tag-01"></a>
 # TAG-01 Tagging
@@ -1080,8 +1084,8 @@ Every image can be found through `tags`, even one never given a tag
 A tag level can be filled from the file being tagged, so a manifest can file
 each one by eg where it came from without the user typing it:
 `TAG=Sites/@DomainName`. This sets out the mechanism for all kinds of file; the
-fields themselves are added by other requirements ([TAG-06](#tag-06)), one or a
-few at a time
+fields themselves are added by other requirements ([TAG-05](#tag-05),
+[TAG-06](#tag-06)), one or a few at a time
 
 * In a `TAG` value, `@` followed by a field name is a **field**: it is
   replaced by that field's value from the file being tagged
@@ -1202,11 +1206,136 @@ few at a time
 * Reading a field: each kind of file has one function that reads all its
   metadata names and values once. Values then come from the field list. Images
   and video have no metadata fields yet, so nothing is read from them
+  * Audio ([AUD-01](#aud-01), told by its stored suffix): ffprobe `-of
+    compact`, reading the file's tags and its audio streams' tags, never a
+    cover picture's stream (eg its `comment=Cover (front)`). The file's own
+    tags come first, so where both hold a name, the file's value is used. A
+    `PRIV` frame's NUL bytes come out as the text `\x00`, never as NUL bytes
   * Values may hold line breaks and NUL bytes, so the reading function reads an
     output format that escapes them, and a line in a value is never taken for a
     new name. Names keep the file's spelling
   * A field that needs more (eg a year from a full date) has its own function,
     named in the requirement that adds it
+
+<a id="tag-05"></a>
+# TAG-05 Audio tag fields
+
+The first fields for extracted tags ([TAG-04](#tag-04)) read from a file's
+metadata, for audio files: `TAG=Music/@Artist/@Album` files a song by its
+artist and album
+
+* Ten fields, in the context `Audio`:
+
+  | Field | Requested as |
+  |---|---|
+  | Artist | `@Artist` |
+  | Album Artist | `@AlbumArtist` |
+  | Album | `@Album` |
+  | Disc | `@Disc` |
+  | Track | `@Track` |
+  | Title | `@Title` |
+  | Genre | `@Genre` |
+  | Composer | `@Composer` |
+  | Published Year | `@PublishedYear` |
+  | Original Year | `@OriginalYear` |
+
+* **Artist** is the track artist (MP3 `TPE1`, Vorbis `ARTIST`): on a
+  compilation each song goes under its own performer. Joint credits
+  ("Eurythmics, Annie Lennox, Dave Stewart") are kept as one value; aliases
+  are a later requirement
+* **Album Artist** is the artist of the whole album (MP3 `TPE2`), eg
+  "VARIOUS ARTISTS" on a compilation. Many files lack it: `@AlbumArtist|@Artist`
+  ([TAG-04](#tag-04)) keeps an album together under one name where it can
+* **Album** is used as it is, edition and all: "Greatest Hits (2024
+  Remaster)" stays apart from "Greatest Hits"
+* **Track** and **Disc** are numbers, without the album's total
+  * Read by `audioNumber` (in `src/audio.sh`): a value starting with digits
+    gives that number, without leading zeros, eg `3` from `3/12` or `03`.
+    Anything else (eg a vinyl side's `A1`) has no value, with a note (`[i]
+    Track 'A1' isn't a number`), so it is `Unknown Track` or `Unknown Disc`
+    unless a fallback gives another
+  * A track is given at least two digits (`03`, `12`, `104`), so tag folders
+    sort in album order in a file manager, as Amazon's file names do. A disc
+    is not (`1`, `2`): few sets reach ten
+  * Both are meant to be combined with other fields, eg `@Disc-@Track
+    @Title` gives `2-07 Summer of 69`. On its own, a level of `01`, `02` from
+    every album means little
+* **Title** is read from the same tags as the file's name
+  ([AUD-03](#aud-03)), but is never replaced by the source's file name: a file
+  with no title tag is `Unknown Title`. `@Title|@BaseName`
+  ([TAG-06](#tag-06)) gives the file name instead
+* **Genre** is used as the file gives it, a store's category in purchases
+  ("Rock", "Dance & DJ"). ffprobe shows an MP3's ID3v1 genre number (`(17)`)
+  by its name (`Rock`), so SIL needs no map. Several genres in one value
+  ("Rock; Pop") are kept as one, cleaned to `Rock Pop`
+* **Composer** is used as it is. Amazon gives one name even for songs with
+  several writers
+* **Published Year** is the year of this edition, from the file's date. It may
+  be a reissue's (Boston's 1976 debut says 2014), not the first release's. The
+  date may be a time of upload rather than of release (the Free Music Archive
+  gives `2017-02-10T15:08:16`); its year is still the Published Year
+* **Original Year** is the year of the first release, where the file records
+  it (mostly files tagged by MusicBrainz Picard). `@OriginalYear|@PublishedYear`
+  gives the best year the file has. With neither, the placeholder would be the
+  first field's, `Unknown Original Year` ([TAG-04](#tag-04)), so the default
+  automatic tag ([TAG-07](#tag-07)) ends with the literal `|Unknown Year`
+* Both years are read by `audioYear` (in `src/audio.sh`): a value starting
+  with four digits gives those digits, eg `1989` from `1989-10-10` or iTunes'
+  `2014-01-01T08:00:00Z`. Anything else has no value, with a note (`[i]
+  Published Year 'circa' isn't a year`)
+* Each field is read from the file's tags and its audio stream's tags
+  ([TAG-04](#tag-04): Ogg keeps tags on the stream). When both hold a value,
+  the file's is used
+* The rows these add to `src/tagFields.tsv`, sources in order of preference:
+
+  | Context | Field | Sources |
+  |---|---|---|
+  | Audio | Artist | `artist`, `TPE1`, `©ART` |
+  | Audio | Album Artist | `album_artist`, `albumartist`, `album artist`, `TPE2`, `aART` |
+  | Audio | Album | `album`, `TALB`, `©alb` |
+  | Audio | Disc | `disc`, `discnumber`, `TPOS`, `disk` |
+  | Audio | Track | `track`, `tracknumber`, `TRCK`, `trkn` |
+  | Audio | Title | `title`, `TIT2`, `©nam` |
+  | Audio | Genre | `genre`, `TCON`, `©gen`, `gnre` |
+  | Audio | Composer | `composer`, `TCOM`, `©wrt` |
+  | Audio | Published Year | `date`, `year`, `TDRC`, `TYER`, `©day` |
+  | Audio | Original Year | `originaldate`, `originalyear`, `TDOR`, `TORY` |
+
+  * ffprobe gives the first source in each row for MP3, Ogg Vorbis, Opus,
+    FLAC, M4A and WebM alike (ffmpeg 6.1 renames `TPE1`, `TPE2`, `TPOS`,
+    Vorbis `TRACKNUMBER`, `ALBUMARTIST` and `DISCNUMBER`, MP4 `©ART` and so
+    on). The raw names after it are there for a reader that doesn't rename
+    them, and so that `@TPE1` suggests `@Artist` ([TAG-04](#tag-04))
+  * Passed through unrenamed, and found as names match without regard to
+    case: Vorbis `DATE`, `YEAR`, `ORIGINALDATE` and `TRACKTOTAL`; ID3 `TDOR`
+    (v2.4) and `TORY` (v2.3); and Picard's `TXXX:originalyear`, shown as
+    `originalyear`
+* The row this adds to the ignore list, `src/tagFieldsIgnored.tsv`
+  ([TAG-04](#tag-04)):
+
+  | Context | Sources |
+  |---|---|
+  | Audio | `encoder`, `major_brand`, `minor_version`, `compatible_brands`, `handler_name`, `vendor_id`, `language`, `duration`, `tracktotal`, `totaltracks`, `disctotal`, `totaldiscs`, `TDAT`, `id3v2_priv.*` |
+
+  * These are ffmpeg's own technical tags, track and disc totals (`Track` and
+    `Disc` keep only the number), and ID3 `PRIV` frames by prefix: Amazon's
+    purchase record, whose value must never be shown ([REQ-10](#req-10)), and
+    Windows Media Player's `PeakValue` and `AverageLevel`
+  * `TDAT` is ignored, and is never a source for a year. In ID3v2.4 ffprobe
+    may show a full timestamp under it, a copy of `date`. In ID3v2.3 it is the
+    day and month as `DDMM`, four digits that `audioYear` would read as a year
+    (`1002`)
+* Seen in files and deliberately not fields: `copyright` (`TCOP`, free form,
+  often empty in purchases, though Free Music Archive files keep their licence
+  there), `comment` (a store URL or Amazon's Song ID), `performer` (`TPE3`),
+  `TSRC` (ISRC), MusicBrainz IDs, sort names (`ARTISTSORT`, `ALBUMARTISTSORT`)
+  and `DISCID`. They are not ignored either, so they are listed as unsupported
+  fields in the guidance for a refused field, by name only
+* Tests use ffmpeg-generated clips in each format above, tagged with
+  `-metadata`, plus clips given raw names, clips lacking each field, ID3v2.3
+  and v2.4 clips with a `TDAT` and no date, and a clip with a multi-line
+  comment, a `PRIV` frame and a cover picture, none of which may reach a field
+  or the list of unsupported fields
 
 <a id="tag-06"></a>
 # TAG-06 Source tag fields
@@ -1247,6 +1376,8 @@ a manifest can file downloads by site, or files by their names:
   names). `https://example.com/img/You%27re_Crazy_Dude.png` then gives `Youre
   Crazy Dude`. Underscores the user types (in `TAG`, `NAME` or literal text)
   and those in metadata are kept
+* Audio with no title tag is named after its base name by default
+  ([AUD-03](#aud-03)), `AUDIOAUTOTITLE=@Title|@BaseName`
 * `Base Name` and `Domain Name` are SIL's own: the field list
   (`src/tagFields.tsv`) can't use them, and a test refuses a list that does.
   The guidance for a refused field ([TAG-04](#tag-04)) lists them with the
@@ -1263,14 +1394,18 @@ Tags a library applies to every file it loads, filled from the file's fields
   separated by commas, with fields, literal text and `|` fallbacks as TAG-04
   describes
   * `AUTOTAG`: for every kind of file. Default: empty
-  * `AUDIOAUTOTAG`: for audio files, in place of `AUTOTAG`. Default: empty,
-    until SIL loads audio
+  * `AUDIOAUTOTAG`: for audio files, in place of `AUTOTAG`. Default:
+    `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year`
+    ([TAG-05](#tag-05)), eg `Audio/Pat Benatar/Get Nervous` and
+    `Audio/Year/1982`
   * `IMAGEAUTOTAG`: for images and video, in place of `AUTOTAG`. Default:
     empty
 * For each file, the one that applies is `AUDIOAUTOTAG` (for audio) or
   `IMAGEAUTOTAG` (for images and video) if it isn't empty, else `AUTOTAG`. If
   that is empty too, nothing is added. `IMAGEAUTOTAG=` clears a value, handing
-  images back to `AUTOTAG`
+  images back to `AUTOTAG`. So with the defaults, `AUTOTAG=People/@BaseName`
+  reaches only images and video: audio has its own default, and
+  `AUDIOAUTOTAG=` clears it, handing audio back to `AUTOTAG`
 * Unlike `TAG`, they can be set in configuration files (`sil.conf`,
   [REQ-02](#req-02)), as they are rules for a library rather than for one file.
   They can also be set on the command line and in manifests, and each, like any
@@ -1315,7 +1450,9 @@ Tags a library applies to every file it loads, filled from the file's fields
     `Fun!` to `Fun`, [TAG-03](#tag-03)) are warned about once, when the
     parameter is read, not for each file
 * In the `.err` file, the automatic tag parameters are written with the others
-  in effect ([REQ-08](#req-08)), so a retry uses the same rules
+  in effect ([REQ-08](#req-08)), so a retry uses the same rules. A default
+  that was cleared is written with no value (`AUDIOAUTOTAG=`), so the retry
+  doesn't bring it back
 
 <a id="aud-01"></a>
 # AUD-01 Audio files
@@ -1416,6 +1553,33 @@ stream, not of the whole file
     different audio. Once fingerprints exist
     ([audioFingerprinting.md](audioFingerprinting.md)), a close match could
     replace it instead
+
+<a id="aud-03"></a>
+# AUD-03 Audio names
+
+A newly stored audio file is named after its title, so its tag links read as
+the song rather than the ID
+
+* Audio is named by automatic names ([REQ-17](#req-17)), whose default for
+  audio, `AUDIOAUTOTITLE=@Title|@BaseName`, gives its title, or else its
+  source's file name. The name is kept in `images/names.txt` and given to
+  every tag link, as with `NAME` ([REQ-16](#req-16)), eg
+  `tags/Driving/Shadows of the Night.ogg`
+* The title is read with ffprobe from the file's tags (MP3 `TIT2`, Vorbis
+  `TITLE`, MP4 `©nam`), as `@Title` ([TAG-05](#tag-05)). Ogg keeps tags on the
+  audio stream rather than on the file, so both are read
+* The base name is the file name its source gives (a local file, or the last
+  part of a URL's path), without its suffix: `@BaseName`
+  ([TAG-06](#tag-06)). With `CLEANUNDERSCORE`, its underscores become spaces
+* The title is cleaned as any automatic name is ([REQ-17](#req-17)), eg
+  "AC/DC: Live?" becomes "ACDC Live", with a note
+* Images and audio share one set of names: a `Joy.jpg` and a `Joy.mp3` become
+  `Joy~1` and `Joy~2`. Several in one tag folder (`Joy~1.ogg`, `Joy~2.ogg`),
+  or many `Intro~N`, are accepted; the user can rename, eg `NAME=The Last
+  Stand - Intro`
+* A `NAME` given for the file is used instead, as for any file. `AUDIOAUTOTITLE=`
+  clears the default, handing audio back to `AUTOTITLE`; with that empty too,
+  audio links keep the ID as their name
 
 <a id="web-01"></a>
 # WEB-01 WebSIL web page

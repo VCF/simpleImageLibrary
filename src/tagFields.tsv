@@ -12,3 +12,13 @@
 # A field may have one row per context. Within one context, a source name
 # belongs to one field at most. Base Name and Domain Name are SIL's own
 # (TAG-06), and can't be listed here. test/fields.bats checks these rules
+Audio	Artist	artist,TPE1,©ART
+Audio	Album Artist	album_artist,albumartist,album artist,TPE2,aART
+Audio	Album	album,TALB,©alb
+Audio	Disc	disc,discnumber,TPOS,disk
+Audio	Track	track,tracknumber,TRCK,trkn
+Audio	Title	title,TIT2,©nam
+Audio	Genre	genre,TCON,©gen,gnre
+Audio	Composer	composer,TCOM,©wrt
+Audio	Published Year	date,year,TDRC,TYER,©day
+Audio	Original Year	originaldate,originalyear,TDOR,TORY

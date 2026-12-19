@@ -3,7 +3,11 @@ decisions made and still to make, what is not yet ready, and (at the end)
 draft requirements. Once the requirements are written into
 `docs/requirements.md`, this file can be removed or reduced to a pointer.
 
-Status: **in progress**. Foundations settled 2026-12-18; drafts for an MVP
+Status: **MVP built** on branch `audio-mvp` (2026-12-18): all three steps of
+the implementation plan, with every MVP draft merged into
+`docs/requirements.md`. Next: the requirements still to write (below),
+starting with whichever the user picks. History: foundations settled
+2026-12-18; drafts for an MVP
 of loading audio (AUD-01 to AUD-03 and the lines they add to existing
 requirements) are at the end, ready for review. Revised the same day: metadata updates allowed,
 commercial audio kept out of git, the ID defined by SIL's own rule, and
@@ -48,10 +52,11 @@ before it is built, with its tests:
    (TAG-07) and names (REQ-17), and the README's package list with its test.
    All six automatic parameters exist, but `AUDIOAUTOTAG` and
    `AUDIOAUTOTITLE` default to empty until step 3
-2. **Audio storage:** AUD-01, AUD-02, REQ-09 (`CHECK`, `REBUILD`), REQ-10
+2. **Audio storage** (built 2026-12-18): AUD-01, AUD-02, REQ-09 (`CHECK`, `REBUILD`), REQ-10
    (`images/.gitignore`), REQ-11, REQ-14, REQ-15, the `BUILDWEB` guard
    (WEB-01), TECH-02's test clips
-3. **Audio fields:** TAG-05, the audio defaults of TAG-07 and REQ-17, AUD-03
+3. **Audio fields** (built 2026-12-18): TAG-05, the audio defaults of TAG-07
+   and REQ-17, AUD-03
 
 Also decided: metadata is read with ffprobe `-of compact` (TAG-04); `perl` is
 checked by its module (`perl -MUnicode::Normalize -e1`), as `perl-base` gives
@@ -181,9 +186,12 @@ Points raised but not settled. None of them blocks the MVP drafts below.
     ...". It was left out of TAG-05 as free form and often empty, but here it
     is meaningful: a candidate for a later `@License` field, or for judging
     what may be shared (Git, above)
-* **Automatic artist and album tags** (next session): reserved top levels
-  or not, the track artist (settled 2026-12-17), artist spellings and
-  aliases (H2), `feat.`, and whether they count for `Untagged` (M2)
+* **Artist and album tags, beyond the MVP:** the MVP files audio under
+  `Audio/@Artist/@Album` and `Audio/Year/...` by default (TAG-07, built
+  2026-12-18), the track artist as settled 2026-12-17. Still open: artist
+  spellings and aliases (H2), `feat.`, and whether `Audio` should be a
+  reserved top level. Automatic tags count as tags, so such files aren't
+  `Untagged` (M2)
 * **The ID no longer depends on ffmpeg's version for MP3 and FLAC.** The draft
   AUD-02 defines the ID by which bytes it covers. Tested 2026-12-18: for all
   18 MP3 samples and generated FLAC, ffmpeg's `-f hash` gives exactly the
@@ -267,8 +275,9 @@ REQ-16. TAG-02 and TAG-03 apply to audio unchanged
 
 # Draft requirements
 
-Ready for review: enough to build an MVP that loads, stores, names, tags,
-checks and removes audio files. WebSIL leaves audio out until WEB-34 onward.
+The MVP's drafts are all merged into `docs/requirements.md` (2026-12-18), and
+are pointers below. Still a draft here: WEB-33. WebSIL leaves audio out until
+WEB-34 onward.
 
 <a id="aud-01"></a>
 # AUD-01 Audio files
@@ -283,183 +292,36 @@ Merged into `docs/requirements.md` (step 2, 2026-12-18)
 <a id="aud-03"></a>
 # AUD-03 Audio names
 
-A newly stored audio file is named after its title, so its tag links read as
-the song rather than the ID
-
-* Audio is named by automatic names ([REQ-17](#req-17)), whose default for
-  audio, `AUDIOAUTOTITLE=@Title|@BaseName`, gives its title, or else its
-  source's file name. The name is kept in `images/names.txt` and given to
-  every tag link, as with `NAME` ([REQ-16](#req-16)), eg
-  `tags/Driving/Shadows of the Night.ogg`
-* The title is read with ffprobe from the file's tags (MP3 `TIT2`, Vorbis
-  `TITLE`, MP4 `©nam`), as `@Title` ([TAG-05](#tag-05)). Ogg keeps tags on the
-  audio stream rather than on the file, so both are read
-* The base name is the file name its source gives (a local file, or the last
-  part of a URL's path), without its suffix: `@BaseName`
-  ([TAG-06](#tag-06)). With `CLEANUNDERSCORE`, its underscores become spaces
-* Images and audio share one set of names: a `Joy.jpg` and a `Joy.mp3` become
-  `Joy~1` and `Joy~2`. Several in one tag folder (`Joy~1.ogg`, `Joy~2.ogg`),
-  or many `Intro~N`, are accepted; the user can rename, eg `NAME=The Last
-  Stand - Intro`
-* So the MVP needs REQ-17 and the field mechanism of TAG-04, with `@Title`
-  ([TAG-05](#tag-05)) and `@BaseName` ([TAG-06](#tag-06))
+Merged into `docs/requirements.md` (step 3, 2026-12-18)
 
 <a id="tag-04"></a>
 # TAG-04 Extracted tags
 
-Merged into `docs/requirements.md` (step 1, 2026-12-18). Left for step 3, with
-the audio fields:
-
-* Audio's metadata function: ffprobe `-of compact`, reading the file's tags
-  and the audio stream's, never a cover picture's stream (eg its `comment=Cover
-  (front)`). Check how it shows the NUL bytes of a `PRIV` frame
-* `fileKind` gains the audio suffixes (AUD-01), so `Audio` fields apply
+Merged into `docs/requirements.md` (step 1, 2026-12-18; audio's reading
+function in step 3)
 
 <a id="tag-05"></a>
 # TAG-05 Audio tag fields
 
-The first fields for extracted tags ([TAG-04](#tag-04)), for audio files:
-`TAG=Music/@Artist/@Album` files a song by its artist and album
-
-* Ten fields, in the context `Audio`:
-
-  | Field | Requested as |
-  |---|---|
-  | Artist | `@Artist` |
-  | Album Artist | `@AlbumArtist` |
-  | Album | `@Album` |
-  | Disc | `@Disc` |
-  | Track | `@Track` |
-  | Title | `@Title` |
-  | Genre | `@Genre` |
-  | Composer | `@Composer` |
-  | Published Year | `@PublishedYear` |
-  | Original Year | `@OriginalYear` |
-
-* **Artist** is the track artist (MP3 `TPE1`, Vorbis `ARTIST`): on a
-  compilation each song goes under its own performer. Joint credits
-  ("Eurythmics, Annie Lennox, Dave Stewart") are kept as one value; aliases
-  (H2) are a later requirement
-* **Album Artist** is the artist of the whole album (MP3 `TPE2`), eg
-  "VARIOUS ARTISTS" on a compilation. Many files lack it: `@AlbumArtist|@Artist`
-  ([TAG-04](#tag-04)) keeps an album together under one name where it can
-* **Album** is used as it is, edition and all: "Greatest Hits (2024
-  Remaster)" stays apart from "Greatest Hits"
-* **Track** and **Disc** are numbers, without the album's total
-  * Read by `audioNumber` (in `src/audio.sh`): a value starting with digits
-    gives that number, without leading zeros, eg `3` from `3/12` or `03`.
-    Anything else (eg a vinyl side's `A1`) is `Unknown Track` or `Unknown
-    Disc`, with a note
-  * A track is given at least two digits (`03`, `12`, `104`), so tag folders
-    sort in album order in a file manager, as Amazon's file names do. A disc
-    is not (`1`, `2`): few sets reach ten
-  * Both are meant to be combined with other fields, eg `@Disc-@Track
-    @Title` gives `2-07 Summer of 69`. On its own, a level of `01`, `02` from
-    every album means little
-* **Title** is read from the same tags as the file's name
-  ([AUD-03](#aud-03)), but is never replaced by the source's file name: a file
-  with no title tag is `Unknown Title`. `@Title|@BaseName`
-  ([TAG-06](#tag-06)) gives the file name instead
-* **Genre** is used as the file gives it, a store's category in purchases
-  ("Rock", "Dance & DJ"). ffprobe shows an ID3v1 genre number (`(17)`) by its
-  name (`Rock`), so SIL needs no map (tested 2026-12-18). Several genres in
-  one value ("Rock; Pop") are kept as one, cleaned to `Rock Pop`
-* **Composer** is used as it is. Amazon gives one name even for songs with
-  several writers
-* **Published Year** is the year of this edition, from the file's date. It may
-  be a reissue's (Boston's 1976 debut says 2014), not the first release's
-* **Original Year** is the year of the first release, where the file records
-  it (mostly files tagged by MusicBrainz Picard). None of the sample files
-  has it. `@OriginalYear|@PublishedYear` gives the best year the file has
-* Both years are read by `audioYear` (in `src/audio.sh`): a value starting
-  with four digits gives those digits, eg `1989` from `1989-10-10` or iTunes'
-  `2014-01-01T08:00:00Z`. Anything else is `Unknown Published Year` or
-  `Unknown Original Year`, with a note
-* Each field is read from the file's tags and its audio stream's tags, as
-  ffprobe gives them ([AUD-03](#aud-03): Ogg keeps tags on the stream). When
-  both hold a value, the file's is used
-* The rows these add to `src/tagFields.tsv`, sources in order of preference:
-
-  | Context | Field | Sources |
-  |---|---|---|
-  | Audio | Artist | `artist`, `TPE1`, `©ART` |
-  | Audio | Album Artist | `album_artist`, `albumartist`, `album artist`, `TPE2`, `aART` |
-  | Audio | Album | `album`, `TALB`, `©alb` |
-  | Audio | Disc | `disc`, `discnumber`, `TPOS`, `disk` |
-  | Audio | Track | `track`, `tracknumber`, `TRCK`, `trkn` |
-  | Audio | Title | `title`, `TIT2`, `©nam` |
-  | Audio | Genre | `genre`, `TCON`, `©gen`, `gnre` |
-  | Audio | Composer | `composer`, `TCOM`, `©wrt` |
-  | Audio | Published Year | `date`, `year`, `TDRC`, `TYER`, `©day` |
-  | Audio | Original Year | `originaldate`, `originalyear`, `TDOR`, `TORY` |
-
-  * ffprobe gives the first source in each row for MP3, Ogg Vorbis, Opus,
-    FLAC, M4A and WebM alike (tested 2026-12-18 with ffmpeg 6.1: it renames
-    `TPE1`, `TPE2`, `TPOS`, Vorbis `TRACKNUMBER`, `ALBUMARTIST` and
-    `DISCNUMBER`, MP4 `©ART` and so on). The raw names after it are there for
-    a reader that doesn't rename them, and so that `@TPE1` suggests
-    `@Artist` ([TAG-04](#tag-04))
-  * Passed through unrenamed, and found as names match without regard to
-    case: Vorbis `DATE`, `YEAR`, `ORIGINALDATE` and `TRACKTOTAL`; ID3 `TDOR`
-    (v2.4) and `TORY` (v2.3); and Picard's `TXXX:originalyear`, shown as
-    `originalyear`
-* The row this adds to the ignore list, `src/tagFieldsIgnored.tsv`
-  ([TAG-04](#tag-04)):
-
-  | Context | Sources |
-  |---|---|
-  | Audio | `encoder`, `major_brand`, `minor_version`, `compatible_brands`, `handler_name`, `vendor_id`, `language`, `duration`, `tracktotal`, `totaltracks`, `disctotal`, `totaldiscs`, `TDAT`, `id3v2_priv.*` |
-
-  * These are ffmpeg's own technical tags, track and disc totals (`Track` and
-    `Disc` keep only the number), and ID3 `PRIV` frames by prefix: Amazon's
-    purchase record, whose value must never be shown (REQ-10 draft), and
-    Windows Media Player's `PeakValue` and `AverageLevel` (FMA samples)
-  * `TDAT` is ignored, and is never a source for a year. In the FMA samples
-    (ID3v2.4) ffprobe shows a full timestamp under it, a copy of `date`. In
-    ID3v2.3 it is the day and month as `DDMM`, four digits that `audioYear`
-    would read as a year (`1002`)
-  * The `date` itself may be a time of upload rather than of release: FMA
-    gives `2017-02-10T15:08:16`. Its year is still the Published Year
-* Tests use ffmpeg-generated clips in each format above, tagged with
-  `-metadata`, plus clips given raw names (Vorbis `TRACKNUMBER`, `TRACKTOTAL`,
-  `DATE`, `ORIGINALDATE`; ID3 `TDOR`, `TORY`), and clips lacking each field.
-  Also: ID3v2.3 and v2.4 clips with a `TDAT` and no date (no Published Year),
-  a multi-line comment, a `PRIV` frame and a cover picture with its own
-  `comment`, none of which may reach a field or the list of unsupported
-  fields
-
-Seen in the sample (task 1) and deliberately not fields: `copyright` (`TCOP`,
-free form, often empty in purchases; FMA files keep their licence there, a
-candidate for a later field), `comment` (a store URL or Amazon's Song ID),
-`performer` (`TPE3`, empty or wrong), `TSRC` (ISRC), MusicBrainz IDs, sort
-names (`ARTISTSORT`, `ALBUMARTISTSORT`) and `DISCID`. They are not ignored
-either, so they are still listed as unsupported fields in the file. Whether
-some join the ignore list is for the metadata requirement (AUD-04)
+Merged into `docs/requirements.md` (step 3, 2026-12-18)
 
 <a id="tag-06"></a>
 # TAG-06 Source tag fields
 
-Merged into `docs/requirements.md` (step 1, 2026-12-18), with `CLEANUNDERSCORE`
-in `parameters.md`. Its mention of an audio file's default name comes with
-AUD-03 (step 3)
+Merged into `docs/requirements.md` (steps 1 and 3, 2026-12-18), with
+`CLEANUNDERSCORE` in `parameters.md`
 
 <a id="tag-07"></a>
 # TAG-07 Automatic tags
 
-Merged into `docs/requirements.md` (step 1, 2026-12-18), with all three
-parameters. Left for step 3: `AUDIOAUTOTAG`'s default,
-`Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear` (empty until
-then), its `templates/sil.conf` example, and writing `AUDIOAUTOTAG=` in the
-`.err` file when the default was cleared (`logSettings` writes only values
-that aren't empty)
+Merged into `docs/requirements.md` (step 1, 2026-12-18), with the audio
+default in step 3
 
 <a id="req-17"></a>
 # REQ-17 Automatic names
 
-Merged into `docs/requirements.md` (step 1, 2026-12-18), with all three
-parameters. Left for step 3: `AUDIOAUTOTITLE`'s default, `@Title|@BaseName`
-(empty until then), and `AUDIOAUTOTITLE=` in the `.err` file when cleared, as
-for TAG-07
+Merged into `docs/requirements.md` (step 1, 2026-12-18), with the audio
+default in step 3
 
 <a id="web-33"></a>
 # WEB-33 Queueing field tags
@@ -565,13 +427,7 @@ Merged (step 2, 2026-12-18)
 <a id="req-16-audio"></a>
 # REQ-16 (extends) Image names
 
-NFC, Latin-1 letters and automatic names merged (step 1, 2026-12-18). Left for
-step 3, with audio:
-
-* Audio is named by default, from its title ([AUD-03](#aud-03)). Images and
-  audio share one set of names: numbering (`~N`) and case-insensitive matching
-  run across both
-* A link takes its stored file's suffix, eg `Joy~2.mp3`
+Merged (steps 1 and 3, 2026-12-18)
 
 <a id="web-01-audio"></a>
 # WEB-01 (extends) WebSIL web page

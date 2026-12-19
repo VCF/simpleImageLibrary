@@ -396,8 +396,8 @@ fields, so a library files its images without a `TAG` on each load:
   settings. Not to a `DUPE`, a hash or a `REFETCH`: to tag files already
   stored, use the same value as a `TAG` with their hashes
 * `IMAGEAUTOTAG` (images and videos) or `AUDIOAUTOTAG` (audio) is used in its
-  place when it has a value. With the defaults, all are empty and nothing is
-  added
+  place when it has a value. With the defaults, images and videos get nothing,
+  and audio is filed by `AUDIOAUTOTAG`'s default
 * Can be set anywhere, including `sil.conf`, as it is a rule for the library.
   `AUTOTAG=` clears it
 * A field that doesn't apply to a kind of file leaves that tag out quietly
@@ -414,8 +414,17 @@ fields, so a library files its images without a `TAG` on each load:
 
 ### AUDIOAUTOTAG
 
-* Default: empty, until SIL loads audio
+* Default: `Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year`
 * As `AUTOTAG`, for audio files, used in its place when it has a value
+
+The default files each song by artist and album, and by year, eg
+`Audio/Pat Benatar/Get Nervous` and `Audio/Year/1982`. The audio fields are
+`@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`, `@Title`, `@Genre`,
+`@Composer`, `@PublishedYear` and `@OriginalYear` (`TAG-05`)
+
+* `AUDIOAUTOTAG=` clears the default, handing audio back to `AUTOTAG`. A
+  retry file written after that keeps `AUDIOAUTOTAG=`, so the retry doesn't
+  restore the default
 
 ### AUTOTITLE
 
@@ -447,8 +456,11 @@ its file
 
 ### AUDIOAUTOTITLE
 
-* Default: empty, until SIL loads audio
+* Default: `@Title|@BaseName`
 * As `AUTOTITLE`, for audio files, used in its place when it has a value
+
+The default names a song by its title tag, or else by its file name
+(`AUD-03`). `AUDIOAUTOTITLE=` clears it, handing audio back to `AUTOTITLE`
 
 ### CLEANUNDERSCORE
 

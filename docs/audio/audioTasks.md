@@ -8,7 +8,7 @@ session.
 | 1 | Explore sample metadata | done 2026-12-17 |
 | 2 | Playback in WebSIL | done 2026-12-17 |
 | 3 | Review the proposal | done 2026-12-18 |
-| 4 | Settle questions, write requirements ([audioRequirements.md](audioRequirements.md)) | in progress: MVP drafts 2026-12-18 |
+| 4 | Settle questions, write requirements ([audioRequirements.md](audioRequirements.md)) | in progress: MVP built 2026-12-18 (branch `audio-mvp`); later groups to write |
 
 # 1. Explore sample metadata
 

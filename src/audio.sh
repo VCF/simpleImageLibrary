@@ -265,7 +265,10 @@ function audioId {
 # which keeps tag names as the file spells them and escapes line breaks and
 # '|' in values. Tags are read from the container and the audio streams, not
 # from cover art, whose own tags (eg comment=Cover (front)) aren't the
-# file's. Values are passed on as ffprobe escapes them, but for '|'.
+# file's. The file's own tags come first, then the streams' (Ogg keeps its
+# tags on the stream), so a reader taking a name's first value prefers the
+# file's (TAG-05). Values are passed on as ffprobe escapes them, but for
+# '|'; a PRIV frame's NUL bytes come out as the text '\x00'.
 # Arguments:
 #   $1 - Audio file path
 # Outputs:
@@ -281,13 +284,16 @@ function audioTags {
             if (eq < 2) return
             value = substr(f, eq + 1)
             gsub(/\\\|/, "|", value)
-            print substr(f, 1, eq - 1) "\t" value
+            line = substr(f, 1, eq - 1) "\t" value
+            if (section == "format") print line
+            else later[++nLater] = line
         }
         ## The first field names the section (format or stream). A field
         ## ending in an odd run of backslashes ended in an escaped "|",
         ## which split() cut at
         {
             n = split($0, part, "|")
+            section = part[1]
             field = ""
             for (i = 2; i <= n; i++) {
                 field = field part[i]
@@ -298,7 +304,58 @@ function audioTags {
                 emit(field)
                 field = ""
             }
-        }'
+        }
+        END { for (i = 1; i <= nLater; i++) print later[i] }'
+}
+
+#######################################
+# A track or disc number from a tag value (TAG-05): the digits it starts
+# with, without leading zeros, eg 3 from '3/12' or '03'. The album's total
+# after '/' is dropped.
+# Arguments:
+#   $1 - Tag value
+#   $2 - Name of the variable to receive the number
+# Returns:
+#   0 if the value starts with a digit, 1 if not (eg a vinyl side's 'A1')
+#######################################
+function audioNumber {
+    local _anN
+    [[ "$1" =~ ^[[:space:]]*([0-9]+) ]] || return 1
+    _anN="${BASH_REMATCH[1]}"
+    while [[ "$_anN" == 0?* ]]; do
+        _anN="${_anN#0}"
+    done
+    printf -v "$2" '%s' "$_anN"
+}
+
+#######################################
+# A track number from a tag value (TAG-05), as audioNumber gives it but at
+# least two digits, so tag folders sort in album order: '3/12' gives '03'.
+# Arguments:
+#   $1 - Tag value
+#   $2 - Name of the variable to receive the track
+# Returns:
+#   0 if the value starts with a digit, 1 if not
+#######################################
+function audioTrack {
+    local _atN
+    audioNumber "$1" _atN || return 1
+    (( ${#_atN} < 2 )) && _atN="0$_atN"
+    printf -v "$2" '%s' "$_atN"
+}
+
+#######################################
+# A year from a tag value (TAG-05): the four digits it starts with, eg 1989
+# from '1989-10-10' or '2014-01-01T08:00:00Z'.
+# Arguments:
+#   $1 - Tag value
+#   $2 - Name of the variable to receive the year
+# Returns:
+#   0 if the value starts with four digits, 1 if not
+#######################################
+function audioYear {
+    [[ "$1" =~ ^[[:space:]]*([0-9]{4}) ]] || return 1
+    printf -v "$2" '%s' "${BASH_REMATCH[1]}"
 }
 
 #######################################

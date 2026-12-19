@@ -343,7 +343,7 @@ EOF
   silRun "AUTOTAG=Pics/@Artst" "in put/Clear One.png"
   assert_failure
   assert_output --partial "[!] AUTOTAG 'Pics/@Artst': unrecognized @Artst tag field"
-  assert_output --partial "Supported fields: Base Name, Domain Name"
+  assert_output --partial "Supported fields: Album, Album Artist, Artist, Base Name, Composer,"
   assert_output --partial "Set in: command line"
   assert_output --partial "SIL stopped: an automatic tag applies to every file that follows"
   refute_output --partial "[ADDED]"
@@ -361,7 +361,7 @@ EOF
   assert_failure
   run cat "my list.txt.err"
   assert_output --partial "# Stopped: IMAGEAUTOTAG 'x/@Nope': unrecognized @Nope tag field"
-  assert_output --partial "#   Supported fields: Base Name, Domain Name"
+  assert_output --partial "#   Supported fields: Album, Album Artist, Artist, Base Name, Composer, Disc,"
   assert_output --partial "#   Set in: my list.txt line 2"
 }
 

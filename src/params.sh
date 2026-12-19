@@ -104,6 +104,8 @@ declare -gA _silParamDefault=(
     [WEBACCENT]=blue
     [GIFFOLDER]=gifexport
     [CLEANUNDERSCORE]=0
+    [AUDIOAUTOTAG]="Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year"
+    [AUDIOAUTOTITLE]="@Title|@BaseName"
 )
 
 ## Accent colors WEBACCENT knows by name. WebSIL holds a dark and a light

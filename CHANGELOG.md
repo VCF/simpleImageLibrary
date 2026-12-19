@@ -46,6 +46,13 @@ See these documents for more detail:
   without those files keeps their tags and names
 * `MAKEGIF` refuses audio; `BUILDWEB` leaves audio out of WebSIL for now and
   says how many files it left out
+* Audio fields, read from a file's tags: `@Artist`, `@AlbumArtist`, `@Album`,
+  `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear` and
+  `@OriginalYear`. By default new audio is tagged
+  `Audio/<Artist>/<Album>` and `Audio/Year/<year>`, and named by its title
+  (or else its file name), so its tag links read as the song. Images and audio
+  share names, numbered `Joy~1`, `Joy~2` across both. `AUDIOAUTOTAG=` and
+  `AUDIOAUTOTITLE=` turn the defaults off
 * The README lists each package SIL uses and what for. `perl` is now needed
   (for its `Unicode::Normalize` module), and SIL says how to install it if
   missing

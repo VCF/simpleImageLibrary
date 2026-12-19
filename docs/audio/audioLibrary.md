@@ -1140,3 +1140,6 @@ Further measurements and a suggested design are in
   the `AUDIOAUTOTAG` / `AUDIOAUTOTITLE` defaults. The audio defaults stay
   empty until (3), as the fields they name don't exist before it
   (2026-12-18)
+* **No year:** `AUDIOAUTOTAG`'s default ends `|Unknown Year`, so a file with
+  neither year goes under `Audio/Year/Unknown Year` rather than TAG-04's
+  placeholder `Unknown Original Year` (2026-12-18)

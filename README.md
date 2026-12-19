@@ -161,10 +161,10 @@ types are:
 | `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag. Takes `@Field`s as `TAG` does |
 | `AUTOTAG` | Tags | None | G L C M | Tags, as `TAG` with `@Field`s, given to every file when first stored, unless the setting for its kind below has a value |
 | `IMAGEAUTOTAG` | Tags | None | G L C M | As `AUTOTAG`, for images and videos, in its place |
-| `AUDIOAUTOTAG` | Tags | None | G L C M | As `AUTOTAG`, for audio files, in its place |
+| `AUDIOAUTOTAG` | Tags | `Audio/@Artist/@Album,Audio/Year/@OriginalYear\|@PublishedYear\|Unknown Year` | G L C M | As `AUTOTAG`, for audio files, in its place. Audio fields: `@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear`, `@OriginalYear` |
 | `AUTOTITLE` | Name | None | G L C M | A name, as `NAME` with `@Field`s, given to every file when first stored without a `NAME`, unless the setting for its kind below has a value, eg `@BaseName` |
 | `IMAGEAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for images and videos, in its place |
-| `AUDIOAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for audio files, in its place |
+| `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |
 | `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
 | `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only. `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |

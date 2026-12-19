@@ -172,8 +172,11 @@ function logErrBegin {
 # before any other setting or URI; it is already an absolute path, so a
 # moved retry file still finds the library. COPY and MOVE come last, as
 # any other line after them would end their block before its hashes.
+# A clearable parameter with a default that has been cleared (eg
+# AUDIOAUTOTAG=) is written with no value, so a retry doesn't restore it.
 # Globals:
-#   _silParamType, _silParamScope, _silManifestBlocked, SIL_<NAME>
+#   _silParamType, _silParamScope, _silManifestBlocked, _silParamDefault,
+#   _silParamClearable, SIL_<NAME>
 # Outputs:
 #   CANON=value lines to STDOUT, LIBRARY then the rest sorted by name
 #######################################
@@ -185,7 +188,12 @@ function logSettings {
             && continue
         [[ -n "${_silManifestBlocked[$canon]:-}" ]] && continue
         value="$(paramFileValue "$canon")"
-        [[ -n "$value" ]] && printf '%s=%s\n' "$canon" "$value"
+        if [[ -n "$value" ]]; then
+            printf '%s=%s\n' "$canon" "$value"
+        elif [[ -n "${_silParamDefault[$canon]:-}" && -n "${_silParamClearable[$canon]:-}" ]]; then
+            ## A cleared default, so a retry doesn't bring it back
+            printf '%s=\n' "$canon"
+        fi
     done
     return 0
 }
@@ -270,7 +278,7 @@ function logSettingsChanged {
     while IFS= read -r line; do
         [[ -n "$line" ]] || continue
         canon="${line%%=*}"
-        if [[ "${_silErrWritten[$canon]:-}" == "${line#*=}" ]]; then
+        if [[ -n "${_silErrWritten[$canon]+x}" && "${_silErrWritten[$canon]}" == "${line#*=}" ]]; then
             if [[ "$canon" != COPY && "$canon" != MOVE ]] || (( ! written )); then
                 continue
             fi

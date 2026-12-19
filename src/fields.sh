@@ -12,6 +12,7 @@
 srcLib "params"
 srcLib "index"
 srcLib "names"
+srcLib "audio"
 
 ## The field list and the ignore list, kept with SIL rather than a library
 declare -g _silFieldListFile="$myDir/src/tagFields.tsv"
@@ -22,6 +23,17 @@ declare -ga _silFieldContexts=(Image Video Audio)
 
 ## SIL's own fields (TAG-06), for every kind of file: key -> name
 declare -gA _silFieldOwn=([basename]="Base Name" [domainname]="Domain Name")
+
+## Fields whose value is read from the metadata by a function of their own
+## (TAG-05): key -> 'function|what it reads', the second for the note when
+## a value can't be read. The function takes the value and the name of the
+## variable to receive the result, and fails when it can't read one
+declare -gA _silFieldReader=(
+    [track]="audioTrack|a number"
+    [disc]="audioNumber|a number"
+    [publishedyear]="audioYear|a year"
+    [originalyear]="audioYear|a year"
+)
 
 ## Loaded by fieldsLoad: key -> name as SIL spells it; key -> kinds it
 ## applies to, as ' Image Audio '; 'Kind|key' -> its source names, comma
@@ -234,19 +246,27 @@ function fieldListProblems {
 # The kind of a stored file, as the field lists name it, from its suffix.
 # Arguments:
 #   $1 - Stored file path
+# Globals:
+#   _silAudioSuffixFormat
 # Outputs:
-#   Image or Video to STDOUT
+#   Image, Video or Audio to STDOUT
 #######################################
 function fileKind {
-    case "${1##*.}" in
+    local suffix="${1##*.}"
+    if [[ -n "${_silAudioSuffixFormat[$suffix]:-}" ]]; then
+        echo Audio
+        return 0
+    fi
+    case "$suffix" in
         mp4|webm|mov) echo Video ;;
         *)            echo Image ;;
     esac
 }
 
 #######################################
-# A stored file's metadata, for fields read from it. Images and video have
-# no fields of their own yet, so nothing is read for them.
+# A stored file's metadata, for fields read from it: an audio file's tags
+# (audioTags). Images and video have no fields of their own yet, so nothing
+# is read for them.
 # Arguments:
 #   $1 - Stored file path
 #   $2 - Its kind (fileKind)
@@ -255,6 +275,7 @@ function fileKind {
 #   spells them, line breaks in values escaped
 #######################################
 function fileMetadata {
+    [[ "$2" == Audio ]] && audioTags "$1"
     return 0
 }
 
@@ -429,7 +450,9 @@ function fieldCleanText {
 
 #######################################
 # A field's value, cleaned for a tag level (TAG-04: '/', ':' and ','
-# never make a new level or tag) or a name (REQ-17). A base name is first
+# never make a new level or tag) or a name (REQ-17). A field with a reader
+# of its own (_silFieldReader, eg a year from a date) has it read first,
+# and has none, with a note, if it can't be (TAG-05). A base name is first
 # cleaned as a name, and has none if REQ-16 refuses it (TAG-06). A change
 # is a note, as the user didn't type the value.
 # Arguments:
@@ -442,10 +465,18 @@ function fieldCleanText {
 #   0 if it has a value once cleaned, 1 if not
 #######################################
 function fieldValue {
-    local _fvKey="$1" _fvMode="$2" _fvRaw _fvV
+    local _fvKey="$1" _fvMode="$2" _fvRaw _fvV _fvReader
     fieldRaw "$_fvKey" _fvRaw || return 1
     nfcText "$_fvRaw" _fvRaw
     _fvV="$_fvRaw"
+    _fvReader="${_silFieldReader[$_fvKey]:-}"
+    if [[ -n "$_fvReader" ]]; then
+        if ! "${_fvReader%%|*}" "$_fvRaw" _fvV; then
+            fieldNote "[i] ${_silFieldName[$_fvKey]} '$_fvRaw' isn't ${_fvReader#*|}"
+            return 1
+        fi
+        _fvRaw="$_fvV"
+    fi
     if [[ "$_fvKey" == basename ]]; then
         cleanName "$_fvV" _fvV quiet || return 1
     fi
