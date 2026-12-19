@@ -119,6 +119,8 @@ and tests, in this order:
      settle: this should stand in for `@Source`'s `Unknown Source`, not sit
      beside it
 7. **Before merging `audio-mvp`:** run `make webtest` first, then the rest
+   *(Done 2026-12-19: webtest 214 passed; `make test` and `make test-spaces`
+   808 passed each; lint clean; trace 66/66, no gaps.)*
 
 Not changing: REFETCH follows the new file's store markers (a download
 without Amazon's marker is taken as a non-commercial copy).
