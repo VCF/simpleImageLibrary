@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1041 tests (831 BATS, 210 browser), 0 without a requirement tag. Requirements 72/72 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+1052 tests (831 BATS, 221 browser), 0 without a requirement tag. Requirements 72/72 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -61,7 +61,7 @@ None.
 | WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
 | WEB-08 | Full window view: pixels per page pixel | 4 | web 2, web/test_view 2 |
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
-| WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
+| WEB-10 | Library statistics | 10 | web 2, web/test_audio_page 5, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
 | WEB-12 | Settings drawer | 8 | web/test_settings 8 |
 | WEB-13 | Date filter | 14 | web/test_settings 14 |
@@ -75,18 +75,18 @@ None.
 | WEB-21 | Tag tree | 2 | web/test_websil 2 |
 | WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
 | WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
-| WEB-24 | Context menu | 3 | web/test_menu 2, web/test_websil 1 |
-| WEB-25 | Context menu: tags | 10 | web/test_menu 9, web/test_selection 1 |
+| WEB-24 | Context menu | 7 | web/test_audio_page 4, web/test_menu 2, web/test_websil 1 |
+| WEB-25 | Context menu: tags | 11 | web/test_audio_page 1, web/test_menu 9, web/test_selection 1 |
 | WEB-26 | Context menu: name | 3 | web/test_websil 3 |
-| WEB-27 | Operation tags | 14 | copy 1, manifest 1, tags 3, web/test_menu 5, web/test_selection 2, web/test_websil 2 |
+| WEB-27 | Operation tags | 18 | copy 1, manifest 1, tags 3, web/test_audio_page 4, web/test_menu 5, web/test_selection 2, web/test_websil 2 |
 | WEB-28 | Tag autocomplete | 5 | web/test_websil 5 |
 | WEB-29 | Queueing names | 5 | web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
-| WEB-31 | Selecting images | 16 | web/test_player 1, web/test_selection 15 |
+| WEB-31 | Selecting images | 17 | web/test_audio_page 1, web/test_player 1, web/test_selection 15 |
 | WEB-32 | Queued changes dialog | 7 | web/test_selection 7 |
-| WEB-34 | Audio in the page's data | 22 | audio 1, web 1, web/test_audio 1, webcache 19 |
+| WEB-34 | Audio in the page's data | 23 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 19 |
 | WEB-35 | Audio tiles | 18 | web/test_audio 15, web/test_player 3 |
-| WEB-36 | Full window view of audio | 6 | web/test_audio 5, web/test_player 1 |
+| WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
 | WEB-37 | The player | 23 | web/test_keys 1, web/test_player 22 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
 | WEB-39 | Player keys | 13 | web/test_keys 12, web/test_view 1 |
@@ -113,16 +113,16 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 222 |  |
+| LIBRARY | 224 |  |
 | LINK | 27 |  |
-| MAKEGIF | 22 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
+| MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (8) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
 | NAME | 56 | RENAME (3) |
 | REBUILD | 44 |  |
 | REFETCH | 22 |  |
 | REFETCHPSNR | 3 |  |
 | REMAP | 20 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 21 |  |
+| REMOVE | 22 |  |
 | SHARED | 11 |  |
 | SHRINK | 48 |  |
 | SHRINKMINPSNR | 9 |  |

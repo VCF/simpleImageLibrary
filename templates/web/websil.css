@@ -24,7 +24,9 @@
   --pending: #5fd08f;
   --op: #c792ea;
   --heat: #22a855;
-  --bar: var(--accent);
+  /* The statistics' kinds (WEB-10): clear of the accent's default blue and
+     of the colors above */
+  --kImages: #4cc9d6; --kVideo: #f59e4b; --kAudio: #e86fc4;
   --glass: rgb(22 25 30 / 0.72);
   --tile: 180px;
   /* Height of the floating toolbar, kept by websil.js, for what scrolls under it */
@@ -37,6 +39,7 @@
     --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
     --accent: var(--accL); --accentInk: var(--accInkL);
     --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --heat: #16a34a;
+    --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
     --glass: rgb(255 255 255 / 0.75);
     color-scheme: light;
   }
@@ -46,6 +49,7 @@
   --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
   --accent: var(--accL); --accentInk: var(--accInkL);
   --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --heat: #16a34a;
+  --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
   --glass: rgb(255 255 255 / 0.75);
   color-scheme: light;
 }
@@ -559,8 +563,16 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
 #rfShrink { width: 6em; }
 
 .hist { width: 100%; height: auto; display: block; }
-.hist .b { fill: var(--bar); }
-.hist .b:hover, .hist .b.hl { fill: var(--accent); opacity: 0.8; }
+.hist .b.images { fill: var(--kImages); }
+.hist .b.video { fill: var(--kVideo); }
+.hist .b.audio { fill: var(--kAudio); }
+.hist .bar:hover .b { opacity: 0.8; }
+.k-images { color: var(--kImages); }
+.k-video { color: var(--kVideo); }
+.k-audio { color: var(--kAudio); }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink2); margin: 4px 0; }
+.legend span { display: inline-flex; align-items: center; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; background: currentColor; }
 .hist .hit { fill: transparent; cursor: pointer; }
 .hist text { fill: var(--ink2); font-size: 11px; }
 .hist .axis { stroke: var(--line); }

@@ -1871,8 +1871,7 @@ the WEB requirements use them
 * The page shows them as tiles ([WEB-35](#web-35)) and in the full window view
   ([WEB-36](#web-36)), and plays them in a floating player
   ([WEB-37](#web-37)), one at a time or as a playlist ([WEB-38](#web-38)).
-  The statistics still count them as images (WEB-10's audio lines, still to
-  merge)
+  The statistics count files, and say how many are audio ([WEB-10](#web-10))
 * Data built without `web/audioData.js` (by an older SIL) still shows its audio
   files, by name, with no metadata or art
 
@@ -2092,18 +2091,33 @@ The WEB requirements name the page's parts as follows
 # WEB-10 Library statistics
 
 * The Library statistics button opens a dialog summarizing the whole library,
-  whatever the filters:
-  * The number of images, their total and average size, the number of tags, and
-    the first and last day images were added
-  * The images shown with the current filters, and their total size
+  whatever the filters. Counts are of files, of every kind:
+  * The number of files, their total and average size, the number of tags, and
+    the first and last day files were added
+  * How many of the files are images, video (and animations) and audio, with
+    the audio's total playing time (and how many of the audio files have no
+    known length, if any)
+  * The files shown with the current filters, and their total size
   * When the data was built, and by which version of SIL
-  * A table by type: images, share of the library, total and average size, the
-    most common type first
-  * A histogram of image sizes, in bins doubling from under 16 KB to 16 MB and
-    over, from the smallest bin with images to the largest. The tallest bar
-    gives its count, and hovering a bar shows its range, count and share
+  * A table by type: files, share of the library, total and average size, the
+    most common type first. Each suffix, under Type, is in its kind's color, so
+    the table is the histogram's legend too
+  * A histogram of file sizes, in bins doubling from under 16 KB to as far as
+    the largest file needs, with no "and over" bin (FLAC tracks of 20 to 60 MB
+    get bars of their own), from the smallest bin with files to the largest.
+    The tallest bar gives its count. Each bar is stacked from its kinds, images
+    at the bottom, then video, then audio, with a legend of the kinds the
+    library holds. Hovering a bar shows its range, count and share, and each
+    kind's count
+* The kinds are told by suffix, as for the type filter ([WEB-15](#web-15)), so a
+  still GIF or AVIF counts as video and an animated WebP or PNG as an image.
+  The page has nothing better without opening each file
+* The kinds' three colors are their own, readable in both themes, distinct
+  from one another and from the colors that mean something already (queued
+  green, selected yellow, excluded red, operations purple). The accent is the
+  library's choice, so may come close to one
 * Clicking a bar sets the size filter ([WEB-14](#web-14)) to its range and
-  closes the dialog
+  closes the dialog. It doesn't set the type
 
 <a id="web-11"></a>
 # WEB-11 Theme and accent color
@@ -2408,18 +2422,20 @@ The WEB requirements name the page's parts as follows
 <a id="web-24"></a>
 # WEB-24 Context menu
 
-* Right-clicking an image, in the grid or the full window view, opens the
-  context menu. Shift+right-click leaves the browser's own menu, and the context
+* Right-clicking a file, in the grid or the full window view, opens the
+  context menu, for audio as for images. Shift+right-click leaves the browser's own menu, and the context
   menu ends with a note saying so: `Shift-Right-Click for browser menu`
 * In the grid, right-clicking a selected image targets the whole selection,
   otherwise just that image
 * From top to bottom it holds:
   * Open image in new tab, which acts on the image clicked. A page from
     `file://` can't read its images' pixels, so can't copy them; the browser's
-    own menu can
+    own menu can. For an audio file it is `Open audio in new tab`, which
+    plays it in the browser's own player
   * The name box ([WEB-26](#web-26))
-  * A heading saying what tags will be added to: `this image`, or eg `3 selected
-    images`
+  * A heading saying what tags will be added to: `this image` (`this audio
+    file`), or eg `3 selected images` (`files`, when the selection holds
+    audio)
   * The tag box and recent tags ([WEB-25](#web-25))
   * The note on Shift+right-click
 * It opens with the most recent tag under the pointer (or the tag box, with
@@ -2466,6 +2482,15 @@ The WEB requirements name the page's parts as follows
   ([WEB-25](#web-25)), not the filter box
 * The autocomplete and chips show them in purple, described as `SIL:` operations
 * Only one can be added at a time, and none removed
+* They apply to audio files as to images, but for `SILMAKEGIF`
+  ([REQ-15](#req-15) refuses audio): it isn't offered in the context menu of an
+  audio file or a selection of audio only, and typed there, or in the selection
+  bar for audio only, a toast refuses it. For a selection mixing images and audio it is queued for the images only, and the
+  toast says how many audio files were left out
+  * Later: a general `SILEXPORT` operation (a future task) will move SIL's
+    formats to more widely played ones: AVIF to GIF, as `SILMAKEGIF` does now,
+    and any audio to MP3, for players that take little else. It will subsume
+    `SILMAKEGIF`, kept as a name for backwards compatibility
 * Queueing one on image after image joins one queue entry, as for tags
   ([WEB-23](#web-23)). In the manifest they follow every tag change and name, in
   the order given in [WEB-23](#web-23)

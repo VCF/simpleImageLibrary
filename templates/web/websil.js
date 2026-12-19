@@ -78,9 +78,10 @@
   const OP_ORDER = ['MAKEGIF', 'COPY', 'MOVE', 'REFETCH', 'REMOVE'];
   /** Target written in COPY and MOVE blocks, for the user to replace. SIL refuses it. */
   const SEND_PLACEHOLDER = 'update/this/path/to/your/desired/destination/library';
-  /** Upper edges of the size histogram's bins, in bytes; the last is open. */
-  const HIST_EDGES = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
-    .map((kb) => kb * 1024).concat([Infinity]);
+  /** Upper edge of the size histogram's first bin, in bytes; each next one doubles (WEB-10). */
+  const HIST_FIRST = 16 * 1024;
+  /** The statistics' kinds (kindOf), in the order a histogram bar stacks them, with their words. */
+  const STAT_KINDS = [['images', 'images'], ['video', 'video'], ['audio', 'audio']];
 
   const data = window.SIL_DATA;
   /** The library's folder: from the page's own location, which is right on any machine. */
@@ -798,15 +799,19 @@
    *     text with '*' is offered as a pattern, with the images it matches
    * @param {function(): void} [opts.onBackspace] - Empty input and Backspace;
    *     none in tag boxes, so a stray Backspace can't drop a tag picked
-   * @param {Object[]} [opts.extra] - Entries offered besides the library's
-   *     tags, eg SILCOPY, each with a 'note' to show in place of a count,
-   *     and 'op' set to mark it as a SIL operation
+   * @param {(Object[]|function(): Object[])} [opts.extra] - Entries offered
+   *     besides the library's tags, eg SILCOPY, each with a 'note' to show
+   *     in place of a count, and 'op' set to mark it as a SIL operation; or
+   *     a function giving them, for entries that depend on the moment
    * @returns {void}
    */
   function attachComplete(input, opts) {
     const list = $('complete');
     let items = [], active = 0;
-    const choices = () => (opts.extra ? vocab.concat(opts.extra) : vocab);
+    const choices = () => {
+      const extra = typeof opts.extra === 'function' ? opts.extra() : opts.extra;
+      return extra ? vocab.concat(extra) : vocab;
+    };
 
     function close() { list.hidden = true; items = []; }
 
@@ -2490,8 +2495,8 @@
     menuImage = im;
     menuHashes = hashes;
     const menu = $('tagMenu');
-    $('tmHead').textContent = hashes.length > 1
-      ? `Add a tag to ${hashes.length.toLocaleString()} selected images` : 'Add a tag to this image';
+    $('tmOpen').textContent = im.audio ? 'Open audio in new tab' : 'Open image in new tab';
+    $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
     $('tmRecent').replaceChildren(...recentTags.map((t) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -2540,8 +2545,8 @@
    * @returns {void}
    */
   function menuPick(tag) {
-    const hashes = menuHashes;
-    const n = hashes.length === 1 ? 'this image' : `${hashes.length.toLocaleString()} images`;
+    let hashes = menuHashes;
+    let n = targetWords(hashes);
     closeTagMenu();
     if (!tag || !hashes.length) return;
     const done = () => {
@@ -2550,9 +2555,15 @@
       if (!$('lightbox').hidden) showLightbox();
     };
     if (OP_TAGS[tag]) {
+      const gif = gifHashes(OP_TAGS[tag].op, hashes);
+      if (gif && !gif.hashes.length) { toast(gif.note); return; }
+      if (gif) {
+        hashes = gif.hashes;
+        n = `${hashes.length.toLocaleString()} ${hashes.length === 1 ? 'image' : 'images'}`;
+      }
       askShrink(OP_TAGS[tag].op, hashes.length, (shrink) => {
         queueOp(OP_TAGS[tag].op, hashes, shrink);
-        toast('Queued: ' + OP_TAGS[tag].verb.replace('{n}', n));
+        toast('Queued: ' + OP_TAGS[tag].verb.replace('{n}', n) + (gif ? gif.note : ''));
         done();
       });
     } else {
@@ -2561,6 +2572,38 @@
       toast(`Queued: add ${tag} to ${n}`);
       done();
     }
+  }
+
+  /**
+   * The words for the files a tag would go to, as the context menu and its
+   * toasts give them: 'this image' or 'this audio file', or eg '3 images',
+   * '3 files' when any of them is audio.
+   * @param {string[]} hashes
+   * @param {boolean} [selection=false] - Several are 'selected', eg '3
+   *     selected files', as in the menu's heading
+   * @returns {string}
+   */
+  function targetWords(hashes, selection = false) {
+    const audio = hashes.some((h) => imageByHash.get(h)?.audio);
+    if (hashes.length === 1) return audio ? 'this audio file' : 'this image';
+    return `${hashes.length.toLocaleString()} ${selection ? 'selected ' : ''}${audio ? 'files' : 'images'}`;
+  }
+
+  /**
+   * MAKEGIF leaves audio out (REQ-15 refuses it; WEB-27): the images of
+   * some files it is queued for, and what a toast says of those left out.
+   * @param {string} op - The operation about to be queued
+   * @param {string[]} hashes
+   * @returns {?{hashes: string[], note: string}} null for another operation
+   *     or no audio; hashes empty, and note the refusal, for audio only
+   */
+  function gifHashes(op, hashes) {
+    if (op !== 'MAKEGIF') return null;
+    const keep = hashes.filter((h) => !imageByHash.get(h)?.audio);
+    const left = hashes.length - keep.length;
+    if (!left) return null;
+    if (!keep.length) return { hashes: keep, note: 'SILMAKEGIF exports images only, not audio' };
+    return { hashes: keep, note: ` (${left.toLocaleString()} audio ${left === 1 ? 'file' : 'files'} left out)` };
   }
 
   /**
@@ -2772,6 +2815,8 @@
     if (ops.length && op === 'UNTAG') { toast(`${ops.join(' and ')} can only be added, to queue a SIL operation`); return; }
     if (ops.length > 1) { toast(`Choose one of ${ops.join(', ')}`); return; }
     const hashes = [...selected];
+    const gif = ops.length ? gifHashes(OP_TAGS[ops[0]].op, hashes) : null;
+    if (gif && !gif.hashes.length) { toast(gif.note); return; }
     askShrink(ops.length ? OP_TAGS[ops[0]].op : '', hashes.length, (shrink) => {
       const done = [];
       if (tags.length) {
@@ -2781,10 +2826,10 @@
         done.push(`${op === 'TAG' ? 'add' : 'remove'} ${tags.join(', ')}`);
       }
       if (ops.length) {
-        queueOp(OP_TAGS[ops[0]].op, hashes, shrink);
+        queueOp(OP_TAGS[ops[0]].op, gif ? gif.hashes : hashes, shrink);
         done.push(OP_TAGS[ops[0]].verb.replace('{n} ', ''));
       }
-      toast(`Queued: ${done.join(', then ')} for ${hashes.length} image(s)`);
+      toast(`Queued: ${done.join(', then ')} for ${hashes.length} image(s)` + (gif ? gif.note : ''));
       editTags = [];
       selected.clear();
       renderEditChips();
@@ -3049,8 +3094,8 @@
   // ------------------------------------------------------- library summary
 
   /**
-   * Show the library summary dialog: totals, a breakdown by type, and a
-   * histogram of image sizes.
+   * Show the library summary dialog (WEB-10): totals of every kind of file,
+   * a breakdown by type, and a histogram of file sizes.
    * @returns {void}
    */
   function showInfo() {
@@ -3067,44 +3112,84 @@
     const dates = images.map((im) => im.date).filter(Boolean).sort();
     body.innerHTML = `
       <div class="stats">
-        ${stat(images.length.toLocaleString(), 'images')}
+        ${stat(images.length.toLocaleString(), 'files')}
         ${stat(humanSize(total), 'total size')}
         ${stat(images.length ? humanSize(total / images.length) : '-', 'average size')}
         ${stat(data.tags.length.toLocaleString(), 'tags')}
         ${stat(dates.length ? `${dates[0]} – ${dates[dates.length - 1]}` : '-', 'added')}
       </div>
-      <p class="muted">Shown with current filters: ${matched.length.toLocaleString()} images, ${humanSize(shown)}.
+      <p id="infoKinds"></p>
+      <p class="muted">Shown with current filters: ${matched.length.toLocaleString()} files, ${humanSize(shown)}.
       Data built ${data.builtText}<span id="infoSil"></span>.</p>
       <h3>By type</h3>
-      <table><thead><tr><th>Type</th><th>Images</th><th>Share</th><th>Size</th><th>Average</th></tr></thead><tbody>
+      <table><thead><tr><th>Type</th><th>Files</th><th>Share</th><th>Size</th><th>Average</th></tr></thead><tbody>
       ${[...byType].sort((a, b) => b[1].n - a[1].n).map(([ext, t]) =>
-        `<tr><td>${ext}</td><td>${t.n.toLocaleString()}</td><td>${(100 * t.n / images.length).toFixed(1)}%</td>` +
+        `<tr><td class="k-${kindOf(ext)}">${ext}</td><td>${t.n.toLocaleString()}</td><td>${(100 * t.n / images.length).toFixed(1)}%</td>` +
         `<td>${humanSize(t.bytes)}</td><td>${humanSize(t.bytes / t.n)}</td></tr>`).join('')}
       </tbody></table>
-      <h3>Image sizes</h3>
-      <p class="muted">Click a bar to show only images of that size.</p>`;
+      <h3>File sizes</h3>
+      <p class="muted">Click a bar to show only files of that size.</p>`;
+    $('infoKinds').textContent = kindCounts();
     // Data built before SIL had versions has none
     if (data.sil) $('infoSil').textContent = ' by SIL ' + data.sil;
-    body.append(histogram());
+    const kinds = new Set(images.map((im) => kindOf(im.ext)));
+    const legend = document.createElement('div');
+    legend.className = 'legend';
+    for (const [kind, word] of STAT_KINDS) {
+      if (!kinds.has(kind)) continue;
+      const item = document.createElement('span');
+      item.innerHTML = `<i class="k-${kind}"></i>`;
+      item.append(word);
+      legend.append(item);
+    }
+    body.append(histogram(), legend);
     $('infoDlg').showModal();
   }
 
   /**
-   * An SVG histogram of image sizes, in doubling bins. Hovering a bar shows
-   * its count; clicking one sets the size filter to its range.
+   * How many of the library's files are of each kind, with the audio's
+   * total playing time, as the statistics dialog says it.
+   * @returns {string} eg '120 images, 4 video, 30 audio playing 1:52:07'
+   */
+  function kindCounts() {
+    const n = { images: 0, video: 0, audio: 0 };
+    let seconds = 0, unknown = 0;
+    for (const im of images) {
+      n[kindOf(im.ext)]++;
+      if (!im.audio) continue;
+      if (im.meta.seconds === null) unknown++; else seconds += im.meta.seconds;
+    }
+    let audio = `${n.audio.toLocaleString()} audio`;
+    if (n.audio > unknown) audio += ' playing ' + playTime(Math.round(seconds));
+    if (unknown) audio += ` (${unknown.toLocaleString()} of unknown length)`;
+    return `${n.images.toLocaleString()} images, ${n.video.toLocaleString()} video, ${audio}`;
+  }
+
+  /**
+   * An SVG histogram of file sizes, in bins doubling from HIST_FIRST to as
+   * far as the largest file needs. Each bar is stacked from its kinds
+   * (STAT_KINDS). Hovering a bar shows its counts; clicking one sets the
+   * size filter to its range.
    * @returns {SVGSVGElement}
    */
   function histogram() {
-    const counts = HIST_EDGES.map(() => 0);
-    for (const im of images) counts[HIST_EDGES.findIndex((e) => im.bytes < e)]++;
-    let lo = counts.findIndex((c) => c > 0), hi = counts.length - 1 - [...counts].reverse().findIndex((c) => c > 0);
+    const largest = images.reduce((m, im) => Math.max(m, im.bytes), 0);
+    const edges = [HIST_FIRST];
+    while (edges[edges.length - 1] <= largest) edges.push(edges[edges.length - 1] * 2);
+    const counts = edges.map(() => ({ n: 0, images: 0, video: 0, audio: 0 }));
+    for (const im of images) {
+      const c = counts[edges.findIndex((e) => im.bytes < e)];
+      c.n++; c[kindOf(im.ext)]++;
+    }
+    let lo = counts.findIndex((c) => c.n > 0), hi = counts.length - 1 - [...counts].reverse().findIndex((c) => c.n > 0);
     if (lo < 0) { lo = 0; hi = 0; }
     const bins = [];
     for (let i = lo; i <= hi; i++) {
-      const from = i ? HIST_EDGES[i - 1] : 0, to = HIST_EDGES[i];
-      const label = i === 0 ? `< ${humanSize(to)}` : to === Infinity ? `≥ ${humanSize(from)}` : `${humanSize(from)}–${humanSize(to)}`;
-      bins.push({ from, to, n: counts[i], label, tick: i === 0 ? '<' + humanSize(to) : humanSize(from) });
+      const from = i ? edges[i - 1] : 0, to = edges[i];
+      const label = i === 0 ? `< ${humanSize(to)}` : `${humanSize(from)}–${humanSize(to)}`;
+      bins.push({ ...counts[i], from, to, label, tick: i === 0 ? '<' + humanSize(to) : humanSize(from) });
     }
+    const parts = (b) => STAT_KINDS.filter(([k]) => b[k]).map(([k, word]) => `${b[k].toLocaleString()} ${word}`).join(', ');
     const W = 700, H = 220, padL = 8, padB = 34, padT = 18;
     const max = Math.max(1, ...bins.map((b) => b.n));
     const slot = (W - padL * 2) / bins.length, barW = Math.max(4, slot - 2);
@@ -3113,11 +3198,11 @@
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('class', 'hist');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Number of images by file size: ' + bins.map((b) => `${b.label}: ${b.n}`).join('; '));
-    const el = (name, attrs) => {
+    svg.setAttribute('aria-label', 'Number of files by size: ' + bins.map((b) => `${b.label}: ${b.n} (${parts(b) || 'none'})`).join('; '));
+    const el = (name, attrs, parent = svg) => {
       const e = document.createElementNS(ns, name);
       for (const k in attrs) e.setAttribute(k, attrs[k]);
-      svg.append(e);
+      parent.append(e);
       return e;
     };
     const base = H - padB;
@@ -3126,19 +3211,26 @@
     bins.forEach((b, i) => {
       const x = padL + i * slot + 1, h = b.n ? Math.max(2, (base - padT) * b.n / max) : 0, y = base - h;
       const r = Math.min(4, h, barW / 2);
-      if (h) {
-        el('path', {
-          class: 'b',
-          d: `M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + barW - r} Q${x + barW},${y} ${x + barW},${y + r} V${base} Z`,
-        });
-      }
+      const bar = el('g', { class: 'bar' });
+      // Each kind's part, from the bottom; the top one takes the rounded corners
+      const stack = STAT_KINDS.map(([k]) => k).filter((k) => b[k]);
+      let at = base;
+      stack.forEach((k, j) => {
+        const top = j === stack.length - 1 ? y : at - h * b[k] / b.n;
+        const d = j === stack.length - 1
+          ? `M${x},${at} V${top + r} Q${x},${top} ${x + r},${top} H${x + barW - r} Q${x + barW},${top} ${x + barW},${top + r} V${at} Z`
+          : `M${x},${at} V${top} H${x + barW} V${at} Z`;
+        el('path', { class: 'b ' + k, d }, bar);
+        at = top;
+      });
       if (bins.length <= 12 || i % 2 === 0) {
         el('text', { x: x + barW / 2, y: base + 14, 'text-anchor': 'middle' }).textContent = b.tick;
       }
       if (b.n === max) el('text', { x: x + barW / 2, y: y - 4, 'text-anchor': 'middle' }).textContent = b.n.toLocaleString();
-      const hit = el('rect', { class: 'hit', x: x - 1, y: padT - 10, width: slot, height: base - padT + 10 });
+      const hit = el('rect', { class: 'hit', x: x - 1, y: padT - 10, width: slot, height: base - padT + 10 }, bar);
       hit.addEventListener('mousemove', (e) => {
-        tip.textContent = `${b.label}: ${b.n.toLocaleString()} images (${(100 * b.n / Math.max(1, images.length)).toFixed(1)}%)`;
+        tip.textContent = `${b.label}: ${b.n.toLocaleString()} files (${(100 * b.n / Math.max(1, images.length)).toFixed(1)}%)` +
+          (b.n ? ': ' + parts(b) : '');
         tip.style.left = e.clientX + 12 + 'px';
         tip.style.top = e.clientY + 12 + 'px';
         tip.hidden = false;
@@ -3147,9 +3239,9 @@
       hit.addEventListener('click', () => {
         tip.hidden = true;
         $('sizeMin').value = b.from ? humanSize(b.from).replace(' ', '').toLowerCase() : '';
-        // The bin's own edge: sizes can't be typed to the byte, so an image of
+        // The bin's own edge: sizes can't be typed to the byte, so a file of
         // exactly this size passes the next bin's range too, but none is left out
-        $('sizeMax').value = b.to === Infinity ? '' : humanSize(b.to).replace(' ', '').toLowerCase();
+        $('sizeMax').value = humanSize(b.to).replace(' ', '').toLowerCase();
         readFilterInputs();
         $('infoDlg').close();
       });
@@ -3877,7 +3969,10 @@
     attachComplete($('tmInput'), {
       onPick: menuPick,
       allowNew: true,
-      extra: Object.entries(OP_TAGS).map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
+      // SILMAKEGIF only where the menu targets an image (WEB-27)
+      extra: () => Object.entries(OP_TAGS)
+        .filter(([, v]) => v.op !== 'MAKEGIF' || gifHashes(v.op, menuHashes)?.hashes.length !== 0)
+        .map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
     });
     $('filterBox').addEventListener('click', () => $('filterInput').focus());
     $('tagBox').addEventListener('click', () => $('tagInput').focus());

@@ -628,6 +628,12 @@ Steps:
    `conftest.py`: SEEK_STEP 2 for the 5 second clip). Setting the volume
    while muted unmutes (my call, in WEB-39)
 5. **The rest of the page** (WEB-10 statistics, WEB-24 context menu)
+   **Done 2026-12-19**: merged, with WEB-01's statistics line and WEB-27's
+   `SILMAKEGIF` lines. Tests in `test/web/test_audio_page.py` (also `audio
+   big` in `conftest.py`: alpha.flac given as 40 MB). `attachComplete`'s
+   `extra` may now be a function, so the menu leaves out `SILMAKEGIF` for
+   audio. Manifest comments still say `image(s)` for audio too (left for
+   step 7's review)
 6. **Fields** (WEB-33, with its revisit): queue the rule, preview the
    values. Needs step 1's values
 7. **Review and merge**: a code review of the branch, the README (cache,
@@ -681,8 +687,7 @@ every key itself
 <a id="web-01-audio-play"></a>
 # WEB-01 (extends) WebSIL web page
 
-Merged into `docs/requirements.md` (build steps 1 to 3, 2026-12-19). Its
-statistics line waits for WEB-10's (step 5)
+Merged into `docs/requirements.md` (build steps 1 to 3 and 5, 2026-12-19)
 
 <a id="web-03-audio"></a>
 # WEB-03 (extends) Page layout and terms
@@ -711,42 +716,19 @@ order file by file gives no consistent sort
 <a id="web-24-audio"></a>
 # WEB-24 (extends) Context menu
 
-* For an audio file: `Open audio in new tab` (the browser's own player), then
-  the name box, the tags and the note, as for images. Right-click, and `/`,
-  `'` and `"` in the full window view, open it as for images
-* Operation tags ([WEB-27](#web-27)): `SILMAKEGIF` isn't offered for audio
-  ([REQ-15](#req-15)); with a selection mixing images and audio, it is queued
-  for the images only, and a toast says so. The others apply to audio as to
-  images (**Decided**)
-  * Later: a general `SILEXPORT` operation (a future task, not part of this
-    work) will move SIL's formats to more widely played ones: AVIF to GIF, as
-    `SILMAKEGIF` does now, and any audio to MP3, for players that take
-    little else. It will subsume `SILMAKEGIF`, which is kept as a name for
-    backwards compatibility
+Merged into `docs/requirements.md` (build step 5, 2026-12-19), in WEB-24 and
+WEB-27 (`SILMAKEGIF` and the later `SILEXPORT`). Additions: the heading and
+toasts say `this audio file`, or `files` for a selection holding audio; in
+the selection bar, `SILMAKEGIF` for audio only is refused with a toast
 
 <a id="web-10-audio"></a>
 # WEB-10 (extends) Library statistics
 
-* Counts are of files, and the dialog says how many are images, audio and
-  video, with the audio's total playing time
-* The size histogram stacks each bar from three colors: images; video and
-  animations; and audio, with a legend. Hovering a bar gives each part's count
-  as well as the total
-  * Video and animations are told by suffix (`mp4`, `webm`, `mov`, `gif`), so
-    a still GIF counts as animation, and an animated WebP or PNG as an image.
-    The page has nothing better without opening each file
-  * The three colors are new tokens, readable in both themes, distinct from
-    one another and from the colors that mean something already (queued
-    green, selected yellow, excluded red, operations purple, and the accent,
-    which the library sets)
-* The By Type table colors each suffix, under Type, with its kind's color, so
-  the table is the legend too
-* Clicking a bar still sets only the size filter ([WEB-14](#web-14)), not the
-  type
-* **Decided:** bins keep doubling (log2, as now) as far as the largest file
-  needs, with no "and over" bin: FLAC tracks of 20 to 60 MB get their own
-  bars rather than all sitting in "16 MB and over". The bins may be adjusted
-  later
+Merged into `docs/requirements.md` (build step 5, 2026-12-19). Kinds come
+from `kindOf` (WEB-15's list), so AVIF counts as video too. Additions: the
+audio files of unknown length are counted; the legend lists only the kinds
+the library holds. The colors are `--kImages`, `--kVideo` and `--kAudio` in
+`websil.css` (teal, orange, magenta), clear of the default accent's blue
 
 <a id="tech-02-websil-audio"></a>
 # TECH-02 (extends) Testing

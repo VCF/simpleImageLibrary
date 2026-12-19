@@ -242,10 +242,11 @@ def test_up_and_down_set_the_volume_in_the_view_while_the_player_is_open(page):
     wait_view(page)
     shown = page.el("#lbMedia img").get_attribute("src")
     key(page, Keys.ARROW_DOWN)
-    page.wait(lambda d: sound(page)["slider"])
-    assert page.el("#pVolPct").text == "95" and player(page)["volume"] == pytest.approx(0.95 ** 2)
+    # Waits on the display: under load the slider may show before the key lands
+    page.wait(lambda d: sound(page)["slider"] and page.el("#pVolPct").text == "95")
+    assert player(page)["volume"] == pytest.approx(0.95 ** 2)
     key(page, Keys.ARROW_DOWN, Keys.ARROW_DOWN, Keys.ARROW_UP)
-    assert page.el("#pVolPct").text == "90"
+    page.wait(lambda d: page.el("#pVolPct").text == "90")
     for _ in range(25):
         key(page, Keys.ARROW_UP)
     assert player(page)["volume"] == 1

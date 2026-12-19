@@ -146,7 +146,8 @@ def site(tmp_path_factory):
         `audio old` (audio without web/audioData.js), `audio native`
         (audio with the player in native mode, WEB-37), `audio seek`
         (audio seeking 2 seconds a key, not 10, within its 5 second
-        clip, WEB-39), `audio missing`
+        clip, WEB-39), `audio big` (audio with alpha.flac given as 40 MB,
+        WEB-10), `audio missing`
         (audio without zed.ogg's file) and `audio twice` (audio with Zed
         also tagged Animal/Dog, so By Tag shows it twice).
     """
@@ -200,6 +201,8 @@ def site(tmp_path_factory):
             source="audio", file="websil.js")
     variant(root, "audio seek", (r"const SEEK_STEP = 10;", "const SEEK_STEP = 2;"),
             source="audio", file="websil.js")
+    # alpha.flac given as 40 MB, past the 16 MB the histogram once ended at
+    variant(root, "audio big", (r'(\["[0-9a-f]+","flac",)[0-9]+,', r"\g<1>41943040,"), source="audio")
     shutil.copytree(root / "audio", root / "audio missing")
     oggs = list((root / "audio missing" / "images").glob("*/*.ogg"))
     assert len(oggs) == 1, "zed.ogg not found in the audio library"
