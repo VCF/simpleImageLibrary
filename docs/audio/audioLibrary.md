@@ -1155,3 +1155,44 @@ Further measurements and a suggested design are in
   file goes. `ALBUMART` is relative to the album folder and applies to the
   next `ALBUMFOLDER` only. A failed track puts the `ALBUMFOLDER` line in the
   `.err` file (2026-12-19)
+* **WebSIL audio** (WEB-34 to WEB-39 in
+  [audioRequirements.md](audioRequirements.md), from the prototype in
+  `hacks/audioPlayer/`) (2026-12-19):
+  * **The player:** the custom floating player, prototype variant C (with the
+    cover), opening at the bottom right each time; a dragged spot lasts until
+    it is closed. Volume follows loudness as heard (slider squared). It is
+    built on one `<audio>` element so it can fall back to the browser's own
+    controls by one switch, tested in both modes, should a browser change
+    ever block it
+  * **Keys:** text boxes take every key first. Space is always the player
+    while it is open; `S` works the slideshow; Up and Down are the volume
+    while the player is open; the slideshow's delay moves to `,` / `<` and
+    `.` / `>`, Shift-insensitive. In a playlist `|◀◀` within 3 seconds goes
+    to the previous file
+  * **Playlists** wrap after the last file. Playing a file in the playlist
+    jumps to it, keeping the playlist. In By Tag, a file is played once. The
+    Play audio button (a note with a play triangle) is disabled, not hidden,
+    with no audio shown
+  * **Tiles and info:** art fitted or filled as the Tiles setting says;
+    theme and accent (`WEBACCENT`) as for the rest of the page; the artist
+    under the title; the play button on hover only. A disc is shown only with
+    evidence of two or more (a total of 2 or more, or a disc of 2 or more)
+  * **Cache:** a metadata cache from the start, in `web/cache/`, with the
+    cover art; listed in `.gitignore` whenever the library uses git. Laid out
+    for surgical updates (per ID prefix), and watched for drift: size,
+    modification and change times, and the field list
+  * **Statistics:** size bins keep doubling as far as the largest file needs
+  * **`@` fields in WebSIL** (WEB-33): queue the rule, preview each file's
+    value
+  * **`SILMAKEGIF`** isn't offered for audio. A later `SILEXPORT` will move
+    SIL's formats to more widely played ones (AVIF to GIF, any audio to MP3)
+    and subsume `SILMAKEGIF`, kept as a name for compatibility
+  * **Second answers** (2026-12-19): the page's copy of cover art follows
+    `SHRINK` (the file keeps its own); the volume starts at full on each
+    load; no art for Media Session (a generic icon); playing a file outside
+    the playlist replaces it; Space in the grid does nothing with the player
+    closed; the type filter becomes a hierarchy (All images, All audio, All
+    video, each with its suffixes; `avif` and `gif` under video); an Album
+    sort, with same-day audio in album order under Newest and Oldest; the
+    keys `M`, Shift+←/→ and `[` `]`. Tor Browser isn't a target for playing
+    audio: use Firefox

@@ -5,7 +5,10 @@ draft requirements. Once the requirements are written into
 
 Status: **MVP built** on branch `audio-mvp` (2026-12-18) and reviewed; every
 MVP draft is merged into `docs/requirements.md`. Next: the review's follow-up
-tasks (below), one per session. Still a draft here: WEB-33
+tasks (below), one per session. Still drafts here: WEB-33 (fields), and
+WebSIL audio, WEB-34 to WEB-39 with lines for existing WEB requirements
+(drafted and decided 2026-12-19, at the end, with its build plan; one point
+is left to settle when WEB-34 is built)
 
 # Using this file
 
@@ -312,7 +315,7 @@ IDs are placeholders.
 | AUD-07 Exporting to a plain folder | like `MAKEGIF`: no symlinks, names safe for FAT32, numbered for play order, optional transcoding, optional ASCII names (`Binärpilot` to `Binarpilot`) for players that can't show accents | – |
 | AUD-08 Rendering MIDI | optional `fluidsynth`, renders in `web/render/`, out of git | task 2 |
 | – Acoustic fingerprints | [audioFingerprinting.md](audioFingerprinting.md) | deferred |
-| WEB-34.. Playing audio | player bar and playlist, By Album, Album order, type filter groups, release year filter, Media Session, slideshow with audio, no true gapless, `web/audioData.js` | AUD-09 |
+| WEB-34.. Playing audio | drafted 2026-12-19 (WEB-34 to WEB-39, at the end), with a metadata cache in `web/` in place of a file written at load (AUD-09). Still later: By Album layout, release year filter | – |
 | REQ-10 Git | per H5 | above |
 
 Task 2's "Needs a requirement" list in `audioLibrary.md` maps onto the
@@ -351,8 +354,8 @@ REQ-16. TAG-02 and TAG-03 apply to audio unchanged
 # Draft requirements
 
 The MVP's drafts are all merged into `docs/requirements.md` (2026-12-18), and
-are pointers below. Still a draft here: WEB-33. WebSIL leaves audio out until
-WEB-34 onward.
+are pointers below. Still drafts here: WEB-33, and WebSIL audio (WEB-34 to
+WEB-39, at the end). WebSIL leaves audio out until WEB-34 is built.
 
 <a id="aud-01"></a>
 # AUD-01 Audio files
@@ -454,6 +457,50 @@ values when the manifest runs
 * Until WebSIL shows audio (WEB-34 onward), only `Base Name` and `Domain Name`
   apply to the files it shows; the audio fields are listed dimmed
 
+## WEB-33 revisited (2026-12-19): rule or values? **Decided: both**
+
+The user proposed queueing each file's value: picking `Artist/@Artist/@Album`
+for a *Best Shots* track queues `Artist/Pat Benatar/Best Shots`, while the
+recent tags keep `Artist/@Artist/@Album` for reuse. Once WEB-34 gives the page
+the audio fields' values, it can do this. The two ways:
+
+| | Queue the rule (draft above) | Queue the values (proposed) |
+|---|---|---|
+| Who fills in the value | SIL, by TAG-04 exactly | the page, copying TAG-03 and TAG-04's cleaning in JavaScript (NFC, characters dropped, `AC/DC` to `ACDC`, fallbacks, `Unknown Album`, two-digit tracks) |
+| Many files at once | one entry; each file gets its own value | one entry for each value |
+| `@BaseName`, `@DomainName` | work | the page has no sources: unavailable |
+| What the user sees before running | the rule | the values |
+| Done | when the data is rebuilt | when the file has the tag |
+| If page and SIL differ | can't happen | the manifest holds a tag SIL would have made differently |
+
+**Decided (2026-12-19): both**, as suggested. Queue the rule, and show each file's value as SIL will
+make it: in the autocomplete (`@Artist  Pat Benatar`), and on the queued chip
+and info line (`Artist/Pat Benatar/Best Shots`, in the field tag's color, the
+rule in its tooltip). It is done when the file has the predicted tag, or the
+data is rebuilt. A mistake in the page's prediction then shows a wrong
+preview, never a wrong tag in the library
+
+On the rest of the proposal (**Decided**, as suggested below; the WEB-33 draft
+above is to be updated to match when it is merged):
+
+* **"Leading @":** TAG-04 starts a field after anything but a letter or digit,
+  so `@Artist - @Album` and `Files/@DomainName` are fields; only `Mr@Frog` is
+  refused. The box should follow TAG-04: autocomplete at any field start
+  (after `/`, a space, `-` or `|` too), and a warning, with no autocomplete,
+  for an `@` after a letter or digit
+* **"Supported and available in that image":** for one file, the fields it
+  has first, each with its value, then the supported fields it lacks, dimmed
+  (they give `Unknown Album`). For a selection, the share of the files having
+  each (`@Album 14/16`)
+* **Recent tags keep the rule:** as drafted above
+* **Filters:** `@` stays out of the filter box (as drafted). Fields already
+  reach the filters as tags, through automatic tags (`Audio/@Artist/@Album`,
+  [TAG-07](#tag-07)). Searching titles and artists without tags would be the
+  name search in the filter box, parked when names were built
+  ([REQ-16](#req-16))
+* **Names:** `@` is a legal name character ([REQ-16](#req-16)), so the name
+  box can't take fields without a new rule. Not proposed
+
 ## Lines for existing requirements
 
 <a id="req-14-autotag"></a>
@@ -520,3 +567,539 @@ Merged (step 2, 2026-12-18)
 # TECH-02 (extends) Testing
 
 Merged (step 2, 2026-12-18)
+
+# WebSIL audio (drafted 2026-12-19)
+
+Drafts for showing, playing and tagging audio in WebSIL, from the user's
+outline of 2026-12-19 and task 2's findings (`audioLibrary.md`, "Findings:
+playback in WebSIL"). Prototype: `hacks/audioPlayer/audioPlayerPrototypes.html`
+(local, gitignored), built by `hacks/audioPlayer/buildProtoData.sh`. Points
+marked **Open** wait on the user; the rest is as asked, or follows from it.
+The user's answers of 2026-12-19 (second round) are written in place, marked
+**Decided**; the prototype follows them, keeping only the choices still open
+(and the browser's own controls, as the fallback)
+
+## Build plan (2026-12-19)
+
+On a branch, `websil-audio`, merged to main once all of it is built and
+reviewed. One step a session. Each step:
+
+1. Merge its drafts into `docs/requirements.md` (and `parameters.md` where a
+   parameter changes), reducing them here to pointers, as the MVP did
+2. Build it, with the tests TECH-02 asks for, tagged with the IDs; `make
+   trace` shows none untested
+3. `make test`, `make webtest` and `make test-spaces` pass; commit
+
+Steps:
+
+1. **Data** (WEB-34, the WEB-01 line, the cache part of TECH-02). `BUILDWEB`
+   puts audio rows in `imageData.js` and writes `audioData.js`, from
+   `web/cache/` (`version`, `audio/xx.tsv`, `art/`, shrunk by `SHRINK`); the
+   `.gitignore` line; `silStamp.js` counts audio. BATS tests for each kind of
+   drift. Settle first: the pixel cap on art. The page still leaves audio
+   out (its guard stays until step 2), so main is never half done
+2. **Showing** (WEB-35, WEB-36, the WEB-03 terms, WEB-15's kinds, WEB-16's
+   Album sort). Tiles, the full window view, the slideshow skipping audio, no
+   playback yet. Browser tests on ffmpeg-made clips; the test server gains
+   HTTP Range support, and Chromium its autoplay and mute flags
+3. **Playing** (WEB-37, WEB-38). The player on one `<audio>` element, with
+   the native fallback switch tested in both modes; playlists that wrap and
+   jump; one file playing at a time; Media Session without art
+4. **Keys** (WEB-39, the WEB-04 and WEB-07 lines). Space, `S`, Up and Down,
+   the delay on `,<` `.>`, `M`, Shift+←/→, `[` `]`; typing comes first, with
+   the test of every key in every box
+5. **The rest of the page** (WEB-10 statistics, WEB-24 context menu)
+6. **Fields** (WEB-33, with its revisit): queue the rule, preview the
+   values. Needs step 1's values
+7. **Review and merge**: a code review of the branch, the README (cache,
+   `.gitignore`), the prototype's real-browser checks in Firefox and
+   Chromium, then merge to main
+
+<a id="web-34"></a>
+# WEB-34 Audio in the page's data
+
+`BUILDWEB` puts audio files in the page's data, with what the page shows of
+their metadata and art. It replaces WEB-01's "Audio" guard, which leaves them
+out
+
+* Audio files are rows of `web/imageData.js` as any stored file is (ID,
+  suffix, size, date added, tags, name), so tag filters, the selection, the
+  queue and the manifest work on them unchanged: an ID is used wherever a
+  hash is ([AUD-02](#aud-02))
+* Their metadata is in `web/audioData.js`, loaded the same way
+  ([WEB-01](#web-01)), so a library without audio loads nothing more. For each
+  file: Title, Artist, Album Artist, Album, Disc, the number of discs, Track,
+  Genre, the year (`@OriginalYear|@PublishedYear`, [TAG-05](#tag-05)), the
+  length in seconds, and its art. Artist, album, genre and art are numbers
+  into lists, as tags are
+  * The number of discs is the only thing kept that TAG-05 drops: the page
+    shows the disc only with evidence of two or more ([WEB-37](#web-37)).
+    Single-disc purchases say `1/1`; Bryan Adams' *Anthology* says `1/2`
+  * Values are read and cleaned as TAG-05 reads them, but kept as the file
+    spells them (spaces, `/`, `:`), as they are shown, not made into tags
+  * Nothing else from the file: no comments, `PRIV` frames, copyright or
+    licence text, or store markers' values ([REQ-10](#req-10), TAG-05)
+* **A cache** keeps the build fast (**Decided:** built from the start):
+  ffprobe takes about 45 ms a file over NFS, so probing every file at each
+  build would take 7 to 8 minutes for 10,000 tracks. A build probes only files
+  that are new or have changed, and drops what it holds for files no longer
+  stored. A build that probes many says so first: `[i] Reading the metadata of
+  812 audio files (about 40 s)`
+  * Everything in `web/cache/` is derived: deleting it costs one slow build,
+    never data. It needs no change to loading, and libraries loaded before
+    this work need no upgrade
+  * **Layout**, made so a change rewrites as little as possible:
+    * `web/cache/version`: the cache's format number, and a SHA-1 of what its
+      values depend on: the field list (`src/tagFields.tsv`, TAG-05), and the
+      art rule (below). If it differs (SIL upgraded, a field added), the
+      cache is emptied, with a notice, rather than mixing rows read under
+      different rules
+    * `web/cache/audio/xx.tsv`: one file per ID prefix, as `images/xx/`, one
+      row per audio file, sorted by ID: the ID, size, modification time and
+      change time (both to the nanosecond, `stat -c '%.9Y %.9Z'`), the art's
+      SHA-1 (or empty), then the values, cleaned as TAG-05 cleans them but
+      spelled as the file spells them. Tab-separated, with tab, line break and
+      `\` escaped. A build rewrites only the files whose rows changed, each to
+      a temporary file renamed over the old one, so an interrupted build leaves
+      every file whole
+    * `web/cache/art/<sha1>.<jpg|png>`: the covers (below), by content
+    * `web/audioData.js` is written from these at every build, which takes no
+      probing
+  * **Drift:** a row is used only while the file still matches it. Anything
+    else is a miss, which costs a probe, never a stale value. Each way the
+    library can change under the cache, and how it is caught:
+    * A file stored or removed (loading, `REBUILD`, operations): the IDs in
+      `images/` against the rows. Rows for IDs no longer stored are dropped
+    * A file changed in place, keeping its ID, as only the audio stream is
+      hashed ([AUD-02](#aud-02)): art added by `ALBUMFOLDER`, a `REFETCH`, a
+      metadata write, an outside tag editor. Its size, modification time or
+      change time differs. The change time is checked as well because tools
+      can set the modification time back (`touch -r`, tag editors that keep
+      timestamps) but not the change time, and because an ID3 rewrite within
+      its padding keeps the size. A change of owner or mode also moves it,
+      which costs one needless probe
+    * SIL's fields or cleaning changed: `version`
+    * The library copied, restored or cloned: every row misses once (the
+      change times are new, or a git clone has no cache), and the build says
+      how many it reads
+    * Art that no row names: removed at the end of the build
+    * A row that can't be read (a damaged file): a miss
+  * Tests (TECH-02) make each change above to one file and check that the next
+    build probes only that file and rewrites only its cache file
+* **Art:** a file's first cover picture (the stream with disposition
+  `attached_pic`) is copied byte for byte (`ffmpeg -an -c:v copy`) to
+  `web/cache/art/<sha1>.<jpg|png>`, named by the SHA-1 of the picture, so
+  tracks sharing a cover share one file, which the browser loads once (the 15
+  tracks of the sample CD rip share one). Art is in the cache because it is
+  derived from the files, and comes and goes with them
+  * A tile or view whose art fails to load (eg a git clone before its first
+    `BUILDWEB`) shows the notes, as for a file with no art
+  * **Decided:** the page's copy of the art follows the library's image rules,
+    `SHRINK` and its parameters ([REQ-07](#req-07)), as `ALBUMART` covers do
+    when stored (AUD-04). Only the copy in `web/cache/art/` is shrunk: the
+    audio file keeps its own art, as store files are kept as sold. It is a
+    derived copy, so where shrinking would refuse an image (`SHRINKFAIL`,
+    transparency without `FLATTEN`, ImageMagick failing) the art is copied as
+    it is, with a note, and the build goes on. `SHRINK=0` copies it as it is.
+    The `SHRINK` parameters are part of `version`'s hash, so changing them
+    makes the art again
+  * `SHRINK` caps bytes, not pixels: a 3000-pixel cover fitting 400 KB stays
+    3000 pixels, and the browser decodes it at full size (about 36 MB of
+    memory) for a 180-pixel tile. Image tiles already do the same, so audio
+    adds nothing new; thumbnails for tiles, of images and art alike, would be
+    a separate improvement. **Open, to settle when WEB-34 is built:** also cap
+    the page's art at, say, 1000 pixels
+  * Art no file uses any more is removed by the build
+  * A file with no art has none: no `folder.jpg` is looked for, as art lives
+    in the file (AUD-04 puts it there)
+* **Git (Decided):** whenever the library uses git ([REQ-10](#req-10)), its
+  `.gitignore` lists `web/cache/`, with `GITWEB` ([WEB-02](#web-02)) or
+  without: the cache is derived, and purchased covers are the store's. So all
+  art is kept out, not only that of commercial files
+* `web/silStamp.js` changes ([WEB-01](#web-01)) count audio stored or removed,
+  as for images, so the notice says when the data is out of date
+* Library statistics count audio ([WEB-10](#web-10))
+
+<a id="web-35"></a>
+# WEB-35 Audio tiles
+
+* An audio tile shows its art, fitted or filling it as the user's Tiles
+  setting says ([WEB-17](#web-17)), as image tiles do (**Decided**); covers are
+  about square, so the two differ little
+* Colors follow the page's theme button ([WEB-11](#web-11)) and accent
+  (`WEBACCENT`), as everything else on the page does (**Decided**); audio adds
+  no theme or accent of its own
+* With no art, it shows musical notes on a plain background in the theme's
+  colors: one inline SVG symbol, reused by every tile (no image to load). Not
+  tinted by album (**Decided**, by the user's choice of extras)
+* Its title, in white with a dark shadow so it reads over any art, light or
+  dark, along the bottom from the left, up to two lines, then cut with `…`.
+  The title is the file's name ([REQ-16](#req-16)), as on image tiles' tooltips:
+  a queued name in place of its own, a shared name with its number (`Joy~2`).
+  A name is the metadata title unless renamed ([AUD-03](#aud-03)), and showing
+  the name means renaming one changes what the tile says. With no name, the
+  title metadata, else the short ID
+  * **Decided:** under the title, smaller, the artist, on one line cut with
+    `…`; left out when the file has none. No type and length, and no shade
+    under the title (the shadow alone). A video's `▶ mp4` label is in the
+    bottom right corner, which the play button takes, so audio has no corner
+    label
+* A play button, a triangle in a circle, in the bottom right corner, shown
+  only while the pointer is over the tile (**Decided**), and always on the
+  tile of the file the player holds. Where there is no hover (a touch screen,
+  `@media (hover: none)`), always shown. Clicking it plays the file
+  ([WEB-37](#web-37); in a playlist, [WEB-38](#web-38)) and doesn't open the
+  full window view. The tile of the file the player holds is outlined in the
+  accent color, and its button is a pause button while it plays, so the
+  pointer is already on Pause
+* Clicking anywhere else on the tile opens the full window view as for an
+  image; in selection mode it selects, and the play button still plays
+* The tick box, the queued dot and the selected outline are as for images
+  ([WEB-03](#web-03), [WEB-31](#web-31)). The playing outline is the accent
+  color, so it doesn't look like a selection (yellow)
+* The tooltip: the name, `Artist, Year`, the album, `type · length · size`,
+  the date added and the tags, leaving out what the file lacks
+* Tiles out of view don't load their art ([WEB-30](#web-30))
+
+<a id="web-36"></a>
+# WEB-36 Full window view of audio
+
+* The full window view steps through audio as through images
+  ([WEB-04](#web-04)): an audio file is shown as its art (or the notes),
+  fitted to the window. Zoom ([WEB-06](#web-06)) doesn't apply, as for video
+* The title as on its tile, large, over the bottom of the art with the same
+  shadow, and `Artist · Year` under it, smaller
+* A larger play button at the bottom right of the art, as on the tile. Clicking
+  elsewhere steps, as for images (left third back)
+* The info line ([WEB-05](#web-05)) as for any file, with the length after the
+  size, and in Extended the type
+* Arriving at an audio file never plays it: the player plays only what it is
+  asked to
+* The slideshow ([WEB-07](#web-07)) skips audio: it moves to the next image,
+  and ends at the last image as now
+* The art of the next file is loaded ahead, as the next image is
+
+<a id="web-37"></a>
+# WEB-37 The player
+
+A small player floating over the page plays one file, or a playlist
+([WEB-38](#web-38)). **Decided:** prototype variant C, "With cover": the art
+(or the notes), 58 pixels square, at the left, the full height of the first
+two rows; beside it the title row, then `|◀◀`, Play / Pause and `▶▶|` on one
+line with the track; the playlist line under both. About 430 pixels wide
+
+* **Fallback to the browser's own controls (Decided):** the custom player was
+  chosen over `<audio controls>`, but must be easy to give up if a browser
+  change ever blocks it. So:
+  * One `<audio>` element does all the playing, and is the only source of
+    truth: the custom controls only call its methods (`play`, `pause`,
+    `currentTime`, `volume`) and redraw from its events (`play`, `pause`,
+    `timeupdate`, `ended`, `volumechange`, `error`). Playlists, Media Session
+    and the keys work through the same calls, never through the controls
+  * In native mode the player keeps its frame, title, `|◀◀`, `▶▶|`, `ⓘ`, `✕`
+    and playlist line, and shows the element's own controls in place of Play,
+    the track and the volume (prototype variant D)
+  * The mode is one switch near the top of `websil.js`, so the change is one
+    line and a rebuild. A browser test runs in each mode, so native mode stays
+    working while it isn't used
+
+* It opens when something is played, and stays, playing or paused, while the
+  user browses: grid and full window view, filters, sort, the address
+  ([WEB-20](#web-20)). Only its ✕ closes it, which stops playback, empties
+  the playlist and hides it
+* It floats over the grid and the full window view, under dialogs, the context
+  menu, the key help and toasts
+* **Where:** it opens at the bottom right, 18 pixels from the edges, clear of
+  the toolbar (top centre), the tag tree (left), toasts (bottom centre) and
+  the info line's middle. It can be dragged by any part that isn't a control
+  and stays where it is dropped, wholly in the window. It keeps to the
+  nearest corner as the window is resized, so a player dropped bottom right
+  stays bottom right
+  * **Decided:** it always opens at the bottom right. A dragged spot lasts
+    while the player is open; once closed, it opens at the bottom right
+    again, and nothing is kept per browser
+  * Not under the pointer: the tile's own button becoming Pause (WEB-35)
+    gives "pause is under the pointer" without moving the player
+* **Parts:**
+  * The title at the top, as on the tile, cut with `…` (the full title in its
+    tooltip and the info). At its right, the volume, `ⓘ` and `✕`
+  * Play / Pause, which starts paused when opened by a key or with autoplay
+    refused, else playing (a click is the gesture browsers require)
+  * `|◀◀` back to 0:00, and `▶▶|` to the end: a single file then sits paused
+    at the end, with the elapsed time equal to the total; a playlist moves to
+    the next file. **Decided:** in a playlist, `|◀◀` within the first 3
+    seconds of a file goes to the previous one, as most players do (from the
+    first, to the last, as the playlist wraps, [WEB-38](#web-38)); its
+    tooltip says so. A single file always goes back to 0:00
+  * The track: elapsed time at its left from `0:00`, the total at its right,
+    which doesn't change (from the data, WEB-34). Clicking it moves playback to
+    that point; dragging along it does too. Times are `m:ss`, or `h:mm:ss`
+    from an hour
+  * In a playlist, a line under the track: `Next: <name>` (on the last file,
+    the first, as the playlist wraps), and its place, `3 / 16`, at the right
+* **Volume:** a small speaker whose icon shows the level (muted, low, high).
+  Hovering or clicking it, the wheel over it, or a volume key opens a slider
+  about 100 pixels tall beside the player (above it, or below near the top of
+  the window, never over its controls), with the level as a number at its
+  top: top is full, bottom mutes. The wheel and dragging change it; it closes
+  a moment after the pointer leaves. It starts at full
+  * **Decided:** the slider follows loudness as heard ("perceptual"): the
+    element's volume is the slider's position squared, so half way is a
+    quarter of full power rather than barely quieter. The number shown is the
+    slider's position
+  * **Decided:** it starts at full on each load; the level isn't kept
+* **Info:** hovering `ⓘ` shows, until the pointer leaves it, only the fields
+  the file has, with no placeholders:
+  * The title (the metadata title, else the name)
+  * `Artist · Year`
+  * Genre
+  * Album, and under it, indented, `Disc 2 - Track 7`. **Decided:** the disc
+    is shown only with evidence of two or more discs: a total of 2 or more
+    (`1/2`), or a disc number of 2 or more (`2`, with no total). Not for `1/1`
+    or a bare `1`, so most files say just `Track 7`
+  * `size · length · type`
+  * Clicking `ⓘ` pins it, with its own `✕`, until that or `ⓘ` is clicked
+* One file plays at a time: starting any playback stops what was playing,
+  whatever started it. Videos in the full window view play muted
+  ([WEB-04](#web-04)), so they don't count
+* Its buttons don't take the keyboard's focus, so Space never presses the last
+  one clicked as well as playing or pausing ([WEB-39](#web-39))
+* A file that fails to play (eg missing, or not supported by this browser)
+  says so in a toast; a playlist moves to the next
+* **Media Session:** the title, artist, album and art are given to the
+  browser, with play, pause, stop, previous, next and seek, so the keyboard's
+  media keys and the desktop's now-playing panel work. Chromium 158 refuses
+  art given as a `file://` address ("MediaImage src can only be of
+  http/https/data/blob scheme"), and the page can't read an image's bytes to
+  make a `data:` address (WEB-01): `fetch` is refused, and drawing a `file://`
+  image on a canvas taints it, so `toDataURL` throws. Without a fix the
+  desktop's panel and the media-key pop-up show the title and artist with a
+  generic icon. **Decided:** accepted; no art is given to Media Session. (A
+  later option: a small `data:` thumbnail per cover, `web/cache/art/<sha1>.js`,
+  loaded with a `<script>` element when its file starts playing)
+
+<a id="web-38"></a>
+# WEB-38 Playlists from the view
+
+* A Play audio button, right of the Slideshow button ([WEB-03](#web-03)),
+  plays the audio files shown, as the slideshow shows the images: its tooltip
+  says `Play 12 audio files in the current view`
+  * **Decided:** with no audio shown, it is disabled, with the tooltip "No
+    audio files in the current view", so the buttons after it never move
+  * **Decided:** its icon is a note with a play triangle (prototype candidate
+    "Note and play triangle")
+  * Its tooltip, as every toolbar tooltip, is drawn over the tiles and the
+    tree, never under them (the prototype had it under the tiles; WebSIL's
+    toolbar already stacks above them, z-index 20, and a browser test keeps it
+    so)
+* The playlist is the audio shown when it is pressed, in the order shown (the
+  sort, [WEB-16](#web-16)), each file once even where By Tag shows it under
+  several tags ([WEB-18](#web-18)), at its first place (**Decided**). Images
+  are left out. Shuffling is Random sort and Shuffle, as for images
+* It is fixed when made: changing the filters or sort while it plays doesn't
+  change it. Pressing the button again replaces it with what is shown now,
+  from its first file
+* **Decided:** playing a file that is in the playlist (a tile's button, the
+  full window view's button) keeps the playlist and jumps to that file, which
+  plays from its start; the files after it follow as before. Playing the file
+  already playing pauses or resumes it, as its button shows
+  * **Decided:** a file not in the playlist (shown since by a filter change)
+    replaces the playlist and plays on its own, as with no playlist, so a
+    playlist is changed only by the Play audio button or by this
+* Each file plays from the start, the next starting when it ends (from the
+  `ended` event, never a timer, so it continues in a background tab). The
+  player shows the file playing and the next ([WEB-37](#web-37))
+* There may be a short break between files: true gapless playback needs Web
+  Audio, which gets silence from `file://` pages (task 2). Accepted
+* **Decided:** the playlist wraps: after the last file the first plays, and
+  so on until paused or closed. `▶▶|` on the last file goes to the first, and
+  `|◀◀` within 3 seconds of the first goes to the last. A playlist of one
+  file plays it again. No toast at the wrap; the player's `1 / 16` shows it
+* **Formal playlists** (M3U) are a later requirement
+
+<a id="web-39"></a>
+# WEB-39 Player keys
+
+Keys, with no dialog or context menu open, as for the other keys
+([WEB-04](#web-04)). The key help lists them
+
+* **Typing comes first (Decided):** while the focus is in anything that takes
+  text (the filter box, the tag boxes of the selection bar and the context
+  menu, the name box, the note, the info line's name being edited: `input`,
+  `textarea`, `select` or `contenteditable`), or an input method is composing
+  (`isComposing`), every key goes to the text and none to the player or the
+  view. Space types a space, `M` an `m`, `,` a comma. Escape keeps its WEB-04
+  use of leaving the box first. A browser test types each player key into
+  each box, with music playing, and checks the text and that playback didn't
+  change
+* **Space (Decided):**
+  * With the player open: plays or pauses it, always, in the grid and the full
+    window view alike, on an image or not
+  * Otherwise, in the full window view: on an audio file, plays it on its own
+    (never as a playlist of one); on an image, starts the slideshow, as now
+    ([WEB-07](#web-07))
+  * Otherwise, in the grid: nothing at all (**Decided**): the page takes the
+    key, so the browser doesn't scroll either
+* **`S` (Decided):** starts or pauses the slideshow in the full window view,
+  whether or not the player is open, so images can be shown while music
+  plays. In the grid, as the Slideshow button. Shift-insensitive
+* **Up and Down (Decided):** in the full window view, while the player is
+  open, volume, 5 points a press, showing the slider for a moment. Otherwise
+  they step, as WEB-04's Left and Right do. They no longer change the
+  slideshow's delay
+* **`,` / `<` and `.` / `>` (Decided):** in the full window view, step the
+  slideshow's delay down and up through WEB-07's steps (1 to 60 seconds,
+  without wrapping), with or without Shift, matched by the character
+  (`event.key`), so a layout with `<` on its own key works too. While the
+  slideshow is paused they set the delay it will use, with the same toast
+* **Decided**, while the player is open, in the grid and full window view
+  (none used today):
+  * `M` mutes, and again restores the level
+  * Shift+Left and Shift+Right seek back and forward 10 seconds (unshifted
+    they still step)
+  * `[` and `]` go to the previous and next file of a playlist
+* The keyboard's media keys, through Media Session ([WEB-37](#web-37)), work
+  even when the page isn't focused
+
+## Lines for existing requirements (WebSIL audio)
+
+<a id="web-01-audio-play"></a>
+# WEB-01 (extends) WebSIL web page
+
+* The "Audio" section is replaced by: audio files are in the page's data
+  ([WEB-34](#web-34)), shown ([WEB-35](#web-35), [WEB-36](#web-36)) and played
+  ([WEB-37](#web-37))
+* The browser keeps nothing new: the player opens at the bottom right and at
+  full volume on each load (**Decided**, [WEB-37](#web-37))
+
+<a id="web-03-audio"></a>
+# WEB-03 (extends) Page layout and terms
+
+* Terms: **Player**, the floating player ([WEB-37](#web-37)); **Playlist**, the
+  files it plays in turn ([WEB-38](#web-38)); **Play audio button**
+* Toolbar: the Play audio button follows the Slideshow button
+* "images" in the page's text becomes "files" where it counts audio too: the
+  count's tooltip ("n of m files shown"), "No files match these filters.",
+  Select all shown
+
+<a id="web-07-audio"></a>
+# WEB-04 and WEB-07 (extend) Full window view and slideshow
+
+* The slideshow's delay moves from Up and Down to `,` / `<` and `.` / `>`,
+  with or without Shift, whether the player is open or not; Up and Down
+  always step, or set the volume while the player is open
+  ([WEB-39](#web-39)). The key help and WEB-04's text say so
+* `S` starts or pauses the slideshow, as Space does when the player is
+  closed
+
+<a id="web-15-audio"></a>
+# WEB-15 (extends) Type filter
+
+* **Decided:** the type list is a hierarchy of kinds, each kind followed by
+  its suffixes, indented, alphabetically:
+
+  ```
+  All types
+  All images
+     jpg
+     png
+  All audio
+     flac
+     mp3
+  All video
+     avif
+     gif
+  ```
+
+  * Choosing a kind shows every suffix under it; choosing a suffix, that
+    suffix only, as now. A kind is listed only if the library holds one of
+    its suffixes
+  * Kinds are told by suffix, from one list in `websil.js` shared with the
+    statistics' colors ([WEB-10](#web-10)): video and animation (`avif`,
+    `gif`, `mp4`, `mov`, `webm`, as the user listed; `avif` is there as
+    `SHRINKVID` writes animated AVIF), audio (AUD-01's suffixes), and images
+    (the rest). A still AVIF or GIF is counted as video, as the page can't
+    tell without opening it
+  * In the address as `type=images`, `type=audio` or `type=video`, or a
+    suffix as now ([WEB-20](#web-20)). Old addresses keep working
+  * The indent must show in the open list in Firefox and Chromium alike. A
+    `<select>` draws `<option>` padding differently in each, so the indent is
+    in the text (leading em spaces) unless the control is already custom
+
+<a id="web-16-audio"></a>
+# WEB-16 (extends) Sort order
+
+* **Problem:** Newest puts files added on one day in name order. An album is
+  loaded in one day, so under the default sort a playlist of it plays its
+  tracks alphabetically, not in album order
+* **Decided:** a new sort, **Album**: by album artist (else artist), album,
+  disc, track, then name; images after audio, in Newest order. And within
+  Newest and Oldest, audio added the same day in Album order rather than name
+  order, so an album added today plays in order under the default sort.
+  `sort=album` in the address
+
+<a id="web-24-audio"></a>
+# WEB-24 (extends) Context menu
+
+* For an audio file: `Open audio in new tab` (the browser's own player), then
+  the name box, the tags and the note, as for images. Right-click, and `/`,
+  `'` and `"` in the full window view, open it as for images
+* Operation tags ([WEB-27](#web-27)): `SILMAKEGIF` isn't offered for audio
+  ([REQ-15](#req-15)); with a selection mixing images and audio, it is queued
+  for the images only, and a toast says so. The others apply to audio as to
+  images (**Decided**)
+  * Later: a general `SILEXPORT` operation (a future task, not part of this
+    work) will move SIL's formats to more widely played ones: AVIF to GIF, as
+    `SILMAKEGIF` does now, and any audio to MP3, for players that take
+    little else. It will subsume `SILMAKEGIF`, which is kept as a name for
+    backwards compatibility
+
+<a id="web-10-audio"></a>
+# WEB-10 (extends) Library statistics
+
+* Counts are of files, and the dialog says how many are images, audio and
+  video, with the audio's total playing time
+* The size histogram stacks each bar from three colors: images; video and
+  animations; and audio, with a legend. Hovering a bar gives each part's count
+  as well as the total
+  * Video and animations are told by suffix (`mp4`, `webm`, `mov`, `gif`), so
+    a still GIF counts as animation, and an animated WebP or PNG as an image.
+    The page has nothing better without opening each file
+  * The three colors are new tokens, readable in both themes, distinct from
+    one another and from the colors that mean something already (queued
+    green, selected yellow, excluded red, operations purple, and the accent,
+    which the library sets)
+* The By Type table colors each suffix, under Type, with its kind's color, so
+  the table is the legend too
+* Clicking a bar still sets only the size filter ([WEB-14](#web-14)), not the
+  type
+* **Decided:** bins keep doubling (log2, as now) as far as the largest file
+  needs, with no "and over" bin: FLAC tracks of 20 to 60 MB get their own
+  bars rather than all sitting in "16 MB and over". The bins may be adjusted
+  later
+
+<a id="tech-02-websil-audio"></a>
+# TECH-02 (extends) Testing
+
+* Browser tests make 1 to 3 second clips with ffmpeg at test time (no music
+  committed), with and without art, in each format a browser plays
+* Chromium runs with `--autoplay-policy=no-user-gesture-required` and
+  `--mute-audio` (task 2: headless Chromium refused even muted playback)
+* The test server (`test/web/conftest.py`) gains HTTP Range support, without
+  which Chromium can't seek and gives Ogg wrong lengths (task 2)
+* Media Session is checked by its metadata and handlers being set; media keys
+  can't be pressed headlessly
+* The player is tested in both modes, custom and the browser's own controls
+  ([WEB-37](#web-37)), so the fallback stays working
+* Every player key is typed into every text box with music playing: the text
+  gets it, and playback is unchanged ([WEB-39](#web-39))
+* The cache ([WEB-34](#web-34)): for each kind of drift, one file is changed
+  (art added, metadata rewritten in place at the same size, modification time
+  set back with `touch -r`, the file removed, the field list changed) and the
+  next build must probe that file only and rewrite only its cache file (all
+  of them for the field list). Deleting `web/cache/` gives the same
+  `audioData.js` after a build
+* The real-browser checks the headless tests can't make (the next file
+  starting from `ended` with no click, the desktop's now-playing panel and
+  its art) are in the prototype's Checks panel. Confirmed in headless Chromium
+  2026-12-19: the next file starts from `ended`
