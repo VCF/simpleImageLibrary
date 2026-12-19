@@ -400,3 +400,25 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    echo 'LIBRARY=~/Pictures/sil' >> ~/.sil.conf
    sil CHECK
    ```
+
+## Cover art in file managers
+
+File managers show an audio file's embedded cover art as its icon only if a
+thumbnailer is registered for its format. Some desktops register one for MP3
+alone (Linux Mint's MATE, for example), so Ogg, Opus, FLAC and M4A files show a
+plain icon. `ffmpegthumbnailer` reads their cover art. To register it for your
+user, install it, then add a thumbnailer entry:
+
+```bash
+sudo apt install ffmpegthumbnailer
+mkdir -p ~/.local/share/thumbnailers
+cat > ~/.local/share/thumbnailers/audio-cover-art.thumbnailer << 'END'
+[Thumbnailer Entry]
+TryExec=ffmpegthumbnailer
+Exec=ffmpegthumbnailer -i %i -o %o -s %s -m
+MimeType=audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/x-flac+ogg;audio/flac;audio/mp4;audio/x-m4a;audio/webm;
+END
+```
+
+Refresh an open folder (F5) to see the covers. Tag links show their file's
+cover art too, as the thumbnailer follows the link.
