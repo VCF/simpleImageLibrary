@@ -1213,7 +1213,9 @@ fields themselves are added by other requirements ([TAG-05](#tag-05),
     `PRIV` frame's NUL bytes come out as the text `\x00`, never as NUL bytes
   * Values may hold line breaks and NUL bytes, so the reading function reads an
     output format that escapes them, and a line in a value is never taken for a
-    new name. Names keep the file's spelling
+    new name. The escapes are decoded; a line break or tab becomes a space, so
+    a title `Line one⏎Line two` gives the name `Line one Line two`. Names keep
+    the file's spelling
   * A field that needs more (eg a year from a full date) has its own function,
     named in the requirement that adds it
 

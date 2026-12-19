@@ -270,3 +270,15 @@ line two" -metadata "id3v2_priv.www.example.com=secret-order-42"
   assert_line "ACDC Live"
   refute_line "Joy"
 }
+
+@test "line breaks and tabs in tags become spaces in names and tags" {
+  makeClip mp3 "in put/a.mp3" -metadata "title=$(printf 'Line one\r\nLine two')" \
+    -metadata "artist=$(printf 'Tab\there')" -metadata "album=$(printf 'Two\nlines')"
+  silAudioRun "in put/a.mp3"
+  assert_success
+  local id
+  id="$(audioId "in put/a.mp3" MP3)"
+  run grep "^$id " "$SIL_LIBRARY/images/names.txt"
+  assert_output "$id Line one Line two"
+  assert_link_exists "$SIL_LIBRARY/tags/Audio/Tab here/Two lines/Line one Line two.mp3"
+}

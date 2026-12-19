@@ -214,6 +214,19 @@ sameIdNewSum() {
   assert_line "$(printf 'ARTIST\tGoose')"
 }
 
+@test "audioTags decodes ffprobe's escapes; line breaks and tabs become spaces" {
+  makeClip mp3 "a  song.mp3" -metadata "title=$(printf 'Line one\nLine two')" \
+    -metadata "artist=$(printf 'Tab\there')" -metadata "comment=$(printf 'cr\rhere')" \
+    -metadata 'album=back\slash, \n kept\' -metadata 'id3v2_priv.www.amazon.com=\x00'
+  run audioTags "a  song.mp3"
+  assert_success
+  assert_line "$(printf 'title\tLine one Line two')"
+  assert_line "$(printf 'artist\tTab here')"
+  assert_line "$(printf 'comment\tcr here')"
+  assert_line "$(printf 'album\t%s' 'back\slash, \n kept\')"
+  assert_line "$(printf 'id3v2_priv.www.amazon.com\t%s' '\x00')"
+}
+
 @test "isCommercialAudio finds each store marker, in MP3, Ogg and FLAC" {
   makeClip mp3 plain.mp3 -metadata "comment=freemusicarchive.org/music/Duck"
   run isCommercialAudio plain.mp3

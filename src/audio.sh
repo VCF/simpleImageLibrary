@@ -267,8 +267,10 @@ function audioId {
 # from cover art, whose own tags (eg comment=Cover (front)) aren't the
 # file's. The file's own tags come first, then the streams' (Ogg keeps its
 # tags on the stream), so a reader taking a name's first value prefers the
-# file's (TAG-05). Values are passed on as ffprobe escapes them, but for
-# '|'; a PRIV frame's NUL bytes come out as the text '\x00'.
+# file's (TAG-05). ffprobe's escapes are decoded: '\\' and '\|' give the
+# character, and a line break ('\n', '\r') or tab becomes a space, keeping
+# one tag per line, so 'Line one<LF>Line two' is 'Line one Line two'
+# (REQ-16). A PRIV frame's NUL bytes come out as the text '\x00'.
 # Arguments:
 #   $1 - Audio file path
 # Outputs:
@@ -277,14 +279,27 @@ function audioId {
 function audioTags {
     ffprobe -v error -select_streams a -show_entries format_tags:stream_tags -of compact \
         "file:$1" < /dev/null 2> /dev/null | awk '
-        function emit(f,   eq, value) {
+        ## In one pass, so an escaped backslash is never read as the
+        ## start of another escape. ffprobe writes tabs as they are
+        function decode(v,   out, c, i, n) {
+            n = length(v)
+            for (i = 1; i <= n; i++) {
+                c = substr(v, i, 1)
+                if (c == "\\" && i < n) {
+                    c = substr(v, ++i, 1)
+                    if (c == "n" || c == "r" || c == "t") c = " "
+                    else if (c != "\\" && c != "|") c = "\\" c
+                } else if (c == "\t") c = " "
+                out = out c
+            }
+            return out
+        }
+        function emit(f,   eq, line) {
             if (substr(f, 1, 4) != "tag:") return
             f = substr(f, 5)
             eq = index(f, "=")
             if (eq < 2) return
-            value = substr(f, eq + 1)
-            gsub(/\\\|/, "|", value)
-            line = substr(f, 1, eq - 1) "\t" value
+            line = substr(f, 1, eq - 1) "\t" decode(substr(f, eq + 1))
             if (section == "format") print line
             else later[++nLater] = line
         }

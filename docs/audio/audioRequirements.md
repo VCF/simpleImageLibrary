@@ -68,10 +68,11 @@ the MVP. Full wording in `audioLibrary.md`, "Settled questions".
 From the review of the MVP. One task per session, each with its own commit
 and tests, in this order:
 
-1. **Line break bug.** `audioTags` passes on ffprobe's compact escapes, so a
-   title `Line one⏎Line two` became the name `Line onenLine two`, and a tab
-   was removed (`Tabhere`). Decode `\n`, `\r`, `\t`, `\\` in `audioTags`;
-   whitespace becomes a space before cleaning (REQ-16). Add a test
+1. **Line break bug.** *(Done 2026-12-18.)* `audioTags` passed on
+   ffprobe's compact escapes, so a title `Line one⏎Line two` became the
+   name `Line onenLine two`, and a tab was removed (`Tabhere`). Decode
+   `\n`, `\r`, `\t`, `\\` in `audioTags`; whitespace becomes a space
+   before cleaning (REQ-16). Add a test
 2. **Album art tests.** For every format that holds art (MP3, FLAC, M4A,
    Ogg Vorbis, Opus): the ID is kept, the file is still audio, the art never
    reaches fields or guidance. Ogg art is a `METADATA_BLOCK_PICTURE` comment
