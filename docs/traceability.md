@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1029 tests (831 BATS, 198 browser), 0 without a requirement tag. Requirements 71/71 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+1041 tests (831 BATS, 210 browser), 0 without a requirement tag. Requirements 72/72 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -55,10 +55,10 @@ None.
 | WEB-01 | WebSIL web page | 29 | copy 1, maintain 1, web 24, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 11 | web/test_audio 1, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
-| WEB-04 | Full window view | 12 | web/test_audio 1, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-04 | Full window view | 16 | web/test_audio 1, web/test_keys 4, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
 | WEB-05 | Full window view: info line | 16 | web/test_audio 1, web/test_menu 4, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
-| WEB-07 | Slideshow | 9 | web/test_audio 2, web/test_view 7 |
+| WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
 | WEB-08 | Full window view: pixels per page pixel | 4 | web 2, web/test_view 2 |
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
@@ -87,8 +87,9 @@ None.
 | WEB-34 | Audio in the page's data | 22 | audio 1, web 1, web/test_audio 1, webcache 19 |
 | WEB-35 | Audio tiles | 18 | web/test_audio 15, web/test_player 3 |
 | WEB-36 | Full window view of audio | 6 | web/test_audio 5, web/test_player 1 |
-| WEB-37 | The player | 22 | web/test_player 22 |
-| WEB-38 | Playlists from the view | 6 | web/test_player 6 |
+| WEB-37 | The player | 23 | web/test_keys 1, web/test_player 22 |
+| WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
+| WEB-39 | Player keys | 13 | web/test_keys 12, web/test_view 1 |
 
 ## Parameters
 
@@ -112,7 +113,7 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 218 |  |
+| LIBRARY | 222 |  |
 | LINK | 27 |  |
 | MAKEGIF | 22 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
@@ -154,7 +155,7 @@ None.
 | COPIED | success | 9 |
 | MOVED | success | 16 |
 | UNREACHABLE | failure | 3 |
-| TIMEOUT | failure | 7 |
+| TIMEOUT | failure | 8 |
 | NOTFOUND | failure | 6 |
 | RATELIMIT | failure | 1 |
 | HTTPERROR | failure | 1 |

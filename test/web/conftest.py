@@ -144,7 +144,9 @@ def site(tmp_path_factory):
         its data, see BUSY), `video` (VIDEO_MANIFEST's library), `audio`
         (AUDIO_MANIFEST's), `audio noart` (audio without its cached art),
         `audio old` (audio without web/audioData.js), `audio native`
-        (audio with the player in native mode, WEB-37), `audio missing`
+        (audio with the player in native mode, WEB-37), `audio seek`
+        (audio seeking 2 seconds a key, not 10, within its 5 second
+        clip, WEB-39), `audio missing`
         (audio without zed.ogg's file) and `audio twice` (audio with Zed
         also tagged Animal/Dog, so By Tag shows it twice).
     """
@@ -195,6 +197,8 @@ def site(tmp_path_factory):
     (root / "audio old" / "web" / "audioData.js").unlink()
     # The player's one-line switch (WEB-37)
     variant(root, "audio native", (r"const NATIVE_PLAYER = false;", "const NATIVE_PLAYER = true;"),
+            source="audio", file="websil.js")
+    variant(root, "audio seek", (r"const SEEK_STEP = 10;", "const SEEK_STEP = 2;"),
             source="audio", file="websil.js")
     shutil.copytree(root / "audio", root / "audio missing")
     oggs = list((root / "audio missing" / "images").glob("*/*.ogg"))

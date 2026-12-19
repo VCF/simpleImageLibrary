@@ -622,6 +622,11 @@ Steps:
 4. **Keys** (WEB-39, the WEB-04 and WEB-07 lines). Space, `S`, Up and Down,
    the delay on `,<` `.>`, `M`, Shift+←/→, `[` `]`; typing comes first, with
    the test of every key in every box
+   **Done 2026-12-19**: merged, with the WEB-04/07 lines and WEB-37's two key
+   lines ("starts paused when opened by a key" dropped: a key press is a user
+   gesture). Tests in `test/web/test_keys.py` (also `audio seek` in
+   `conftest.py`: SEEK_STEP 2 for the 5 second clip). Setting the volume
+   while muted unmutes (my call, in WEB-39)
 5. **The rest of the page** (WEB-10 statistics, WEB-24 context menu)
 6. **Fields** (WEB-33, with its revisit): queue the rule, preview the
    values. Needs step 1's values
@@ -653,10 +658,10 @@ button in step 3)
 <a id="web-37"></a>
 # WEB-37 The player
 
-Merged into `docs/requirements.md` (build step 3, 2026-12-19), but for two
-lines that need the keys (WEB-39, step 4): Play / Pause starts paused when
-the player is opened by a key (Space in the full window view), and a volume
-key (Up / Down) opens the slider for a moment
+Merged into `docs/requirements.md` (build step 3, 2026-12-19); its two key
+lines in step 4. "Starts paused when opened by a key" was dropped: a key
+press is a user gesture to browsers, as a click is, and WEB-39's Space plays
+the file
 
 <a id="web-38"></a>
 # WEB-38 Playlists from the view
@@ -666,46 +671,10 @@ Merged into `docs/requirements.md` (build step 3, 2026-12-19)
 <a id="web-39"></a>
 # WEB-39 Player keys
 
-Keys, with no dialog or context menu open, as for the other keys
-([WEB-04](#web-04)). The key help lists them
-
-* **Typing comes first (Decided):** while the focus is in anything that takes
-  text (the filter box, the tag boxes of the selection bar and the context
-  menu, the name box, the note, the info line's name being edited: `input`,
-  `textarea`, `select` or `contenteditable`), or an input method is composing
-  (`isComposing`), every key goes to the text and none to the player or the
-  view. Space types a space, `M` an `m`, `,` a comma. Escape keeps its WEB-04
-  use of leaving the box first. A browser test types each player key into
-  each box, with music playing, and checks the text and that playback didn't
-  change
-* **Space (Decided):**
-  * With the player open: plays or pauses it, always, in the grid and the full
-    window view alike, on an image or not
-  * Otherwise, in the full window view: on an audio file, plays it on its own
-    (never as a playlist of one); on an image, starts the slideshow, as now
-    ([WEB-07](#web-07))
-  * Otherwise, in the grid: nothing at all (**Decided**): the page takes the
-    key, so the browser doesn't scroll either
-* **`S` (Decided):** starts or pauses the slideshow in the full window view,
-  whether or not the player is open, so images can be shown while music
-  plays. In the grid, as the Slideshow button. Shift-insensitive
-* **Up and Down (Decided):** in the full window view, while the player is
-  open, volume, 5 points a press, showing the slider for a moment. Otherwise
-  they step, as WEB-04's Left and Right do. They no longer change the
-  slideshow's delay
-* **`,` / `<` and `.` / `>` (Decided):** in the full window view, step the
-  slideshow's delay down and up through WEB-07's steps (1 to 60 seconds,
-  without wrapping), with or without Shift, matched by the character
-  (`event.key`), so a layout with `<` on its own key works too. While the
-  slideshow is paused they set the delay it will use, with the same toast
-* **Decided**, while the player is open, in the grid and full window view
-  (none used today):
-  * `M` mutes, and again restores the level
-  * Shift+Left and Shift+Right seek back and forward 10 seconds (unshifted
-    they still step)
-  * `[` and `]` go to the previous and next file of a playlist
-* The keyboard's media keys, through Media Session ([WEB-37](#web-37)), work
-  even when the page isn't focused
+Merged into `docs/requirements.md` (build step 4, 2026-12-19). There is no
+note box in WebSIL today, so the typing test covers the filter box, the
+selection bar's tag box and the info line's name box; the context menu takes
+every key itself
 
 ## Lines for existing requirements (WebSIL audio)
 
@@ -723,12 +692,7 @@ Merged into `docs/requirements.md` (build steps 2 and 3, 2026-12-19)
 <a id="web-07-audio"></a>
 # WEB-04 and WEB-07 (extend) Full window view and slideshow
 
-* The slideshow's delay moves from Up and Down to `,` / `<` and `.` / `>`,
-  with or without Shift, whether the player is open or not; Up and Down
-  always step, or set the volume while the player is open
-  ([WEB-39](#web-39)). The key help and WEB-04's text say so
-* `S` starts or pauses the slideshow, as Space does when the player is
-  closed
+Merged into `docs/requirements.md` (build step 4, 2026-12-19)
 
 <a id="web-15-audio"></a>
 # WEB-15 (extends) Type filter

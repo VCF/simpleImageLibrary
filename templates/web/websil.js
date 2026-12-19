@@ -40,6 +40,10 @@
   const NATIVE_PLAYER = false;
   /** Seconds into a playlist's file within which |◀◀ goes to the previous file. */
   const PREV_WITHIN = 3;
+  /** Seconds Shift+Left and Shift+Right seek the player by (WEB-39). */
+  const SEEK_STEP = 10;
+  /** Slider points (of 100) an Up or Down press moves the volume (WEB-39). */
+  const VOLUME_STEP = 5;
   const VIDEO_EXT = new Set(['mp4', 'webm', 'mov']);
   /** Stored audio suffixes (_silAudioSuffix in src/audio.sh). */
   const AUDIO_EXT = new Set(['mp3', 'ogg', 'opus', 'flac', 'm4a', 'weba', 'wav']);
@@ -235,7 +239,7 @@
   let pending = [];
   let pendingHashes = new Set();
   let lbIndex = -1;
-  /** Slideshow delays offered, in seconds; Up and Down move along these. */
+  /** Slideshow delays offered, in seconds; `,` and `.` move along these. */
   const SLIDE_DELAYS = [1, 3, 5, 10, 15, 30, 60];
   const SLIDE_DEFAULT = SLIDE_DELAYS.indexOf(5);
   let slideDelay = SLIDE_DEFAULT;
@@ -289,6 +293,8 @@
   const player = { list: [], at: -1, isList: false, pinned: false, spot: null, failed: 0 };
   /** Whether the Media Session's actions have been given, which is done once. */
   let mediaWired = false;
+  /** Show the volume slider for a moment, as a volume key does; set by wirePlayer. */
+  let flashVolume = () => {};
 
   // ---------------------------------------------------------------- data
 
@@ -1761,14 +1767,15 @@
   }
 
   /**
-   * Move the running slideshow to the next delay up or down, stopping at
-   * either end, and time the next slide with it.
+   * Move the slideshow to the next delay up or down, stopping at either
+   * end. A running slideshow times its next slide with it; a paused one
+   * keeps it for when it starts.
    * @param {number} step - +1 slower, -1 faster
    * @returns {void}
    */
   function slideDelayStep(step) {
     slideDelay = Math.max(0, Math.min(SLIDE_DELAYS.length - 1, slideDelay + step));
-    scheduleSlide();
+    if (slideTimer) scheduleSlide();
     toast(`Slideshow: every ${SLIDE_DELAYS[slideDelay]}s`);
     showLightbox();
   }
@@ -2153,8 +2160,69 @@
    * @returns {void}
    */
   function setVolume(position) {
+    const a = $('pAudio');
     const s = Math.round(Math.max(0, Math.min(1, position)) * 100) / 100;
-    $('pAudio').volume = s * s;
+    a.muted = false;
+    a.volume = s * s;
+  }
+
+  /**
+   * `M` (WEB-39): mute, or restore the level muting kept.
+   * @returns {void}
+   */
+  function toggleMute() {
+    const a = $('pAudio');
+    a.muted = !a.muted;
+  }
+
+  /**
+   * Shift+Left and Shift+Right (WEB-39): seek within the file, stopping at
+   * either end.
+   * @param {number} seconds - Negative to go back
+   * @returns {void}
+   */
+  function seekBy(seconds) {
+    const a = $('pAudio');
+    const length = Number.isFinite(a.duration) ? a.duration : playerTotal();
+    a.currentTime = Math.max(0, Math.min(length || 0, a.currentTime + seconds));
+    renderTime();
+  }
+
+  /**
+   * Whether a key goes to the text it is typed in, not to the page
+   * (WEB-39): the focus is in a box that takes text, or an input method is
+   * composing.
+   * @param {KeyboardEvent} e
+   * @returns {boolean}
+   */
+  function isTyping(e) {
+    const t = e.target;
+    return e.isComposing || !!(t.matches && (t.matches('input, textarea, select') || t.isContentEditable));
+  }
+
+  /**
+   * The player's keys, in the grid and the full window view alike, while
+   * it is open (WEB-39): Space, `M`, Shift+Left / Right, `[` `]`, and in
+   * the view Up / Down for the volume.
+   * @param {KeyboardEvent} e
+   * @param {boolean} inView - The full window view is open
+   * @returns {boolean} Whether the key was the player's
+   */
+  function playerKey(e, inView) {
+    if (!playerFile()) return false;
+    const k = e.key;
+    const seek = { ArrowLeft: -SEEK_STEP, ArrowRight: SEEK_STEP };
+    const vol = { ArrowUp: 1, ArrowDown: -1 };
+    if (k === ' ') togglePlay();
+    else if (k === 'm' || k === 'M') toggleMute();
+    else if (e.shiftKey && k in seek) seekBy(seek[k]);
+    else if (k === '[' || k === ']') { if (player.isList) playlistStep(k === '[' ? -1 : 1); }
+    else if (inView && k in vol) {
+      setVolume(volumePosition() + vol[k] * VOLUME_STEP / 100);
+      flashVolume();
+    }
+    else return false;
+    return true;
   }
 
   /**
@@ -2296,8 +2364,12 @@
     };
     const hideSoon = (ms = 450) => {
       clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => { if (!sliding) pop.hidden = true; }, ms);
+      hideTimer = setTimeout(() => {
+        // A key's flash leaves it open under the pointer, as hovering would
+        if (!sliding && !vol.matches(':hover') && !pop.matches(':hover')) pop.hidden = true;
+      }, ms);
     };
+    flashVolume = () => { showSlider(); hideSoon(1200); };
     for (const el of [vol, pop]) {
       el.addEventListener('mouseenter', showSlider);
       el.addEventListener('mouseleave', () => hideSoon());
@@ -4028,21 +4100,30 @@
         if (e.key === 'Escape') { closeTagMenu(false); e.preventDefault(); }
         return;
       }
+      // Typing comes first (WEB-39): the text box takes every key, and
+      // handles its own Escape
+      const typing = isTyping(e);
       if (!$('lightbox').hidden) {
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
         // Claim every character key, or Firefox's find as you type takes
         // the ones the lightbox doesn't use, and X and I with them
         if (e.key.length === 1) e.preventDefault();
+        if (playerKey(e, true)) { e.preventDefault(); return; }
         const keys = {
           ArrowRight: 1, ArrowDown: 1, PageDown: 1,
           ArrowLeft: -1, ArrowUp: -1, PageUp: -1,
         };
-        // While the slideshow runs, Up and Down change its delay; the other
-        // movement keys return to manual mode before moving
-        const delayKeys = { ArrowUp: 1, ArrowDown: -1 };
-        if (e.key === ' ') { toggleSlideshow(); e.preventDefault(); }
-        else if (slideTimer && e.key in delayKeys) { slideDelayStep(delayKeys[e.key]); e.preventDefault(); }
+        // By the character, so Shift and the keyboard's layout don't matter
+        const delayKeys = { ',': -1, '<': -1, '.': 1, '>': 1 };
+        if (e.key === ' ') {
+          // With the player closed: an audio file plays on its own
+          if (view[lbIndex].audio) playFile(view[lbIndex]);
+          else toggleSlideshow();
+          e.preventDefault();
+        }
+        else if (e.key in delayKeys) slideDelayStep(delayKeys[e.key]);
         else if (e.key in keys) {
+          // Moving by hand returns the slideshow to manual mode first
           const wasRunning = slideTimer;
           stopSlideshow();
           lightboxStep(keys[e.key]);
@@ -4058,6 +4139,7 @@
           // Shifted or not, so + and = zoom in, - and _ back
           const k = e.key.toLowerCase();
           if (k === 'x') { toggleSelect(lbIndex, false); showLightbox(); }
+          else if (k === 's') toggleSlideshow();
           else if (k === 'i') infoStep();
           else if (k === 'h' || k === '?') $('lbHelp').hidden = !$('lbHelp').hidden;
           // At the pointer, as a right-click would be; the window's centre
@@ -4088,8 +4170,12 @@
         $('filterBtn').focus();
         return;
       }
-      if (e.target.matches('input, select, textarea') || document.querySelector('dialog[open]')) return;
-      if (e.key === '/') { $('filterInput').focus(); e.preventDefault(); }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (playerKey(e, false)) { e.preventDefault(); return; }
+      // Space does nothing in the grid, not even scroll (WEB-39)
+      if (e.key === ' ') e.preventDefault();
+      else if (e.key === 's' || e.key === 'S') { $('slideBtn').click(); e.preventDefault(); }
+      else if (e.key === '/') { $('filterInput').focus(); e.preventDefault(); }
       else if (e.key === '?') { setFilterHelp($('filterHelp').hidden); e.preventDefault(); }
       else if (e.key === 'Escape' && selected.size) { selected.clear(); refreshTiles(); }
     });

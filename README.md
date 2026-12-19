@@ -228,11 +228,12 @@ not even a network connection.
   tags is shown under each. `LINK` aliases are not shown, nor tags with no
   images of their own; untagged images come last. The filters still apply
 * **Slideshow**: the projector button in the toolbar starts a slideshow from
-  the first image shown. In the full window view, Space starts or pauses it,
-  moving on every 5 seconds. While it runs, Up and Down make it slower or
-  faster (1, 3, 5, 10, 15, 30 or 60 seconds), and Left, Right or Page Up/Down
-  return to moving by hand. It stops at the last image, and is always off when
-  the view is opened again
+  the first image shown, as `S` does. In the full window view, `S` (or Space
+  on an image, while no audio is playing) starts or pauses it, moving on every
+  5 seconds. `,` and `.` (or `<` and `>`) make it faster or slower (1, 3, 5,
+  10, 15, 30 or 60 seconds), and Left, Right, Up, Down or Page Up/Down return
+  to moving by hand. It stops at the last image, and is always off when the
+  view is opened again
 * **Zoom**: in the full window view, `+` and `-` step through Fit all (the
   whole image), Fit edge (its shorter side fills the window) and 1:1 (actual
   pixels). Pan a cropped image with the wheel (Shift+wheel sideways) or by

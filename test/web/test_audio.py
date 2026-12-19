@@ -211,7 +211,8 @@ def test_the_slideshow_skips_audio(page):
     tile(page, "Zed").click()
     page.wait(lambda d: page.visible("#lightbox"))
     zed = shown_hash(page)
-    key(page, " ")
+    # S, as Space on an audio file plays it (WEB-39)
+    key(page, "s")
     fastest(page)
     # Straight to plasma.png, the last file, past Alpha and Blue Song
     page.wait(lambda d: shown_hash(page) != zed, timeout=3)

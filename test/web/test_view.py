@@ -258,7 +258,7 @@ def fastest(page):
     Returns:
         None
     """
-    key(page, Keys.ARROW_DOWN, Keys.ARROW_DOWN)
+    key(page, ",", ",")
     toast_says(page, "every 1s")
 
 
@@ -301,25 +301,36 @@ def test_slideshow_button_with_no_images_says_so(page):
     assert not page.visible("#lightbox")
 
 
-@pytest.mark.req("WEB-07")
-def test_space_starts_and_pauses_and_delays_step_without_wrapping(page):
+@pytest.mark.req("WEB-07", "WEB-39")
+@pytest.mark.parametrize("start", [" ", "s", "S"])
+def test_space_or_s_starts_and_pauses_and_delays_step_without_wrapping(page, start):
     h = open_on(page, "Meme")
     assert not any(c.startswith("▶") for c in caption(page))
-    key(page, " ")
+    key(page, start)
     toast_says(page, "Slideshow: every 5s")
     seen = []
-    for k in [Keys.ARROW_UP] * 5 + [Keys.ARROW_DOWN] * 7:
+    # Matched by the character: shifted or not, either works
+    for k in [".", ">", ".", ">", "."] + [",", "<"] * 3 + [","]:
         key(page, k)
         seen.append(next(c for c in caption(page) if c.startswith("▶")))
     assert seen == [f"▶ every {s}s" for s in (10, 15, 30, 60, 60, 30, 15, 10, 5, 3, 1, 1)]
-    # Up and Down changed the delay, not the image
+    # The delay keys changed the delay, not the image
     assert shown_hash(page) == h
-    key(page, " ")
+    key(page, start)
     toast_says(page, "Slideshow paused")
     assert not any(c.startswith("▶") for c in caption(page))
-    # Paused, Down moves on again
+    # Paused, they set the delay it will use, with the toast
+    key(page, ".")
+    toast_says(page, "Slideshow: every 3s")
+    assert not any(c.startswith("▶") for c in caption(page))
+    key(page, start)
+    page.wait(lambda d: "▶ every 3s" in caption(page))
+    # Up and Down step, pausing it, rather than change the delay
     key(page, Keys.ARROW_DOWN)
     page.wait(lambda d: shown_hash(page) == image_hash(page, "Animal/Dog"))
+    assert not any(c.startswith("▶") for c in caption(page))
+    key(page, Keys.ARROW_UP)
+    page.wait(lambda d: shown_hash(page) == h)
 
 
 @pytest.mark.req("WEB-07")
@@ -362,7 +373,7 @@ def test_editing_the_name_pauses_the_slideshow(page):
 @pytest.mark.req("WEB-07", "WEB-04")
 def test_leaving_the_view_ends_the_slideshow_and_its_delay(page):
     h = open_on(page, "Meme")
-    key(page, " ", Keys.ARROW_UP)
+    key(page, " ", ".")
     key(page, Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#lightbox"))
     page.el(f"#grid .tile img[src*='{h}']").click()
@@ -383,7 +394,7 @@ def test_r_resets_the_view(page):
     # slideshow at another delay
     key(page, "+")
     wheel(page, 40)
-    key(page, "i", "h", " ", Keys.ARROW_UP)
+    key(page, "i", "h", " ", ".")
     assert page.visible("#lbHelp")
     assert caption(page) != shown
     key(page, "r")

@@ -1977,7 +1977,8 @@ The WEB requirements name the page's parts as follows
   layout an image may come more than once ([WEB-18](#web-18))
 * Moving between images, which stops at either end without wrapping:
   * Left, Up and Page Up go back; Right, Down and Page Down forward. While the
-    slideshow runs, Up and Down change its delay instead
+    player is open, Up and Down set its volume instead, and Shift+Left and
+    Shift+Right seek it ([WEB-39](#web-39))
   * Clicking the left third of the window goes back, and elsewhere forward.
     Clicking a video works its controls instead
   * Home and End go to the first and last image
@@ -1992,7 +1993,8 @@ The WEB requirements name the page's parts as follows
 * While the view is open it takes every character key, so the browser's find as
   you type can't take the ones it doesn't use. Keys with Ctrl, Alt or Cmd are
   left to the browser, and a dialog or the context menu takes the keys while
-  open
+  open. A box being typed in, eg the info line's name, takes every key but
+  Escape's leaving it ([WEB-39](#web-39))
 * Changing the page's address leaves the view first ([WEB-20](#web-20))
 
 <a id="web-05"></a>
@@ -2049,9 +2051,16 @@ The WEB requirements name the page's parts as follows
   image shown and starts the slideshow. With no images shown it says so. The
   slideshow skips audio ([WEB-36](#web-36)), so its first image is the first
   that isn't audio, and with only audio shown there are no images
-* The full window view has a slideshow, off whenever the view opens. Space
-  starts or pauses it. It moves on every 5 seconds; while it runs, Up and Down
-  step the delay through 1, 3, 5, 10, 15, 30 and 60 seconds, without wrapping
+* The full window view has a slideshow, off whenever the view opens. `S`
+  starts or pauses it, with or without Shift and whether the player is open
+  or not, so images can be shown while music plays; so does Space on an image
+  while the player is closed ([WEB-39](#web-39)). In the grid, `S` is the
+  Slideshow button
+* It moves on every 5 seconds. `,` or `<` and `.` or `>` step the delay down
+  and up through 1, 3, 5, 10, 15, 30 and 60 seconds, without wrapping, matched
+  by the character, so with or without Shift, and on a layout with `<` on its
+  own key. While the slideshow is paused they set the delay it will use, with
+  the same toast. Up and Down don't change it ([WEB-04](#web-04))
 * Left, Right, Page Up and Page Down, and clicking to move, pause it and move.
   So do opening the context menu ([WEB-24](#web-24)) and editing the name in the
   info line, without moving
@@ -2828,7 +2837,9 @@ both. About 430 pixels wide
   * The title at the top, as on the tile ([WEB-35](#web-35)), cut with `…`
     (the full title in its tooltip and the info). At its right, the volume,
     `ⓘ` and `✕`
-  * Play / Pause, which starts paused when autoplay is refused, else playing
+  * Play / Pause, which starts paused when autoplay is refused, else playing.
+    A key press is the gesture browsers ask for before sound, as a click is,
+    so Space in the full window view plays at once ([WEB-39](#web-39))
   * `|◀◀` back to 0:00, and `▶▶|` to the end: a single file then sits paused
     at the end, with the elapsed time equal to the total; a playlist moves to
     the next file. In a playlist, `|◀◀` within the first 3 seconds of a file
@@ -2845,7 +2856,8 @@ both. About 430 pixels wide
   pixels tall beside the player (above it, or below near the top of the
   window, never over its controls), with the level as a number at its top:
   top is full, bottom mutes. The wheel and dragging change it; it closes a
-  moment after the pointer leaves
+  moment after the pointer leaves. A volume key (Up / Down in the full window
+  view, [WEB-39](#web-39)) shows it for a moment
   * The slider follows loudness as heard: the element's volume is the
     slider's position squared, so half way is a quarter of full power rather
     than barely quieter. The number shown is the slider's position
@@ -2914,3 +2926,45 @@ both. About 430 pixels wide
   within 3 seconds of the first goes to the last. A playlist of one file
   plays it again. No toast at the wrap; the player's `1 / 16` shows it
 * **Formal playlists** (M3U) are a later requirement
+
+<a id="web-39"></a>
+# WEB-39 Player keys
+
+Keys, with no dialog or context menu open, as for the other keys
+([WEB-04](#web-04)). The full window view's key help lists them, and the
+grid's filter help (`?`) those of the grid
+
+* **Typing comes first:** while the focus is in anything that takes text (the
+  filter box, the selection bar's tag box, the info line's name being edited:
+  `input`, `textarea`, `select` or `contenteditable`), or an input method is
+  composing (`isComposing`), every key goes to the text and none to the
+  player or the view. Space types a space, `M` an `m`, `,` a comma. Escape
+  keeps its use of leaving the box first. (The context menu's name and tag
+  boxes are covered by the menu taking the keys.) A browser test types each
+  player key into each box, with music playing, and checks the text and that
+  playback didn't change
+* **Space:**
+  * With the player open: plays or pauses it, always, in the grid and the full
+    window view alike, on an image or not
+  * Otherwise, in the full window view: on an audio file, plays it on its own
+    (never as a playlist of one); on an image, starts the slideshow
+    ([WEB-07](#web-07))
+  * Otherwise, in the grid: nothing at all. The page takes the key, so the
+    browser doesn't scroll either
+* **`S`:** starts or pauses the slideshow in the full window view, whether or
+  not the player is open. In the grid, as the Slideshow button.
+  Shift-insensitive ([WEB-07](#web-07))
+* **Up and Down:** in the full window view, while the player is open, volume,
+  5 points a press, showing the slider for a moment. Otherwise they step, as
+  Left and Right do ([WEB-04](#web-04))
+* **`,` / `<` and `.` / `>`:** in the full window view, the slideshow's delay
+  ([WEB-07](#web-07))
+* While the player is open, in the grid and the full window view:
+  * `M` mutes, and again restores the level. Setting the volume while muted
+    unmutes, from the level set
+  * Shift+Left and Shift+Right seek back and forward 10 seconds, within the
+    file (unshifted they still step)
+  * `[` and `]` go to the previous and next file of a playlist, wrapping as
+    it does ([WEB-38](#web-38)); with a single file they do nothing
+* The keyboard's media keys, through Media Session ([WEB-37](#web-37)), work
+  even when the page isn't focused

@@ -244,8 +244,8 @@ def test_play_pause_and_the_track(page):
     press(page, "Alpha")
     assert wait_playing(page, "Alpha")["play"] == "Pause"
     page.el("#pPlay").click()
-    page.wait(lambda d: player(page)["paused"])
-    assert player(page)["play"] == "Play"
+    # The tooltip follows the pause event, a moment after paused is set
+    page.wait(lambda d: player(page)["paused"] and player(page)["play"] == "Play")
     # Three quarters along the track: offsets are from its centre
     track = page.el("#pTrack")
     ActionChains(page.driver).move_to_element_with_offset(track, track.size["width"] // 4, 0).click().perform()
