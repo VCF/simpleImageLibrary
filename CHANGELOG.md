@@ -48,7 +48,12 @@ See these documents for more detail:
 * `BUILDWEB` writes audio files' metadata and cover art for WebSIL, through a
   cache in `web/cache/` (kept out of git), so a build reads only new or
   changed audio files and says how many it read. Cover art there is capped at
-  800 pixels and follows `SHRINK`. The page doesn't show audio yet
+  800 pixels and follows `SHRINK`
+* WebSIL shows audio: tiles of cover art (or musical notes) with the title
+  and artist, and the full window view, larger. Nothing plays yet. The
+  slideshow skips audio. The type filter groups suffixes under All images,
+  All audio and All video; a new Album sort, and Newest and Oldest put a
+  day's audio in album order. The count and empty grid say "files"
 * Audio fields, read from a file's tags: `@Artist`, `@AlbumArtist`, `@Album`,
   `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear` and
   `@OriginalYear`; and `@Source`, the store it came from (`Amazon`,

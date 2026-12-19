@@ -95,6 +95,13 @@ agent consumption
   row, reads again. Deleting `web/cache/` gives the same `audioData.js` after
   a build. Art is checked shared, capped, shrunk, kept by `SHRINK=0`, and
   removed with its last file
+* WebSIL's audio ([WEB-35](#web-35), [WEB-36](#web-36)), in the browser tests:
+  1 to 3 second clips made with ffmpeg at test time (no music committed), with
+  and without art, in MP3, FLAC and Ogg Vorbis. The test server answers HTTP
+  Range requests, without which Chromium can't seek audio and misreads Ogg
+  lengths. Chromium runs with `--autoplay-policy=no-user-gesture-required` and
+  `--mute-audio`, Firefox with the matching preferences, as headless Chromium
+  refuses even muted playback otherwise
 
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
@@ -1859,9 +1866,11 @@ the WEB requirements use them
 
 * `BUILDWEB` puts audio files in `web/imageData.js`, and their metadata and
   art in `web/audioData.js` and `web/cache/` ([WEB-34](#web-34))
-* Until WebSIL shows audio (WEB-35 onward, still to merge), the page leaves
-  audio rows out, by their suffix, of the grid and the page's statistics. The
-  page is otherwise unchanged
+* The page shows them as tiles ([WEB-35](#web-35)) and in the full window view
+  ([WEB-36](#web-36)). It doesn't play them yet (WEB-37, still to merge), and
+  the statistics count them as images (WEB-10's audio lines, still to merge)
+* Data built without `web/audioData.js` (by an older SIL) still shows its audio
+  files, by name, with no metadata or art
 
 <a id="web-02"></a>
 # WEB-02 WebSIL in git
@@ -1878,8 +1887,9 @@ the WEB requirements use them
 The WEB requirements name the page's parts as follows
 
 * **Toolbar** - the bar floating at the top of the page, over the grid
-* **Grid** - the images shown, as tiles, below the toolbar
-* **Tile** - one image in the grid
+* **Grid** - the files shown, as tiles, below the toolbar
+* **Tile** - one file in the grid: an image, a video or an audio file
+  ([WEB-35](#web-35))
 * **Filter box** - the toolbar's box of tag filters ([WEB-19](#web-19))
 * **Chip** - one tag in the filter box or the selection bar, with a × that
   removes it
@@ -1930,8 +1940,8 @@ The WEB requirements name the page's parts as follows
   filter help, the selection bar, a notice, and the note on settings the address
   held that the page couldn't use ([WEB-20](#web-20)). The grid starts below the
   toolbar however tall it grows
-* The image count is the number of images shown, as `shown / total` when the
-  filters leave some out. Its tooltip says "n of m images shown"
+* The image count is the number of files shown, as `shown / total` when the
+  filters leave some out. Its tooltip says "n of m files shown"
 * The grid fills the window beside the tag tree, if open, with square tiles at
   least 180 pixels wide (110 on a window 640 pixels wide or less), as many to a
   row as fit, widened to fill it
@@ -1940,10 +1950,10 @@ The WEB requirements name the page's parts as follows
   `gif`. A dot in the corner marks an image with queued changes, and a yellow
   outline and tick a selected one ([WEB-31](#web-31)). The tooltip gives its
   name (and number, eg `Duck~2`), date, size, type and tags, showing a queued
-  name in place of its own
+  name in place of its own. Audio tiles are as [WEB-35](#web-35) says
 * Clicking a tile opens the full window view ([WEB-04](#web-04)), or in
   selection mode, selects it
-* When no images match, the grid says "No images match these filters."
+* When no files match, the grid says "No files match these filters."
 * Keys, while not typing in a box: `/` types a filter ([WEB-19](#web-19)), `?`
   shows or hides the filter help, and Escape unselects every image
   ([WEB-31](#web-31))
@@ -1963,7 +1973,7 @@ The WEB requirements name the page's parts as follows
     Clicking a video works its controls instead
   * Home and End go to the first and last image
 * Videos play, muted and looping, with their controls. The next image is loaded
-  ahead
+  ahead. Audio files are shown as [WEB-36](#web-36) says
 * `X` selects or unselects the image ([WEB-31](#web-31))
 * `H` or `?` shows or hides the key help, which lists the view's keys and what a
   click does
@@ -2027,7 +2037,9 @@ The WEB requirements name the page's parts as follows
 # WEB-07 Slideshow
 
 * The Slideshow button, in the toolbar, opens the full window view on the first
-  image shown and starts the slideshow. With no images shown it says so
+  image shown and starts the slideshow. With no images shown it says so. The
+  slideshow skips audio ([WEB-36](#web-36)), so its first image is the first
+  that isn't audio, and with only audio shown there are no images
 * The full window view has a slideshow, off whenever the view opens. Space
   starts or pauses it. It moves on every 5 seconds; while it runs, Up and Down
   step the delay through 1, 3, 5, 10, 15, 30 and 60 seconds, without wrapping
@@ -2158,17 +2170,48 @@ The WEB requirements name the page's parts as follows
 <a id="web-15"></a>
 # WEB-15 Type filter
 
-* Type is All types (the default) or one of the stored suffixes, eg `jpg`, that
-  the library holds, listed alphabetically
-* In the page's address as `type` ([WEB-20](#web-20))
+* Type is All types (the default), a kind, or one of the stored suffixes that
+  the library holds. The list gives each kind the library holds, followed by
+  its suffixes, indented, alphabetically:
+
+  ```
+  All types
+  All images
+     jpg
+     png
+  All audio
+     flac
+     mp3
+  All video
+     avif
+     gif
+  ```
+
+  * Choosing a kind shows every suffix under it; choosing a suffix, that suffix
+    only
+  * Kinds are told by suffix, from one list in `websil.js`: video and animation
+    (`avif`, `gif`, `mp4`, `mov`, `webm`; `avif` as `SHRINKVID` writes animated
+    AVIF), audio ([AUD-01](#aud-01)'s suffixes) and images (the rest). A still
+    AVIF or GIF counts as video, as the page can't tell without opening it
+  * The indent is in the text (em spaces), as Firefox and Chromium pad a
+    `<select>`'s options differently
+* In the page's address as `type` ([WEB-20](#web-20)): a suffix, or `images`,
+  `audio` or `video`
 
 <a id="web-16"></a>
 # WEB-16 Sort order
 
-* Sort is Newest (the default), Oldest, Name, Largest, Smallest or Random
+* Sort is Newest (the default), Oldest, Name, Album, Largest, Smallest or Random
 * Images added the same day are in name order ([REQ-16](#req-16)), ignoring
   case, for both Newest and Oldest, so a sequence such as `Flan Step 01`, `Flan
   Step 02` keeps its order; unnamed images follow, by hash
+* Audio added the same day is in Album order instead, and comes before that
+  day's images, for both Newest and Oldest. An album is loaded in one day, so
+  under the default sort it plays in track order, not alphabetically. (Mixing
+  the two orders file by file would give no consistent order)
+* Album sorts audio by album artist (else artist), album, disc, track, then
+  name, ignoring case, with files missing a value after those that have it.
+  Images follow, in Newest order
 * Name sorts named images alphabetically, ignoring case, then images sharing a
   name by their number, and puts unnamed images last, in Newest order
 * Largest and Smallest break ties by hash
@@ -2679,3 +2722,50 @@ section), the page leaves these rows out
   ones
 * `web/silStamp.js` changes ([WEB-01](#web-01)) count audio stored or removed,
   as for images, so the notice says when the data is out of date
+
+<a id="web-35"></a>
+# WEB-35 Audio tiles
+
+* An audio tile shows its art ([WEB-34](#web-34)), fitted or filling it as
+  Tiles says ([WEB-17](#web-17)), as image tiles do. Its colors follow the
+  theme and accent ([WEB-11](#web-11)); audio adds none of its own
+* With no art, or art that fails to load (eg a git clone before its first
+  `BUILDWEB`), it shows musical notes on a plain background in the theme's
+  colors: one inline SVG symbol, reused by every tile, so no image to load
+* Its title is along the bottom from the left, in white with a dark shadow so
+  it reads over any art, up to two lines, then cut with `…`. Under it, smaller,
+  the artist, on one line cut with `…`, left out when the file has none. No
+  type label and no shade under the title
+  * The title is the file's name ([REQ-16](#req-16)), with its number if
+    shared (`Joy~2`), or a queued name in its place, so renaming one changes
+    what its tile says. A name is the metadata title unless renamed
+    ([AUD-03](#aud-03)). With no name, the title metadata, else the short ID
+* Clicking it opens the full window view ([WEB-36](#web-36)); in selection mode
+  it selects. The tick box, the queued dot and the selected outline are as for
+  images ([WEB-03](#web-03), [WEB-31](#web-31))
+* The tooltip: the title, `Artist, Year`, the album, `type · length · size`,
+  the date added and the tags, leaving out what the file lacks
+* Tiles out of view don't load their art ([WEB-30](#web-30))
+* Still to merge with the player (WEB-37): the play button in the bottom right
+  corner, and the outline on the tile of the file the player holds
+
+<a id="web-36"></a>
+# WEB-36 Full window view of audio
+
+* The full window view steps through audio as through images
+  ([WEB-04](#web-04)): an audio file is shown as its art (or the notes),
+  fitted to the window as a square above the info line. Zoom
+  ([WEB-06](#web-06)) doesn't apply, as for video, and says so
+* Its title, as on its tile, large, over the bottom of the art with the same
+  shadow, and `Artist · Year` under it, smaller. A name queued in the info line
+  changes it at once
+* Clicking steps, as for images (the left third back)
+* The info line ([WEB-05](#web-05)) as for any file, with the length after the
+  size (`3:07`, or `1:02:09`), and in Extended the type
+* Arriving at an audio file never plays it
+* The slideshow ([WEB-07](#web-07)) skips audio: it moves to the next image,
+  and ends at the last image as now
+* The art of the next file is loaded ahead, as the next image is (never the
+  audio file itself)
+* Still to merge with the player (WEB-37): a larger play button at the bottom
+  right of the art

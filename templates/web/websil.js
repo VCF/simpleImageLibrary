@@ -5,6 +5,7 @@
  * The page runs from file:// with nothing outside the library. Data comes
  * from two script files, as browsers refuse fetch() of file:// URLs:
  *   web/imageData.js - window.SIL_DATA, written by `sil BUILDWEB`
+ *   web/audioData.js - window.SIL_AUDIO, audio metadata, written with it
  *   web/silStamp.js  - window.SIL_STAMP, rewritten by sil runs that change the library
  * A page can't write to the library, so changes become a manifest the user
  * downloads or copies, and runs with sil.
@@ -31,11 +32,16 @@
   /** Longest name SIL takes, in bytes of UTF-8. */
   const NAME_MAX_BYTES = 200;
   const VIDEO_EXT = new Set(['mp4', 'webm', 'mov']);
-  /**
-   * Stored audio suffixes (_silAudioSuffix in src/audio.sh). Audio rows are
-   * in the data (WEB-34), but left out until the page shows audio (WEB-35).
-   */
+  /** Stored audio suffixes (_silAudioSuffix in src/audio.sh). */
   const AUDIO_EXT = new Set(['mp3', 'ogg', 'opus', 'flac', 'm4a', 'weba', 'wav']);
+  /**
+   * Suffixes the type filter counts as video and animation (WEB-15): wider
+   * than VIDEO_EXT, which is what plays as a video. A still AVIF or GIF
+   * counts too, as the page can't tell without opening it.
+   */
+  const ANIM_EXT = new Set(['avif', 'gif', 'mp4', 'mov', 'webm']);
+  /** The type filter's kinds, as named in its values and the address. */
+  const KINDS = [['images', 'All images'], ['audio', 'All audio'], ['video', 'All video']];
   /**
    * Reserved tags that queue a SIL operation on the images, rather than a
    * tag: a COPY or MOVE block (REQ-14), REMOVE, REFETCH, or MAKEGIF lines
@@ -100,11 +106,35 @@
    * @property {Set<string>} anc - Lowercased tags and all their ancestors, for filtering
    * @property {Set<string>} own - Lowercased tags, without ancestors, for exact (=) filters
    * @property {string} src   - Path from the page to the file
-   * @property {boolean} video
+   * @property {boolean} video - Plays as a video
+   * @property {boolean} audio
+   * @property {?AudioMeta} meta - An audio file's metadata; null for others
    * @property {string} [px] - Size in pixels, eg 1000x520, once the full
    *   window view has loaded it
    * @property {number} rand  - Position in the random order; see shuffle
    */
+
+  /**
+   * An audio file's metadata, from web/audioData.js (WEB-34). Text is ''
+   * and numbers null where the file has no value.
+   * @typedef {Object} AudioMeta
+   * @property {string} title
+   * @property {string} artist
+   * @property {string} albumArtist
+   * @property {string} album
+   * @property {?number} disc
+   * @property {?number} discs - Number of discs, where the file says
+   * @property {?number} track
+   * @property {string} genre
+   * @property {?number} year
+   * @property {?number} seconds - Length, whole seconds
+   * @property {string} art - Path from the page to its cover, '' if none
+   */
+  /** @type {AudioMeta} An audio file's metadata when audioData.js has none. */
+  const NO_META = Object.freeze({
+    title: '', artist: '', albumArtist: '', album: '', disc: null, discs: null,
+    track: null, genre: '', year: null, seconds: null, art: '',
+  });
   /** @type {Img[]} */
   let images = [];
   /** @type {Map<string, Img>} Images by hash. */
@@ -242,16 +272,38 @@
   // ---------------------------------------------------------------- data
 
   /**
+   * Read SIL_AUDIO (web/audioData.js, WEB-34) into each audio file's
+   * metadata, its lists' numbers resolved. Data built before audio was
+   * shown has none, and its audio files have only what SIL_DATA holds.
+   * @returns {Map<string, AudioMeta>} Metadata by ID
+   */
+  function loadAudio() {
+    const byId = new Map();
+    const a = window.SIL_AUDIO;
+    if (!a) return byId;
+    const pick = (list, n) => (n === null ? '' : list[n] ?? '');
+    for (const [id, title, artist, albumArtist, album, disc, discs, track, genre, year, seconds, art] of a.audio) {
+      byId.set(id, {
+        title: title ?? '', artist: pick(a.artists, artist), albumArtist: pick(a.artists, albumArtist),
+        album: pick(a.albums, album), disc, discs, track, genre: pick(a.genres, genre), year, seconds,
+        art: art === null ? '' : 'web/cache/art/' + a.art[art],
+      });
+    }
+    return byId;
+  }
+
+  /**
    * Expand SIL_DATA into Img records and count tags.
    * @returns {void}
    */
   function loadData() {
     const names = data.tags;
+    const audio = loadAudio();
     data.tags.forEach((t) => tagSpelling.set(t.toLowerCase(), t));
     data.aliases.forEach(([a, target]) => aliasTarget.set(a.toLowerCase(), target));
     // Data built before remaps were recorded has none
     (data.remaps || []).forEach(([src, target]) => remapTarget.set(src.toLowerCase(), target));
-    images = data.images.filter((row) => !AUDIO_EXT.has(row[1])).map(([hash, ext, bytes, date, tagNums, stem = '']) => {
+    images = data.images.map(([hash, ext, bytes, date, tagNums, stem = '']) => {
       const tags = tagNums.map((n) => names[n]);
       const anc = new Set();
       for (const t of tags) {
@@ -267,6 +319,9 @@
         hash, ext, bytes, date, tags, anc, own, name, num,
         src: `images/${hash.slice(0, 2)}/${hash}.${ext}`,
         video: VIDEO_EXT.has(ext),
+        audio: AUDIO_EXT.has(ext),
+        // Audio only: missing from audioData.js, eg data built by an older SIL
+        meta: AUDIO_EXT.has(ext) ? audio.get(hash) || { ...NO_META } : null,
         rand: 0,
       };
     });
@@ -441,6 +496,33 @@
     for (const im of images) im.rand = Math.random();
   }
 
+  /**
+   * The type filter's kind for a suffix (WEB-15).
+   * @param {string} ext - eg 'mp3'
+   * @returns {string} 'audio', 'video' (and animation) or 'images'
+   */
+  function kindOf(ext) {
+    if (AUDIO_EXT.has(ext)) return 'audio';
+    return ANIM_EXT.has(ext) ? 'video' : 'images';
+  }
+
+  /**
+   * Fill the type filter with the library's suffixes, under their kinds:
+   * each kind the library holds, then its suffixes alphabetically,
+   * indented. The indent is in the text, as Firefox and Chromium pad
+   * options differently.
+   * @returns {void}
+   */
+  function fillTypes() {
+    const exts = [...new Set(images.map((im) => im.ext))].sort();
+    for (const [kind, label] of KINDS) {
+      const own = exts.filter((ext) => kindOf(ext) === kind);
+      if (!own.length) continue;
+      $('typeSel').append(new Option(label, kind));
+      for (const ext of own) $('typeSel').append(new Option('\u2003\u2003' + ext, ext));
+    }
+  }
+
   // ------------------------------------------------------------ filtering
 
   /**
@@ -455,7 +537,7 @@
       !exc.some((m) => m(im)) &&
       (s.sizeMin === null || im.bytes >= s.sizeMin) &&
       (s.sizeMax === null || im.bytes <= s.sizeMax) &&
-      (!s.type || im.ext === s.type) &&
+      (!s.type || im.ext === s.type || kindOf(im.ext) === s.type) &&
       (!s.onlySelected || selected.has(im.hash)));
     dayCounts = new Map();
     for (const im of anyDay) if (im.date) dayCounts.set(im.date, (dayCounts.get(im.date) || 0) + 1);
@@ -469,12 +551,25 @@
       a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || (Number(a.num) || 0) - (Number(b.num) || 0);
     // Within a day, named images come first in name order, so a sequence
     // (Step 01, Step 02 ...) keeps its order either way; the rest by hash
-    const byDate = (dir) => (a, b) => dir * byDay(a, b) || byName(a, b) || dir * byHash(a, b);
+    // Missing text sorts last; Infinity - Infinity is NaN, which is falsy too
+    const byText = (x, y) => (!x - !y) || x.toLowerCase().localeCompare(y.toLowerCase());
+    const byNum = (x, y) => (x ?? Infinity) - (y ?? Infinity);
+    const byAlbum = (a, b) => {
+      const p = a.meta, q = b.meta;
+      return byText(p.albumArtist || p.artist, q.albumArtist || q.artist) || byText(p.album, q.album) ||
+        byNum(p.disc, q.disc) || byNum(p.track, q.track) || byName(a, b);
+    };
+    // Audio before images, so both orders apply each to its own kind
+    const byKind = (a, b) => (b.audio - a.audio) || (a.audio ? byAlbum(a, b) : byName(a, b));
+    // An album loaded in one day plays in album order (WEB-16)
+    const byDate = (dir) => (a, b) => dir * byDay(a, b) || byKind(a, b) || dir * byHash(a, b);
     switch (s.sort) {
       case 'date-asc': view.sort(byDate(1)); break;
       case 'date-desc': view.sort(byDate(-1)); break;
       // Unnamed images last, in the default (Newest) order
       case 'name': view.sort((a, b) => byName(a, b) || byDate(-1)(a, b)); break;
+      // Audio first, in album order; images after, in the default order
+      case 'album': view.sort((a, b) => (b.audio - a.audio) || (a.audio && byAlbum(a, b)) || byDate(-1)(a, b)); break;
       case 'size-asc': view.sort((a, b) => a.bytes - b.bytes || byHash(a, b)); break;
       case 'size-desc': view.sort((a, b) => b.bytes - a.bytes || byHash(a, b)); break;
       default: view.sort((a, b) => a.rand - b.rand);
@@ -484,7 +579,7 @@
     $('count').textContent = matched.length === images.length
       ? images.length.toLocaleString()
       : `${matched.length.toLocaleString()} / ${images.length.toLocaleString()}`;
-    $('count').title = `${matched.length.toLocaleString()} of ${images.length.toLocaleString()} images shown`;
+    $('count').title = `${matched.length.toLocaleString()} of ${images.length.toLocaleString()} files shown`;
     $('shuffleBtn').hidden = s.sort !== 'random';
     // The filter button shows a dot while any filter under it is set
     const set = [s.dateFrom || s.dateTo, s.sizeMin !== null || s.sizeMax !== null, s.type].filter(Boolean).length;
@@ -789,7 +884,7 @@
     rendered = 0;
     const empty = $('empty');
     empty.hidden = view.length > 0;
-    if (!view.length) empty.textContent = 'No images match these filters.';
+    if (!view.length) empty.textContent = 'No files match these filters.';
     renderMore();
   }
 
@@ -843,7 +938,10 @@
     tile.classList.toggle('sel', selected.has(im.hash));
     tile.classList.toggle('pend', pendingHashes.has(im.hash));
     let media;
-    if (im.video) {
+    if (im.audio) {
+      media = audioArt(im);
+      tile.classList.add('audio');
+    } else if (im.video) {
       media = document.createElement('video');
       media.src = im.src + '#t=0.1';
       media.preload = 'metadata';
@@ -858,7 +956,8 @@
     const check = document.createElement('span');
     check.className = 'check';
     tile.append(media, check);
-    if (im.video || im.ext === 'gif') {
+    if (im.audio) tile.append(audioTitle(im, 'atitle'));
+    else if (im.video || im.ext === 'gif') {
       const kind = document.createElement('span');
       kind.className = 'kind';
       kind.textContent = im.video ? '▶ ' + im.ext : im.ext;
@@ -874,9 +973,103 @@
    * @returns {string}
    */
   function describe(im) {
+    if (im.audio) return describeAudio(im);
     const name = queuedName(im) ?? im.name;
     return (name ? name + (name === im.name && im.num ? '~' + im.num : '') + '\n' : '') + `${im.date || 'no date'} · ${humanSize(im.bytes)} · ${im.ext}\n` +
       (im.tags.length ? im.tags.join(', ') : 'no tags');
+  }
+
+  /**
+   * An audio file's tooltip: its title, `Artist, Year`, the album,
+   * `type · length · size`, the date added and the tags, leaving out what
+   * it lacks (WEB-35).
+   * @param {Img} im - An audio file
+   * @returns {string}
+   */
+  function describeAudio(im) {
+    const m = im.meta;
+    return [
+      titleOf(im),
+      [m.artist, m.year].filter(Boolean).join(', '),
+      m.album,
+      [im.ext, playTime(m.seconds), humanSize(im.bytes)].filter(Boolean).join(' · '),
+      im.date,
+      im.tags.join(', '),
+    ].filter(Boolean).join('\n');
+  }
+
+  /**
+   * What an audio file is called on its tile and in the full window view:
+   * its name (REQ-16), with its number if shared, or a queued name in its
+   * place; else its title; else its short ID.
+   * @param {Img} im - An audio file
+   * @returns {string}
+   */
+  function titleOf(im) {
+    const queued = queuedName(im);
+    if (queued) return queued;
+    if (im.name) return im.name + (im.num ? '~' + im.num : '');
+    return im.meta.title || shortHash(im.hash);
+  }
+
+  /**
+   * A length in seconds as a clock shows it, eg 3:07 or 1:02:09.
+   * @param {?number} seconds
+   * @returns {string} '' when unknown
+   */
+  function playTime(seconds) {
+    if (seconds === null || seconds === undefined) return '';
+    const h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, sec = seconds % 60;
+    const two = (n) => String(n).padStart(2, '0');
+    return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
+  }
+
+  /**
+   * An audio file's art, or the notes where it has none or its art fails
+   * to load (eg a git clone before its first BUILDWEB; WEB-34).
+   * @param {Img} im - An audio file
+   * @returns {HTMLElement} An img, or a span holding the notes
+   */
+  function audioArt(im) {
+    const notes = () => {
+      const span = document.createElement('span');
+      span.className = 'notes';
+      span.innerHTML = '<svg class="i"><use href="#i-notes"/></svg>';
+      return span;
+    };
+    if (!im.meta.art) return notes();
+    const img = document.createElement('img');
+    img.src = im.meta.art;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '';
+    img.draggable = false;
+    img.addEventListener('error', () => img.replaceWith(notes()));
+    return img;
+  }
+
+  /**
+   * An audio file's title over its art, with the artist under it, smaller.
+   * The full window view adds the year to the artist.
+   * @param {Img} im - An audio file
+   * @param {string} cls - 'atitle' on a tile, 'lbtitle' in the view
+   * @returns {HTMLElement}
+   */
+  function audioTitle(im, cls) {
+    const box = document.createElement('div');
+    box.className = cls;
+    const title = document.createElement('span');
+    title.className = 't';
+    title.textContent = titleOf(im);
+    box.append(title);
+    const by = cls === 'lbtitle' ? [im.meta.artist, im.meta.year].filter(Boolean).join(' · ') : im.meta.artist;
+    if (by) {
+      const artist = document.createElement('span');
+      artist.className = 'a';
+      artist.textContent = by;
+      box.append(artist);
+    }
+    return box;
   }
 
   /**
@@ -890,6 +1083,8 @@
       tile.classList.toggle('sel', selected.has(im.hash));
       tile.classList.toggle('pend', pendingHashes.has(im.hash));
       tile.title = describe(im);
+      // A queued name changes what an audio tile says
+      if (im.audio) tile.querySelector('.atitle').replaceWith(audioTitle(im, 'atitle'));
     }
     updateSelBar();
   }
@@ -967,7 +1162,14 @@
     const box = $('lbMedia');
     if (box.dataset.hash !== im.hash) {
       let media;
-      if (im.video) {
+      if (im.audio) {
+        // Arriving never plays it (WEB-36)
+        media = document.createElement('div');
+        media.className = 'lbaudio';
+        const art = audioArt(im);
+        if (art.tagName === 'IMG') art.loading = 'eager';
+        media.append(art, audioTitle(im, 'lbtitle'));
+      } else if (im.video) {
         media = document.createElement('video');
         Object.assign(media, { src: im.src, controls: true, autoplay: true, loop: true, muted: true });
         media.addEventListener('loadedmetadata', () => notePixels(im, media.videoWidth, media.videoHeight));
@@ -986,7 +1188,11 @@
       panY = 0.5;
       lbPlace = null;
       const next = view[lbIndex + 1];
-      if (next && !next.video) new Image().src = next.src;
+      if (next?.audio) { if (next.meta.art) new Image().src = next.meta.art; }
+      else if (next && !next.video) new Image().src = next.src;
+    } else if (im.audio) {
+      // A name queued in the info line changes the title over the art
+      box.querySelector('.lbtitle').replaceWith(audioTitle(im, 'lbtitle'));
     }
     renderCaption();
   }
@@ -1027,6 +1233,7 @@
     if (name) cap.append(name);
     add(im.date || 'no date');
     add(humanSize(im.bytes));
+    if (im.audio && im.meta.seconds !== null) add(playTime(im.meta.seconds));
     if (extended && im.px) add(im.px + ' px');
     if (extended) add(im.ext);
     const tags = document.createElement('span');
@@ -1053,7 +1260,8 @@
    */
   function placeImage() {
     const box = $('lbMedia');
-    const img = box.querySelector('img');
+    // Audio art is fitted by CSS, never zoomed (WEB-36)
+    const img = box.querySelector(':scope > img');
     lbPlace = null;
     if (!img || !img.naturalWidth) return;
     const vw = box.clientWidth;
@@ -1127,7 +1335,7 @@
     const im = view[lbIndex];
     // 1:1 says the pixel ratio it uses, as one wrong makes 1:1 wrong (P changes it)
     const ratio = ZOOMS[zoom].name === '1:1' ? `, ${+pixelRatio().ratio.toFixed(3)} screen px per page px (P changes)` : '';
-    toast(`Zoom: ${ZOOMS[zoom].name}${ratio}` + (im.video ? ' (images only)' : ''), ratio ? 2500 : 1000);
+    toast(`Zoom: ${ZOOMS[zoom].name}${ratio}` + (im.video || im.audio ? ' (images only)' : ''), ratio ? 2500 : 1000);
   }
 
   /**
@@ -1491,15 +1699,28 @@
   function scheduleSlide() {
     clearTimeout(slideTimer);
     slideTimer = setTimeout(() => {
-      if (lbIndex >= view.length - 1) {
+      const next = nextImage(lbIndex + 1);
+      if (next < 0) {
         stopSlideshow();
         showLightbox();
         toast('Slideshow ended: last image');
         return;
       }
       scheduleSlide();
-      lightboxStep(1);
+      lbIndex = next;
+      showLightbox();
     }, SLIDE_DELAYS[slideDelay] * 1000);
+  }
+
+  /**
+   * The slideshow's next stop: the first image (or video) in the view from
+   * a place on, as it skips audio (WEB-36).
+   * @param {number} from - Position in the view
+   * @returns {number} Its position, or -1 if there is none
+   */
+  function nextImage(from) {
+    for (let i = from; i < view.length; i++) if (!view[i].audio) return i;
+    return -1;
   }
 
   /**
@@ -2615,7 +2836,7 @@
 
   /** Sort orders as named in the page's address, by their sortSel value. */
   const SORT_NAMES = {
-    'date-desc': 'newest', 'date-asc': 'oldest', name: 'name', 'size-desc': 'largest', 'size-asc': 'smallest', random: 'random',
+    'date-desc': 'newest', 'date-asc': 'oldest', name: 'name', album: 'album', 'size-desc': 'largest', 'size-asc': 'smallest', random: 'random',
   };
   /** The address fragment the page last wrote or read, so the hashchange it may cause is ignored. */
   let urlSeen = null;
@@ -2735,7 +2956,7 @@
           break;
         case 'type':
           if ([...$('typeSel').options].some((o) => o.value && o.value === value.toLowerCase())) set.type = value.toLowerCase();
-          else no('no images of this type');
+          else no('no files of this type');
           break;
         case 'sort': {
           const sort = Object.keys(SORT_NAMES).find((k) => SORT_NAMES[k] === value.toLowerCase());
@@ -3045,9 +3266,7 @@
       state.include = []; state.exclude = [];
       readFilterInputs();
     });
-    for (const ext of [...new Set(images.map((im) => im.ext))].sort()) {
-      $('typeSel').append(new Option(ext, ext));
-    }
+    fillTypes();
 
     $('treeBtn').addEventListener('click', () => setTree($('tree').hidden));
     $('selectBtn').addEventListener('click', () => { selecting = !selecting; updateSelBar(); });
@@ -3068,8 +3287,9 @@
     $('infoBtn').addEventListener('click', showInfo);
     // From the first image shown, whatever the grid's scroll
     $('slideBtn').addEventListener('click', () => {
-      if (!view.length) { toast('No images to show'); return; }
-      openLightbox(0);
+      const first = nextImage(0);
+      if (first < 0) { toast('No images to show'); return; }
+      openLightbox(first);
       toggleSlideshow();
     });
     // Inside the filter box, which would take the click to focus its input

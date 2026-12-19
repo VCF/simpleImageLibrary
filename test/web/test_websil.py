@@ -44,7 +44,7 @@ def test_exact_filter_leaves_out_tags_below(page):
     page.open("tag=%3DAnimal")
     page.wait_count("0 / 3")
     assert page.visible("#empty")
-    assert "No images match" in page.el("#empty").text
+    assert "No files match" in page.el("#empty").text
 
 
 @pytest.mark.req("WEB-20")
@@ -54,7 +54,7 @@ def test_unusable_address_settings_are_listed(page):
     assert page.visible("#urlNote")
     rows = [r.text for r in page.all("#urlNoteBody tr")]
     assert rows == ["colour=red unknown setting",
-                    "sort=sideways sort is one of newest, oldest, name, largest, smallest, random"]
+                    "sort=sideways sort is one of newest, oldest, name, album, largest, smallest, random"]
     page.el("#urlNote").click()
     assert not page.visible("#urlNote")
 

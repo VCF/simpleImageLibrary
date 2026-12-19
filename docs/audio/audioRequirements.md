@@ -604,6 +604,9 @@ Steps:
    Album sort). Tiles, the full window view, the slideshow skipping audio, no
    playback yet. Browser tests on ffmpeg-made clips; the test server gains
    HTTP Range support, and Chromium its autoplay and mute flags
+   **Done 2026-12-19**: merged but for the play buttons and the playing
+   outline, which wait for step 3 (see WEB-35, WEB-36 below). Tests in
+   `test/web/test_audio.py`, on the `audio` library in `conftest.py`
 3. **Playing** (WEB-37, WEB-38). The player on one `<audio>` element, with
    the native fallback switch tested in both modes; playlists that wrap and
    jump; one file playing at a time; Media Session without art
@@ -629,61 +632,27 @@ with it; the rest of those lines wait for steps 2 and 3
 <a id="web-35"></a>
 # WEB-35 Audio tiles
 
-* An audio tile shows its art, fitted or filling it as the user's Tiles
-  setting says ([WEB-17](#web-17)), as image tiles do (**Decided**); covers are
-  about square, so the two differ little
-* Colors follow the page's theme button ([WEB-11](#web-11)) and accent
-  (`WEBACCENT`), as everything else on the page does (**Decided**); audio adds
-  no theme or accent of its own
-* With no art, it shows musical notes on a plain background in the theme's
-  colors: one inline SVG symbol, reused by every tile (no image to load). Not
-  tinted by album (**Decided**, by the user's choice of extras)
-* Its title, in white with a dark shadow so it reads over any art, light or
-  dark, along the bottom from the left, up to two lines, then cut with `…`.
-  The title is the file's name ([REQ-16](#req-16)), as on image tiles' tooltips:
-  a queued name in place of its own, a shared name with its number (`Joy~2`).
-  A name is the metadata title unless renamed ([AUD-03](#aud-03)), and showing
-  the name means renaming one changes what the tile says. With no name, the
-  title metadata, else the short ID
-  * **Decided:** under the title, smaller, the artist, on one line cut with
-    `…`; left out when the file has none. No type and length, and no shade
-    under the title (the shadow alone). A video's `▶ mp4` label is in the
-    bottom right corner, which the play button takes, so audio has no corner
-    label
+Merged into `docs/requirements.md` (build step 2, 2026-12-19), all but what
+needs the player, which waits for step 3 so the page never shows a button
+that does nothing:
+
 * A play button, a triangle in a circle, in the bottom right corner, shown
   only while the pointer is over the tile (**Decided**), and always on the
   tile of the file the player holds. Where there is no hover (a touch screen,
   `@media (hover: none)`), always shown. Clicking it plays the file
   ([WEB-37](#web-37); in a playlist, [WEB-38](#web-38)) and doesn't open the
-  full window view. The tile of the file the player holds is outlined in the
-  accent color, and its button is a pause button while it plays, so the
+  full window view; in selection mode it still plays. The tile of the file
+  the player holds is outlined in the accent color (not yellow, so it doesn't
+  look selected), and its button is a pause button while it plays, so the
   pointer is already on Pause
-* Clicking anywhere else on the tile opens the full window view as for an
-  image; in selection mode it selects, and the play button still plays
-* The tick box, the queued dot and the selected outline are as for images
-  ([WEB-03](#web-03), [WEB-31](#web-31)). The playing outline is the accent
-  color, so it doesn't look like a selection (yellow)
-* The tooltip: the name, `Artist, Year`, the album, `type · length · size`,
-  the date added and the tags, leaving out what the file lacks
-* Tiles out of view don't load their art ([WEB-30](#web-30))
 
 <a id="web-36"></a>
 # WEB-36 Full window view of audio
 
-* The full window view steps through audio as through images
-  ([WEB-04](#web-04)): an audio file is shown as its art (or the notes),
-  fitted to the window. Zoom ([WEB-06](#web-06)) doesn't apply, as for video
-* The title as on its tile, large, over the bottom of the art with the same
-  shadow, and `Artist · Year` under it, smaller
-* A larger play button at the bottom right of the art, as on the tile. Clicking
-  elsewhere steps, as for images (left third back)
-* The info line ([WEB-05](#web-05)) as for any file, with the length after the
-  size, and in Extended the type
-* Arriving at an audio file never plays it: the player plays only what it is
-  asked to
-* The slideshow ([WEB-07](#web-07)) skips audio: it moves to the next image,
-  and ends at the last image as now
-* The art of the next file is loaded ahead, as the next image is
+Merged into `docs/requirements.md` (build step 2, 2026-12-19), but for:
+
+* A larger play button at the bottom right of the art, as on the tile
+  (step 3)
 
 <a id="web-37"></a>
 # WEB-37 The player
@@ -872,22 +841,20 @@ Keys, with no dialog or context menu open, as for the other keys
 <a id="web-01-audio-play"></a>
 # WEB-01 (extends) WebSIL web page
 
-* *(The data part merged in build step 1, 2026-12-19; the page's guard
-  on audio rows, by suffix, goes in step 2.)* The "Audio" section is
-  replaced by: audio files are in the page's data ([WEB-34](#web-34)), shown ([WEB-35](#web-35), [WEB-36](#web-36)) and played
-  ([WEB-37](#web-37))
+* *(The data part merged in build step 1, the showing part and the guard's
+  removal in step 2, 2026-12-19.)* Still to merge: audio is played
+  ([WEB-37](#web-37)), and WEB-01's "still to merge" note goes
 * The browser keeps nothing new: the player opens at the bottom right and at
   full volume on each load (**Decided**, [WEB-37](#web-37))
 
 <a id="web-03-audio"></a>
 # WEB-03 (extends) Page layout and terms
 
+* *(Merged in step 2: "files" in the count's tooltip and the empty grid, and
+  Tile as any file.)* Still to merge, with the player:
 * Terms: **Player**, the floating player ([WEB-37](#web-37)); **Playlist**, the
   files it plays in turn ([WEB-38](#web-38)); **Play audio button**
 * Toolbar: the Play audio button follows the Slideshow button
-* "images" in the page's text becomes "files" where it counts audio too: the
-  count's tooltip ("n of m files shown"), "No files match these filters.",
-  Select all shown
 
 <a id="web-07-audio"></a>
 # WEB-04 and WEB-07 (extend) Full window view and slideshow
@@ -902,48 +869,16 @@ Keys, with no dialog or context menu open, as for the other keys
 <a id="web-15-audio"></a>
 # WEB-15 (extends) Type filter
 
-* **Decided:** the type list is a hierarchy of kinds, each kind followed by
-  its suffixes, indented, alphabetically:
-
-  ```
-  All types
-  All images
-     jpg
-     png
-  All audio
-     flac
-     mp3
-  All video
-     avif
-     gif
-  ```
-
-  * Choosing a kind shows every suffix under it; choosing a suffix, that
-    suffix only, as now. A kind is listed only if the library holds one of
-    its suffixes
-  * Kinds are told by suffix, from one list in `websil.js` shared with the
-    statistics' colors ([WEB-10](#web-10)): video and animation (`avif`,
-    `gif`, `mp4`, `mov`, `webm`, as the user listed; `avif` is there as
-    `SHRINKVID` writes animated AVIF), audio (AUD-01's suffixes), and images
-    (the rest). A still AVIF or GIF is counted as video, as the page can't
-    tell without opening it
-  * In the address as `type=images`, `type=audio` or `type=video`, or a
-    suffix as now ([WEB-20](#web-20)). Old addresses keep working
-  * The indent must show in the open list in Firefox and Chromium alike. A
-    `<select>` draws `<option>` padding differently in each, so the indent is
-    in the text (leading em spaces) unless the control is already custom
+Merged into `docs/requirements.md` (build step 2, 2026-12-19). The kinds'
+suffix list is `ANIM_EXT` and `AUDIO_EXT` in `websil.js`, which WEB-10's
+colors (step 5) should share
 
 <a id="web-16-audio"></a>
 # WEB-16 (extends) Sort order
 
-* **Problem:** Newest puts files added on one day in name order. An album is
-  loaded in one day, so under the default sort a playlist of it plays its
-  tracks alphabetically, not in album order
-* **Decided:** a new sort, **Album**: by album artist (else artist), album,
-  disc, track, then name; images after audio, in Newest order. And within
-  Newest and Oldest, audio added the same day in Album order rather than name
-  order, so an album added today plays in order under the default sort.
-  `sort=album` in the address
+Merged into `docs/requirements.md` (build step 2, 2026-12-19), with one
+addition: within a day, audio comes before images, as mixing Album and name
+order file by file gives no consistent sort
 
 <a id="web-24-audio"></a>
 # WEB-24 (extends) Context menu
@@ -988,12 +923,10 @@ Keys, with no dialog or context menu open, as for the other keys
 <a id="tech-02-websil-audio"></a>
 # TECH-02 (extends) Testing
 
-* Browser tests make 1 to 3 second clips with ffmpeg at test time (no music
-  committed), with and without art, in each format a browser plays
-* Chromium runs with `--autoplay-policy=no-user-gesture-required` and
-  `--mute-audio` (task 2: headless Chromium refused even muted playback)
-* The test server (`test/web/conftest.py`) gains HTTP Range support, without
-  which Chromium can't seek and gives Ogg wrong lengths (task 2)
+* *(Merged in build step 2, 2026-12-19: clips made with ffmpeg in MP3, FLAC
+  and Ogg Vorbis, the test server's Range support, Chromium's autoplay and
+  mute flags and Firefox's matching preferences.)* Step 3 may add a format
+  per browser (Opus, M4A) for playback
 * Media Session is checked by its metadata and handlers being set; media keys
   can't be pressed headlessly
 * The player is tested in both modes, custom and the browser's own controls

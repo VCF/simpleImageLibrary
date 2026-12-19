@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-992 tests (831 BATS, 161 browser), 0 without a requirement tag. Requirements 67/67 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+1007 tests (831 BATS, 176 browser), 0 without a requirement tag. Requirements 69/69 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -19,7 +19,7 @@ None.
 | ID | Requirement | Tests | By file |
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 2 | utils 2 |
-| TECH-02 | Testing | 32 | coverage 5, jobs 10, traceability 8, web/test_jscoverage 9 |
+| TECH-02 | Testing | 33 | coverage 5, jobs 10, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 68 | help 13, params 55 |
@@ -39,7 +39,7 @@ None.
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 36 | copy 34, fields 1, tags 1 |
 | REQ-15 | Exporting as GIF | 28 | gif 21, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 89 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
+| REQ-16 | Image names | 90 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_audio 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 13 | audioFields 6, fields 6, params 1 |
 | TAG-01 | Tagging | 26 | sil 2, tags 24 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
@@ -54,11 +54,11 @@ None.
 | AUD-04 | Album folders | 22 | album 20, audio 1, audioFields 1 |
 | WEB-01 | WebSIL web page | 29 | copy 1, maintain 1, web 24, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
-| WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
-| WEB-04 | Full window view | 11 | web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
-| WEB-05 | Full window view: info line | 15 | web/test_menu 4, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
-| WEB-06 | Full window view: zoom and pan | 8 | web/test_video 1, web/test_view 7 |
-| WEB-07 | Slideshow | 7 | web/test_view 7 |
+| WEB-03 | Page layout and terms | 8 | web/test_audio 1, web/test_selection 1, web/test_video 5, web/test_websil 1 |
+| WEB-04 | Full window view | 12 | web/test_audio 1, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-05 | Full window view: info line | 16 | web/test_audio 1, web/test_menu 4, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
+| WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
+| WEB-07 | Slideshow | 9 | web/test_audio 2, web/test_view 7 |
 | WEB-08 | Full window view: pixels per page pixel | 4 | web 2, web/test_view 2 |
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 5 | web 2, web/test_settings 2, web/test_websil 1 |
@@ -66,12 +66,12 @@ None.
 | WEB-12 | Settings drawer | 8 | web/test_settings 8 |
 | WEB-13 | Date filter | 14 | web/test_settings 14 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
-| WEB-15 | Type filter | 3 | web/test_settings 3 |
-| WEB-16 | Sort order | 5 | web/test_settings 3, web/test_websil 2 |
-| WEB-17 | Tiles: fit or fill | 2 | web/test_settings 2 |
+| WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
+| WEB-16 | Sort order | 6 | web/test_audio 1, web/test_settings 3, web/test_websil 2 |
+| WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 5 | web/test_websil 5 |
 | WEB-19 | Tag filters | 8 | web/test_settings 1, web/test_websil 7 |
-| WEB-20 | Settings in the page's address | 11 | web/test_settings 5, web/test_websil 6 |
+| WEB-20 | Settings in the page's address | 13 | web/test_audio 2, web/test_settings 5, web/test_websil 6 |
 | WEB-21 | Tag tree | 2 | web/test_websil 2 |
 | WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
 | WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
@@ -84,7 +84,9 @@ None.
 | WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 15 | web/test_selection 15 |
 | WEB-32 | Queued changes dialog | 7 | web/test_selection 7 |
-| WEB-34 | Audio in the page's data | 21 | audio 1, web 1, webcache 19 |
+| WEB-34 | Audio in the page's data | 22 | audio 1, web 1, web/test_audio 1, webcache 19 |
+| WEB-35 | Audio tiles | 15 | web/test_audio 15 |
+| WEB-36 | Full window view of audio | 5 | web/test_audio 5 |
 
 ## Parameters
 
@@ -108,7 +110,7 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 202 |  |
+| LIBRARY | 207 |  |
 | LINK | 27 |  |
 | MAKEGIF | 22 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
@@ -150,7 +152,7 @@ None.
 | COPIED | success | 9 |
 | MOVED | success | 16 |
 | UNREACHABLE | failure | 3 |
-| TIMEOUT | failure | 4 |
+| TIMEOUT | failure | 5 |
 | NOTFOUND | failure | 6 |
 | RATELIMIT | failure | 1 |
 | HTTPERROR | failure | 1 |

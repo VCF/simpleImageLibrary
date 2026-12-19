@@ -570,11 +570,12 @@ def test_sizes_are_in_the_address_as_typed(page):
 # --- WEB-15 type filter --------------------------------------------------
 
 @pytest.mark.req("WEB-15")
-def test_type_lists_the_library_suffixes_alphabetically(page):
+def test_type_lists_kinds_then_their_suffixes_alphabetically(page):
     opened(page)
     options = [(o.get_attribute("value"), o.get_attribute("textContent"))
                for o in Select(page.el("#typeSel")).options]
-    assert options == [("", "All types"), ("gif", "gif"), ("png", "png")]
+    assert options == [("", "All types"), ("images", "All images"), ("png", "\u2003\u2003png"),
+                       ("video", "All video"), ("gif", "\u2003\u2003gif")]
 
 
 @pytest.mark.req("WEB-15", "WEB-20")
@@ -591,7 +592,7 @@ def test_type_filter_and_its_address(page):
     # A type the library doesn't hold is listed as unusable
     page.open("type=jpg")
     page.wait_count("3")
-    assert [r.text for r in page.all("#urlNoteBody tr")] == ["type=jpg no images of this type"]
+    assert [r.text for r in page.all("#urlNoteBody tr")] == ["type=jpg no files of this type"]
 
 
 # --- WEB-17 tiles: fit or fill -------------------------------------------
