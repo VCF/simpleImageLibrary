@@ -63,6 +63,84 @@ checked by its module (`perl -MUnicode::Normalize -e1`), as `perl-base` gives
 the command alone; the draft commercial markers (REQ-10) are accepted for
 the MVP. Full wording in `audioLibrary.md`, "Settled questions".
 
+# Review follow-up (settled 2026-12-18)
+
+From the review of the MVP. One task per session, each with its own commit
+and tests, in this order:
+
+1. **Line break bug.** `audioTags` passes on ffprobe's compact escapes, so a
+   title `Line one⏎Line two` became the name `Line onenLine two`, and a tab
+   was removed (`Tabhere`). Decode `\n`, `\r`, `\t`, `\\` in `audioTags`;
+   whitespace becomes a space before cleaning (REQ-16). Add a test
+2. **Album art tests.** For every format that holds art (MP3, FLAC, M4A,
+   Ogg Vorbis, Opus): the ID is kept, the file is still audio, the art never
+   reaches fields or guidance. Ogg art is a `METADATA_BLOCK_PICTURE` comment
+   (method under "Album art inside the file" below). Fix the misnamed test
+   in `test/audio.bats` ("... survive retagging and art", which adds art to
+   FLAC only). WAV and `.weba` have no art support for now
+3. **Docs pass:**
+   * REQ-05: audio is checked by ID, MP3 and FLAC by SIL's own rule, the rest
+     with ffmpeg (not "with ffmpeg"); same in `audioLibrary.md`'s settled
+     question
+   * NFC moves from REQ-16 to TAG-03 / TECH-01; one glossary line that
+     "image" in older requirements means any stored file (no renaming)
+   * TECH-01 cleanup; TAG-05's test list moves to TECH-02's Audio section
+   * AUD-03 trimmed to the default and shared numbering (it repeats TAG-05,
+     TAG-06, REQ-17)
+   * This file: shorten the status paragraph; drop TECH-01 from "Existing
+     requirements to amend" (done); add the backlog items below
+4. **`@Source` field.** A reader function (no metadata name), giving
+   `Amazon` or `Bandcamp` from the store markers `isCommercialAudio` checks,
+   and `Free Music Archive` from its comment; it grows as markers are
+   learned. Default becomes
+   `AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source`.
+   To settle while writing: the name beside TAG-06 ("Source tag fields" is
+   Base Name / Domain Name); files with no source get `Unknown Source`
+   (placeholder) unless decided otherwise
+5. **`ALBUMFOLDER` requirements** (draft, review, merge), then
+6. **`ALBUMFOLDER` build.** Agreed design:
+   * `ALBUMFOLDER=~/path/` loads an album folder: refused unless it holds
+     audio, and if it holds more images than an album would; `.cue`,
+     `.log`, `.nfo`, `.m3u`, `.txt` and the like ignored, with one note
+   * Disc-like subfolders (`CD1/`, `Disc 2/`) are taken, each with its own
+     art or else the parent's; other subfolders (eg `Scans/`) ignored with a
+     note
+   * Art: one image in the folder is used; otherwise by name: `front`,
+     `cover`, `folder`, `album`, `AlbumArt*_Large` before `*Small`,
+     `<Album name>`, as `.jpg` or `.png`; names like `back`, `cd`, `disc`,
+     `inlay`, `tray` skipped; no clear choice adds no art, with a note.
+     `ALBUMART=path` names the image explicitly
+   * Art is written only into files that have none, never replacing art,
+     into a temporary copy before storing (sources untouched; ID unchanged)
+   * Art goes through the image `SHRINK` rules and their keep metrics, as
+     if the image were loaded normally; the shrunk version is embedded when
+     SIL would have kept it
+   * Art stays inside the audio file; it is not stored as a library image
+   * Each file is processed as a normal load: `TAG` and automatic tags
+     apply; `NAME` is refused (one name for every track). Works on the
+     command line and in manifests
+   * Files are also tagged `Source/CD` (may be wrong; the user retags). To
+     settle: this should stand in for `@Source`'s `Unknown Source`, not sit
+     beside it
+7. **Before merging `audio-mvp`:** run `make webtest` first, then the rest
+
+Not changing: REFETCH follows the new file's store markers (a download
+without Amazon's marker is taken as a non-commercial copy).
+
+WebSIL (separate, later task): the tag tree is a file browser. Folders
+holding only audio appear, and counts tally all media below them. Today
+`BUILDWEB` gives them with 0 images, as audio isn't in the page's data.
+
+Backlog, for later:
+* `CHECK` doesn't detect damage to tags or art (the ID covers audio only)
+* Art (or better tags) from a `DUPE`: a local copy with art is discarded
+  today, while a URL `REFETCH` would replace the stored file
+* Lyrics: an `.lrc` beside the track, or in its tags
+* MusicBrainz / AcoustID lookup (the user has notes for its requirements)
+* ReplayGain (L1): measured with ffmpeg `ebur128`, stored as tags or for
+  WebSIL; could be applied when exporting (AUD-07)
+* M3U playlists: a later task, being drafted
+
 # Read first
 
 1. [audioLibrary.md](audioLibrary.md): the proposal, then the findings of
