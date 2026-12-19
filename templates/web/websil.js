@@ -31,6 +31,15 @@
   const NAME_BAD_RE = /[^A-Za-z0-9 _\-À-ÖØ-öø-ÿ.,+=@%^]/g;
   /** Longest name SIL takes, in bytes of UTF-8. */
   const NAME_MAX_BYTES = 200;
+  /**
+   * The player's controls (WEB-37): false for its own, true for the
+   * browser's, those of its audio element, should a browser change ever
+   * block the custom ones. Changing this line, then BUILDWEB, is the whole
+   * switch; the browser tests run in both modes.
+   */
+  const NATIVE_PLAYER = false;
+  /** Seconds into a playlist's file within which |◀◀ goes to the previous file. */
+  const PREV_WITHIN = 3;
   const VIDEO_EXT = new Set(['mp4', 'webm', 'mov']);
   /** Stored audio suffixes (_silAudioSuffix in src/audio.sh). */
   const AUDIO_EXT = new Set(['mp3', 'ogg', 'opus', 'flac', 'm4a', 'weba', 'wav']);
@@ -268,6 +277,18 @@
   let swallowClick = false;
   /** Last pointer position, where / opens the tag menu in the lightbox. Null until it moves. */
   let pointer = null;
+  /**
+   * The player (WEB-37) and its playlist (WEB-38). Its audio element is the
+   * only source of truth for playing, the time and the volume; this holds
+   * what the element can't: the files, where the player was dragged to
+   * (its nearest corner and the distances from it, null for the bottom
+   * right), whether the info is pinned, and files failed in a row.
+   * @type {{list: Img[], at: number, isList: boolean, pinned: boolean,
+   *     spot: ?{h: string, x: number, v: string, y: number}, failed: number}}
+   */
+  const player = { list: [], at: -1, isList: false, pinned: false, spot: null, failed: 0 };
+  /** Whether the Media Session's actions have been given, which is done once. */
+  let mediaWired = false;
 
   // ---------------------------------------------------------------- data
 
@@ -581,6 +602,7 @@
       : `${matched.length.toLocaleString()} / ${images.length.toLocaleString()}`;
     $('count').title = `${matched.length.toLocaleString()} of ${images.length.toLocaleString()} files shown`;
     $('shuffleBtn').hidden = s.sort !== 'random';
+    updatePlayBtn();
     // The filter button shows a dot while any filter under it is set
     const set = [s.dateFrom || s.dateTo, s.sizeMin !== null || s.sizeMax !== null, s.type].filter(Boolean).length;
     $('filterDot').hidden = !set;
@@ -956,7 +978,11 @@
     const check = document.createElement('span');
     check.className = 'check';
     tile.append(media, check);
-    if (im.audio) tile.append(audioTitle(im, 'atitle'));
+    if (im.audio) {
+      const mine = im === playerFile();
+      tile.classList.toggle('playing', mine);
+      tile.append(audioTitle(im, 'atitle'), playButton(mine && isPlaying()));
+    }
     else if (im.video || im.ext === 'gif') {
       const kind = document.createElement('span');
       kind.className = 'kind';
@@ -1086,6 +1112,8 @@
       // A queued name changes what an audio tile says
       if (im.audio) tile.querySelector('.atitle').replaceWith(audioTitle(im, 'atitle'));
     }
+    // and what the player says
+    renderPlayer();
     updateSelBar();
   }
 
@@ -1168,7 +1196,7 @@
         media.className = 'lbaudio';
         const art = audioArt(im);
         if (art.tagName === 'IMG') art.loading = 'eager';
-        media.append(art, audioTitle(im, 'lbtitle'));
+        media.append(art, audioTitle(im, 'lbtitle'), playButton(im === playerFile() && isPlaying()));
       } else if (im.video) {
         media = document.createElement('video');
         Object.assign(media, { src: im.src, controls: true, autoplay: true, loop: true, muted: true });
@@ -1743,6 +1771,594 @@
     scheduleSlide();
     toast(`Slideshow: every ${SLIDE_DELAYS[slideDelay]}s`);
     showLightbox();
+  }
+
+  // ---------------------------------------------------------------- player
+
+  /**
+   * The file the player holds.
+   * @returns {?Img} null while the player is closed
+   */
+  function playerFile() {
+    return player.list[player.at] || null;
+  }
+
+  /**
+   * Whether the player's file is sounding: neither paused nor ended.
+   * @returns {boolean}
+   */
+  function isPlaying() {
+    const a = $('pAudio');
+    return !!playerFile() && !a.paused && !a.ended;
+  }
+
+  /**
+   * A play button, for a tile (WEB-35) or the full window view (WEB-36).
+   * The click is the grid's or the view's, which know the file.
+   * @param {boolean} pause - Show Pause, as its file is playing
+   * @returns {HTMLButtonElement}
+   */
+  function playButton(pause) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'playb';
+    b.innerHTML = '<svg class="i f"><use/></svg>';
+    setPlayButton(b, pause);
+    return b;
+  }
+
+  /**
+   * Show Play or Pause on a play button.
+   * @param {HTMLButtonElement} b
+   * @param {boolean} pause
+   * @returns {void}
+   */
+  function setPlayButton(b, pause) {
+    b.querySelector('use').setAttribute('href', pause ? '#i-pause' : '#i-play');
+    setTip(b, pause ? 'Pause' : 'Play');
+  }
+
+  /**
+   * Name a button in its tooltip and for screen readers.
+   * @param {HTMLElement} b
+   * @param {string} text
+   * @returns {void}
+   */
+  function setTip(b, text) {
+    b.title = text;
+    b.setAttribute('aria-label', text);
+  }
+
+  /**
+   * Name the Play audio button for the audio shown (WEB-38): disabled, not
+   * hidden, with none, so the buttons after it never move.
+   * @returns {void}
+   */
+  function updatePlayBtn() {
+    const n = matched.reduce((sum, im) => sum + im.audio, 0);
+    const b = $('playBtn');
+    b.disabled = !n;
+    b.dataset.tip = n
+      ? `Play ${n.toLocaleString()} audio file${n === 1 ? '' : 's'} in the current view`
+      : 'No audio files in the current view';
+  }
+
+  /**
+   * A play button's click (WEB-38): pause or resume the file the player
+   * holds; jump to a file of the playlist, keeping the playlist; else play
+   * the file on its own, replacing any playlist.
+   * @param {Img} im - An audio file
+   * @returns {void}
+   */
+  function playFile(im) {
+    if (im === playerFile()) { togglePlay(); return; }
+    const at = player.isList ? player.list.indexOf(im) : -1;
+    if (at >= 0) player.at = at;
+    else Object.assign(player, { list: [im], at: 0, isList: false });
+    player.failed = 0;
+    loadTrack();
+  }
+
+  /**
+   * The Play audio button (WEB-38): play the audio shown, in the order
+   * shown, each file once (By Tag may show one under several tags), from
+   * the first.
+   * @returns {void}
+   */
+  function playView() {
+    const seen = new Set();
+    const list = view.filter((im) => im.audio && !seen.has(im) && seen.add(im));
+    if (!list.length) return;
+    Object.assign(player, { list, at: 0, isList: true, failed: 0 });
+    loadTrack();
+  }
+
+  /**
+   * Load the player's file into its audio element, from the start, and play
+   * it. A browser refusing to play without a click leaves it paused; a file
+   * that can't be played says so through the element's error event.
+   * @returns {void}
+   */
+  function loadTrack() {
+    const a = $('pAudio');
+    const im = playerFile();
+    openPlayer();
+    a.src = im.src;
+    renderPlayer();
+    a.play().catch(renderPlayState);
+    setMediaSession(im);
+  }
+
+  /**
+   * Play or pause the player's file. Played again once ended, it starts over.
+   * @returns {void}
+   */
+  function togglePlay() {
+    const a = $('pAudio');
+    if (!playerFile()) return;
+    if (a.paused || a.ended) a.play().catch(renderPlayState);
+    else a.pause();
+  }
+
+  /**
+   * Move through the playlist, which wraps both ways (WEB-38). A playlist
+   * of one file plays it again.
+   * @param {number} step - +1 the next file, -1 the previous
+   * @returns {void}
+   */
+  function playlistStep(step) {
+    const n = player.list.length;
+    player.at = (player.at + step + n) % n;
+    loadTrack();
+  }
+
+  /**
+   * |◀◀ (WEB-37): back to the start; in a playlist within PREV_WITHIN
+   * seconds of it, the previous file.
+   * @returns {void}
+   */
+  function playerPrev() {
+    const a = $('pAudio');
+    if (player.isList && a.currentTime < PREV_WITHIN) playlistStep(-1);
+    else { a.currentTime = 0; renderTime(); }
+  }
+
+  /**
+   * ▶▶| (WEB-37): in a playlist, the next file; a single file sits paused at
+   * its end.
+   * @returns {void}
+   */
+  function playerNext() {
+    const a = $('pAudio');
+    if (player.isList) { playlistStep(1); return; }
+    a.pause();
+    if (Number.isFinite(a.duration)) a.currentTime = a.duration;
+    renderTime();
+  }
+
+  /**
+   * ✕: stop, empty the playlist, and hide the player. It opens at the
+   * bottom right again next time.
+   * @returns {void}
+   */
+  function closePlayer() {
+    const a = $('pAudio');
+    a.pause();
+    a.removeAttribute('src');
+    a.load();
+    Object.assign(player, { list: [], at: -1, isList: false, spot: null, failed: 0 });
+    pinInfo(false);
+    $('player').hidden = true;
+    delete $('pArt').dataset.hash;
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
+    }
+    markPlaying();
+  }
+
+  /**
+   * Show the player, at the bottom right, if it isn't open already.
+   * @returns {void}
+   */
+  function openPlayer() {
+    if (!$('player').hidden) return;
+    $('player').hidden = false;
+    placePlayer();
+  }
+
+  /**
+   * Put the player where it was dragged to, from that corner, else at the
+   * bottom right, keeping it wholly in the window. Anchored to a corner,
+   * it stays in that corner as the window is resized.
+   * @returns {void}
+   */
+  function placePlayer() {
+    const p = $('player');
+    if (p.hidden) return;
+    const at = player.spot || { h: 'right', x: 18, v: 'bottom', y: 18 };
+    Object.assign(p.style, { left: '', right: '', top: '', bottom: '' });
+    p.style[at.h] = at.x + 'px';
+    p.style[at.v] = at.y + 'px';
+    const r = p.getBoundingClientRect();
+    const left = Math.max(4, Math.min(r.left, innerWidth - r.width - 4));
+    const top = Math.max(4, Math.min(r.top, innerHeight - r.height - 4));
+    if (left !== r.left || top !== r.top) {
+      Object.assign(p.style, { left: left + 'px', top: top + 'px', right: '', bottom: '' });
+    }
+  }
+
+  /**
+   * Redraw the player for its file: art, title, playlist line, tooltips,
+   * info, time and Play / Pause.
+   * @returns {void}
+   */
+  function renderPlayer() {
+    const im = playerFile();
+    if (!im) return;
+    const title = titleOf(im);
+    $('pTitle').textContent = title;
+    $('pTitle').title = title;
+    // Only on a new file, so the art doesn't flicker on each redraw
+    if ($('pArt').dataset.hash !== im.hash) {
+      const art = audioArt(im);
+      if (art.tagName === 'IMG') art.loading = 'eager';
+      $('pArt').replaceChildren(art);
+      $('pArt').dataset.hash = im.hash;
+    }
+    const list = player.isList;
+    $('pNx').hidden = !list;
+    if (list) {
+      // On the last file, the first, as the playlist wraps
+      $('pNxText').textContent = 'Next: ' + titleOf(player.list[(player.at + 1) % player.list.length]);
+      $('pPos').textContent = `${player.at + 1} / ${player.list.length}`;
+    }
+    setTip($('pPrev'), list ? `Back to the start; within ${PREV_WITHIN} s, the previous file` : 'Back to the start');
+    setTip($('pNext'), list ? 'Next file' : 'To the end');
+    renderInfo();
+    renderTime();
+    renderPlayState();
+  }
+
+  /**
+   * The player's file's length in whole seconds: from the data (WEB-34),
+   * else the element's once it knows.
+   * @returns {?number}
+   */
+  function playerTotal() {
+    const s = playerFile()?.meta.seconds;
+    const d = $('pAudio').duration;
+    return s ?? (Number.isFinite(d) ? Math.round(d) : null);
+  }
+
+  /**
+   * Redraw the elapsed time and the track. The total doesn't change; at the
+   * end the elapsed time equals it, as the data's length is rounded.
+   * @returns {void}
+   */
+  function renderTime() {
+    if (!playerFile()) return;
+    const a = $('pAudio');
+    const total = playerTotal();
+    const length = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : total;
+    const atEnd = a.ended || (!!length && a.currentTime >= length);
+    let elapsed = atEnd && total !== null ? total : Math.floor(a.currentTime);
+    if (total !== null) elapsed = Math.min(elapsed, total);
+    $('pCur').textContent = playTime(elapsed);
+    $('pDur').textContent = total === null ? '' : playTime(total);
+    const pc = length ? Math.min(100, (a.currentTime / length) * 100) : 0;
+    $('pFill').style.width = pc + '%';
+    $('pKnob').style.left = pc + '%';
+    if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && Number.isFinite(a.duration)) {
+      try {
+        navigator.mediaSession.setPositionState({ duration: a.duration, position: Math.min(a.currentTime, a.duration), playbackRate: 1 });
+      } catch (e) { /* a position the browser won't take, eg while loading */ }
+    }
+  }
+
+  /**
+   * Redraw Play / Pause on the player, the tiles and the full window view.
+   * @returns {void}
+   */
+  function renderPlayState() {
+    const on = isPlaying();
+    $('pPlayUse').setAttribute('href', on ? '#i-pause' : '#i-play');
+    setTip($('pPlay'), on ? 'Pause' : 'Play');
+    if ('mediaSession' in navigator && playerFile()) navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
+    markPlaying();
+  }
+
+  /**
+   * Outline the tile of the file the player holds, and show Pause on its
+   * buttons while it plays (WEB-35, WEB-36).
+   * @returns {void}
+   */
+  function markPlaying() {
+    const im = playerFile();
+    const on = isPlaying();
+    for (const tile of $('grid').querySelectorAll('.tile.audio')) {
+      const mine = view[tile.dataset.i] === im;
+      tile.classList.toggle('playing', mine);
+      setPlayButton(tile.querySelector('.playb'), mine && on);
+    }
+    const big = $('lbMedia').querySelector('.playb');
+    if (big) setPlayButton(big, view[lbIndex] === im && on);
+  }
+
+  /**
+   * Fill the player's info (WEB-37) with only the fields its file has.
+   * @returns {void}
+   */
+  function renderInfo() {
+    const im = playerFile();
+    if (!im) return;
+    const m = im.meta;
+    const box = $('pInfo');
+    box.replaceChildren();
+    const line = (text, cls) => {
+      if (!text) return;
+      const d = document.createElement('div');
+      d.textContent = text;
+      if (cls) d.className = cls;
+      box.append(d);
+    };
+    line(m.title || titleOf(im), 't');
+    line([m.artist, m.year].filter(Boolean).join(' · '));
+    line(m.genre, 'dim');
+    line(m.album);
+    // The disc only with evidence of two or more: 1/2, or 2 with no total
+    const disc = m.disc !== null && ((m.discs ?? 0) >= 2 || m.disc >= 2) ? `Disc ${m.disc}` : '';
+    line([disc, m.track !== null ? `Track ${m.track}` : ''].filter(Boolean).join(' - '), m.album ? 'ind' : 'dim');
+    line([humanSize(im.bytes), playTime(m.seconds), im.ext].filter(Boolean).join(' · '), 'dim');
+    if (player.pinned) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'pb sm pin-x';
+      x.innerHTML = '<svg class="i"><use href="#i-x"/></svg>';
+      setTip(x, 'Close');
+      x.addEventListener('click', () => pinInfo(false));
+      box.append(x);
+    }
+  }
+
+  /**
+   * Show or hide the player's info, above the player, or below it near the
+   * top of the window.
+   * @param {boolean} on
+   * @returns {void}
+   */
+  function showPlayerInfo(on) {
+    const pop = $('pInfo');
+    pop.hidden = !on;
+    if (on) pop.classList.toggle('below', $('player').getBoundingClientRect().top < pop.offsetHeight + 20);
+  }
+
+  /**
+   * Pin the player's info open, with its own ✕, or unpin and hide it.
+   * @param {boolean} on
+   * @returns {void}
+   */
+  function pinInfo(on) {
+    player.pinned = on;
+    $('pInfoBtn').setAttribute('aria-pressed', on);
+    renderInfo();
+    showPlayerInfo(on);
+  }
+
+  /**
+   * Set the volume from the slider's position (WEB-37). It follows loudness
+   * as heard: the element's volume is the position squared, so half way is
+   * a quarter of full power.
+   * @param {number} position - 0 mutes, 1 is full
+   * @returns {void}
+   */
+  function setVolume(position) {
+    const s = Math.round(Math.max(0, Math.min(1, position)) * 100) / 100;
+    $('pAudio').volume = s * s;
+  }
+
+  /**
+   * The slider's position for the element's volume.
+   * @returns {number} 0 to 1
+   */
+  function volumePosition() {
+    const a = $('pAudio');
+    return a.muted ? 0 : Math.round(Math.sqrt(a.volume) * 100) / 100;
+  }
+
+  /**
+   * Redraw the speaker and the slider from the element's volume.
+   * @returns {void}
+   */
+  function renderVolume() {
+    const s = volumePosition();
+    const pc = Math.round(s * 100);
+    $('pVolPct').textContent = pc;
+    $('pVFill').style.height = pc + '%';
+    $('pVKnob').style.bottom = pc + '%';
+    $('pVolUse').setAttribute('href', s === 0 ? '#i-vol0' : s < 0.5 ? '#i-vol1' : '#i-vol3');
+    setTip($('pVolBtn'), `Volume ${pc}%`);
+  }
+
+  /**
+   * Give the browser the file playing, for the media keys and the desktop's
+   * now-playing panel, and on the first file the actions. No art: Chromium
+   * refuses file:// art, and the page can't read an image's bytes to make
+   * a data: address of it (WEB-37).
+   * @param {Img} im
+   * @returns {void}
+   */
+  function setMediaSession(im) {
+    if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
+    const ms = navigator.mediaSession;
+    ms.metadata = new MediaMetadata({ title: titleOf(im), artist: im.meta.artist, album: im.meta.album });
+    if (mediaWired) return;
+    mediaWired = true;
+    const a = $('pAudio');
+    const actions = {
+      play: () => a.play().catch(renderPlayState),
+      pause: () => a.pause(),
+      stop: closePlayer,
+      previoustrack: playerPrev,
+      nexttrack: playerNext,
+      seekto: (d) => { a.currentTime = d.seekTime; },
+    };
+    for (const [action, fn] of Object.entries(actions)) {
+      try { ms.setActionHandler(action, fn); } catch (e) { /* an action this browser doesn't offer */ }
+    }
+  }
+
+  /**
+   * Connect the player: its element's events, its controls, dragging, and
+   * one file playing at a time.
+   * @returns {void}
+   */
+  function wirePlayer() {
+    const p = $('player');
+    const a = $('pAudio');
+    p.classList.toggle('native', NATIVE_PLAYER);
+    a.controls = NATIVE_PLAYER;
+    renderVolume();
+
+    for (const ev of ['play', 'pause']) a.addEventListener(ev, renderPlayState);
+    for (const ev of ['timeupdate', 'durationchange', 'seeked']) a.addEventListener(ev, renderTime);
+    a.addEventListener('volumechange', renderVolume);
+    a.addEventListener('playing', () => { player.failed = 0; });
+    // From the event, never a timer, so a playlist goes on in a background tab
+    a.addEventListener('ended', () => {
+      if (player.isList) playlistStep(1);
+      else { renderTime(); renderPlayState(); }
+    });
+    a.addEventListener('error', () => {
+      const im = playerFile();
+      if (!im || !a.getAttribute('src')) return;
+      toast(`Can't play ${titleOf(im)}: missing, or not supported by this browser`);
+      player.failed++;
+      // On to the next, unless every file has failed in turn
+      if (player.isList && player.failed < player.list.length) playlistStep(1);
+      else renderPlayState();
+    });
+    // Starting anything that sounds stops whatever else was; muted videos
+    // in the full window view don't count
+    document.addEventListener('play', (e) => {
+      if (e.target.muted) return;
+      for (const m of document.querySelectorAll('audio, video')) {
+        if (m !== e.target && !m.muted && !m.paused) m.pause();
+      }
+    }, true);
+
+    // Buttons don't take the focus, so a key never presses the last one
+    // clicked as well
+    for (const el of [p, $('grid'), $('lbMedia')]) {
+      el.addEventListener('mousedown', (e) => {
+        if (e.target.closest('#player button, .playb')) e.preventDefault();
+      });
+    }
+    $('playBtn').addEventListener('click', playView);
+    $('pPlay').addEventListener('click', togglePlay);
+    $('pPrev').addEventListener('click', playerPrev);
+    $('pNext').addEventListener('click', playerNext);
+    $('pClose').addEventListener('click', closePlayer);
+
+    // The track: a click or a drag along it moves playback there
+    const track = $('pTrack');
+    const seekTo = (e) => {
+      const r = track.getBoundingClientRect();
+      const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const length = Number.isFinite(a.duration) ? a.duration : playerTotal();
+      if (length) a.currentTime = f * length;
+      // At once, not at the seek's end, so a drag follows the pointer
+      renderTime();
+    };
+    track.addEventListener('pointerdown', (e) => {
+      if (!playerFile()) return;
+      track.setPointerCapture(e.pointerId);
+      p.classList.add('seeking');
+      seekTo(e);
+    });
+    track.addEventListener('pointermove', (e) => { if (track.hasPointerCapture(e.pointerId)) seekTo(e); });
+    track.addEventListener('pointerup', () => p.classList.remove('seeking'));
+
+    // Volume: hovering or clicking the speaker shows the slider, which
+    // closes a moment after the pointer leaves; the wheel and a drag set it
+    const vol = $('pVolBtn');
+    const pop = $('pVolPop');
+    const vtrack = $('pVTrack');
+    let hideTimer = null;
+    let sliding = false;
+    const showSlider = () => {
+      clearTimeout(hideTimer);
+      pop.hidden = false;
+      const pr = p.getBoundingClientRect();
+      const br = vol.getBoundingClientRect();
+      pop.style.left = (br.left + br.width / 2 - pr.left) + 'px';
+      pop.classList.toggle('below', pr.top < pop.offsetHeight + 12);
+    };
+    const hideSoon = (ms = 450) => {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => { if (!sliding) pop.hidden = true; }, ms);
+    };
+    for (const el of [vol, pop]) {
+      el.addEventListener('mouseenter', showSlider);
+      el.addEventListener('mouseleave', () => hideSoon());
+      el.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        showSlider();
+        setVolume(volumePosition() + (e.deltaY < 0 ? 0.05 : -0.05));
+      }, { passive: false });
+    }
+    vol.addEventListener('click', () => { if (pop.hidden) showSlider(); else pop.hidden = true; });
+    const fromY = (e) => {
+      const r = vtrack.getBoundingClientRect();
+      setVolume(1 - (e.clientY - r.top) / r.height);
+    };
+    vtrack.addEventListener('pointerdown', (e) => {
+      sliding = true;
+      vtrack.setPointerCapture(e.pointerId);
+      fromY(e);
+    });
+    vtrack.addEventListener('pointermove', (e) => { if (sliding) fromY(e); });
+    vtrack.addEventListener('pointerup', () => { sliding = false; });
+
+    // Info: shown while hovering ⓘ, pinned by a click
+    const info = $('pInfoBtn');
+    info.addEventListener('mouseenter', () => { if (!player.pinned) showPlayerInfo(true); });
+    info.addEventListener('mouseleave', () => { if (!player.pinned) showPlayerInfo(false); });
+    info.addEventListener('click', () => pinInfo(!player.pinned));
+
+    // Dragged by any part that isn't a control, then anchored to the
+    // nearest corner
+    let grab = null;
+    p.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button, .p-track, .p-volpop, .p-infopop, audio')) return;
+      const r = p.getBoundingClientRect();
+      grab = { x: e.clientX - r.left, y: e.clientY - r.top };
+      p.setPointerCapture(e.pointerId);
+      p.classList.add('dragging');
+    });
+    p.addEventListener('pointermove', (e) => {
+      if (!grab) return;
+      const r = p.getBoundingClientRect();
+      const left = Math.max(4, Math.min(e.clientX - grab.x, innerWidth - r.width - 4));
+      const top = Math.max(4, Math.min(e.clientY - grab.y, innerHeight - r.height - 4));
+      Object.assign(p.style, { left: left + 'px', top: top + 'px', right: '', bottom: '' });
+    });
+    const drop = () => {
+      if (!grab) return;
+      grab = null;
+      p.classList.remove('dragging');
+      const r = p.getBoundingClientRect();
+      const h = r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right';
+      const v = r.top + r.height / 2 < innerHeight / 2 ? 'top' : 'bottom';
+      player.spot = {
+        h, x: Math.round(h === 'left' ? r.left : innerWidth - r.right),
+        v, y: Math.round(v === 'top' ? r.top : innerHeight - r.bottom),
+      };
+      placePlayer();
+    };
+    p.addEventListener('pointerup', drop);
+    p.addEventListener('pointercancel', drop);
+    window.addEventListener('resize', placePlayer);
   }
 
   // ------------------------------------------------------ right-click menu
@@ -3267,6 +3883,7 @@
       readFilterInputs();
     });
     fillTypes();
+    wirePlayer();
 
     $('treeBtn').addEventListener('click', () => setTree($('tree').hidden));
     $('selectBtn').addEventListener('click', () => { selecting = !selecting; updateSelBar(); });
@@ -3304,6 +3921,8 @@
       const tile = e.target.closest('.tile');
       if (!tile) return;
       const i = Number(tile.dataset.i);
+      // It plays in selection mode too
+      if (e.target.closest('.playb')) { playFile(view[i]); return; }
       if (selecting || e.target.classList.contains('check') || e.ctrlKey || e.metaKey || e.shiftKey) {
         toggleSelect(i, e.shiftKey);
       } else openLightbox(i);
@@ -3391,6 +4010,7 @@
     document.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
     lbMedia.addEventListener('click', (e) => {
       if (e.target.tagName === 'VIDEO' || dragged) return;
+      if (e.target.closest('.playb')) { playFile(view[lbIndex]); return; }
       const wasRunning = slideTimer;
       stopSlideshow();
       lightboxStep(e.clientX < window.innerWidth / 3 ? -1 : 1);
@@ -3400,6 +4020,8 @@
     document.addEventListener('keydown', (e) => {
       // A dialog, eg the refetch SHRINK, takes the keys while open
       if (document.querySelector('dialog[open]')) return;
+      // The native player's own controls take theirs, eg Space
+      if (e.target.tagName === 'AUDIO') return;
       // The menu takes the keys while open; its input closes the
       // autocomplete on Escape, which reaches here to close the menu
       if (!$('tagMenu').hidden) {

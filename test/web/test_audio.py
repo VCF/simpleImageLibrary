@@ -2,10 +2,10 @@
 
 The audio library (see conftest.py, AUDIO_MANIFEST) holds, in Newest order:
   Zed        zed.ogg         Solo, no album, no art
-  Alpha      alpha.flac      The Band, First Album, track 1, no art
+  Alpha      alpha.flac      The Band, First Album, disc 1/2, track 1, no art
   Blue Song  blue  song.mp3  The Band, First Album, track 2, 1999, with art
   plasma.png                 Animal/Dog, unnamed
-Nothing plays yet: the player is WEB-37.
+Playing them is test_player.py's.
 """
 
 import pytest
@@ -156,15 +156,15 @@ def view_parts(page):
 
     Returns:
         dict: art (src attribute or None), notes (bool), title, by (the
-        line under it, or None), playing (whether the page holds any
-        audio or video element).
+        line under it, or None), playing (whether the view holds any
+        audio or video element, or the player a file).
     """
     return page.driver.execute_script(
         "const b = document.getElementById('lbMedia'), img = b.querySelector('.lbaudio img'),"
         " by = b.querySelector('.lbtitle .a');"
         "return {art: img && img.getAttribute('src'), notes: !!b.querySelector('.lbaudio .notes'),"
         " title: b.querySelector('.lbtitle .t').textContent, by: by && by.textContent,"
-        " playing: !!document.querySelector('audio, video')};")
+        " playing: !!b.querySelector('audio, video') || !!document.getElementById('pAudio').getAttribute('src')};")
 
 
 @pytest.mark.req("WEB-36", "WEB-04", "WEB-05")

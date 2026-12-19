@@ -18,6 +18,7 @@ Override with environment variables:
 """
 
 import functools
+import json
 import http.server
 import os
 import re
@@ -72,7 +73,8 @@ TAG=Animal/Dog
 # images on a day, in Album order: by artist (Solo before The Band), then
 # album and track. So: Zed, Alpha, Blue Song, then plasma.png
 #   Zed        zed.ogg        Vorbis, 1 s  Solo, no album, no art
-#   Alpha      alpha.flac     FLAC, 3 s    The Band, First Album, track 1
+#   Alpha      alpha.flac     FLAC, 5 s    The Band, First Album, disc 1/2,
+#                                          track 1
 #   Blue Song  blue  song.mp3 MP3, 2 s     The Band, First Album, track 2,
 #                                          1999, plasma.png as its cover
 AUDIO_MANIFEST = """\
@@ -140,8 +142,11 @@ def site(tmp_path_factory):
         WEBPIXELRATIO 1.5), `bare` (lib with transparent.png untagged
         and animated.gif unnamed), `busy` (lib with untagged GIFs added to
         its data, see BUSY), `video` (VIDEO_MANIFEST's library), `audio`
-        (AUDIO_MANIFEST's), `audio noart` (audio without its cached art)
-        and `audio old` (audio without web/audioData.js).
+        (AUDIO_MANIFEST's), `audio noart` (audio without its cached art),
+        `audio old` (audio without web/audioData.js), `audio native`
+        (audio with the player in native mode, WEB-37), `audio missing`
+        (audio without zed.ogg's file) and `audio twice` (audio with Zed
+        also tagged Animal/Dog, so By Tag shows it twice).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -188,6 +193,17 @@ def site(tmp_path_factory):
     shutil.rmtree(root / "audio noart" / "web" / "cache" / "art")
     shutil.copytree(root / "audio", root / "audio old")
     (root / "audio old" / "web" / "audioData.js").unlink()
+    # The player's one-line switch (WEB-37)
+    variant(root, "audio native", (r"const NATIVE_PLAYER = false;", "const NATIVE_PLAYER = true;"),
+            source="audio", file="websil.js")
+    shutil.copytree(root / "audio", root / "audio missing")
+    oggs = list((root / "audio missing" / "images").glob("*/*.ogg"))
+    assert len(oggs) == 1, "zed.ogg not found in the audio library"
+    oggs[0].unlink()
+    tags = json.loads(re.search(r'"tags":(\[[^]]*\])', (root / "audio" / "web" / "imageData.js").read_text())[1])
+    variant(root, "audio twice",
+            (r'(\["[0-9a-f]+","ogg",[0-9]+,"[0-9-]+",\[[0-9,]*)\]', rf"\1,{tags.index('Animal/Dog')}]"),
+            source="audio")
     rows = "".join(
         f"for (let i = 0; i < {n}; i++) window.SIL_DATA.images.push("
         f"['{day.replace('-', '')}' + String(i).padStart(32, '0'), 'gif', 1000, '{day}', []]);\n"
@@ -247,31 +263,34 @@ def audio_clips(folder):
          "-map", "0:a", "-map", "1", "-c", "copy", "-disposition:v", "attached_pic",
          folder / "blue  song.mp3"], check=True, capture_output=True)
     bare.unlink()
-    tone(3, folder / "alpha.flac", "-c:a", "flac", "-metadata", "title=Alpha", *band,
-         "-metadata", "track=1")
+    # Over the player's 3 seconds for |<< in a playlist (WEB-37)
+    tone(5, folder / "alpha.flac", "-c:a", "flac", "-metadata", "title=Alpha", *band,
+         "-metadata", "track=1", "-metadata", "disc=1/2")
     tone(1, folder / "zed.ogg", "-c:a", "libvorbis", "-metadata", "title=Zed",
          "-metadata", "artist=Solo")
     return folder
 
 
-def variant(root, name, *edits):
-    """Copy the test library, changing its page data.
+def variant(root, name, *edits, source="lib", file="imageData.js"):
+    """Copy a test library, changing its page data, or another web/ file.
 
     Args:
         root: The site folder, holding `lib/`.
         name: The copy's folder name.
         *edits: (pattern, replacement) pairs, as for re.sub, each pattern
-            matching exactly once in imageData.js.
+            matching exactly once in the file.
+        source: The library to copy, eg 'audio'.
+        file: The file in its web/ folder to change, eg 'websil.js'.
 
     Returns:
         None
     """
-    shutil.copytree(root / "lib", root / name)
-    data = root / name / "web" / "imageData.js"
+    shutil.copytree(root / source, root / name)
+    data = root / name / "web" / file
     text = data.read_text()
     for pattern, replacement in edits:
         text, n = re.subn(pattern, replacement, text)
-        assert n == 1, f"{pattern} not found once in imageData.js"
+        assert n == 1, f"{pattern} not found once in {file}"
     data.write_text(text)
 
 

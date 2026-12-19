@@ -53,6 +53,16 @@
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6M13 6l6 6-6 6"/></symbol>
   <symbol id="i-notes" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M8 16.5V4.5l7-1.5"/><ellipse cx="5.6" cy="16.6" rx="2.5" ry="1.9"/><path d="M14 11.5v9l7-4.5Z"/></symbol>
+  <!-- The player's (WEB-37), drawn filled: svg class "i f" -->
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></symbol>
+  <symbol id="i-start" viewBox="0 0 24 24"><rect x="4" y="5" width="2.6" height="14" rx="1"/><path d="M20 6.2v11.6a1 1 0 0 1-1.55.83L9.6 12.83a1 1 0 0 1 0-1.66l8.85-5.8A1 1 0 0 1 20 6.2Z"/></symbol>
+  <symbol id="i-end" viewBox="0 0 24 24"><rect x="17.4" y="5" width="2.6" height="14" rx="1"/><path d="M4 6.2v11.6a1 1 0 0 0 1.55.83l8.85-5.8a1 1 0 0 0 0-1.66L5.55 5.37A1 1 0 0 0 4 6.2Z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
+  <symbol id="i-vol3" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-vol1" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="i-vol0" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
 </svg>
 
 <!-- A toolbar floating over the grid, which scrolls beneath it. Icon
@@ -76,6 +86,7 @@
     <button type="button" id="selectBtn" class="ib" aria-pressed="false" data-tip="Select images" aria-label="Select images"><svg class="i"><use href="#i-select"/></svg></button>
     <button type="button" id="pendingBtn" class="ib" data-tip="Queued changes" aria-label="Queued changes"><svg class="i"><use href="#i-changes"/></svg><span class="count" id="pendingCount">0</span></button>
     <button type="button" id="slideBtn" class="ib" data-tip="Slideshow of the images shown" aria-label="Slideshow"><svg class="i"><use href="#i-slides"/></svg></button>
+    <button type="button" id="playBtn" class="ib" data-tip="No audio files in the current view" aria-label="Play audio" disabled><svg class="i"><use href="#i-playlist"/></svg></button>
     <button type="button" id="infoBtn" class="ib" data-tip="Library statistics" aria-label="Library statistics"><svg class="i"><use href="#i-library"/></svg></button>
     <button type="button" id="themeBtn" class="ib tipr" data-tip="Theme: System" aria-label="Theme"><svg class="i"><use href="#i-auto"/></svg></button>
   </div>
@@ -183,25 +194,51 @@
   <div id="lbMedia"></div>
   <div id="lbCaption"></div>
   <button type="button" id="lbClose" class="lbbtn" title="Close (Esc)">✕</button>
-  <div id="lbHelp" class="keyhelp" hidden>
-    <table>
-      <tr><th>← → PgUp PgDn</th><td>Previous / next image (or click either side)</td></tr>
-      <tr><th>Home End</th><td>First / last image</td></tr>
-      <tr><th>Space</th><td>Start / pause the slideshow</td></tr>
-      <tr><th>↑ ↓</th><td>Slideshow slower / faster, while it runs</td></tr>
-      <tr><th>+ −</th><td>Zoom: Fit all, Fit edge, 1:1</td></tr>
-      <tr><th>P</th><td>Screen pixels per page pixel for 1:1, if it's wrong (eg Tor Browser): browser's, 1, 1.25, 1.5, 2</td></tr>
-      <tr><th>Wheel, drag</th><td>Pan a zoomed image; Shift+wheel pans sideways</td></tr>
-      <tr><th>Right-click, /</th><td>Add a tag to the image, or name it, at the pointer (Shift+right-click: the browser's menu)</td></tr>
-      <tr><th>' or "</th><td>Name or rename the image: opens the right-click menu with its name box ready</td></tr>
-      <tr><th>Click name</th><td>Name or rename the image (its short hash, with the extended info line, if it has no name). Enter or leaving the box queues it, Esc cancels</td></tr>
-      <tr><th>X</th><td>Select / unselect the image</td></tr>
-      <tr><th>I</th><td>Info line: minimal, extended, hidden</td></tr>
-      <tr><th>R</th><td>Reset zoom, info line and slideshow</td></tr>
-      <tr><th>H / ?</th><td>Show / hide this help</td></tr>
-      <tr><th>Esc</th><td>Close this help, then the full window view</td></tr>
-    </table>
+</div>
+<!-- Outside the full window view, so the player can float between them -->
+<div id="lbHelp" class="keyhelp" hidden>
+  <table>
+    <tr><th>← → PgUp PgDn</th><td>Previous / next image (or click either side)</td></tr>
+    <tr><th>Home End</th><td>First / last image</td></tr>
+    <tr><th>Space</th><td>Start / pause the slideshow</td></tr>
+    <tr><th>↑ ↓</th><td>Slideshow slower / faster, while it runs</td></tr>
+    <tr><th>+ −</th><td>Zoom: Fit all, Fit edge, 1:1</td></tr>
+    <tr><th>P</th><td>Screen pixels per page pixel for 1:1, if it's wrong (eg Tor Browser): browser's, 1, 1.25, 1.5, 2</td></tr>
+    <tr><th>Wheel, drag</th><td>Pan a zoomed image; Shift+wheel pans sideways</td></tr>
+    <tr><th>Right-click, /</th><td>Add a tag to the image, or name it, at the pointer (Shift+right-click: the browser's menu)</td></tr>
+    <tr><th>' or "</th><td>Name or rename the image: opens the right-click menu with its name box ready</td></tr>
+    <tr><th>Click name</th><td>Name or rename the image (its short hash, with the extended info line, if it has no name). Enter or leaving the box queues it, Esc cancels</td></tr>
+    <tr><th>X</th><td>Select / unselect the image</td></tr>
+    <tr><th>I</th><td>Info line: minimal, extended, hidden</td></tr>
+    <tr><th>R</th><td>Reset zoom, info line and slideshow</td></tr>
+    <tr><th>H / ?</th><td>Show / hide this help</td></tr>
+    <tr><th>Esc</th><td>Close this help, then the full window view</td></tr>
+  </table>
+</div>
+
+<!-- The player (WEB-37): the parts are placed by CSS grid areas. In native
+     mode (NATIVE_PLAYER in websil.js) the audio element's own controls
+     replace Play, the track and the volume -->
+<div id="player" hidden>
+  <div class="p-ar" id="pArt"></div>
+  <div class="p-hd">
+    <span class="p-title" id="pTitle"></span>
+    <span class="p-vo">
+      <button type="button" class="pb sm" id="pVolBtn" title="Volume" aria-label="Volume"><svg class="i"><use id="pVolUse" href="#i-vol3"/></svg></button>
+      <span class="p-volpop" id="pVolPop" hidden><span id="pVolPct">100</span>
+        <span class="p-vtrack" id="pVTrack"><span class="p-vfill" id="pVFill"></span><span class="p-vknob" id="pVKnob"></span></span>
+        <svg class="i sm"><use href="#i-vol0"/></svg></span>
+    </span>
+    <button type="button" class="pb sm p-i" id="pInfoBtn" aria-pressed="false" title="About this file" aria-label="About this file"><svg class="i"><use href="#i-info"/></svg></button>
+    <button type="button" class="pb sm" id="pClose" title="Stop and close" aria-label="Stop and close"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
+  <div class="p-sk"><span id="pCur">0:00</span><span class="p-track" id="pTrack"><span class="p-fill" id="pFill"></span><span class="p-knob" id="pKnob"></span></span><span id="pDur">0:00</span></div>
+  <button type="button" class="pb p-pv" id="pPrev" title="Back to the start" aria-label="Back to the start"><svg class="i f"><use href="#i-start"/></svg></button>
+  <button type="button" class="pb p-pl" id="pPlay" title="Play" aria-label="Play"><svg class="i f"><use id="pPlayUse" href="#i-play"/></svg></button>
+  <button type="button" class="pb p-nt" id="pNext" title="To the end" aria-label="To the end"><svg class="i f"><use href="#i-end"/></svg></button>
+  <div class="p-na" id="pNative"><audio id="pAudio" preload="auto"></audio></div>
+  <div class="p-nx" id="pNx" hidden><span id="pNxText"></span><span id="pPos"></span></div>
+  <div class="p-infopop" id="pInfo" hidden></div>
 </div>
 
 <dialog id="infoDlg">

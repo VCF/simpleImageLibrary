@@ -83,6 +83,7 @@ svg.i {
   fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
 svg.i.sm { width: 15px; height: 15px; }
+svg.i.f { fill: currentColor; stroke: none; }
 
 /* Icon button: square and quiet until hovered, tinted while on */
 .ib {
@@ -92,6 +93,9 @@ svg.i.sm { width: 15px; height: 15px; }
   transition: background 0.12s, color 0.12s;
 }
 .ib:hover { background: var(--raise); color: var(--ink); border-color: transparent; }
+/* Dimmed by its icon alone, so its tooltip stays legible */
+.ib:disabled { opacity: 1; background: none; color: var(--ink2); }
+.ib:disabled > svg { opacity: 0.4; }
 .ib[aria-pressed="true"], .ib[aria-expanded="true"] {
   background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: transparent;
 }
@@ -393,12 +397,29 @@ body.selecting .tile { cursor: pointer; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 .atitle .t { font-size: 13px; line-height: 1.25; }
+/* Clear of the play button */
+.atitle { padding-right: 46px; }
 .atitle .a, .lbtitle .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; }
 .atitle .a { font-size: 11px; }
 .tile.pend::after {
   content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px;
   border-radius: 50%; background: var(--pending); box-shadow: 0 0 0 2px #000;
 }
+/* Play button (WEB-35): bottom right, shown on hover, and always on the
+   tile of the file the player holds, which is outlined in the accent */
+.playb {
+  position: absolute; right: 7px; bottom: 7px; width: 34px; height: 34px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
+  color: #fff; background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85), 0 2px 8px rgb(0 0 0 / 0.5);
+  transition: transform 0.1s, background 0.1s;
+}
+.playb:hover { background: var(--accent); color: var(--accentInk); transform: scale(1.08); border-color: transparent; }
+.playb svg.i { width: 16px; height: 16px; }
+@media (hover: hover) { .tile:not(:hover):not(.playing) .playb { opacity: 0; } }
+.tile.playing { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tile.playing.sel { outline-color: var(--select); }
+.tile.playing .playb { background: var(--accent); color: var(--accentInk); }
 #empty { color: var(--ink2); text-align: center; padding: 60px 20px; }
 #empty code { background: var(--raise); padding: 2px 6px; border-radius: 4px; user-select: all; white-space: pre-wrap; text-align: left; display: inline-block; max-width: 100%; }
 
@@ -422,7 +443,9 @@ body.selecting .tile { cursor: pointer; }
 }
 #lbMedia .lbaudio img { display: block; }
 .lbaudio .notes .i { width: 40%; height: 40%; stroke-width: 1; }
-.lbtitle { padding: 14px 18px; }
+.lbtitle { padding: 14px 90px 14px 18px; }
+.lbaudio .playb { width: 58px; height: 58px; right: 18px; bottom: 18px; }
+.lbaudio .playb svg.i { width: 26px; height: 26px; }
 .lbtitle .t { font-size: 28px; line-height: 1.2; }
 .lbtitle .a { font-size: 17px; }
 #lbMedia.pan { cursor: grab; }
@@ -475,7 +498,8 @@ body.selecting .tile { cursor: pointer; }
 .keyhelp td { padding: 2px 0; }
 .keyhelp h3 { margin: 10px 0 4px; font-size: 13px; color: #cfe0ff; }
 .keyhelp .examples th { font: 12px/1.6 ui-monospace, monospace; font-weight: 600; }
-#lbHelp { position: absolute; top: 52px; right: 12px; max-width: calc(100vw - 24px); }
+/* Over the player, which floats over the full window view */
+#lbHelp { position: fixed; z-index: 36; top: 52px; right: 12px; max-width: calc(100vw - 24px); }
 #filterHelp {
   position: fixed; z-index: 30; top: calc(var(--barH) + 4px); left: 50%; transform: translateX(-50%);
   width: max-content; max-width: min(720px, calc(100vw - 32px));
@@ -540,6 +564,89 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
 .hist .hit { fill: transparent; cursor: pointer; }
 .hist text { fill: var(--ink2); font-size: 11px; }
 .hist .axis { stroke: var(--line); }
+
+/* The player (WEB-37): over the full window view, under the key help,
+   toasts, the context menu and dialogs. Its parts are placed by grid areas;
+   native mode swaps Play, the track and the volume for the audio element's
+   own controls */
+#player {
+  position: fixed; z-index: 35; width: 430px; max-width: calc(100vw - 8px);
+  display: grid; align-items: center; column-gap: 4px; row-gap: 3px;
+  grid-template-columns: 58px auto auto auto minmax(0, 1fr);
+  grid-template-areas: "ar hd hd hd hd" "ar pv pl nt sk" "nx nx nx nx nx";
+  padding: 8px 10px 9px 12px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--glass); backdrop-filter: blur(14px) saturate(1.2); color: var(--ink);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 10px 30px rgb(0 0 0 / 0.45);
+  user-select: none; touch-action: none; cursor: grab;
+}
+#player.dragging { cursor: grabbing; opacity: 0.92; }
+#player.native { grid-template-columns: 58px auto minmax(0, 1fr) auto; grid-template-areas: "ar hd hd hd" "ar pv na nt" "nx nx nx nx"; }
+#player.native .p-pl, #player.native .p-sk, #player.native .p-vo { display: none; }
+.p-ar { grid-area: ar; width: 58px; height: 58px; margin-right: 6px; border-radius: 8px; overflow: hidden; align-self: start; }
+.p-ar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.p-ar .notes { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--raise); color: var(--ink2); }
+.p-ar .notes .i { width: 62%; height: 62%; stroke-width: 1.4; }
+.p-hd { grid-area: hd; display: flex; align-items: center; gap: 2px; min-width: 0; }
+.p-title { flex: 1; min-width: 0; padding-right: 4px; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-sk {
+  grid-area: sk; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 4px 0 6px;
+  font-size: 11.5px; color: var(--ink2); font-variant-numeric: tabular-nums;
+}
+.p-track { position: relative; flex: 1; height: 16px; min-width: 60px; cursor: pointer; }
+.p-track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 3px; border-radius: 2px; background: var(--raise2); }
+.p-track:hover::before { top: 6.5px; height: 4px; }
+.p-fill { position: absolute; left: 0; top: 7px; width: 0; height: 3px; border-radius: 2px; background: var(--accent); }
+.p-knob {
+  position: absolute; top: 3.5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--panel); transform: scale(0); transition: transform 0.1s;
+}
+.p-track:hover .p-knob, #player.seeking .p-knob { transform: scale(1); }
+.pb {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 7px; background: none; color: var(--ink);
+}
+.pb:hover { background: var(--raise2); }
+.pb svg.i { width: 15px; height: 15px; }
+.pb.sm { width: 22px; height: 22px; color: var(--ink2); }
+.pb.sm:hover { color: var(--ink); }
+.pb.sm svg.i { width: 13px; height: 13px; }
+.p-pv { grid-area: pv; }
+.p-nt { grid-area: nt; }
+.p-pl { grid-area: pl; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accentInk); }
+.p-pl:hover { background: var(--accent); filter: brightness(1.12); }
+.p-pl svg.i { width: 16px; height: 16px; }
+.p-i[aria-pressed="true"] { color: var(--accent); border-color: transparent; }
+.p-vo { position: relative; display: contents; }
+.p-nx { grid-area: nx; display: flex; gap: 8px; min-width: 0; font-size: 11.5px; color: var(--ink2); }
+.p-nx span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-na { grid-area: na; display: none; min-width: 0; }
+#player.native .p-na { display: block; }
+.p-na audio { display: block; width: 100%; height: 36px; }
+/* Volume: the slider pops up beside the speaker, above the player, or
+   below it near the top of the window. websil.js sets its left */
+.p-volpop {
+  position: absolute; z-index: 2; bottom: calc(100% + 6px); width: 40px; padding: 8px 0 10px;
+  transform: translateX(-50%); display: grid; justify-items: center; gap: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  font-size: 10.5px; color: var(--ink2); font-variant-numeric: tabular-nums; cursor: default;
+}
+.p-volpop.below { bottom: auto; top: calc(100% + 6px); }
+.p-vtrack { position: relative; width: 16px; height: 104px; cursor: pointer; }
+.p-vtrack::before { content: ""; position: absolute; left: 6.5px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--raise2); }
+.p-vfill { position: absolute; left: 6.5px; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); }
+.p-vknob { position: absolute; left: 3px; width: 10px; height: 10px; margin-bottom: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); }
+/* Info: on hover, or pinned by a click */
+.p-infopop {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45); font-size: 12.5px; line-height: 1.5; cursor: default;
+}
+.p-infopop.below { bottom: auto; top: calc(100% + 8px); }
+.p-infopop .t { font-weight: 650; font-size: 13.5px; padding-right: 22px; overflow-wrap: anywhere; }
+.p-infopop .ind { padding-left: 14px; color: var(--ink2); }
+.p-infopop .dim { color: var(--ink2); }
+.p-infopop .pin-x { position: absolute; top: 6px; right: 6px; }
 
 #tooltip, #toast {
   position: fixed; z-index: 40; background: var(--panel); color: var(--ink);

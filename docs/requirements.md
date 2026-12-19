@@ -95,13 +95,14 @@ agent consumption
   row, reads again. Deleting `web/cache/` gives the same `audioData.js` after
   a build. Art is checked shared, capped, shrunk, kept by `SHRINK=0`, and
   removed with its last file
-* WebSIL's audio ([WEB-35](#web-35), [WEB-36](#web-36)), in the browser tests:
+* WebSIL's audio ([WEB-35](#web-35) to [WEB-38](#web-38)), in the browser tests:
   1 to 3 second clips made with ffmpeg at test time (no music committed), with
   and without art, in MP3, FLAC and Ogg Vorbis. The test server answers HTTP
   Range requests, without which Chromium can't seek audio and misreads Ogg
   lengths. Chromium runs with `--autoplay-policy=no-user-gesture-required` and
   `--mute-audio`, Firefox with the matching preferences, as headless Chromium
-  refuses even muted playback otherwise
+  refuses even muted playback otherwise. The player's tests run in both its
+  modes, custom and native ([WEB-37](#web-37))
 
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
@@ -1858,7 +1859,8 @@ the WEB requirements use them
     ([WEB-18](#web-18)), the theme ([WEB-11](#web-11)) and the pixel ratio
     chosen with `P` ([WEB-08](#web-08))
   * Nothing else: filters, sort, the tag tree and the selection start afresh,
-    unless the page's address holds them ([WEB-20](#web-20))
+    unless the page's address holds them ([WEB-20](#web-20)), and the player
+    opens at the bottom right and at full volume ([WEB-37](#web-37))
   * A browser that refuses local storage (eg some private windows) keeps
     nothing, and the page still works
 
@@ -1867,8 +1869,10 @@ the WEB requirements use them
 * `BUILDWEB` puts audio files in `web/imageData.js`, and their metadata and
   art in `web/audioData.js` and `web/cache/` ([WEB-34](#web-34))
 * The page shows them as tiles ([WEB-35](#web-35)) and in the full window view
-  ([WEB-36](#web-36)). It doesn't play them yet (WEB-37, still to merge), and
-  the statistics count them as images (WEB-10's audio lines, still to merge)
+  ([WEB-36](#web-36)), and plays them in a floating player
+  ([WEB-37](#web-37)), one at a time or as a playlist ([WEB-38](#web-38)).
+  The statistics still count them as images (WEB-10's audio lines, still to
+  merge)
 * Data built without `web/audioData.js` (by an older SIL) still shows its audio
   files, by name, with no metadata or art
 
@@ -1912,6 +1916,11 @@ The WEB requirements name the page's parts as follows
 * **Operation tags** - reserved tags that queue a SIL operation rather than a
   tag ([WEB-27](#web-27))
 * **Statistics dialog** - the library's summary ([WEB-10](#web-10))
+* **Player** - the small player floating over the page, playing audio
+  ([WEB-37](#web-37))
+* **Playlist** - the audio files the player plays in turn ([WEB-38](#web-38))
+* **Play audio button** - the toolbar button that plays the audio shown as a
+  playlist ([WEB-38](#web-38))
 * **Notice** - a message under the toolbar that stays, eg that the data is out
   of date ([WEB-01](#web-01))
 * **Toast** - a short message at the bottom of the window, for a few seconds,
@@ -1933,9 +1942,9 @@ The WEB requirements name the page's parts as follows
   * The settings button ([WEB-12](#web-12)), and with Random sort, the Shuffle
     button ([WEB-16](#web-16))
   * The Select button ([WEB-31](#web-31)), the Queued changes button
-    ([WEB-32](#web-32)), the Slideshow button ([WEB-07](#web-07)), the Library
-    statistics button ([WEB-10](#web-10)) and the theme button
-    ([WEB-11](#web-11))
+    ([WEB-32](#web-32)), the Slideshow button ([WEB-07](#web-07)), the Play
+    audio button ([WEB-38](#web-38)), the Library statistics button
+    ([WEB-10](#web-10)) and the theme button ([WEB-11](#web-11))
 * Under those, as needed, the toolbar grows to hold the settings drawer, the
   filter help, the selection bar, a notice, and the note on settings the address
   held that the page couldn't use ([WEB-20](#web-20)). The grid starts below the
@@ -2630,8 +2639,8 @@ section), the page leaves these rows out
   art are numbers into lists, as tags are. A library without audio gets one
   with empty lists
   * The number of discs is the only thing kept that TAG-05 drops: the page
-    shows the disc only with evidence of two or more (WEB-37, still to
-    merge). It is read from the disc tag (`1/2`), or else from a total tag
+    shows the disc only with evidence of two or more
+    ([WEB-37](#web-37)). It is read from the disc tag (`1/2`), or else from a total tag
     (`DISCTOTAL`, `TOTALDISCS`). Single-disc purchases say `1/1`; Bryan Adams' *Anthology*
     says `1/2`
   * Values are read as TAG-05 reads them (the first of a field's sources with
@@ -2746,8 +2755,15 @@ section), the page leaves these rows out
 * The tooltip: the title, `Artist, Year`, the album, `type · length · size`,
   the date added and the tags, leaving out what the file lacks
 * Tiles out of view don't load their art ([WEB-30](#web-30))
-* Still to merge with the player (WEB-37): the play button in the bottom right
-  corner, and the outline on the tile of the file the player holds
+* A play button, a triangle in a circle, in the bottom right corner, shown
+  only while the pointer is over the tile, and always on the tile of the file
+  the player holds. Where there is no hover (a touch screen,
+  `@media (hover: none)`), always shown. Clicking it plays the file
+  ([WEB-37](#web-37); in a playlist, [WEB-38](#web-38)) and doesn't open the
+  full window view; in selection mode it still plays
+* The tile of the file the player holds is outlined in the accent color (not
+  yellow, so it doesn't look selected), and its button is a pause button while
+  it plays, so the pointer is already on Pause
 
 <a id="web-36"></a>
 # WEB-36 Full window view of audio
@@ -2767,5 +2783,134 @@ section), the page leaves these rows out
   and ends at the last image as now
 * The art of the next file is loaded ahead, as the next image is (never the
   audio file itself)
-* Still to merge with the player (WEB-37): a larger play button at the bottom
-  right of the art
+* A larger play button at the bottom right of the art, as on the tile
+  ([WEB-35](#web-35)): always shown, a pause button while the file plays.
+  Clicking it doesn't step
+
+<a id="web-37"></a>
+# WEB-37 The player
+
+A small player floating over the page plays one file, or a playlist
+([WEB-38](#web-38)): the art (or the notes), 58 pixels square, at the left,
+the full height of the first two rows; beside it the title row, then `|◀◀`,
+Play / Pause and `▶▶|` on one line with the track; the playlist line under
+both. About 430 pixels wide
+
+* **Fallback to the browser's own controls:** the custom player must be easy
+  to give up if a browser change ever blocks it. So:
+  * One `<audio>` element does all the playing, and is the only source of
+    truth: the custom controls only call its methods (`play`, `pause`,
+    `currentTime`, `volume`) and redraw from its events (`play`, `pause`,
+    `timeupdate`, `ended`, `volumechange`, `error`). Playlists, Media Session
+    and the keys work through the same calls, never through the controls
+  * In native mode the player keeps its frame, title, `|◀◀`, `▶▶|`, `ⓘ`, `✕`
+    and playlist line, and shows the element's own controls in place of Play,
+    the track and the volume
+  * The mode is one switch near the top of `websil.js`, so the change is one
+    line and a rebuild. A browser test runs in each mode, so native mode stays
+    working while it isn't used
+* It opens when something is played, and stays, playing or paused, while the
+  user browses: grid and full window view, filters, sort, the address
+  ([WEB-20](#web-20)). Only its ✕ closes it, which stops playback, empties
+  the playlist and hides it
+* It floats over the grid and the full window view, under dialogs, the context
+  menu, the key help and toasts
+* **Where:** it opens at the bottom right, 18 pixels from the edges, clear of
+  the toolbar (top centre), the tag tree (left), toasts (bottom centre) and
+  the info line's middle. It can be dragged by any part that isn't a control
+  and stays where it is dropped, wholly in the window. It keeps to the
+  nearest corner as the window is resized, so a player dropped bottom right
+  stays bottom right
+  * It always opens at the bottom right. A dragged spot lasts while the
+    player is open; once closed, it opens at the bottom right again, and
+    nothing is kept per browser
+* **Parts:**
+  * The title at the top, as on the tile ([WEB-35](#web-35)), cut with `…`
+    (the full title in its tooltip and the info). At its right, the volume,
+    `ⓘ` and `✕`
+  * Play / Pause, which starts paused when autoplay is refused, else playing
+  * `|◀◀` back to 0:00, and `▶▶|` to the end: a single file then sits paused
+    at the end, with the elapsed time equal to the total; a playlist moves to
+    the next file. In a playlist, `|◀◀` within the first 3 seconds of a file
+    goes to the previous one (from the first, to the last, as the playlist
+    wraps); its tooltip says so. A single file always goes back to 0:00
+  * The track: elapsed time at its left from `0:00`, the total at its right,
+    which doesn't change (from the data, [WEB-34](#web-34), else the
+    element's). Clicking it moves playback to that point; dragging along it
+    does too. Times are `m:ss`, or `h:mm:ss` from an hour
+  * In a playlist, a line under the track: `Next: <name>` (on the last file,
+    the first, as the playlist wraps), and its place, `3 / 16`, at the right
+* **Volume:** a small speaker whose icon shows the level (muted, low, high).
+  Hovering or clicking it, or the wheel over it, opens a slider about 100
+  pixels tall beside the player (above it, or below near the top of the
+  window, never over its controls), with the level as a number at its top:
+  top is full, bottom mutes. The wheel and dragging change it; it closes a
+  moment after the pointer leaves
+  * The slider follows loudness as heard: the element's volume is the
+    slider's position squared, so half way is a quarter of full power rather
+    than barely quieter. The number shown is the slider's position
+  * It starts at full on each load; the level isn't kept
+* **Info:** hovering `ⓘ` shows, until the pointer leaves it, only the fields
+  the file has, with no placeholders:
+  * The title (the metadata title, else the name)
+  * `Artist · Year`
+  * Genre
+  * Album, and under it, indented, `Disc 2 - Track 7`. The disc is shown only
+    with evidence of two or more discs: a total of 2 or more (`1/2`), or a
+    disc number of 2 or more (`2`, with no total). Not for `1/1` or a bare
+    `1`, so most files say just `Track 7`
+  * `size · length · type`
+  * Clicking `ⓘ` pins it, with its own `✕`, until that or `ⓘ` is clicked
+* One file plays at a time: starting any playback stops what was playing,
+  whatever started it. Videos in the full window view play muted
+  ([WEB-04](#web-04)), so they don't count
+* Its buttons, and the play buttons of [WEB-35](#web-35) and
+  [WEB-36](#web-36), don't take the keyboard's focus, so a key never presses
+  the last one clicked
+* A file that fails to play (eg missing, or not supported by this browser)
+  says so in a toast; a playlist moves to the next, unless every file of it
+  has failed in turn
+* **Media Session:** the title, artist and album are given to the browser,
+  with play, pause, stop, previous, next and seek, so the keyboard's media
+  keys and the desktop's now-playing panel work. No art is given: Chromium
+  refuses art given as a `file://` address, and the page can't read an
+  image's bytes to make a `data:` address ([WEB-01](#web-01)), so the panel
+  shows a generic icon. (A later option: a small `data:` thumbnail per
+  cover, `web/cache/art/<sha1>.js`, loaded with a `<script>` element when
+  its file starts playing)
+
+<a id="web-38"></a>
+# WEB-38 Playlists from the view
+
+* The Play audio button, right of the Slideshow button ([WEB-03](#web-03)),
+  plays the audio files shown, as the slideshow shows the images. Its icon is
+  a note with a play triangle, and its tooltip says
+  `Play 12 audio files in the current view`
+  * With no audio shown, it is disabled, with the tooltip "No audio files in
+    the current view", so the buttons after it never move
+  * Its tooltip, as every toolbar tooltip, is drawn over the tiles and the
+    tree, never under them
+* The playlist is the audio shown when it is pressed, in the order shown (the
+  sort, [WEB-16](#web-16)), each file once even where By Tag shows it under
+  several tags ([WEB-18](#web-18)), at its first place. Images are left out.
+  Shuffling is Random sort and Shuffle, as for images
+* It is fixed when made: changing the filters or sort while it plays doesn't
+  change it. Pressing the button again replaces it with what is shown now,
+  from its first file
+* Playing a file that is in the playlist (a tile's button, the full window
+  view's button) keeps the playlist and jumps to that file, which plays from
+  its start; the files after it follow as before. Playing the file already
+  playing pauses or resumes it, as its button shows
+  * A file not in the playlist (shown since by a filter change) replaces the
+    playlist and plays on its own, as with no playlist, so a playlist is
+    changed only by the Play audio button or by this
+* Each file plays from the start, the next starting when it ends (from the
+  `ended` event, never a timer, so it continues in a background tab). The
+  player shows the file playing and the next ([WEB-37](#web-37))
+* There may be a short break between files: true gapless playback needs Web
+  Audio, which gets silence from `file://` pages. Accepted
+* The playlist wraps: after the last file the first plays, and so on until
+  paused or closed. `▶▶|` on the last file goes to the first, and `|◀◀`
+  within 3 seconds of the first goes to the last. A playlist of one file
+  plays it again. No toast at the wrap; the player's `1 / 16` shows it
+* **Formal playlists** (M3U) are a later requirement
