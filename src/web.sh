@@ -4,6 +4,8 @@
 ## The page reads its data from JavaScript files rather than JSON, as
 ## browsers refuse fetch() of file:// URLs but do run <script src>.
 ##   web/imageData.js - every image and tag; rebuilt only by BUILDWEB
+##   web/audioData.js - audio metadata, from the cache in web/cache/ (see
+##                      src/webcache.sh); rebuilt only by BUILDWEB
 ##   web/silStamp.js  - when sil last changed the library, when the data
 ##                      was last built, and the GITWEB setting; rewritten
 ##                      by runs that change the library (see
@@ -23,6 +25,10 @@ declare -gA _silWebFiles=(
 
 ## Lines in a library's .gitignore keeping the page out of git, unless GITWEB
 declare -ga _silWebIgnores=("/web/" "/WebSIL.html")
+
+## The line keeping the page's cache out of git, GITWEB or not (WEB-34): it
+## is derived, and holds purchased covers
+declare -g _silWebCacheIgnore="/web/cache/"
 
 #######################################
 # Escape text for use inside a JSON string. Control characters, which
@@ -165,7 +171,7 @@ function stampChangedLibraries {
 #   N <image hash> <link name>    - named images (REQ-16), eg Duck~2
 #   L <folder> <image file name>  - every tag link, date tag included;
 #                                   the file name is the link target's
-#   I <image file name> <bytes>   - every stored image
+#   I <image file name> <bytes>   - every stored file, audio included
 # Tag folders reached only through an alias are not listed twice. Tag
 # paths and names are escaped for JSON strings: SIL allows neither '"'
 # nor '\' in them, but folders made by hand or by older versions, and a
@@ -200,9 +206,8 @@ function webFacts {
             printf 'N\t%s\t%s\n' "$key" "${_silNameStems[$key]}"
         done
     ) | sed 's/\\/\\\\/g; s/"/\\"/g'
-    ## Audio is left out until WebSIL plays it (WEB-01)
-    find "$SIL_LIBRARY/images" -mindepth 2 -maxdepth 2 -type f -regextype posix-extended \
-        ! -regex "$(audioFileRe)" -printf 'I\t%f\t%s\n' | LC_ALL=C sort
+    find "$SIL_LIBRARY/images" -mindepth 2 -maxdepth 2 -type f \
+        -printf 'I\t%f\t%s\n' | LC_ALL=C sort
 }
 
 #######################################
@@ -276,7 +281,8 @@ function webDataJs {
         ## would slow to a crawl for a large library
         function start() {
             if (started++) return
-            printf "/*\n * WebSIL data: every image in this library, with its size, date added\n"
+            printf "/*\n * WebSIL data: every image in this library (audio too, its metadata\n"
+            printf " * being in audioData.js), with its size, date added\n"
             printf " * and tags, and the tag folders, LINK aliases and REMAPs, for WebSIL.html.\n"
             printf " * Each image is [hash, suffix, bytes, date added or null, [tag numbers]],\n"
             printf " * the numbers indexing the tags list, then its link name if it has a\n"
@@ -312,9 +318,10 @@ function webDataJs {
 #######################################
 # Bring the library's .gitignore into line with GITWEB: without it, the
 # page and its data are kept out of git, as each copy of a library builds
-# its own. Tells the user what git needs when the setting changes.
+# its own. The page's cache is kept out either way (WEB-34). Tells the
+# user what git needs when the setting changes.
 # Globals:
-#   SIL_LIBRARY, _silWebIgnores
+#   SIL_LIBRARY, _silWebIgnores, _silWebCacheIgnore
 # Outputs:
 #   Notes on a change to STDERR
 # Returns:
@@ -324,6 +331,7 @@ function webGitIgnore {
     local lib="$SIL_LIBRARY" ignore="$SIL_LIBRARY/.gitignore" line tmp
     local patterns=("${_silWebIgnores[@]/#/-e}")
     srcLib "replace"
+    ensureFileLine "$ignore" "$_silWebCacheIgnore" || return 1
     if [[ "$(webGitSetting)" == true ]]; then
         grep -qxF "${patterns[@]}" -- "$ignore" 2> /dev/null || return 0
         tmp="$(silMktemp)" || return 1
@@ -368,19 +376,20 @@ function webGitNote {
 
 #######################################
 # Build the library's web page (BUILDWEB): copy WebSIL.html and its
-# support files into place, write web/imageData.js from the library, and
+# support files into place, write web/imageData.js from the library and
+# web/audioData.js from its cache (WEB-34), brought up to date first, and
 # apply GITWEB to the library's .gitignore.
 # Globals:
-#   SIL_LIBRARY, myDir, _silWebFiles
+#   SIL_LIBRARY, myDir, _silWebFiles, _silWebAudioCount, _silWebAudioRead
 # Outputs:
-#   Progress, then the image count, total size and time taken, the
-#   page's location, and how many audio files were left out (WEB-01), to
-#   STDERR
+#   Progress, then the image and audio counts, total size and time taken,
+#   how many audio files were read, and the page's location, to STDERR
 # Returns:
 #   0 on success, 1 if any file can't be written
 #######################################
 function buildWeb {
-    local lib="$SIL_LIBRARY" name tmp built count bytes started audio
+    local lib="$SIL_LIBRARY" name tmp built count bytes started files
+    srcLib "webcache"
     started="$(clockMark)"
     msgInfo "BUILDWEB: building the library web page"
     mkdir -p -- "$lib/web" || return 1
@@ -398,17 +407,25 @@ function buildWeb {
         msgWarn "[!] Could not write the web page data"
         return 1
     fi
-    count="$(grep -c '^\["' -- "$tmp")"
+    if ! webCacheUpdate; then
+        rm -f -- "$tmp"
+        msgWarn "[!] Could not write the web page's audio cache, web/cache/"
+        return 1
+    fi
+    count=$(( $(grep -c '^\["' -- "$tmp") - _silWebAudioCount ))
     ## The total, from the data's last line, saves another pass over images/
     bytes="$(tail -n 1 -- "$tmp")"
     [[ "$bytes" =~ \"bytes\":([0-9]+) ]] && bytes="${BASH_REMATCH[1]}" || bytes=0
     placeLibraryFile "$tmp" "$lib/web/imageData.js" || return 1
+    tmp="$(silMktemp)" || return 1
+    webAudioJs > "$tmp" && placeLibraryFile "$tmp" "$lib/web/audioData.js" || return 1
     ## The build is the latest change: a clock read for the change time
     ## could tick past it, and make fresh data look out of date
     webStamp "$built" "$built" || return 1
-    msgInfo "  $count images, $(humanSize "$bytes"), $(elapsedText "$started")
-  Open in a web browser: $lib/WebSIL.html"
-    audio="$(listAudioFiles | wc -l)"
-    (( audio )) && msgNote "[i] Left out $audio audio files, which WebSIL can't show yet"
+    files="$count images"
+    (( _silWebAudioCount )) && files+=" and $_silWebAudioCount audio files"
+    msgInfo "  $files, $(humanSize "$bytes"), $(elapsedText "$started")"
+    (( _silWebAudioCount )) && msgInfo "  Audio metadata: read $_silWebAudioRead of $_silWebAudioCount files, the rest from web/cache/"
+    msgInfo "  Open in a web browser: $lib/WebSIL.html"
     return 0
 }

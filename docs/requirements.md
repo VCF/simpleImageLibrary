@@ -87,6 +87,14 @@ agent consumption
   * `ALBUMART` relative and absolute, and cleared after one folder
   * a failed track writing the `ALBUMFOLDER` line to the `.err` file, and the
     retry giving `DUPE` for the rest
+* The page's audio cache ([WEB-34](#web-34)), on generated clips: for each
+  kind of drift, one file is changed (art added, metadata rewritten in place
+  at the same size, modification time set back with `touch -r`, the file
+  removed) and the next build must read that file only and rewrite only its
+  cache file; a changed field list, `SHRINK` or `version` file, or a damaged
+  row, reads again. Deleting `web/cache/` gives the same `audioData.js` after
+  a build. Art is checked shared, capped, shrunk, kept by `SHRINK=0`, and
+  removed with its last file
 
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
@@ -1817,8 +1825,8 @@ the WEB requirements use them
   JavaScript, with no libraries to vendor
 * The page loads its data with `<script src>`, as browsers refuse `fetch()` of
   `file://` URLs:
-  * `web/imageData.js` - every image's hash, suffix, size, date added, tag
-    numbers and link name ([REQ-16](#req-16), eg `Duck~2`) if named, plus the
+  * `web/imageData.js` - every stored file's hash (an audio file's ID),
+    suffix, size, date added, tag numbers and link name ([REQ-16](#req-16), eg `Duck~2`) if named, plus the
     tag folders, `LINK` aliases, `REMAP`s, and how many leading hash characters
     tell every image apart. Rebuilt only by `BUILDWEB`, as a large library takes
     a while
@@ -1849,9 +1857,11 @@ the WEB requirements use them
 
 ## Audio
 
-* Until WebSIL plays audio (WEB-34 onward), `BUILDWEB` leaves audio files
-  out of `web/imageData.js` and the page's statistics, and says how many it
-  left out. The page is otherwise unchanged
+* `BUILDWEB` puts audio files in `web/imageData.js`, and their metadata and
+  art in `web/audioData.js` and `web/cache/` ([WEB-34](#web-34))
+* Until WebSIL shows audio (WEB-35 onward, still to merge), the page leaves
+  audio rows out, by their suffix, of the grid and the page's statistics. The
+  page is otherwise unchanged
 
 <a id="web-02"></a>
 # WEB-02 WebSIL in git
@@ -2556,3 +2566,116 @@ The WEB requirements name the page's parts as follows
   * The manifest itself, read only
 * Single changes are undone where they were made, eg the info line's ×
   ([WEB-05](#web-05)), not in the dialog
+
+<a id="web-34"></a>
+# WEB-34 Audio in the page's data
+
+`BUILDWEB` puts audio files in the page's data, with what the page shows of
+their metadata and art. Until WebSIL shows audio ([WEB-01](#web-01)'s Audio
+section), the page leaves these rows out
+
+* Audio files are rows of `web/imageData.js` as any stored file is (ID,
+  suffix, size, date added, tags, name), so tag filters, the selection, the
+  queue and the manifest work on them unchanged: an ID is used wherever a
+  hash is ([AUD-02](#aud-02)). The build counts them apart: `12 images and 3
+  audio files, 40 MB`
+* Their metadata is in `web/audioData.js`, written at every build from the
+  cache (below), which takes no probing. For each file: Title, Artist, Album
+  Artist, Album, Disc, the number of discs, Track, Genre, the year
+  (`@OriginalYear|@PublishedYear`, [TAG-05](#tag-05)), the length in whole
+  seconds, and its art. Artists (track and album alike), albums, genres and
+  art are numbers into lists, as tags are. A library without audio gets one
+  with empty lists
+  * The number of discs is the only thing kept that TAG-05 drops: the page
+    shows the disc only with evidence of two or more (WEB-37, still to
+    merge). It is read from the disc tag (`1/2`), or else from a total tag
+    (`DISCTOTAL`, `TOTALDISCS`). Single-disc purchases say `1/1`; Bryan Adams' *Anthology*
+    says `1/2`
+  * Values are read as TAG-05 reads them (the first of a field's sources with
+    a value; numbers by `audioNumber`, years by `audioYear`), converted to
+    NFC with line breaks and other control characters as spaces and runs of
+    spaces squeezed, but otherwise kept as the file spells them (`/`, `:`,
+    quotes), as they are shown, not made into tags
+  * Nothing else from the file: no comments, `PRIV` frames, copyright or
+    licence text, or store markers' values ([REQ-10](#req-10), TAG-05)
+  * One ffprobe call reads a file's tags, length and cover (`audioProbe`)
+* **A cache**, `web/cache/`, keeps the build fast: ffprobe takes about 45 ms
+  a file over NFS, so probing every file at each build would take 7 to 8
+  minutes for 10,000 tracks. A build probes only files that are new or have
+  changed, and drops what it holds for files no longer stored. It says how
+  many it read (`Audio metadata: read 1 of 812 files, the rest from
+  web/cache/`), and a build that reads 20 or more says so first: `[i] Reading
+  the metadata of 812 audio files (about 41 seconds)`
+  * Everything in `web/cache/` is derived: deleting it costs one slow build,
+    never data. It needs no change to loading, and libraries loaded before
+    it need no upgrade
+  * **Layout**, made so a change rewrites as little as possible:
+    * `web/cache/version`: a comment, then the cache's format number and a
+      SHA-1 of what its values depend on: the field list
+      (`src/tagFields.tsv`, TAG-05) and the art rule (the pixel cap, and
+      `SHRINK` with the parameters it reads). If it differs (SIL upgraded, a
+      field added, `SHRINK` changed) or can't be read, the cache is emptied,
+      with a note, rather than mixing rows read under different rules
+    * `web/cache/audio/xx.tsv`: one file per ID prefix, as `images/xx/`, two
+      comment lines naming the columns, then one row per audio file, sorted
+      by ID: the ID, size, modification time and change time (to the
+      nanosecond, as `find -printf '%T@ %C@'` gives them), the art's file
+      name (or empty), then the values. Tab-separated, with `\` escaped, so
+      the values go into the page's data as they are. A build rewrites only
+      the files whose rows changed, each from a temporary file moved over the
+      old one, so an interrupted build leaves every file whole
+    * `web/cache/art/<sha1>.<jpg|png>`: the covers (below)
+  * **Drift:** a row is used only while the file still matches it. Anything
+    else is a miss, which costs a probe, never a stale value. Each way the
+    library can change under the cache, and how it is caught:
+    * A file stored or removed (loading, `REBUILD`, operations): the IDs in
+      `images/` against the rows. Rows for IDs no longer stored are dropped,
+      and a shard left with none is removed
+    * A file changed in place, keeping its ID, as only the audio stream is
+      hashed ([AUD-02](#aud-02)): art added by `ALBUMFOLDER`, a `REFETCH`, a
+      metadata write, an outside tag editor. Its size, modification time or
+      change time differs. The change time is checked as well because tools
+      can set the modification time back (`touch -r`, tag editors that keep
+      timestamps) but not the change time, and because an ID3 rewrite within
+      its padding keeps the size. A change of owner or mode also moves it,
+      which costs one needless probe
+    * SIL's fields or cleaning, or the art rule, changed: `version`
+    * The library copied, restored or cloned: every row misses once (the
+      change times are new, or a git clone has no cache), and the build says
+      how many it reads
+    * Art that no row names: removed at the end of the build
+    * A row that can't be read (a damaged file, too few columns): a miss
+* **Art:** a file's first cover picture (the stream with disposition
+  `attached_pic`) is copied byte for byte (`ffmpeg -c:v copy`; a picture
+  neither JPEG nor PNG is made PNG) and named by the SHA-1 of that copy, so
+  tracks sharing a cover share one file, which the browser loads once (the 15
+  tracks of the sample CD rip share one). A file whose cover is already
+  there costs no more work. Art is in the cache because it is derived from
+  the files, and comes and goes with them
+  * **Capped at 800 pixels** (decided 2026-12-19): a cover wider or taller
+    is scaled down to fit 800 by 800, keeping its shape and format (JPEG at
+    the quality ImageMagick estimates for the original). `SHRINK` caps bytes,
+    not pixels: a 3000-pixel cover fitting 400 KB would stay 3000 pixels, and
+    the browser would decode it at full size (about 36 MB of memory) for a
+    180-pixel tile. 800 pixels is more than the full window view shows of a
+    cover beside its details. Image tiles still decode full images;
+    thumbnails for them would be a separate improvement
+  * Then the copy follows the library's image rules, `SHRINK` and its
+    parameters ([REQ-07](#req-07)), as `ALBUMART` covers do when stored
+    ([AUD-04](#aud-04)). Only the copy in `web/cache/art/` is changed: the
+    audio file keeps its own art, as store files are kept as sold. It is a
+    derived copy, so where shrinking would refuse an image (`SHRINKFAIL`,
+    transparency without `FLATTEN`, ImageMagick failing) the art is kept as
+    it is, with a note, and the build goes on. `SHRINK=0` (the default)
+    leaves its bytes alone; the pixel cap still applies
+  * A tile or view whose art fails to load (eg a git clone before its first
+    `BUILDWEB`) shows the notes, as for a file with no art
+  * A file with no art has none: no `folder.jpg` is looked for, as art lives
+    in the file (AUD-04 puts it there)
+* **Git:** the library's `.gitignore` lists `/web/cache/`, with `GITWEB`
+  ([WEB-02](#web-02)) or without: the cache is derived, and purchased covers
+  are the store's. So all art is kept out, not only that of commercial files.
+  New libraries get the line from the template; `BUILDWEB` adds it to older
+  ones
+* `web/silStamp.js` changes ([WEB-01](#web-01)) count audio stored or removed,
+  as for images, so the notice says when the data is out of date

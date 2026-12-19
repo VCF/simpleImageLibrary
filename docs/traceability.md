@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-969 tests (808 BATS, 161 browser), 0 without a requirement tag. Requirements 66/66 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+992 tests (831 BATS, 161 browser), 0 without a requirement tag. Requirements 67/67 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -28,12 +28,12 @@ None.
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
-| REQ-05 | Image hashing, fingerprints and storage | 124 | copy 1, image 33, index 17, ingest 13, maintain 16, manifest 1, replace 38, sil 5 |
+| REQ-05 | Image hashing, fingerprints and storage | 125 | copy 1, image 34, index 17, ingest 13, maintain 16, manifest 1, replace 38, sil 5 |
 | REQ-06 | Manifest files | 48 | gif 2, manifest 33, sil 8, web 5 |
 | REQ-07 | Image shrinking | 46 | ingest 2, manifest 1, replace 1, shrink 42 |
 | REQ-08 | Handling issues and problems during image processing | 84 | audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 27, replace 18, sil 2 |
 | REQ-09 | Library maintenance | 50 | audioLoad 2, maintain 48 |
-| REQ-10 | Git-friendly libraries | 30 | audio 5, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
+| REQ-10 | Git-friendly libraries | 33 | audio 6, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5, webcache 2 |
 | REQ-11 | Changing and removing images | 72 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49, utils 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
@@ -48,11 +48,11 @@ None.
 | TAG-05 | Audio tag fields | 13 | audioFields 13 |
 | TAG-06 | Source tag fields | 4 | fields 4 |
 | TAG-07 | Automatic tags | 15 | audioFields 6, fields 8, params 1 |
-| AUD-01 | Audio files | 8 | audio 5, audioLoad 3 |
-| AUD-02 | Audio identity and storage | 14 | audio 8, audioLoad 6 |
+| AUD-01 | Audio files | 9 | audio 6, audioLoad 3 |
+| AUD-02 | Audio identity and storage | 15 | audio 9, audioLoad 6 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
 | AUD-04 | Album folders | 22 | album 20, audio 1, audioFields 1 |
-| WEB-01 | WebSIL web page | 28 | copy 1, maintain 1, web 24, web/test_websil 2 |
+| WEB-01 | WebSIL web page | 29 | copy 1, maintain 1, web 24, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
 | WEB-04 | Full window view | 11 | web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
@@ -84,6 +84,7 @@ None.
 | WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 15 | web/test_selection 15 |
 | WEB-32 | Queued changes dialog | 7 | web/test_selection 7 |
+| WEB-34 | Audio in the page's data | 21 | audio 1, web 1, webcache 19 |
 
 ## Parameters
 
@@ -95,19 +96,19 @@ None.
 | AUDIOAUTOTITLE | 6 |  |
 | AUTOTAG | 10 |  |
 | AUTOTITLE | 9 |  |
-| BUILDWEB | 36 |  |
+| BUILDWEB | 55 |  |
 | CHECK | 34 |  |
 | CLEANTREE | 9 |  |
 | CLEANUNDERSCORE | 5 |  |
 | COPY | 34 | CP (2), SILCOPY (4) |
-| FLATTEN | 6 |  |
+| FLATTEN | 7 |  |
 | GIFFOLDER | 5 |  |
-| GITWEB | 10 | WEBGIT (2) |
+| GITWEB | 11 | WEBGIT (2) |
 | HEADLESS | 10 |  |
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 194 |  |
+| LIBRARY | 202 |  |
 | LINK | 27 |  |
 | MAKEGIF | 22 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
@@ -118,7 +119,7 @@ None.
 | REMAP | 20 | MAP (1), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 21 |  |
 | SHARED | 11 |  |
-| SHRINK | 45 |  |
+| SHRINK | 48 |  |
 | SHRINKMINPSNR | 9 |  |
 | SHRINKMINQUAL | 8 |  |
 | SHRINKMINSAVE | 6 |  |
@@ -140,7 +141,7 @@ None.
 | Tag | Kind | Tests |
 | --- | --- | ---: |
 | ADDED | success | 50 |
-| SHRINK | success | 45 |
+| SHRINK | success | 48 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 9 |
 | DUPE | success | 38 |

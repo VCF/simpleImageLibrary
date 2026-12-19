@@ -8,7 +8,8 @@ MVP draft is merged into `docs/requirements.md`. Next: the review's follow-up
 tasks (below), one per session. Still drafts here: WEB-33 (fields), and
 WebSIL audio, WEB-34 to WEB-39 with lines for existing WEB requirements
 (drafted and decided 2026-12-19, at the end, with its build plan; one point
-is left to settle when WEB-34 is built)
+is left to settle when WEB-34 is built). Build step 1 (Data, WEB-34) is
+done and merged (2026-12-19); next is step 2 (Showing)
 
 # Using this file
 
@@ -597,7 +598,8 @@ Steps:
    `web/cache/` (`version`, `audio/xx.tsv`, `art/`, shrunk by `SHRINK`); the
    `.gitignore` line; `silStamp.js` counts audio. BATS tests for each kind of
    drift. Settle first: the pixel cap on art. The page still leaves audio
-   out (its guard stays until step 2), so main is never half done
+   out (its guard stays until step 2), so main is never half done.
+   **Done 2026-12-19**: cap settled at 800 pixels; WEB-34 merged
 2. **Showing** (WEB-35, WEB-36, the WEB-03 terms, WEB-15's kinds, WEB-16's
    Album sort). Tiles, the full window view, the slideshow skipping audio, no
    playback yet. Browser tests on ffmpeg-made clips; the test server gains
@@ -618,107 +620,11 @@ Steps:
 <a id="web-34"></a>
 # WEB-34 Audio in the page's data
 
-`BUILDWEB` puts audio files in the page's data, with what the page shows of
-their metadata and art. It replaces WEB-01's "Audio" guard, which leaves them
-out
-
-* Audio files are rows of `web/imageData.js` as any stored file is (ID,
-  suffix, size, date added, tags, name), so tag filters, the selection, the
-  queue and the manifest work on them unchanged: an ID is used wherever a
-  hash is ([AUD-02](#aud-02))
-* Their metadata is in `web/audioData.js`, loaded the same way
-  ([WEB-01](#web-01)), so a library without audio loads nothing more. For each
-  file: Title, Artist, Album Artist, Album, Disc, the number of discs, Track,
-  Genre, the year (`@OriginalYear|@PublishedYear`, [TAG-05](#tag-05)), the
-  length in seconds, and its art. Artist, album, genre and art are numbers
-  into lists, as tags are
-  * The number of discs is the only thing kept that TAG-05 drops: the page
-    shows the disc only with evidence of two or more ([WEB-37](#web-37)).
-    Single-disc purchases say `1/1`; Bryan Adams' *Anthology* says `1/2`
-  * Values are read and cleaned as TAG-05 reads them, but kept as the file
-    spells them (spaces, `/`, `:`), as they are shown, not made into tags
-  * Nothing else from the file: no comments, `PRIV` frames, copyright or
-    licence text, or store markers' values ([REQ-10](#req-10), TAG-05)
-* **A cache** keeps the build fast (**Decided:** built from the start):
-  ffprobe takes about 45 ms a file over NFS, so probing every file at each
-  build would take 7 to 8 minutes for 10,000 tracks. A build probes only files
-  that are new or have changed, and drops what it holds for files no longer
-  stored. A build that probes many says so first: `[i] Reading the metadata of
-  812 audio files (about 40 s)`
-  * Everything in `web/cache/` is derived: deleting it costs one slow build,
-    never data. It needs no change to loading, and libraries loaded before
-    this work need no upgrade
-  * **Layout**, made so a change rewrites as little as possible:
-    * `web/cache/version`: the cache's format number, and a SHA-1 of what its
-      values depend on: the field list (`src/tagFields.tsv`, TAG-05), and the
-      art rule (below). If it differs (SIL upgraded, a field added), the
-      cache is emptied, with a notice, rather than mixing rows read under
-      different rules
-    * `web/cache/audio/xx.tsv`: one file per ID prefix, as `images/xx/`, one
-      row per audio file, sorted by ID: the ID, size, modification time and
-      change time (both to the nanosecond, `stat -c '%.9Y %.9Z'`), the art's
-      SHA-1 (or empty), then the values, cleaned as TAG-05 cleans them but
-      spelled as the file spells them. Tab-separated, with tab, line break and
-      `\` escaped. A build rewrites only the files whose rows changed, each to
-      a temporary file renamed over the old one, so an interrupted build leaves
-      every file whole
-    * `web/cache/art/<sha1>.<jpg|png>`: the covers (below), by content
-    * `web/audioData.js` is written from these at every build, which takes no
-      probing
-  * **Drift:** a row is used only while the file still matches it. Anything
-    else is a miss, which costs a probe, never a stale value. Each way the
-    library can change under the cache, and how it is caught:
-    * A file stored or removed (loading, `REBUILD`, operations): the IDs in
-      `images/` against the rows. Rows for IDs no longer stored are dropped
-    * A file changed in place, keeping its ID, as only the audio stream is
-      hashed ([AUD-02](#aud-02)): art added by `ALBUMFOLDER`, a `REFETCH`, a
-      metadata write, an outside tag editor. Its size, modification time or
-      change time differs. The change time is checked as well because tools
-      can set the modification time back (`touch -r`, tag editors that keep
-      timestamps) but not the change time, and because an ID3 rewrite within
-      its padding keeps the size. A change of owner or mode also moves it,
-      which costs one needless probe
-    * SIL's fields or cleaning changed: `version`
-    * The library copied, restored or cloned: every row misses once (the
-      change times are new, or a git clone has no cache), and the build says
-      how many it reads
-    * Art that no row names: removed at the end of the build
-    * A row that can't be read (a damaged file): a miss
-  * Tests (TECH-02) make each change above to one file and check that the next
-    build probes only that file and rewrites only its cache file
-* **Art:** a file's first cover picture (the stream with disposition
-  `attached_pic`) is copied byte for byte (`ffmpeg -an -c:v copy`) to
-  `web/cache/art/<sha1>.<jpg|png>`, named by the SHA-1 of the picture, so
-  tracks sharing a cover share one file, which the browser loads once (the 15
-  tracks of the sample CD rip share one). Art is in the cache because it is
-  derived from the files, and comes and goes with them
-  * A tile or view whose art fails to load (eg a git clone before its first
-    `BUILDWEB`) shows the notes, as for a file with no art
-  * **Decided:** the page's copy of the art follows the library's image rules,
-    `SHRINK` and its parameters ([REQ-07](#req-07)), as `ALBUMART` covers do
-    when stored (AUD-04). Only the copy in `web/cache/art/` is shrunk: the
-    audio file keeps its own art, as store files are kept as sold. It is a
-    derived copy, so where shrinking would refuse an image (`SHRINKFAIL`,
-    transparency without `FLATTEN`, ImageMagick failing) the art is copied as
-    it is, with a note, and the build goes on. `SHRINK=0` copies it as it is.
-    The `SHRINK` parameters are part of `version`'s hash, so changing them
-    makes the art again
-  * `SHRINK` caps bytes, not pixels: a 3000-pixel cover fitting 400 KB stays
-    3000 pixels, and the browser decodes it at full size (about 36 MB of
-    memory) for a 180-pixel tile. Image tiles already do the same, so audio
-    adds nothing new; thumbnails for tiles, of images and art alike, would be
-    a separate improvement. **Open, to settle when WEB-34 is built:** also cap
-    the page's art at, say, 1000 pixels
-  * Art no file uses any more is removed by the build
-  * A file with no art has none: no `folder.jpg` is looked for, as art lives
-    in the file (AUD-04 puts it there)
-* **Git (Decided):** whenever the library uses git ([REQ-10](#req-10)), its
-  `.gitignore` lists `web/cache/`, with `GITWEB` ([WEB-02](#web-02)) or
-  without: the cache is derived, and purchased covers are the store's. So all
-  art is kept out, not only that of commercial files
-* `web/silStamp.js` changes ([WEB-01](#web-01)) count audio stored or removed,
-  as for images, so the notice says when the data is out of date
-* Library statistics count audio ([WEB-10](#web-10))
+Merged into `docs/requirements.md` (build step 1, 2026-12-19), with the
+pixel cap settled: page art is capped at 800 pixels either way, before
+`SHRINK`, which still caps its bytes (`SHRINK=0` leaves the bytes alone, not
+the pixels). Its WEB-01 line (data only) and TECH-02's cache line are merged
+with it; the rest of those lines wait for steps 2 and 3
 
 <a id="web-35"></a>
 # WEB-35 Audio tiles
@@ -966,8 +872,9 @@ Keys, with no dialog or context menu open, as for the other keys
 <a id="web-01-audio-play"></a>
 # WEB-01 (extends) WebSIL web page
 
-* The "Audio" section is replaced by: audio files are in the page's data
-  ([WEB-34](#web-34)), shown ([WEB-35](#web-35), [WEB-36](#web-36)) and played
+* *(The data part merged in build step 1, 2026-12-19; the page's guard
+  on audio rows, by suffix, goes in step 2.)* The "Audio" section is
+  replaced by: audio files are in the page's data ([WEB-34](#web-34)), shown ([WEB-35](#web-35), [WEB-36](#web-36)) and played
   ([WEB-37](#web-37))
 * The browser keeps nothing new: the player opens at the bottom right and at
   full volume on each load (**Decided**, [WEB-37](#web-37))
@@ -1093,7 +1000,7 @@ Keys, with no dialog or context menu open, as for the other keys
   ([WEB-37](#web-37)), so the fallback stays working
 * Every player key is typed into every text box with music playing: the text
   gets it, and playback is unchanged ([WEB-39](#web-39))
-* The cache ([WEB-34](#web-34)): for each kind of drift, one file is changed
+* *(Merged in build step 1, 2026-12-19.)* The cache ([WEB-34](#web-34)): for each kind of drift, one file is changed
   (art added, metadata rewritten in place at the same size, modification time
   set back with `touch -r`, the file removed, the field list changed) and the
   next build must probe that file only and rewrite only its cache file (all

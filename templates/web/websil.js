@@ -32,6 +32,11 @@
   const NAME_MAX_BYTES = 200;
   const VIDEO_EXT = new Set(['mp4', 'webm', 'mov']);
   /**
+   * Stored audio suffixes (_silAudioSuffix in src/audio.sh). Audio rows are
+   * in the data (WEB-34), but left out until the page shows audio (WEB-35).
+   */
+  const AUDIO_EXT = new Set(['mp3', 'ogg', 'opus', 'flac', 'm4a', 'weba', 'wav']);
+  /**
    * Reserved tags that queue a SIL operation on the images, rather than a
    * tag: a COPY or MOVE block (REQ-14), REMOVE, REFETCH, or MAKEGIF lines
    * (REQ-15). Each has what
@@ -246,7 +251,7 @@
     data.aliases.forEach(([a, target]) => aliasTarget.set(a.toLowerCase(), target));
     // Data built before remaps were recorded has none
     (data.remaps || []).forEach(([src, target]) => remapTarget.set(src.toLowerCase(), target));
-    images = data.images.map(([hash, ext, bytes, date, tagNums, stem = '']) => {
+    images = data.images.filter((row) => !AUDIO_EXT.has(row[1])).map(([hash, ext, bytes, date, tagNums, stem = '']) => {
       const tags = tagNums.map((n) => names[n]);
       const anc = new Set();
       for (const t of tags) {

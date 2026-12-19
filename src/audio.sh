@@ -262,9 +262,10 @@ function audioId {
 }
 
 #######################################
-# An audio file's metadata tags, read with ffprobe's compact output (TAG-04),
-# which keeps tag names as the file spells them and escapes line breaks and
-# '|' in values. Tags are read from the container and the audio streams, not
+# Read an audio file with one ffprobe call (TAG-04, WEB-34): its metadata
+# tags, its length and its first cover picture. ffprobe's compact output
+# keeps tag names as the file spells them and escapes line breaks and '|'
+# in values. Tags are read from the container and the audio streams, not
 # from cover art, whose own tags (eg comment=Cover (front)) aren't the
 # file's. The file's own tags come first, then the streams' (Ogg keeps its
 # tags on the stream), so a reader taking a name's first value prefers the
@@ -275,11 +276,15 @@ function audioId {
 # Arguments:
 #   $1 - Audio file path
 # Outputs:
-#   One '<name><TAB><value>' line per tag to STDOUT
+#   Tab-separated records to STDOUT, tags first, then the others:
+#     T <name> <value>        - one per tag
+#     D <seconds>             - the length, eg 212.48, if known
+#     P <stream index> <codec> - the first cover picture (attached_pic)
 #######################################
-function audioTags {
-    ffprobe -v error -select_streams a -show_entries format_tags:stream_tags -of compact \
-        "file:$1" < /dev/null 2> /dev/null | awk '
+function audioProbe {
+    ffprobe -v error -show_entries \
+        format=duration:format_tags:stream=index,codec_name,codec_type:stream_tags:stream_disposition=attached_pic \
+        -of compact "file:$1" < /dev/null 2> /dev/null | awk '
         ## In one pass, so an escaped backslash is never read as the
         ## start of another escape. ffprobe writes tabs as they are
         function decode(v,   out, c, i, n) {
@@ -295,14 +300,22 @@ function audioTags {
             }
             return out
         }
-        function emit(f,   eq, line) {
-            if (substr(f, 1, 4) != "tag:") return
-            f = substr(f, 5)
+        ## ffprobe writes a stream index, codec and type before its
+        ## disposition and tags, so they are known by the time tags come
+        function take(f,   eq, name, value) {
             eq = index(f, "=")
             if (eq < 2) return
-            line = substr(f, 1, eq - 1) "\t" decode(substr(f, eq + 1))
-            if (section == "format") print line
-            else later[++nLater] = line
+            name = substr(f, 1, eq - 1)
+            value = substr(f, eq + 1)
+            if (name == "index") idx = value
+            else if (name == "codec_name") codec = value
+            else if (name == "codec_type") kind = value
+            else if (name == "duration" && section == "format" && value ~ /^[0-9.]+$/) length_ = value
+            else if (name == "disposition:attached_pic" && value == 1 && pic == "") pic = idx "\t" codec
+            else if (substr(name, 1, 4) == "tag:" && length(name) > 4) {
+                if (section == "format") print "T\t" substr(name, 5) "\t" decode(value)
+                else if (kind == "audio") later[++nLater] = "T\t" substr(name, 5) "\t" decode(value)
+            }
         }
         ## The first field names the section (format or stream). A field
         ## ending in an odd run of backslashes ended in an escaped "|",
@@ -310,6 +323,7 @@ function audioTags {
         {
             n = split($0, part, "|")
             section = part[1]
+            idx = codec = kind = ""
             field = ""
             for (i = 2; i <= n; i++) {
                 field = field part[i]
@@ -317,11 +331,26 @@ function audioTags {
                     field = field "|"
                     continue
                 }
-                emit(field)
+                take(field)
                 field = ""
             }
         }
-        END { for (i = 1; i <= nLater; i++) print later[i] }'
+        END {
+            for (i = 1; i <= nLater; i++) print later[i]
+            if (length_ != "") print "D\t" length_
+            if (pic != "") print "P\t" pic
+        }'
+}
+
+#######################################
+# An audio file's metadata tags (audioProbe), as TAG-04 reads them.
+# Arguments:
+#   $1 - Audio file path
+# Outputs:
+#   One '<name><TAB><value>' line per tag to STDOUT
+#######################################
+function audioTags {
+    audioProbe "$1" | awk '/^T\t/ { print substr($0, 3) }'
 }
 
 #######################################

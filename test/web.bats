@@ -458,8 +458,8 @@ function stampGitweb {
   assert_output 'A "quoted" \ name'
 }
 
-# bats test_tags=WEB-01
-@test "buildWeb leaves audio out of the data and its totals, saying how many" {
+# bats test_tags=WEB-01,WEB-34
+@test "buildWeb puts audio in the data and its totals, counted apart from images" {
   local before
   buildWeb 2> /dev/null
   before="$(tail -n 1 "$SIL_LIBRARY/web/imageData.js")"
@@ -471,9 +471,10 @@ function stampGitweb {
   storeImage "a  song.ogg" id
   run buildWeb
   assert_success
-  assert_output --partial "2 images,"
-  assert_output --partial "[i] Left out 2 audio files, which WebSIL can't show yet"
-  run grep -c -E '\.(mp3|ogg)|"(mp3|ogg)"' "$SIL_LIBRARY/web/imageData.js"
-  assert_output 0
-  assert_equal "$(tail -n 1 "$SIL_LIBRARY/web/imageData.js")" "$before"
+  assert_output --partial "2 images and 2 audio files,"
+  run grep -c -E '^\["[0-9a-f]{40}","(mp3|ogg)"' "$SIL_LIBRARY/web/imageData.js"
+  assert_output 2
+  run grep -c -E '^\["[0-9a-f]{40}","mp3",[0-9]+,(null|"[0-9-]+"),\[[0-9]+\]' "$SIL_LIBRARY/web/imageData.js"
+  assert_output 1
+  [[ "$(tail -n 1 "$SIL_LIBRARY/web/imageData.js")" != "$before" ]]
 }

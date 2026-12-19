@@ -947,8 +947,13 @@ folder in any web browser, with no server or network. See WebSIL in the README
   hash is used everywhere else, eg in manifests). It is JavaScript rather than
   JSON as browsers won't let a page read a local JSON file, but will run a
   local script
-* Audio is left out until WebSIL can play it; the build says how many audio
-  files it left out
+* Audio files are in `web/imageData.js` too, with their metadata and cover art
+  in `web/audioData.js`, read through a cache in `web/cache/` so a build reads
+  only audio files that are new or have changed, and says how many it read.
+  The cache's cover art is capped at 800 pixels and follows `SHRINK`; changing
+  `SHRINK` or its parameters empties the cache, so the next build reads every
+  audio file again. Deleting `web/cache/` is safe, at the cost of one slow
+  build. The page itself doesn't show audio yet
 * The page files are copied from SIL's `templates/web` on each build, so a
   library picks up changes to the page from SIL updates
 * Runs after everything else on the command line, so the page shows its
@@ -960,7 +965,7 @@ folder in any web browser, with no server or network. See WebSIL in the README
   with its data's build time to say when it is out of date
 * `web/` and `WebSIL.html` are added to the library's `.gitignore`: they are
   derived from the library, and would conflict when merged. `GITWEB` shares
-  them through git instead
+  them through git instead, except `web/cache/`, which is always kept out
 * Every file SIL writes for the page begins with a comment saying what it is,
   and that it is generated and should not be edited
 

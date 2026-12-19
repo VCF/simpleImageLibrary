@@ -33,7 +33,9 @@ fi
 function srcLib {
     ## Just a simple function to pull in another bash library
     ## The function will also track if a library was already loaded.
-    libFile="$1"
+    ## Local, as the library sourced may load others: a global flag name
+    ## would then be theirs, and this library never marked as loaded
+    local libFile="$1" libPath chkFlag
     if [[ -z "$libFile" ]]; then
         msgError "Function libFile needs to be provided with a filename
 The file is expected to be in src, and should not include '.sh'"

@@ -18,3 +18,7 @@ replacedWithHigherRes/
 # sil GITWEB=on BUILDWEB removes these lines, to share them through git
 /web/
 /WebSIL.html
+
+# The web page's cache of audio metadata and cover art (BUILDWEB), kept out
+# even when GITWEB shares the page: it is derived, and holds purchased covers
+/web/cache/

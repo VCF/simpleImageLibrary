@@ -233,6 +233,20 @@ sameIdNewSum() {
   assert_line "$(printf 'ARTIST\tGoose')"
 }
 
+# bats test_tags=WEB-34
+@test "audioProbe gives tags, then the length and the first cover's stream" {
+  makeClip mp3 "a  song.mp3" -metadata "title=One"
+  addCoverArt "a  song.mp3" "with art.mp3" mp3
+  run audioProbe "with art.mp3"
+  assert_success
+  assert_line --index 0 "$(printf 'T\ttitle\tOne')"
+  assert_line --regexp $'^D\t0\\.5[0-9]*$'
+  assert_line --index $(( ${#lines[@]} - 1 )) "$(printf 'P\t1\tpng')"
+  refute_output --partial "Cover"
+  run audioProbe "a  song.mp3"
+  refute_output --regexp $'(^|\n)P\t'
+}
+
 @test "audioTags decodes ffprobe's escapes; line breaks and tabs become spaces" {
   # shellcheck disable=SC1003 # The backslashes before quotes are meant literally
   makeClip mp3 "a  song.mp3" -metadata "title=$(printf 'Line one\nLine two')" \

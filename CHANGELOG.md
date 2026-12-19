@@ -44,8 +44,11 @@ See these documents for more detail:
   listed in `images/.gitignore`, so git doesn't share purchased music. `CHECK`
   reports a file missing from the list, and `REBUILD` rewrites it; a clone
   without those files keeps their tags and names
-* `MAKEGIF` refuses audio; `BUILDWEB` leaves audio out of WebSIL for now and
-  says how many files it left out
+* `MAKEGIF` refuses audio
+* `BUILDWEB` writes audio files' metadata and cover art for WebSIL, through a
+  cache in `web/cache/` (kept out of git), so a build reads only new or
+  changed audio files and says how many it read. Cover art there is capped at
+  800 pixels and follows `SHRINK`. The page doesn't show audio yet
 * Audio fields, read from a file's tags: `@Artist`, `@AlbumArtist`, `@Album`,
   `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear` and
   `@OriginalYear`; and `@Source`, the store it came from (`Amazon`,
@@ -127,6 +130,12 @@ See these documents for more detail:
 
 ### Internal
 
+* `src/webcache.sh` and `test/webcache.bats`: the page's audio data and its
+  cache (WEB-34). `audioProbe` reads a file's tags, length and cover in one
+  ffprobe call; `audioTags` uses it
+* `srcLib` keeps its variables local, so a library that loads others is
+  marked as loaded, and isn't sourced again (resetting its globals) on every
+  later `srcLib`
 * `src/album.sh`, tested in `test/album.bats` (AUD-04); `logRow` and
   `logFailure` (src/report.sh) log what isn't one URI, such as an album folder
 

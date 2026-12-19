@@ -156,7 +156,7 @@ silAudioRun() {
   storeImage "both.ogg" id
   # shellcheck disable=SC2317 # Called by audioTags
   ffprobe() {
-    printf 'stream|tag:title=From Stream|tag:album=Stream Album\n'
+    printf 'stream|index=0|codec_name=vorbis|codec_type=audio|tag:title=From Stream|tag:album=Stream Album\n'
     printf 'format|tag:title=From File|tag:artist=A\\|B\n'
   }
   run audioTags "both.ogg"
