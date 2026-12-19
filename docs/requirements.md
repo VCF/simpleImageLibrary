@@ -565,7 +565,7 @@ characters.
 | NEEDSANSWER | SIL needed a yes or no, and `HEADLESS` was set, so didn't ask; the part needing it was left undone (eg a `NAME`, [REQ-16](#req-16)). Retry at a terminal |
 | NOTMOVED    | With `MOVE`, the image was copied but kept in the source, as part of the copy (eg a tag) failed, or it could not be removed; retrying finishes it |
 | BADTAGFIELD | A `TAG` or `UNTAG` used an `@` field SIL doesn't support for any kind of file, or an `@` or `|` out of place ([TAG-04](#tag-04)). The image is still stored, with its other tags; the guidance goes in the error log as comments before its URI, as for `SHRINKFAIL` |
-| NOTALBUM    | An `ALBUMFOLDER` wasn't loaded, as it isn't the folder of one ripped CD: no audio, images other than one cover, a WAV track, a `NAME` given, or an `ALBUMART` that is missing or not a JPEG or PNG ([AUD-04](#aud-04)). Nothing in it was loaded; the guidance goes in the error log as comments before it |
+| NOTALBUM    | An `ALBUMFOLDER` wasn't loaded, as it isn't the folder of one ripped CD: no audio, images other than one cover, a WAV or M4A track, a `NAME` given, or an `ALBUMART` that is missing or not a JPEG or PNG ([AUD-04](#aud-04)). Nothing in it was loaded; the guidance goes in the error log as comments before it |
 
 ## Reporting
 
@@ -1726,21 +1726,32 @@ filed as `Source/CD` and kept out of git:
   the copy is changed. The source files are never changed
   * **Art** is added only to a track with none; a track's own art is never
     replaced. It is the front cover: a picture stream (`attached_pic`) in
-    MP3, FLAC and M4A, a `METADATA_BLOCK_PICTURE` comment in Ogg Vorbis and
+    MP3 and FLAC, a `METADATA_BLOCK_PICTURE` comment in Ogg Vorbis and
     Opus. WebM (`.weba`) can't hold art: stored without it, with a note
   * **The CD mark:** a media tag saying `CD`, `TMED` in MP3 (ID3) and `MEDIA`
-    in FLAC, Ogg, Opus and WebM, as rippers such as Picard write it; M4A's
-    form (eg Picard's `----:com.apple.iTunes:MEDIA`) to be confirmed while
-    building. Not written if the track's media tag already starts `CD`. A
+    in FLAC, Ogg, Opus and WebM, as rippers such as Picard write it. Not
+    written if the track's media tag already starts `CD`. A
     media tag with another value (eg `Vinyl`) is kept, with a warning that the
     track won't be filed as a CD or kept out of git
   * The track's tags, store markers, copyright and licence notices, and an
     ID3v1 trailer are kept ([AUD-01](#aud-01))
   * The copy's ID must equal the source's ([AUD-02](#aud-02)); if it doesn't,
     the track isn't stored (`STOREFAIL`). Its `sha1sum` changes, as expected
-  * A format that can't hold the mark (WAV) refuses the folder, as the tracks
-    would be shared through git: converting them to FLAC keeps the audio
-    exactly and is the usual way to keep a CD
+  * A format SIL can't mark refuses the folder, as the tracks would be shared
+    through git:
+    * WAV can't hold the mark. Converting the tracks to FLAC keeps the audio
+      exactly and is the usual way to keep a CD
+    * M4A can hold it (Picard writes `----:com.apple.iTunes:MEDIA`, which
+      ffprobe reads as `MEDIA`), but ffmpeg can't write it without harm: a
+      plain remux drops the `MEDIA` tag, the other freeform tags (eg `ISRC`,
+      MusicBrainz IDs) and the iTunes store atoms (`apID`, `ownr`, `purd`,
+      `cnID`, `atID`); `-movflags use_metadata_tags` keeps `MEDIA` but turns
+      every tag into QuickTime `mdta` keys that iTunes and car players don't
+      read, and drops the cover (checked with ffmpeg 6.1, 2026-12-19). A
+      track with no art would lose the same tags when art is added. To load
+      M4A rips: tag them `MEDIA=CD` with a tagger such as Picard and load them
+      as ordinary files, which files them under `Source/CD` and keeps them
+      out of git; or convert ALAC tracks to FLAC
 * A track already stored (`DUPE`) is left as it is: no art or mark is added
   to the stored file. If it has no mark, a warning says that it stays shared
   through git
@@ -1766,7 +1777,7 @@ filed as `Source/CD` and kept out of git:
       just before ALBUMFOLDER; or load the tracks as ordinary files
   ```
 
-  The other reasons are no audio, a WAV track, `NAME` given, and an
+  The other reasons are no audio, a WAV or M4A track, `NAME` given, and an
   `ALBUMART` that is missing or not a JPEG or PNG
 * In the manifest's error log ([REQ-08](#req-08)), a refused folder, or one
   with any failed track, is written as its `ALBUMFOLDER` line, after its
