@@ -607,6 +607,10 @@ stored images. Run as action parameters, eg `sil CHECK` (see
     misplaced files and wrong suffixes
   * Tag links to a renamed image are replaced by links pointing to its new file.
     Its sources and name ([REQ-16](#req-16)) move to its new hash
+  * Each rename is recorded in the library's `.tmp` folder before it is made,
+    and the record is removed once links, sources and names follow. A `REBUILD`
+    interrupted in between leaves it, and the next `REBUILD` finishes those
+    links, sources and names
   * If an image's correct name is already taken by an identical image, the extra
     copy is removed and its tags moved to the remaining one
   * Files not named like stored images, or not readable as images, are left

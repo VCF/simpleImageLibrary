@@ -212,6 +212,43 @@ nameByHand() {
   assert_success
 }
 
+@test "REBUILD interrupted after renaming finishes the tag links next time" {
+  tagByHand "$PLASMA" "Animal/Big  Dog"
+  sourceAdd "$plasma" "file:plasma one.png"
+  convert "$PLASMA" -rotate 180 "$PLASMA"
+  local new
+  new="$(sha1sum "$PLASMA" | cut -c1-40)"
+  ## Interrupted: the image is renamed, but nothing else follows, and the
+  ## moves known to that run are lost with it
+  loadMovesJournal
+  repairStoredImages 2> /dev/null
+  _silMoved=()
+  assert_file_exists "lib/images/${new:0:2}/$new.png"
+  assert_file_exists "lib/.tmp/rebuild.moves"
+  run libraryRebuild
+  assert_success
+  assert_output --partial "Finishing 1 file moves from an interrupted REBUILD"
+  run readlink "lib/tags/Animal/Big  Dog/$new.png"
+  assert_output "../../../images/${new:0:2}/$new.png"
+  run sourcesOf "$new"
+  assert_output --partial "file:plasma one.png"
+  assert_file_not_exists "lib/.tmp/rebuild.moves"
+  run libraryCheck
+  assert_success
+}
+
+@test "REBUILD ignores journal lines for moves that never happened" {
+  mkdir -p lib/.tmp
+  printf 'images/%s/%s.png\timages/aa/%s.png\n' "${plasma:0:2}" "$plasma" "$(printf 'a%.0s' {1..40})" \
+    > lib/.tmp/rebuild.moves
+  run libraryRebuild
+  assert_success
+  refute_output --partial "Finishing"
+  assert_file_exists "$PLASMA"
+  run libraryCheck
+  assert_success
+}
+
 @test "REBUILD moves a misplaced image and keeps its tags" {
   mkdir -p lib/images/zz
   mv "$PLASMA" lib/images/zz/

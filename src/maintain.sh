@@ -195,8 +195,78 @@ $missing
 }
 
 ## Moves made by repairStoredImages: old absolute path -> new absolute
-## path. Read by retargetTagLinks
+## path. Read by retargetTagLinks and retargetSources
 declare -gA _silMoved=()
+
+## Journal of those moves in the library's .tmp folder, one 'old<TAB>new'
+## line each, relative to the library, written before each move and
+## removed once links, sources and names follow. A REBUILD interrupted in
+## between leaves it for the next one (loadMovesJournal). Not named sil.*,
+## so clearLeftoverTemp keeps it
+declare -g _silMovesFile="rebuild.moves"
+
+#######################################
+# Path of the moves journal (_silMovesFile).
+# Globals:
+#   SIL_LIBRARY, _silMovesFile
+# Outputs:
+#   The path to STDOUT
+#######################################
+function movesJournal {
+    printf '%s\n' "$SIL_LIBRARY/.tmp/$_silMovesFile"
+}
+
+#######################################
+# Record a move in _silMoved, and in the journal unless loading it. An
+# earlier move to the old path now leads to the new one, so a link left
+# from an interrupted REBUILD follows both.
+# Globals:
+#   SIL_LIBRARY; updates _silMoved
+# Arguments:
+#   $1 - Old absolute path
+#   $2 - New absolute path
+#   $3 - 'nojournal' when loading the journal (optional)
+# Returns:
+#   0 on success, 1 if the journal can't be written
+#######################################
+function recordMove {
+    local key
+    if [[ "${3:-}" != nojournal ]]; then
+        printf '%s\t%s\n' "${1#"$SIL_LIBRARY"/}" "${2#"$SIL_LIBRARY"/}" \
+            >> "$(movesJournal)" 2> /dev/null || return 1
+    fi
+    for key in "${!_silMoved[@]}"; do
+        [[ "${_silMoved[$key]}" == "$1" ]] && _silMoved[$key]="$2"
+    done
+    _silMoved["$1"]="$2"
+    return 0
+}
+
+#######################################
+# Start _silMoved from a journal left by an interrupted REBUILD. Only
+# moves that happened count: the new file exists and the old doesn't, as
+# a line is written just before its move.
+# Makes the .tmp folder, for the journal, if missing.
+# Globals:
+#   SIL_LIBRARY; sets _silMoved
+# Outputs:
+#   How many moves were recovered, if any, to STDERR
+#######################################
+function loadMovesJournal {
+    local journal old new n=0
+    _silMoved=()
+    journal="$(movesJournal)"
+    mkdir -p -- "${journal%/*}" 2> /dev/null
+    [[ -f "$journal" ]] || return 0
+    while IFS=$'\t' read -r old new; do
+        [[ -n "$old" && -n "$new" && -f "$SIL_LIBRARY/$new" && ! -e "$SIL_LIBRARY/$old" ]] \
+            || continue
+        recordMove "$SIL_LIBRARY/$old" "$SIL_LIBRARY/$new" nojournal
+        n=$(( n + 1 ))
+    done < "$journal"
+    (( n )) && msgInfo "  Finishing $n file moves from an interrupted REBUILD"
+    return 0
+}
 
 #######################################
 # Give every stored image its correct name and place (REQ-05): named by
@@ -204,9 +274,11 @@ declare -gA _silMoved=()
 # images/xx/ folder. Fixes images edited after storage, misplaced
 # files, and wrong suffixes. If the correct name is already taken (the
 # same image stored twice), the extra copy is removed. Files not named
-# like stored images, or not readable as images, are left alone.
+# like stored images, or not readable as images, are left alone. Each move
+# is journaled first (recordMove), and a file whose move can't be
+# journaled is left alone.
 # Globals:
-#   SIL_LIBRARY, _silStoredNameRe; sets _silMoved
+#   SIL_LIBRARY, _silStoredNameRe; adds to _silMoved
 # Outputs:
 #   Status lines, one line per change, and problems, to STDERR
 # Returns:
@@ -214,7 +286,6 @@ declare -gA _silMoved=()
 #######################################
 function repairStoredImages {
     local f name format hash want failed=0 n=0
-    _silMoved=()
     while IFS= read -r f; do
         n=$(( n + 1 ))
         msgStatus "  Checking name $n: ${f#"$SIL_LIBRARY"/}"
@@ -229,6 +300,11 @@ function repairStoredImages {
         want="$(storedImagePath "$hash" "${_silImageSuffix[$format]}")"
         [[ "$f" == "$want" ]] && continue
 
+        if ! recordMove "$f" "$want"; then
+            msgWarn "[!] Could not write $(movesJournal), left alone: ${f#"$SIL_LIBRARY"/}"
+            failed=$(( failed + 1 ))
+            continue
+        fi
         if [[ -f "$want" ]]; then
             rm -f -- "$f"
             msgInfo "  Removed second copy: ${f#"$SIL_LIBRARY"/} (same as ${want#"$SIL_LIBRARY"/})"
@@ -236,10 +312,10 @@ function repairStoredImages {
             msgInfo "  Renamed: ${f#"$SIL_LIBRARY"/} -> ${want#"$SIL_LIBRARY"/}"
         else
             msgWarn "[!] Could not move ${f#"$SIL_LIBRARY"/} to ${want#"$SIL_LIBRARY"/}"
+            unset '_silMoved[$f]'
             failed=$(( failed + 1 ))
             continue
         fi
-        _silMoved["$f"]="$want"
     done < <(listImageFiles)
 
     ## Folders emptied by moves
@@ -505,9 +581,16 @@ function libraryRebuild {
         return 1
     fi
     relinkBrokenTags
+    loadMovesJournal
     repairStoredImages || rv=1
     retargetTagLinks
-    retargetSources || rv=1
+    ## The journal is kept, for the next REBUILD, until sources and names
+    ## follow too
+    if retargetSources; then
+        rm -f -- "$(movesJournal)"
+    else
+        rv=1
+    fi
     repairDateTags || rv=1
     repairUntagged || rv=1
     namesTidy || rv=1
