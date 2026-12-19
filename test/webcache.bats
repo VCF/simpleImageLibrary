@@ -24,7 +24,8 @@ setup() {
   ## as tags don't change an ID
   makeClip mp3 "plain one.mp3" -metadata title='One "quoted" \ song' -metadata artist="The  Band" \
     -metadata album_artist="Various Artists" -metadata album="An Album: Vol/1" -metadata disc=1/2 \
-    -metadata track=03/12 -metadata genre=Rock -metadata date=2014-01-01 -metadata TORY=1976
+    -metadata track=03/12 -metadata genre=Rock -metadata date=2014-01-01 -metadata TORY=1976 \
+    -metadata composer="A  Writer" -metadata comment="https://band.bandcamp.com/track/one"
   addCoverArt "plain one.mp3" "song one.mp3" mp3
   makeClip flac "plain two.flac" -metadata title="Two" -metadata artist="The  Band" \
     -metadata album="An Album: Vol/1" -metadata disc=2 -metadata DISCTOTAL=3 -metadata track=1 \
@@ -83,14 +84,17 @@ function mp3WithCover {
   assert_output --partial "Audio metadata: read 3 of 3 files, the rest from web/cache/"
   run grep -c -E "^\[\"($one|$two|$three)\",\"(mp3|flac|ogg)\"" "$SIL_LIBRARY/web/imageData.js"
   assert_output 3
-  ## Values as the file spells them; numbers and years read as TAG-05 reads them
+  ## Values as the file spells them; numbers and years read as TAG-05 reads
+  ## them. Composer, the two years and Source (WEB-33) follow the art
   run audioRow "$one"
-  assert_output "[\"$one\",\"One \\\"quoted\\\" \\\\ song\",0,1,0,1,2,3,0,1976,1,0]"
+  assert_output "[\"$one\",\"One \\\"quoted\\\" \\\\ song\",0,1,0,1,2,3,0,1976,1,0,2,2014,1976,0]"
   run audioRow "$two"
-  assert_output "[\"$two\",\"Two\",0,null,0,2,3,1,null,1999,0,0]"
+  assert_output "[\"$two\",\"Two\",0,null,0,2,3,1,null,1999,0,0,null,1999,null,null]"
   run audioRow "$three"
-  assert_output "[\"$three\",\"Three\",null,null,null,null,null,null,0,null,0,null]"
-  run grep -x '"artists":\["The Band","Various Artists"\],' "$SIL_LIBRARY/web/audioData.js"
+  assert_output "[\"$three\",\"Three\",null,null,null,null,null,null,0,null,0,null,null,null,null,null]"
+  run grep -x '"artists":\["The Band","Various Artists","A Writer"\],' "$SIL_LIBRARY/web/audioData.js"
+  assert_success
+  run grep -x '"sources":\["Bandcamp"\],' "$SIL_LIBRARY/web/audioData.js"
   assert_success
   run grep -x '"albums":\["An Album: Vol/1"\],' "$SIL_LIBRARY/web/audioData.js"
   assert_success
@@ -113,6 +117,16 @@ function mp3WithCover {
   assert_output 'One "quoted" \ song|The Band|44'
 }
 
+# bats test_tags=WEB-33
+@test "audioData.js lists the supported tag fields, SIL's own last" {
+  local fields
+  buildWeb 2> /dev/null
+  fields="$(grep '^"fields":' "$SIL_LIBRARY/web/audioData.js")"
+  assert_regex "$fields" '^"fields":\[\["Artist",\["Audio"\],\["artist","TPE1","©ART"\]\],'
+  assert_regex "$fields" '\["Album Artist",\["Audio"\],\["album_artist","albumartist","album artist","TPE2","aART"\]\]'
+  assert_regex "$fields" ',\["Source",\["Audio"\],\[\]\],\["Base Name",\["Image","Video","Audio"\],\[\]\],\["Domain Name",\["Image","Video","Audio"\],\[\]\]\],$'
+}
+
 @test "a library without audio gets an empty audioData.js and no audio counts" {
   rm -f -- "$(stored "$one")" "$(stored "$two")" "$(stored "$three")"
   run buildWeb
@@ -120,6 +134,8 @@ function mp3WithCover {
   assert_output --partial "0 images,"
   refute_output --partial "audio"
   run grep -c '"audio":\[\]};' "$SIL_LIBRARY/web/audioData.js"
+  assert_output 1
+  run grep -c '^"fields":\[\["Artist",' "$SIL_LIBRARY/web/audioData.js"
   assert_output 1
 }
 
@@ -145,7 +161,7 @@ function mp3WithCover {
   run changedShards "$before" "$(shardStamps)"
   assert_output "${three:0:2}"
   run audioRow "$three"
-  assert_output --regexp ',0\]$'
+  assert_output --regexp ',0(,null){4}\]$'
 }
 
 @test "metadata rewritten in place at the same size is read again" {

@@ -23,6 +23,8 @@
   --select: #f5c542;
   --pending: #5fd08f;
   --op: #c792ea;
+  /* Field tags (WEB-33), rules SIL fills in per file */
+  --field: #ff9e64;
   --heat: #22a855;
   /* The statistics' kinds (WEB-10): clear of the accent's default blue and
      of the colors above */
@@ -38,7 +40,7 @@
     --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
     --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
     --accent: var(--accL); --accentInk: var(--accInkL);
-    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --heat: #16a34a;
+    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --heat: #16a34a;
     --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
     --glass: rgb(255 255 255 / 0.75);
     color-scheme: light;
@@ -48,7 +50,7 @@
   --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
   --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
   --accent: var(--accL); --accentInk: var(--accInkL);
-  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --heat: #16a34a;
+  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --heat: #16a34a;
   --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
   --glass: rgb(255 255 255 / 0.75);
   color-scheme: light;
@@ -262,6 +264,13 @@ svg.i.f { fill: currentColor; stroke: none; }
 /* Operation tags (SILCOPY etc) are SIL operations, not tags */
 .chip.op { --c: var(--op); }
 #complete .alias.op { color: var(--op); font-weight: 600; }
+.chip.field { --c: var(--field); }
+#complete .alias.field { color: var(--field); }
+#complete .alias.warn { color: var(--exclude); font-style: normal; }
+#complete div.dim { opacity: 0.5; }
+#complete .alias.field, #complete .alias.warn {
+  max-width: 32em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .chip button { background: none; border: 0; padding: 0 5px; color: inherit; line-height: 1; opacity: 0.7; }
 .chip button:hover { opacity: 1; }
 
@@ -308,6 +317,7 @@ svg.i.f { fill: currentColor; stroke: none; }
   padding: 4px 8px; overflow: hidden; text-overflow: ellipsis;
 }
 #tmRecent button:hover:not(:disabled) { background: var(--raise); }
+#tmRecent button.field { color: var(--field); }
 #tmRecent button:disabled { opacity: 1; cursor: default; color: var(--ink2); }
 #tmRecent button:disabled::before { content: "✓ "; color: var(--pending); }
 
@@ -477,6 +487,8 @@ body.selecting .tile { cursor: pointer; }
 .lbtag.gone { background: rgb(90 35 32 / 0.7); color: #f3b5b1; text-decoration: line-through; }
 .lbtag.gone button { text-decoration: none; }
 .lbtag.adding { background: rgb(28 82 50 / 0.75); color: #b6f2cb; }
+.lbtag.field { background: rgb(105 52 18 / 0.75); color: #ffd2b0; }
+.lbtag.dim { opacity: 0.6; }
 /* An image's name (REQ-16), its number if shared, and the box to edit it */
 .lbname { cursor: text; font-weight: 600; }
 .lbname:hover { text-decoration: underline dotted; }

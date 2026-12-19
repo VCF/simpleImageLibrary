@@ -4,12 +4,10 @@ draft requirements. Once the requirements are written into
 `docs/requirements.md`, this file can be removed or reduced to a pointer.
 
 Status: **MVP built** on branch `audio-mvp` (2026-12-18) and reviewed; every
-MVP draft is merged into `docs/requirements.md`. Next: the review's follow-up
-tasks (below), one per session. Still drafts here: WEB-33 (fields), and
-WebSIL audio, WEB-34 to WEB-39 with lines for existing WEB requirements
-(drafted and decided 2026-12-19, at the end, with its build plan; one point
-is left to settle when WEB-34 is built). Build step 1 (Data, WEB-34) is
-done and merged (2026-12-19); next is step 2 (Showing)
+MVP draft is merged into `docs/requirements.md`, and so is every WebSIL audio
+draft (WEB-33 to WEB-39, with their lines for existing requirements), built
+in steps 1 to 6 of the build plan (2026-12-19, at the end). Next is step 7,
+the review and merge
 
 # Using this file
 
@@ -355,8 +353,7 @@ REQ-16. TAG-02 and TAG-03 apply to audio unchanged
 # Draft requirements
 
 The MVP's drafts are all merged into `docs/requirements.md` (2026-12-18), and
-are pointers below. Still drafts here: WEB-33, and WebSIL audio (WEB-34 to
-WEB-39, at the end). WebSIL leaves audio out until WEB-34 is built.
+are pointers below, as are WEB-33 to WEB-39 (built 2026-12-19).
 
 <a id="aud-01"></a>
 # AUD-01 Audio files
@@ -412,95 +409,9 @@ TAG-05, REQ-06, REQ-08, REQ-10 and TECH-02
 <a id="web-33"></a>
 # WEB-33 Queueing field tags
 
-WebSIL queues tags with fields ([TAG-04](#tag-04)) as it queues any tag, so
-`Audio/@Artist/@Album` can be added to a selection and SIL fills in each file's
-values when the manifest runs
-
-* The page can't read a file's metadata ([WEB-01](#web-01)), so it never knows
-  a field's value. It queues the tag as written, and SIL fills it in per file,
-  from the stored copy ([TAG-04](#tag-04): hashes are tagged from the library)
-* `BUILDWEB` writes the supported fields into the page's data: each field's
-  name as SIL spells it, the kinds of file it applies to (from
-  `src/tagFields.tsv`, plus `Base Name` and `Domain Name`, [TAG-06](#tag-06)).
-  Only names: no file's values
-* Where fields are taken: the selection bar's tag box ([WEB-31](#web-31)) and
-  the context menu's ([WEB-25](#web-25)), for both Add and Remove (`TAG` and
-  `UNTAG`). Not the filter box: images can't be filtered by values the page
-  doesn't have. An `@` typed there matches nothing
-* Autocomplete ([WEB-28](#web-28)): after `@`, the supported fields are listed
-  under the box by their requested names (`@AlbumArtist`), with the name as
-  SIL spells it beside them. Those supported for none of the target files are
-  listed after the others, dimmed. Picking one completes the field and leaves
-  the box open, so the user can go on typing (` - @Album`, `/`, `|@Title`)
-* Checked as the user picks or adds it, by TAG-04's rules, so the manifest
-  never holds a tag SIL would refuse. Refused with a toast saying why: a field
-  SIL doesn't support for any kind of file (with a suggestion where TAG-04
-  would give one, eg `@TPE1` → `@Artist`), `@` or `|` out of place, a literal
-  fallback that isn't last. Literal text is cleaned as any new tag is
-  ([WEB-28](#web-28), [TAG-03](#tag-03))
-* A tag whose fields none of the target files support (eg `@Artist` on images
-  only) is still queued, with a toast saying SIL will leave those files out,
-  as TAG-04 does
-* A field tag is a chip in its own color, distinct from the library's tags,
-  new tags and operation tags, with fields shown as written (`@Artist`). It
-  follows the queued tags on the info line ([WEB-05](#web-05)) in the same
-  color
-* Queued as any tag: one entry per value, in the manifest's tag changes
-  ([WEB-23](#web-23)), as a `TAG=` or `UNTAG=` block. A value with `|` needs no
-  quotes in a manifest. Queueing a value already queued for an image, or its
-  opposite, is handled as for any tag, by its text: `@Artist` and `@ARTIST`
-  are the same, as fields match without regard to case
-* As the page can't tell what a field tag became, it is done once the data is
-  rebuilt after it was queued, as operations are ([WEB-27](#web-27))
-* Field tags join the recent tags ([WEB-25](#web-25)), so a rule used once is
-  easy to repeat. They are not offered among the library's tags, and a value
-  filled in by SIL appears as a plain tag after the next `BUILDWEB`
-* Until WebSIL shows audio (WEB-34 onward), only `Base Name` and `Domain Name`
-  apply to the files it shows; the audio fields are listed dimmed
-
-## WEB-33 revisited (2026-12-19): rule or values? **Decided: both**
-
-The user proposed queueing each file's value: picking `Artist/@Artist/@Album`
-for a *Best Shots* track queues `Artist/Pat Benatar/Best Shots`, while the
-recent tags keep `Artist/@Artist/@Album` for reuse. Once WEB-34 gives the page
-the audio fields' values, it can do this. The two ways:
-
-| | Queue the rule (draft above) | Queue the values (proposed) |
-|---|---|---|
-| Who fills in the value | SIL, by TAG-04 exactly | the page, copying TAG-03 and TAG-04's cleaning in JavaScript (NFC, characters dropped, `AC/DC` to `ACDC`, fallbacks, `Unknown Album`, two-digit tracks) |
-| Many files at once | one entry; each file gets its own value | one entry for each value |
-| `@BaseName`, `@DomainName` | work | the page has no sources: unavailable |
-| What the user sees before running | the rule | the values |
-| Done | when the data is rebuilt | when the file has the tag |
-| If page and SIL differ | can't happen | the manifest holds a tag SIL would have made differently |
-
-**Decided (2026-12-19): both**, as suggested. Queue the rule, and show each file's value as SIL will
-make it: in the autocomplete (`@Artist  Pat Benatar`), and on the queued chip
-and info line (`Artist/Pat Benatar/Best Shots`, in the field tag's color, the
-rule in its tooltip). It is done when the file has the predicted tag, or the
-data is rebuilt. A mistake in the page's prediction then shows a wrong
-preview, never a wrong tag in the library
-
-On the rest of the proposal (**Decided**, as suggested below; the WEB-33 draft
-above is to be updated to match when it is merged):
-
-* **"Leading @":** TAG-04 starts a field after anything but a letter or digit,
-  so `@Artist - @Album` and `Files/@DomainName` are fields; only `Mr@Frog` is
-  refused. The box should follow TAG-04: autocomplete at any field start
-  (after `/`, a space, `-` or `|` too), and a warning, with no autocomplete,
-  for an `@` after a letter or digit
-* **"Supported and available in that image":** for one file, the fields it
-  has first, each with its value, then the supported fields it lacks, dimmed
-  (they give `Unknown Album`). For a selection, the share of the files having
-  each (`@Album 14/16`)
-* **Recent tags keep the rule:** as drafted above
-* **Filters:** `@` stays out of the filter box (as drafted). Fields already
-  reach the filters as tags, through automatic tags (`Audio/@Artist/@Album`,
-  [TAG-07](#tag-07)). Searching titles and artists without tags would be the
-  name search in the filter box, parked when names were built
-  ([REQ-16](#req-16))
-* **Names:** `@` is a legal name character ([REQ-16](#req-16)), so the name
-  box can't take fields without a new rule. Not proposed
+Merged into `docs/requirements.md` (build step 6, 2026-12-19), with its
+revisit: queue the rule, preview the values. The page's audio data gained
+Composer, Published Year, Original Year and Source for the preview (WEB-34)
 
 ## Lines for existing requirements
 
@@ -636,6 +547,16 @@ Steps:
    step 7's review)
 6. **Fields** (WEB-33, with its revisit): queue the rule, preview the
    values. Needs step 1's values
+   **Done 2026-12-19**: merged. The page lacked values for Composer, Source
+   and the two years apart, so the cache gained four columns (format 2,
+   one re-read of each file) and `audioData.js` the field list
+   (`webFieldsJs`). Tests in `test/web/test_fields.py`, including one that
+   runs SIL on the page's manifest and checks it makes the previewed tags;
+   alpha.flac gained a composer in `conftest.py`. My calls, in WEB-33: a
+   literal fallback empty once cleaned is refused (SIL would write an empty
+   level); the toast and tooltips' wording. Left for step 7's review: the
+   preview's cost on large selections (previews per file and queue entry,
+   uncached), and the field color (`--field`, orange) against the others
 7. **Review and merge**: a code review of the branch, the README (cache,
    `.gitignore`), the prototype's real-browser checks in Firefox and
    Chromium, then merge to main

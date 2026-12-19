@@ -74,7 +74,7 @@ TAG=Animal/Dog
 # album and track. So: Zed, Alpha, Blue Song, then plasma.png
 #   Zed        zed.ogg        Vorbis, 1 s  Solo, no album, no art
 #   Alpha      alpha.flac     FLAC, 5 s    The Band, First Album, disc 1/2,
-#                                          track 1
+#                                          track 1, composer Ann  O'Brien/Smith
 #   Blue Song  blue  song.mp3 MP3, 2 s     The Band, First Album, track 2,
 #                                          1999, plasma.png as its cover
 AUDIO_MANIFEST = """\
@@ -271,8 +271,10 @@ def audio_clips(folder):
          folder / "blue  song.mp3"], check=True, capture_output=True)
     bare.unlink()
     # Over the player's 3 seconds for |<< in a playlist (WEB-37)
+    # A composer with characters tags can't hold, for field tags (WEB-33)
     tone(5, folder / "alpha.flac", "-c:a", "flac", "-metadata", "title=Alpha", *band,
-         "-metadata", "track=1", "-metadata", "disc=1/2")
+         "-metadata", "track=1", "-metadata", "disc=1/2",
+         "-metadata", "composer=Ann  O'Brien/Smith")
     tone(1, folder / "zed.ogg", "-c:a", "libvorbis", "-metadata", "title=Zed",
          "-metadata", "artist=Solo")
     return folder

@@ -17,10 +17,13 @@ srcLib "shrink"
 
 ## The cache's format number, part of web/cache/version. Change it when
 ## the rows' columns or meaning change
-declare -g _silWebCacheFormat=1
+declare -g _silWebCacheFormat=2
 
 ## The columns of a cache row, in order, for people reading the files
-declare -g _silWebCacheColumns="ID, bytes, modified, changed, art, title, artist, album artist, album, disc, discs, track, genre, year, seconds"
+declare -g _silWebCacheColumns="ID, bytes, modified, changed, art, title, artist, album artist, album, disc, discs, track, genre, year, seconds, composer, published year, original year, source"
+
+## The cache's columns: a row with any other number is damaged, so a miss
+declare -g _silWebCacheWidth=19
 
 ## The largest width or height of page art, in pixels (WEB-34): larger
 ## covers are scaled down to fit, so the browser decodes no more than it
@@ -201,7 +204,9 @@ function webCacheArt {
 # spells them, and its art (webCacheArt).
 #   * Disc and the number of discs both come from the disc tag ('1/2'), or
 #     the number of discs from a total tag (disctotal, totaldiscs)
-#   * The year is @OriginalYear|@PublishedYear
+#   * The year is @OriginalYear|@PublishedYear, for the page to show; both
+#     years follow, with Composer and Source (audioStore), for the page's
+#     preview of field tags (WEB-33)
 #   * The length is in whole seconds
 # Globals:
 #   _silFieldSources
@@ -214,18 +219,21 @@ function webCacheArt {
 #######################################
 function webCacheRow {
     local file="$1" kind name value key src seconds="" art="" picIdx="" picCodec="" v
-    local disc="" discs="" track="" year=""
+    local disc="" discs="" track="" year="" published="" original="" store="" found
     local -A meta=() field=()
     local -a srcs
     fieldsLoad
     while IFS=$'\t' read -r kind name value; do
         case "$kind" in
-            T) [[ -n "$value" && -z "${meta[${name,,}]+x}" ]] && meta[${name,,}]="$value" ;;
+            T)
+                [[ -n "$value" && -z "${meta[${name,,}]+x}" ]] && meta[${name,,}]="$value"
+                audioStore "$name" "$value" found && audioSourceBetter "$store" "$found" && store="$found"
+                ;;
             D) LC_ALL=C printf -v seconds '%.0f' "$name" 2> /dev/null || seconds="" ;;
             P) picIdx="$name"; picCodec="$value" ;;
         esac
     done < <(audioProbe "$file")
-    for key in title artist albumartist album disc track genre originalyear publishedyear; do
+    for key in title artist albumartist album disc track genre composer originalyear publishedyear; do
         IFS=',' read -r -a srcs <<< "${_silFieldSources[Audio|$key]:-}"
         for src in "${srcs[@]}"; do
             src="$(trim "$src")"
@@ -240,7 +248,9 @@ function webCacheRow {
         audioNumber "${meta[disctotal]:-${meta[totaldiscs]:-}}" discs || discs=""
     fi
     audioNumber "${field[track]:-}" track || track=""
-    audioYear "${field[originalyear]:-}" year || audioYear "${field[publishedyear]:-}" year || year=""
+    audioYear "${field[originalyear]:-}" original || original=""
+    audioYear "${field[publishedyear]:-}" published || published=""
+    year="${original:-$published}"
     if [[ -n "$picIdx" ]] && ! webCacheArt "$file" "$picIdx" "$picCodec" art; then
         msgNote "[i] Couldn't copy the cover art of ${file##*/} for the web page"
         art=""
@@ -252,7 +262,9 @@ function webCacheRow {
     done
     printf '\t%s\t%s\t%s' "$disc" "$discs" "$track"
     webCacheValue "${field[genre]:-}" v
-    printf '\t%s\t%s\t%s\n' "$v" "$year" "$seconds"
+    printf '\t%s\t%s\t%s' "$v" "$year" "$seconds"
+    webCacheValue "${field[composer]:-}" v
+    printf '\t%s\t%s\t%s\t%s\n' "$v" "$published" "$original" "$store"
 }
 
 #######################################
@@ -284,8 +296,8 @@ function webCacheUpdate {
     ## Rows whose facts still match are kept; the rest are listed to read.
     ## A row with too few columns (a damaged file) never matches
     find "$cache/audio" -maxdepth 1 -type f -name '??.tsv' -exec cat -- {} + > "$work/rows" 2> /dev/null
-    awk -F'\t' -v rows="$work/rows" -v keep="$work/kept" -v miss="$work/missing" '
-        FILENAME == rows { if ($1 !~ /^#/ && NF == 15) row[$1 "\t" $2 "\t" $3 "\t" $4] = $0; next }
+    awk -F'\t' -v rows="$work/rows" -v keep="$work/kept" -v miss="$work/missing" -v width="$_silWebCacheWidth" '
+        FILENAME == rows { if ($1 !~ /^#/ && NF == width) row[$1 "\t" $2 "\t" $3 "\t" $4] = $0; next }
         {
             k = $1 "\t" $2 "\t" $3 "\t" $4
             if (k in row) print row[k] > keep
@@ -342,9 +354,52 @@ function webCacheUpdate {
 }
 
 #######################################
+# The supported tag fields, as JSON, for the page to check and preview
+# field tags (WEB-33): each [name as SIL spells it, [kinds of file], [source
+# names]], in the field list's order, then SIL's own (Source, Base Name,
+# Domain Name), which have no source names.
+# Globals:
+#   _silFieldListFile, _silFieldName, _silFieldKind, _silFieldSources,
+#   _silFieldOwn, _silFieldContexts
+# Outputs:
+#   The JSON array to STDOUT
+#######################################
+function webFieldsJs {
+    local ctx field sources key kind out="" kinds srcs src
+    local -A seen=()
+    local -a keys=() list
+    fieldsLoad
+    while IFS=$'\t' read -r ctx field sources || [[ -n "$ctx" ]]; do
+        [[ -z "$ctx" || "$ctx" == \#* ]] && continue
+        key="${field// /}"
+        key="${key,,}"
+        [[ -n "${seen[$key]:-}" ]] || keys+=("$key")
+        seen[$key]=1
+    done < "$_silFieldListFile"
+    keys+=(source basename domainname)
+    for key in "${keys[@]}"; do
+        kinds=""
+        srcs=""
+        for kind in "${_silFieldContexts[@]}"; do
+            [[ "${_silFieldKind[$key]}" == *" $kind "* ]] || continue
+            kinds+="${kinds:+,}\"$kind\""
+            IFS=',' read -r -a list <<< "${_silFieldSources[$kind|$key]:-}"
+            for src in "${list[@]}"; do
+                src="$(trim "$src")"
+                [[ ",$srcs," == *",\"$(jsonEscape "$src")\","* ]] && continue
+                srcs+="${srcs:+,}\"$(jsonEscape "$src")\""
+            done
+        done
+        out+="${out:+,}[\"$(jsonEscape "${_silFieldName[$key]}")\",[$kinds],[$srcs]]"
+    done
+    printf '[%s]' "$out"
+}
+
+#######################################
 # Write the page's audio data from the cache (WEB-34): each audio file's
 # metadata, with artists, albums, genres and art as numbers into lists, in
-# the order the rows first name them. Takes no probing. Values were escaped
+# the order the rows first name them, and the supported tag fields
+# (webFieldsJs, WEB-33). Takes no probing. Values were escaped
 # for JSON strings when cached (webCacheValue), but for '"'. A library
 # without audio has empty lists.
 # Globals:
@@ -356,7 +411,7 @@ function webAudioJs {
     local cache
     cache="$(webCacheDir)"
     find "$cache/audio" -maxdepth 1 -type f -name '??.tsv' -exec cat -- {} + 2> /dev/null \
-        | grep -v '^#' | LC_ALL=C sort -t $'\t' -k 1,1 | awk -F'\t' '
+        | grep -v '^#' | LC_ALL=C sort -t $'\t' -k 1,1 | WEBSIL_FIELDS="$(webFieldsJs)" awk -F'\t' '
         function q(s) { gsub(/"/, "\\\"", s); return "\"" s "\"" }
         function n(s) { return s == "" ? "null" : s }
         ## The number of a value in its list, adding it the first time
@@ -372,16 +427,20 @@ function webAudioJs {
             rows = rows (NR > 1 ? ",\n" : "\n") "[" q($1) "," ($6 == "" ? "null" : q($6)) "," \
                 num("artists", $7) "," num("artists", $8) "," num("albums", $9) "," \
                 n($10) "," n($11) "," n($12) "," num("genres", $13) "," n($14) "," n($15) "," \
-                num("art", $5) "]"
+                num("art", $5) "," num("artists", $16) "," n($17) "," n($18) "," \
+                num("sources", $19) "]"
         }
         END {
             printf "/*\n * WebSIL audio data: the metadata of every audio file in this library,\n"
             printf " * for WebSIL.html. Each file is [ID, title, artist, album artist, album,\n"
-            printf " * disc, discs, track, genre, year, seconds, art], artists, albums, genres\n"
-            printf " * and art being numbers into their lists, and null where the file has\n"
-            printf " * no value. Art files are in web/cache/art/.\n *\n"
+            printf " * disc, discs, track, genre, year, seconds, art, composer, published year,\n"
+            printf " * original year, source], artists, albums, genres, art and sources being\n"
+            printf " * numbers into their lists, and null where the file has no value. Art\n"
+            printf " * files are in web/cache/art/. \"fields\" are the tag fields SIL supports,\n"
+            printf " * [name, [kinds of file], [source names]].\n *\n"
             printf " * Generated by sil BUILDWEB, from web/cache/, on each build: do not edit.\n */\n"
             printf "window.SIL_AUDIO = {\"version\":1,\n\"artists\":[%s],\n\"albums\":[%s],\n", text["artists"], text["albums"]
-            printf "\"genres\":[%s],\n\"art\":[%s],\n\"audio\":[%s]};\n", text["genres"], text["art"], rows
+            printf "\"genres\":[%s],\n\"art\":[%s],\n\"sources\":[%s],\n", text["genres"], text["art"], text["sources"]
+            printf "\"fields\":%s,\n\"audio\":[%s]};\n", ENVIRON["WEBSIL_FIELDS"], rows
         }'
 }

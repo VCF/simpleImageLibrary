@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1052 tests (831 BATS, 221 browser), 0 without a requirement tag. Requirements 72/72 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+1071 tests (832 BATS, 239 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -84,7 +84,8 @@ None.
 | WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 17 | web/test_audio_page 1, web/test_player 1, web/test_selection 15 |
 | WEB-32 | Queued changes dialog | 7 | web/test_selection 7 |
-| WEB-34 | Audio in the page's data | 23 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 19 |
+| WEB-33 | Queueing field tags | 19 | web/test_fields 18, webcache 1 |
+| WEB-34 | Audio in the page's data | 24 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 20 |
 | WEB-35 | Audio tiles | 18 | web/test_audio 15, web/test_player 3 |
 | WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
 | WEB-37 | The player | 23 | web/test_keys 1, web/test_player 22 |
@@ -101,8 +102,8 @@ None.
 | AUDIOAUTOTITLE | 6 |  |
 | AUTOTAG | 10 |  |
 | AUTOTITLE | 9 |  |
-| BUILDWEB | 55 |  |
-| CHECK | 34 |  |
+| BUILDWEB | 57 |  |
+| CHECK | 35 |  |
 | CLEANTREE | 9 |  |
 | CLEANUNDERSCORE | 5 |  |
 | COPY | 34 | CP (2), SILCOPY (4) |
@@ -113,11 +114,11 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 224 |  |
+| LIBRARY | 226 |  |
 | LINK | 27 |  |
 | MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (8) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
-| NAME | 56 | RENAME (3) |
+| NAME | 59 | RENAME (3) |
 | REBUILD | 44 |  |
 | REFETCH | 22 |  |
 | REFETCHPSNR | 3 |  |
@@ -134,10 +135,10 @@ None.
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 161 | TAGS (6) |
+| TAG | 163 | TAGS (7) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 25 | UNTAGS (1) |
+| UNTAG | 27 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
 

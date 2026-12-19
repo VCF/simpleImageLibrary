@@ -143,11 +143,16 @@
    * @property {?number} year
    * @property {?number} seconds - Length, whole seconds
    * @property {string} art - Path from the page to its cover, '' if none
+   * @property {string} composer
+   * @property {?number} published - Published Year (TAG-05)
+   * @property {?number} original - Original Year
+   * @property {string} source - Where it was bought, eg Amazon (TAG-05's Source)
    */
   /** @type {AudioMeta} An audio file's metadata when audioData.js has none. */
   const NO_META = Object.freeze({
     title: '', artist: '', albumArtist: '', album: '', disc: null, discs: null,
     track: null, genre: '', year: null, seconds: null, art: '',
+    composer: '', published: null, original: null, source: '',
   });
   /** @type {Img[]} */
   let images = [];
@@ -310,11 +315,14 @@
     const a = window.SIL_AUDIO;
     if (!a) return byId;
     const pick = (list, n) => (n === null ? '' : list[n] ?? '');
-    for (const [id, title, artist, albumArtist, album, disc, discs, track, genre, year, seconds, art] of a.audio) {
+    // Data built before field tags (WEB-33) ends at the art
+    for (const [id, title, artist, albumArtist, album, disc, discs, track, genre, year, seconds, art,
+      composer = null, published = null, original = null, source = null] of a.audio) {
       byId.set(id, {
         title: title ?? '', artist: pick(a.artists, artist), albumArtist: pick(a.artists, albumArtist),
         album: pick(a.albums, album), disc, discs, track, genre: pick(a.genres, genre), year, seconds,
         art: art === null ? '' : 'web/cache/art/' + a.art[art],
+        composer: pick(a.artists, composer), published, original, source: pick(a.sources || [], source),
       });
     }
     return byId;
@@ -327,6 +335,7 @@
   function loadData() {
     const names = data.tags;
     const audio = loadAudio();
+    loadFields();
     data.tags.forEach((t) => tagSpelling.set(t.toLowerCase(), t));
     data.aliases.forEach(([a, target]) => aliasTarget.set(a.toLowerCase(), target));
     // Data built before remaps were recorded has none
@@ -400,8 +409,9 @@
     const queued = [];
     for (const p of pending) {
       if (p.op !== 'TAG') continue;
+      // A field tag is a rule, not a tag the library could hold (WEB-33)
       for (const t of p.tags) {
-        if (known.has(t.toLowerCase())) continue;
+        if (isFieldTag(t) || known.has(t.toLowerCase())) continue;
         known.add(t.toLowerCase());
         queued.push({ label: t, target: t, note: 'queued', count: 0 });
       }
@@ -504,6 +514,382 @@
   function hasTag(list, tag) {
     const k = tagKey(tag);
     return list.some((x) => tagKey(x) === k);
+  }
+
+  // ------------------------------------------------------------ field tags
+
+  /**
+   * A tag field SIL supports (TAG-04, WEB-33), from SIL_AUDIO.fields.
+   * @typedef {Object} Field
+   * @property {string} name - As SIL spells it, eg 'Album Artist'
+   * @property {string} req - As requested, without spaces, eg 'AlbumArtist'
+   * @property {Set<string>} kinds - Kinds of file it applies to: Image, Video, Audio
+   */
+  /** @type {Map<string, Field>} Fields by key, the requested name lowercased, as SIL keys them. */
+  const fields = new Map();
+  /** Lowercased source name -> field key, to suggest @Artist for @TPE1. */
+  const fieldBySource = new Map();
+  /** Rule text -> parseRule's answer, as previews ask often. */
+  const parsedRules = new Map();
+  const FAULT_AT = "'@' is a reserved character for extracted tags";
+  const FAULT_BAR = "'|' is a reserved character for field fallback";
+
+  /**
+   * Read the supported fields from SIL_AUDIO (web/audioData.js). Data
+   * built before field tags has none, and every field is then refused.
+   * @returns {void}
+   */
+  function loadFields() {
+    for (const [name, kinds, sources] of window.SIL_AUDIO?.fields || []) {
+      const req = name.replace(/ /g, '');
+      const key = req.toLowerCase();
+      fields.set(key, { name, req, kinds: new Set(kinds) });
+      for (const src of sources) if (!fieldBySource.has(src.toLowerCase())) fieldBySource.set(src.toLowerCase(), key);
+    }
+  }
+
+  /**
+   * Whether a queued tag is a field tag (a rule SIL fills in per file)
+   * rather than a tag path.
+   * @param {string} tag
+   * @returns {boolean}
+   */
+  function isFieldTag(tag) {
+    return /[@|]/.test(tag);
+  }
+
+  /**
+   * A file's kind as SIL's fileKind names it, for the fields that apply.
+   * @param {Img} im
+   * @returns {('Image'|'Video'|'Audio')}
+   */
+  function fileKindOf(im) {
+    return im.audio ? 'Audio' : im.video ? 'Video' : 'Image';
+  }
+
+  /**
+   * Whitespace made single spaces, trimmed, as SIL's squeezeSpaces does.
+   * @param {string} text
+   * @returns {string}
+   */
+  function squeeze(text) {
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  /**
+   * Text with the characters a tag level can't hold removed (TAG-03), as
+   * SIL's fieldCleanText does; spaces are kept, for the level to squeeze.
+   * @param {string} text
+   * @returns {string}
+   */
+  function levelChars(text) {
+    return [...text].filter((c) => TAG_LEVEL_RE.test(c)).join('');
+  }
+
+  /**
+   * A field's value for a file as WEB-34's data gives it, before cleaning:
+   * a track given two digits, as SIL's audioTrack does.
+   * @param {Img} im
+   * @param {string} key - Field key
+   * @returns {(string|null|undefined)} null if the file has none;
+   *     undefined if the page can't know (Base Name and Domain Name come
+   *     from where the file was loaded, which the page doesn't have)
+   */
+  function fieldRaw(im, key) {
+    const m = im.meta;
+    const num = (n) => (n === null || n === undefined ? null : String(n));
+    const text = {
+      title: 'title', artist: 'artist', albumartist: 'albumArtist', album: 'album',
+      genre: 'genre', composer: 'composer', source: 'source',
+    }[key];
+    if (text) return m ? m[text] || null : null;
+    switch (key) {
+      case 'disc': return m ? num(m.disc) : null;
+      case 'track': return m && m.track !== null ? String(m.track).padStart(2, '0') : null;
+      case 'publishedyear': return m ? num(m.published) : null;
+      case 'originalyear': return m ? num(m.original) : null;
+      default: return undefined;
+    }
+  }
+
+  /**
+   * Parse one level of a field tag by TAG-04's rules, as SIL's
+   * fieldFillText does: literal text, and groups of fields joined by '|',
+   * the last perhaps a literal fallback.
+   *   'Files - @Title|@BaseName' -> [{lit: 'Files - '}, {keys: ['title', 'basename'], fb: null}]
+   * @param {string} level - Squeezed
+   * @returns {{parts: Object[]}|{fault: string}} The parts, or why SIL
+   *     would refuse it
+   */
+  function parseLevel(level) {
+    const parts = [];
+    const field = /^@([A-Za-z0-9]+)/;
+    let rest = level, prev = '', m;
+    while (rest) {
+      if ((m = /^[^@|]+/.exec(rest))) {
+        parts.push({ lit: levelChars(m[0]) });
+        prev = m[0].slice(-1);
+        rest = rest.slice(m[0].length);
+        continue;
+      }
+      if (rest[0] === '|') return { fault: FAULT_BAR };
+      // A field starts only after a character that can't be part of a word
+      if (/[A-Za-z0-9]/.test(prev) || !(m = field.exec(rest))) return { fault: FAULT_AT };
+      const keys = [];
+      let fb = null;
+      for (;;) {
+        const key = m[1].toLowerCase();
+        if (!fields.has(key)) {
+          const hint = fieldBySource.get(key);
+          return { fault: `@${m[1]} isn't a tag field` + (hint ? `. Did you mean @${fields.get(hint).req}?` : '') };
+        }
+        keys.push(key);
+        rest = rest.slice(m[0].length);
+        if (rest[0] !== '|') break;
+        rest = rest.slice(1);
+        if ((m = field.exec(rest))) continue;
+        if (!rest) return { fault: FAULT_BAR };
+        if (rest.includes('@')) return { fault: FAULT_AT };
+        if (rest.includes('|')) return { fault: FAULT_BAR };
+        // Unlike SIL, which would write an empty level, as '@Title|' is refused when read again
+        fb = levelChars(rest);
+        if (!squeeze(fb)) return { fault: 'its fallback has no characters allowed in tags' };
+        rest = '';
+        break;
+      }
+      prev = 'x';
+      parts.push({ keys, fb });
+    }
+    return { parts };
+  }
+
+  /**
+   * A field group as written, with SIL's spelling of each field.
+   * @param {{keys: string[], fb: ?string}} part
+   * @param {number} [from=0] - The first field to give
+   * @returns {string} eg '@Title|@BaseName'
+   */
+  function groupText(part, from = 0) {
+    return part.keys.slice(from).map((k) => '@' + fields.get(k).req).join('|') + (part.fb !== null ? '|' + part.fb : '');
+  }
+
+  /**
+   * Check and clean a field tag as typed (TAG-04): levels split on '/' or
+   * ':', spaces tidied, literal text cleaned as a new tag is, and fields
+   * written with SIL's spelling, so '@ARTIST' and '@Artist' queue as one.
+   * @param {string} text
+   * @returns {{rule: string, levels: Object[][], fault: ?string}} The
+   *     rule, its levels' parts, and why SIL would refuse it (null if not)
+   */
+  function parseRule(text) {
+    if (parsedRules.has(text)) return parsedRules.get(text);
+    const given = squeeze(text.normalize('NFC'));
+    const levels = [];
+    let fault = null;
+    for (const raw of given.split(/[/:]/)) {
+      const level = squeeze(raw);
+      if (!level) continue;
+      const p = parseLevel(level);
+      if (p.fault) { fault = p.fault.startsWith('@') ? p.fault : `'${given}': ${p.fault}`; break; }
+      levels.push(p.parts);
+    }
+    const rule = fault ? given : levels.map((parts) =>
+      squeeze(parts.map((part) => ('lit' in part ? part.lit : groupText(part))).join(''))).filter(Boolean).join('/');
+    const out = { rule, levels, fault: fault || (rule ? null : 'it has no characters allowed in tags') };
+    parsedRules.set(text, out);
+    return out;
+  }
+
+  /**
+   * What SIL will make of a field tag for one file (TAG-04), from WEB-34's
+   * values: each field's value cleaned (NFC, characters tags can't hold
+   * removed, spaces tidied), the first alternative with one, else a
+   * literal fallback, else 'Unknown <Field>' from the first that applies.
+   * A part the page can't know (fieldRaw) stays as written.
+   * @param {string} rule - A field tag, as parseRule cleans it
+   * @param {Img} im
+   * @returns {{text: string, known: boolean, skip: ?string}} The tag (the
+   *     library's spelling if it has it), whether every part was known, and
+   *     for a file SIL leaves out (no field of a group applies to it, or a
+   *     level comes out empty) the field to blame, or '' for an empty level;
+   *     skip is null otherwise
+   */
+  function previewRule(rule, im) {
+    const { levels, fault } = parseRule(rule);
+    if (fault) return { text: rule, known: false, skip: '' };
+    const kind = fileKindOf(im);
+    let known = true;
+    const out = [];
+    for (const parts of levels) {
+      let level = '';
+      for (const part of parts) {
+        if ('lit' in part) { level += part.lit; continue; }
+        const applies = part.keys.filter((k) => fields.get(k).kinds.has(kind));
+        if (!applies.length) return { text: rule, known: true, skip: fields.get(part.keys[0]).req };
+        let v = null;
+        for (const k of applies) {
+          const raw = fieldRaw(im, k);
+          if (raw === undefined) { v = undefined; level += groupText(part, part.keys.indexOf(k)); break; }
+          v = raw === null ? '' : squeeze(levelChars(squeeze(raw.normalize('NFC'))));
+          if (v) break;
+        }
+        if (v === undefined) known = false;
+        else level += v || (part.fb !== null ? part.fb : 'Unknown ' + fields.get(applies[0]).name);
+      }
+      level = squeeze(level);
+      // SIL ignores a tag with an empty level, with a warning
+      if (!level) return { text: rule, known: true, skip: '' };
+      out.push(level);
+    }
+    const text = out.join('/');
+    return { text: known ? tagSpelling.get(text.toLowerCase()) || text : text, known, skip: null };
+  }
+
+  /**
+   * Whether a file has a tag: a field tag by its preview.
+   * @param {Img} im
+   * @param {string} tag
+   * @returns {?boolean} null for a field tag whose preview the page can't
+   *     be sure of; false for one SIL leaves the file out of
+   */
+  function fileHasTag(im, tag) {
+    if (!isFieldTag(tag)) return hasTag(im.tags, tag);
+    const p = previewRule(tag, im);
+    if (p.skip !== null) return false;
+    return p.known ? hasTag(im.tags, p.text) : null;
+  }
+
+  /**
+   * A tag's key for one file, to match queued tags: tagKey, or for a field
+   * tag the tagKey of its preview where the page knows it, so a field tag
+   * and the tag it gives a file are one tag there.
+   * @param {Img} [im] - The file; without one, a field tag is its own text
+   * @param {string} tag
+   * @returns {string}
+   */
+  function keyFor(im, tag) {
+    if (!isFieldTag(tag)) return tagKey(tag);
+    const p = im && previewRule(tag, im);
+    return p && p.known && p.skip === null ? tagKey(p.text) : '@' + tag.toLowerCase();
+  }
+
+  /**
+   * A short label for a file in a list of previews: its title or name.
+   * @param {Img} im
+   * @returns {string}
+   */
+  function fileLabel(im) {
+    return im.audio ? titleOf(im) : queuedName(im) || (im.name ? im.name + (im.num ? '~' + im.num : '') : shortHash(im.hash));
+  }
+
+  /**
+   * A field tag's previews for some files, for a tooltip: one line each,
+   * up to 10 files, then how many more.
+   * @param {string} rule
+   * @param {string[]} hashes
+   * @returns {string}
+   */
+  function previewLines(rule, hashes) {
+    const ims = hashes.map((h) => imageByHash.get(h)).filter(Boolean);
+    const lines = [`${rule}, filled in by SIL from each file:`];
+    for (const im of ims.slice(0, 10)) {
+      const p = previewRule(rule, im);
+      lines.push(`${p.skip === null ? p.text : 'left out'}  (${fileLabel(im)})`);
+    }
+    if (ims.length > 10) lines.push(`and ${(ims.length - 10).toLocaleString()} more`);
+    return lines.join('\n');
+  }
+
+  /**
+   * The note for a field tag in autocomplete: its preview for one file,
+   * or how many values it gives several, and how many SIL leaves out.
+   * @param {string} rule
+   * @param {string[]} hashes - The files it would go to
+   * @returns {string} eg '→ Artist/Pat Benatar/Best Shots', '→ 3 values, 2 left out'
+   */
+  function previewNote(rule, hashes) {
+    const ims = hashes.map((h) => imageByHash.get(h)).filter(Boolean);
+    if (!ims.length) return 'field tag';
+    const values = new Set();
+    let left = 0;
+    for (const im of ims) {
+      const p = previewRule(rule, im);
+      if (p.skip === null) values.add(p.text); else left++;
+    }
+    const v = values.size === 1 ? '→ ' + [...values][0] : values.size ? `→ ${values.size.toLocaleString()} values` : '';
+    if (!left) return v;
+    if (!values.size) return ims.length === 1 ? 'SIL will leave this file out' : 'SIL will leave them all out';
+    return `${v}, ${left.toLocaleString()} left out`;
+  }
+
+  /**
+   * What a toast says of the files SIL will leave out of field tags (none
+   * of a group's fields applies to them), or '' for none.
+   * @param {string[]} tags - Tags being queued
+   * @param {string[]} hashes
+   * @returns {string} eg ' (SIL will leave out 2 images: @Artist isn't a field of images)'
+   */
+  function leftOutNote(tags, hashes) {
+    const ims = hashes.map((h) => imageByHash.get(h)).filter(Boolean);
+    const one = { Image: 'image', Video: 'video', Audio: 'audio file' };
+    const many = { Image: 'images', Video: 'video', Audio: 'audio files' };
+    const notes = [];
+    for (const t of tags.filter(isFieldTag)) {
+      const kinds = new Set();
+      let n = 0, why = '';
+      for (const im of ims) {
+        const p = previewRule(t, im);
+        if (p.skip === null) continue;
+        n++;
+        kinds.add(fileKindOf(im));
+        why ||= p.skip;
+      }
+      if (!n) continue;
+      const words = [...kinds].map((k) => many[k]).join(' or ');
+      const noun = kinds.size > 1 ? (n === 1 ? 'file' : 'files') : (n === 1 ? one : many)[[...kinds][0]];
+      notes.push(`SIL will leave out ${n.toLocaleString()} ${noun}` +
+        (why ? `: @${why} isn't a field of ${words}` : ''));
+    }
+    return notes.length ? ` (${notes.join('; ')})` : '';
+  }
+
+  /**
+   * The fields autocomplete offers after an '@' (WEB-33), for the files a
+   * tag would go to: those matching what is typed of the name, the fields
+   * the files have first, each with its value for one file or its share
+   * of several; then those they lack, dimmed; then those that apply to
+   * none of them, dimmed.
+   * @param {string} typed - The name typed after '@', perhaps ''
+   * @param {string[]} hashes
+   * @returns {Object[]} Autocomplete entries, each with 'field' set to the requested name
+   */
+  function fieldEntries(typed, hashes) {
+    const ims = hashes.map((h) => imageByHash.get(h)).filter(Boolean);
+    const q = typed.toLowerCase();
+    let list = [...fields.values()].filter((f) => f.req.toLowerCase().startsWith(q));
+    if (!list.length) list = [...fields.values()].filter((f) => f.req.toLowerCase().includes(q));
+    const groups = [[], [], []];
+    for (const f of list) {
+      const key = f.req.toLowerCase();
+      const apply = ims.filter((im) => f.kinds.has(fileKindOf(im)));
+      const entry = { label: '@' + f.req, field: f.req, count: 0 };
+      if (!ims.length) { entry.note = f.name; groups[0].push(entry); continue; }
+      if (!apply.length) {
+        const kinds = [...f.kinds].map((k) => k.toLowerCase());
+        entry.note = `${f.name}: ${kinds.join(' or ')} only`;
+        entry.dim = true;
+        groups[2].push(entry);
+        continue;
+      }
+      const values = apply.map((im) => fieldRaw(im, key));
+      if (values.includes(undefined)) { entry.note = `${f.name}: filled in by SIL`; groups[0].push(entry); continue; }
+      const clean = values.map((v) => (v === null ? '' : squeeze(levelChars(squeeze(v.normalize('NFC'))))));
+      const n = clean.filter(Boolean).length;
+      entry.note = ims.length === 1 ? `${f.name}: ${clean[0] || 'none'}` : `${f.name} ${n}/${ims.length}`;
+      entry.dim = !n;
+      groups[n ? 0 : 1].push(entry);
+    }
+    return groups.flat();
   }
 
   /**
@@ -803,6 +1189,9 @@
    *     besides the library's tags, eg SILCOPY, each with a 'note' to show
    *     in place of a count, and 'op' set to mark it as a SIL operation; or
    *     a function giving them, for entries that depend on the moment
+   * @param {function(): string[]} [opts.fields] - Take field tags
+   *     (WEB-33): gives the files a tag would go to, for the fields' values
+   *     and previews
    * @returns {void}
    */
   function attachComplete(input, opts) {
@@ -815,8 +1204,35 @@
 
     function close() { list.hidden = true; items = []; }
 
+    /**
+     * Entries for field tags, in place of tags: after an '@' at a field
+     * start, the fields; for other text holding '@' or '|', the field tag,
+     * with its preview or why SIL would refuse it. A field typed in full
+     * also offers the field tag first, so Enter after picking it takes it.
+     * @param {string} raw - The box's text
+     * @returns {?Object[]} null when the text is no field tag
+     */
+    function fieldItems(raw) {
+      const caret = input.selectionStart ?? raw.length;
+      const m = /(^|[^A-Za-z0-9])@([A-Za-z0-9]*)$/.exec(raw.slice(0, caret));
+      const whole = () => {
+        const { rule, fault } = parseRule(raw);
+        if (fault) return { label: rule, target: rule, note: fault, fault, count: 0 };
+        return { label: rule, target: rule, note: previewNote(rule, opts.fields()), isField: true, count: 0 };
+      };
+      if (m) {
+        const start = caret - m[2].length - 1;
+        const entries = fieldEntries(m[2], opts.fields()).map((it) => ({ ...it, start, end: caret }));
+        // A name matching no field shows why SIL would refuse it
+        return fields.has(m[2].toLowerCase()) || !entries.length ? [whole(), ...entries] : entries;
+      }
+      return isFieldTag(raw) ? [whole()] : null;
+    }
+
     function open() {
       const raw = input.value;
+      const asFields = opts.fields && fieldItems(raw);
+      if (asFields) { show(asFields); return; }
       const prefix = raw.match(opts.filter ? /^\s*[!=]*/ : /^!?/)[0];
       const negate = prefix.includes('!'), exact = prefix.includes('=');
       const typedText = raw.slice(prefix.length).trim();
@@ -858,15 +1274,28 @@
       if (opts.allowNew && typed && !choices().some(known)) {
         items.push({ label: typed, target: typed, isNew: true, count: 0 });
       }
+      show(items);
+    }
+
+    /**
+     * List entries under the box, the first marked.
+     * @param {Object[]} entries
+     * @returns {void}
+     */
+    function show(entries) {
+      items = entries;
       if (!items.length) { close(); return; }
       active = 0;
       list.replaceChildren(...items.map((it, i) => {
         const row = document.createElement('div');
         row.setAttribute('role', 'option');
+        if (it.dim) row.className = 'dim';
         const name = document.createElement('span');
         name.textContent = (it.negate ? '!' : '') + (it.exact ? '=' : '') + it.label;
         const note = document.createElement('span');
         if (it.isNew) { note.textContent = 'new tag'; note.className = 'alias'; }
+        else if (it.fault) { note.textContent = it.fault; note.className = 'alias warn'; }
+        else if (it.isField || it.field) { note.textContent = it.note; note.className = 'alias field'; }
         else if (it.note) { note.textContent = it.note; note.className = it.op ? 'alias op' : 'alias'; }
         else if (it.alias) { note.textContent = '→ ' + it.target; note.className = 'alias'; }
         else if (it.from) { note.textContent = '← ' + it.from; note.className = 'alias'; }
@@ -890,6 +1319,16 @@
     function pick(i) {
       const it = items[i];
       if (!it) return;
+      if (it.fault) { toast('Not added: ' + it.fault, 4000); return; }
+      if (it.field) {
+        // Completes the field, leaving the box open to go on typing
+        const v = input.value;
+        input.value = v.slice(0, it.start) + '@' + it.field + v.slice(it.end);
+        const at = it.start + it.field.length + 1;
+        input.setSelectionRange(at, at);
+        open();
+        return;
+      }
       input.value = '';
       close();
       opts.onPick(it.target, !!it.negate, !!it.exact);
@@ -1419,6 +1858,18 @@
     el.className = 'lbtag' + (queued ? ' gone' : '') + (adding ? ' adding' : '');
     el.textContent = tag;
     if (adding) el.title = 'Queued to be added';
+    if (adding && isFieldTag(tag)) {
+      // Shown as SIL will fill it in (WEB-33), the rule in the tooltip
+      const p = previewRule(tag, im);
+      el.classList.add('field');
+      if (p.skip === null) {
+        el.textContent = p.text;
+        el.title = `Queued as ${tag}, filled in by SIL`;
+      } else {
+        el.classList.add('dim');
+        el.title = `Queued as ${tag}: SIL will leave this file out`;
+      }
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = queued ? '↺' : '×';
@@ -1447,29 +1898,34 @@
     const out = [];
     for (const p of pending) {
       if (p.op !== 'TAG' || !p.hashes.includes(im.hash)) continue;
-      for (const t of p.tags) if (!hasTag(im.tags, t) && !hasTag(out, t)) out.push(t);
+      for (const t of p.tags) {
+        const k = keyFor(im, t);
+        if (fileHasTag(im, t) !== true && !out.some((x) => keyFor(im, x) === k)) out.push(t);
+      }
     }
     return out;
   }
 
   /**
    * Take one tag off the queue for one image, from each TAG or UNTAG entry
-   * naming both (by tagKey, so an alias or remapped name matches the tag it
-   * stands for). Other tags of an entry stay queued for the image, as an
-   * entry of their own just after it, so the manifest order holds.
+   * naming both (by keyFor, so an alias or remapped name matches the tag it
+   * stands for, and a field tag the tag it gives this file). Other tags of
+   * an entry stay queued for the image, as an entry of their own just after
+   * it, so the manifest order holds.
    * @param {('TAG'|'UNTAG')} op
    * @param {string} hash
    * @param {string} tag
    * @returns {void}
    */
   function unqueueTag(op, hash, tag) {
-    const t = tagKey(tag);
+    const im = imageByHash.get(hash);
+    const t = keyFor(im, tag);
     const hits = pending.filter((p) => p.op === op && p.hashes.includes(hash) &&
-      p.tags.some((x) => tagKey(x) === t));
+      p.tags.some((x) => keyFor(im, x) === t));
     for (const p of hits) {
       p.hashes = p.hashes.filter((h) => h !== hash);
-      const rest = p.tags.filter((x) => tagKey(x) !== t);
-      if (rest.length) pending.splice(pending.indexOf(p) + 1, 0, { op, tags: rest, hashes: [hash] });
+      const rest = p.tags.filter((x) => keyFor(im, x) !== t);
+      if (rest.length) pending.splice(pending.indexOf(p) + 1, 0, { op, tags: rest, hashes: [hash], at: p.at });
     }
     pending = pending.filter((p) => p.hashes.length);
   }
@@ -1481,9 +1937,10 @@
    * @returns {?{op: string, tags: string[], hashes: string[]}} The queue entry
    */
   function untagEntry(hash, tag) {
-    const t = tagKey(tag);
+    const im = imageByHash.get(hash);
+    const t = keyFor(im, tag);
     return pending.find((p) => p.op === 'UNTAG' && p.hashes.includes(hash) &&
-      p.tags.some((x) => tagKey(x) === t)) || null;
+      p.tags.some((x) => keyFor(im, x) === t)) || null;
   }
 
   /**
@@ -1506,7 +1963,9 @@
   /**
    * Queue adding or removing one tag on some images. Joins the last queue
    * entry if it does the same with just that tag, so stepping through
-   * images with the same change makes one manifest block. The caller saves.
+   * images with the same change makes one manifest block. Notes when, for
+   * a field tag, done once the data is rebuilt after it (WEB-33). The
+   * caller saves.
    * @param {('TAG'|'UNTAG')} op
    * @param {string[]} hashes
    * @param {string} tag
@@ -1515,9 +1974,12 @@
   function queueTag(op, hashes, tag) {
     cancelOpposite(op, hashes, [tag]);
     const last = pending[pending.length - 1];
+    // Only a field tag needs the time; undefined keeps it out of the saved queue
+    const at = isFieldTag(tag) ? Date.now() / 1000 : undefined;
     if (last && last.op === op && last.tags.length === 1 && last.tags[0] === tag) {
       for (const h of hashes) if (!last.hashes.includes(h)) last.hashes.push(h);
-    } else pending.push({ op, tags: [tag], hashes: [...hashes] });
+      last.at = at;
+    } else pending.push({ op, tags: [tag], hashes: [...hashes], at });
   }
 
   // ---------------------------------------------------------------- names
@@ -2464,16 +2926,16 @@
 
   /**
    * Whether every image the menu would tag has a tag already, or has it
-   * queued to be added.
+   * queued to be added: a field tag by its preview, or as the rule.
    * @param {string} tag
    * @returns {boolean}
    */
   function menuHasTag(tag) {
-    const t = tagKey(tag);
-    const queued = pending.filter((p) => p.op === 'TAG' && p.tags.some((x) => tagKey(x) === t));
     return menuHashes.every((h) => {
       const im = imageByHash.get(h);
-      return (im && hasTag(im.tags, tag)) || queued.some((p) => p.hashes.includes(h));
+      const t = keyFor(im, tag);
+      return (im && fileHasTag(im, tag) === true) ||
+        pending.some((p) => p.op === 'TAG' && p.hashes.includes(h) && p.tags.some((x) => keyFor(im, x) === t));
     });
   }
 
@@ -2501,6 +2963,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = t;
+      if (isFieldTag(t)) { b.classList.add('field'); b.title = previewLines(t, hashes); }
       if (menuHasTag(t)) { b.disabled = true; b.title = 'Already has this tag'; }
       b.addEventListener('click', () => menuPick(t));
       return b;
@@ -2569,7 +3032,7 @@
     } else {
       queueTag('TAG', hashes, tag);
       noteRecent([tag]);
-      toast(`Queued: add ${tag} to ${n}`);
+      toast(`Queued: add ${tag} to ${n}` + leftOutNote([tag], hashes), isFieldTag(tag) ? 4000 : undefined);
       done();
     }
   }
@@ -2766,6 +3229,10 @@
    * is done once the image has the tag it stands for.
    * The queue is first replayed through cancelOpposite, so a change
    * undone by a later one, saved by a page without it, is dropped too.
+   * A field tag (WEB-33) is done for a file once it has the tag its
+   * preview gives (a removal, once it hasn't), or for all once the data
+   * is rebuilt after it was queued, as the page can't be sure of its
+   * preview.
    * @returns {void}
    */
   function loadPending() {
@@ -2783,6 +3250,10 @@
     // in the data, but one that didn't (eg no web source) leaves no mark
     const unmarked = new Set(['COPY', 'REFETCH', 'MAKEGIF']);
     pending = pending.filter((p) => !unmarked.has(p.op) || !(data.built > p.at));
+    for (const p of pending) {
+      if ((p.op === 'TAG' || p.op === 'UNTAG') && data.built > p.at) p.tags = p.tags.filter((t) => !isFieldTag(t));
+    }
+    pending = pending.filter((p) => OP_ORDER.includes(p.op) || p.op === 'NAME' || p.tags.length);
     pending = pending.map((p) => ({
       ...p,
       hashes: p.hashes.filter((h) => {
@@ -2790,7 +3261,8 @@
         if (!im) return false;
         if (p.op === 'NAME') return im.name !== p.name;
         if (OP_ORDER.includes(p.op)) return true;
-        return p.op === 'TAG' ? !p.tags.every((t) => hasTag(im.tags, t)) : p.tags.some((t) => hasTag(im.tags, t));
+        return p.op === 'TAG' ? !p.tags.every((t) => fileHasTag(im, t) === true)
+          : p.tags.some((t) => fileHasTag(im, t) !== false);
       }),
     })).filter((p) => p.hashes.length);
     savePending();
@@ -2801,11 +3273,19 @@
    * selected images. Adding an operation tag (OP_TAGS) queues that SIL
    * operation on them instead, after any tags added with it; SILREFETCH
    * first asks for a SHRINK, and nothing is queued if that is cancelled.
+   * A field tag typed but not picked is checked first (WEB-33): one SIL
+   * would refuse queues nothing.
    * @param {('TAG'|'UNTAG')} op
    * @returns {void}
    */
   function queueChange(op) {
-    const typed = cleanTag($('tagInput').value);
+    const text = $('tagInput').value;
+    let typed = cleanTag(text);
+    if (isFieldTag(text)) {
+      const { rule, fault } = parseRule(text);
+      if (fault) { toast('Not queued: ' + fault, 4000); $('tagInput').focus(); return; }
+      typed = rule;
+    }
     if (typed && !editTags.includes(typed)) editTags.push(typed);
     $('tagInput').value = '';
     if (!editTags.length) { toast('Type a tag first'); $('tagInput').focus(); return; }
@@ -2821,7 +3301,7 @@
       const done = [];
       if (tags.length) {
         cancelOpposite(op, hashes, tags);
-        pending.push({ op, tags, hashes });
+        pending.push({ op, tags, hashes, at: tags.some(isFieldTag) ? Date.now() / 1000 : undefined });
         if (op === 'TAG') noteRecent(tags);
         done.push(`${op === 'TAG' ? 'add' : 'remove'} ${tags.join(', ')}`);
       }
@@ -2829,7 +3309,9 @@
         queueOp(OP_TAGS[ops[0]].op, gif ? gif.hashes : hashes, shrink);
         done.push(OP_TAGS[ops[0]].verb.replace('{n} ', ''));
       }
-      toast(`Queued: ${done.join(', then ')} for ${hashes.length} image(s)` + (gif ? gif.note : ''));
+      const left = leftOutNote(tags, hashes);
+      toast(`Queued: ${done.join(', then ')} for ${hashes.length} image(s)` + (gif ? gif.note : '') + left,
+        left ? 4000 : undefined);
       editTags = [];
       selected.clear();
       renderEditChips();
@@ -2844,9 +3326,18 @@
    * @returns {void}
    */
   function renderEditChips() {
-    $('tagChips').replaceChildren(...editTags.map((t) => chip(t,
-      OP_TAGS[t] ? 'op' : tagSpelling.has(t.toLowerCase()) ? '' : 'new',
-      () => { editTags = editTags.filter((x) => x !== t); renderEditChips(); })));
+    $('tagChips').replaceChildren(...editTags.map((t) => {
+      const c = chip(t,
+        OP_TAGS[t] ? 'op' : isFieldTag(t) ? 'field' : tagSpelling.has(t.toLowerCase()) ? '' : 'new',
+        () => { editTags = editTags.filter((x) => x !== t); renderEditChips(); });
+      // Made on hover, as the selection may change meanwhile
+      if (isFieldTag(t)) {
+        c.addEventListener('mouseenter', () => {
+          c.title = selected.size ? previewLines(t, [...selected]) : `${t}, filled in by SIL from each file`;
+        });
+      }
+      return c;
+    }));
   }
 
   /**
@@ -2958,7 +3449,12 @@
       `LIBRARY=${libraryPath}`,
     ];
     let tag = '', untag = '';
-    for (const p of tagBlocks()) {
+    const blocks = tagBlocks();
+    if (blocks.some((p) => p.tags.some(isFieldTag))) {
+      lines.push('', '# Tags with @ fields are filled in by SIL from each file, eg',
+        '# Audio/@Artist gives Audio/Pat Benatar; @A|@B is A, or B if the file has none.');
+    }
+    for (const p of blocks) {
       lines.push('');
       const value = p.tags.join(',');
       if (p.op === 'TAG') {
@@ -3953,6 +4449,7 @@
     attachComplete($('tagInput'), {
       onPick: (tag) => { if (!editTags.includes(tag)) editTags.push(tag); renderEditChips(); },
       allowNew: true,
+      fields: () => [...selected],
       extra: Object.entries(OP_TAGS).map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
     });
     $('tmOpen').addEventListener('click', () => {
@@ -3969,6 +4466,7 @@
     attachComplete($('tmInput'), {
       onPick: menuPick,
       allowNew: true,
+      fields: () => menuHashes,
       // SILMAKEGIF only where the menu targets an image (WEB-27)
       extra: () => Object.entries(OP_TAGS)
         .filter(([, v]) => v.op !== 'MAKEGIF' || gifHashes(v.op, menuHashes)?.hashes.length !== 0)

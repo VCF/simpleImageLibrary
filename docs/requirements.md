@@ -2551,6 +2551,8 @@ The WEB requirements name the page's parts as follows
   `REMAP=Animal/Bunny -> Animal/Rabbit`
 * Each tag is listed once however many of its names match, and a source typed in
   full is not offered as a new tag
+* In the tag boxes, an `@` at a field start lists the supported fields, and
+  text holding `@` or `|` is offered as a field tag ([WEB-33](#web-33))
 
 <a id="web-29"></a>
 # WEB-29 Queueing names
@@ -2653,6 +2655,106 @@ The WEB requirements name the page's parts as follows
 * Single changes are undone where they were made, eg the info line's ×
   ([WEB-05](#web-05)), not in the dialog
 
+<a id="web-33"></a>
+# WEB-33 Queueing field tags
+
+WebSIL queues tags with fields ([TAG-04](#tag-04)) as it queues any tag, so
+`Audio/@Artist/@Album` can be added to a selection and SIL fills in each file's
+values when the manifest runs. The page also shows each file's value as SIL
+will make it, so the user sees `Artist/Pat Benatar/Best Shots` before running
+anything
+
+* **The rule is queued, not the values** (decided 2026-12-19): SIL fills in
+  each file's value by TAG-04 exactly, reading the stored copy (a hash is
+  tagged from the library), so one queue entry serves many files. The page's
+  values are a preview only: a mistake in it shows a wrong preview, never a
+  wrong tag in the library
+* **The fields:** `BUILDWEB` writes the supported fields into the page's data
+  (`web/audioData.js`, [WEB-34](#web-34)): each field's name as SIL spells it,
+  the kinds of file it applies to, and its source names, from
+  `src/tagFields.tsv` plus SIL's own, `Source` (audio), `Base Name` and `Domain
+  Name` (every kind, [TAG-06](#tag-06)). No values beyond WEB-34's
+* **Where fields are taken:** the selection bar's tag box ([WEB-31](#web-31))
+  and the context menu's ([WEB-25](#web-25)), for Add and Remove (`TAG` and
+  `UNTAG`). Not the filter box: the filters work on tags, and an `@` typed
+  there matches nothing. Fields already reach the filters through automatic
+  tags ([TAG-07](#tag-07))
+* **Autocomplete** ([WEB-28](#web-28)), at any field start as TAG-04 has it:
+  an `@` at the start of the box or after anything but a letter or digit
+  (`/`, a space, `-`, `|`). The supported fields are listed by their requested
+  names (`@AlbumArtist`), with the name as SIL spells it beside them:
+  * For one file, the fields it has first, each with its value (`@Artist
+    Artist: Pat Benatar`), then the supported fields it lacks, dimmed (they
+    give `Unknown Album`). For several, the share of them having each
+    (`@Album Album 14/16`), those none has dimmed
+  * `@BaseName` and `@DomainName` come from where the file was loaded, which
+    the page doesn't have: they are listed as `filled in by SIL`
+  * Fields supported for none of the target files come last, dimmed, eg
+    `Artist: audio only`
+  * Picking one completes the field and leaves the box open, so the user can
+    go on typing (` - @Album`, `/`, `|@Title`). An `@` after a letter or digit
+    opens no field list
+* **Text holding `@` or `|` is a field tag**, offered as one entry, marked
+  with its preview (below). Library tags are not offered beside it, as no tag
+  holds either character
+* **Checked as it is typed and picked**, by TAG-04's rules, so the manifest
+  never holds a tag SIL would refuse. A fault is the entry's note, in the
+  warning color, and picking or adding it is refused with a toast saying why,
+  in SIL's words:
+  * A field SIL doesn't support for any kind of file: `@Producer isn't a tag
+    field`, with a suggestion where TAG-04 would give one (`@TPE1`: `Did you
+    mean @Artist?`)
+  * An `@` anywhere but a field start, or alone: `'Mr@Frog': '@' is a reserved
+    character for extracted tags`
+  * A `|` but between fields, or before a literal fallback that ends its level:
+    `'Rock|Pop': '|' is a reserved character for field fallback`
+  * A literal fallback with no characters tags can hold (`@Title|!!`): its
+    cleaned rule, `@Title|`, is one SIL refuses, and the fallback could only
+    ever give an empty level
+* **Cleaned** as SIL will write it: levels split on `/` or `:`, spaces tidied,
+  literal text cleaned as a new tag is ([TAG-03](#tag-03)), and field names
+  written with SIL's spelling (`@ARTIST` is queued as `@Artist`), as fields
+  match without regard to case. So queueing a rule already queued for a file,
+  or its opposite, is handled as for any tag, by its text
+* **A field tag none of a file's fields apply to** (eg `@Artist` on an image)
+  is still queued, with a toast saying SIL will leave those files out
+  (`SIL will leave out 2 images: @Artist isn't a field of images`), as TAG-04
+  does
+* **The preview** of a file's value is made by the page as SIL makes it, from
+  WEB-34's values: NFC, characters tags can't hold removed (`AC/DC` gives
+  `ACDC`), spaces tidied, the first alternative of a fallback with a value,
+  then a literal fallback, then `Unknown <Field>` from the first field that
+  applies; a track given two digits; the library's spelling of a tag it
+  already has. A part the page can't know (`@BaseName`, `@DomainName`) stays
+  as written, so `Files/@BaseName` previews as itself
+* **Shown:**
+  * In the selection bar, a field tag is a chip in its own color, distinct
+    from the library's tags, new tags and operation tags, holding the rule;
+    its tooltip gives the previews (up to 10 files, then how many more)
+  * On the info line ([WEB-05](#web-05)), a queued field tag follows the
+    queued tags as the file's preview (`Artist/Pat Benatar/Best Shots`), in
+    the field tag's color, with the rule in its tooltip. Its × unqueues it
+    for this file. A queued removal strikes through the tag it previews. A
+    file SIL will leave out shows the rule, dimmed
+  * Recent tags ([WEB-25](#web-25)) show the rule, with the previews in the
+    tooltip
+* **Queued as any tag:** one entry per change, in the manifest's tag changes
+  ([WEB-23](#web-23)), as a `TAG=` or `UNTAG=` block. A value with `|` needs no
+  quotes in a manifest. A comment before the tag changes says that SIL fills
+  in the fields
+* **Done** for a file once it has the tag its preview gives (a removal, once
+  it hasn't), or, as the page can't be sure of its preview, once the data is
+  rebuilt after it was queued, as operations are ([WEB-27](#web-27))
+* **Recent tags** keep the rule ([WEB-25](#web-25)), so a rule used once is
+  easy to repeat. It is ticked where every target file has its preview, or
+  has the rule queued. Field tags are not offered among the library's tags,
+  and a value filled in by SIL appears as a plain tag after the next
+  `BUILDWEB`
+* Not taken: fields in the name box. `@` is a legal name character
+  ([REQ-16](#req-16)), so names can't take fields without a new rule.
+  Searching titles and artists without tags would be the name search in the
+  filter box, parked when names were built ([REQ-16](#req-16))
+
 <a id="web-34"></a>
 # WEB-34 Audio in the page's data
 
@@ -2669,9 +2771,13 @@ section), the page leaves these rows out
   cache (below), which takes no probing. For each file: Title, Artist, Album
   Artist, Album, Disc, the number of discs, Track, Genre, the year
   (`@OriginalYear|@PublishedYear`, [TAG-05](#tag-05)), the length in whole
-  seconds, and its art. Artists (track and album alike), albums, genres and
-  art are numbers into lists, as tags are. A library without audio gets one
-  with empty lists
+  seconds, its art, then Composer, Published Year, Original Year and Source,
+  which the page uses to preview field tags ([WEB-33](#web-33)). Artists
+  (track, album and composer alike), albums, genres, sources and art are
+  numbers into lists, as tags are. A library without audio gets one with
+  empty lists
+  * It also holds the supported fields ([WEB-33](#web-33)), for every
+    library: their names, kinds of file and source names
   * The number of discs is the only thing kept that TAG-05 drops: the page
     shows the disc only with evidence of two or more
     ([WEB-37](#web-37)). It is read from the disc tag (`1/2`), or else from a total tag
