@@ -8,11 +8,12 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-946 tests (785 BATS, 161 browser), 0 without a requirement tag. Requirements 65/65 tagged, parameters and aliases 59/59 named, outcomes 30/30 named.
+946 tests (785 BATS, 161 browser), 0 without a requirement tag. Requirements 65/66 tagged, parameters and aliases 59/59 named, outcomes 30/31 named.
 
 ## Gaps
 
-None.
+- Requirement AUD-04 (Album folders): no test is tagged with it
+- Outcome NOTALBUM (failure): no test names it
 
 ## Requirements
 
@@ -51,6 +52,7 @@ None.
 | AUD-01 | Audio files | 8 | audio 5, audioLoad 3 |
 | AUD-02 | Audio identity and storage | 14 | audio 8, audioLoad 6 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
+| AUD-04 | Album folders | 0 |  |
 | WEB-01 | WebSIL web page | 28 | copy 1, maintain 1, web 24, web/test_websil 2 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
@@ -166,6 +168,7 @@ None.
 | NEEDSANSWER | failure | 2 |
 | NOTMOVED | failure | 2 |
 | BADTAGFIELD | failure | 2 |
+| NOTALBUM | failure | 0 |
 
 ## Tests without a requirement tag
 

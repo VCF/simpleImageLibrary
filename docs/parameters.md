@@ -721,6 +721,39 @@ The folder `MAKEGIF` writes GIFs to, created if needed
 * An absolute path, or one starting `~/`, is used as is, eg to put exports
   somewhere a chat app's file picker opens
 
+## ALBUMFOLDER
+
+* ALIAS: `CDFOLDER`
+* Default: none
+* Value parameter: a local folder
+* Can't be set in configuration files: it is a one-time action on one folder
+
+Loads the folder of one ripped CD (`AUD-04`): each track is loaded as a local
+file, given the folder's cover as art if it has none, and marked as a CD rip,
+so it is filed under `Source/CD` and kept out of git (`REQ-10`). The folder
+must hold the tracks and no image, or one cover named `front`, `cover`,
+`folder`, `album`, `AlbumArt*` or the album's name; disc folders (`CD1/`,
+`Disc 2/`) may each hold their own. Anything else is refused as `NOTALBUM`,
+with guidance
+
+* `sil 'ALBUMFOLDER=~/Rips/Pat Benatar - Get Nervous/'`
+* `sil TAG=Driving 'ALBUMFOLDER=~/Rips/Get Nervous/'` tags every track
+* `NAME` can't be used with it
+* On the command line, one per run, loaded before any URIs; in a manifest, at
+  its line, as many as needed
+
+### ALBUMART
+
+* ALIAS: `COVERART`
+* Default: none
+* Value parameter: a JPEG or PNG image
+* Can't be set in configuration files: it is for one album
+
+The cover for the next `ALBUMFOLDER` only, in place of the folder's own
+images, eg for a cover named `scan01.jpg`, or one beside other scans. A
+relative path is inside the album folder (`ALBUMART=Scans/front.jpg`); an
+absolute path, or one starting `~/`, is used as is. Cleared once used
+
 ## REFETCH
 
 * Default: off

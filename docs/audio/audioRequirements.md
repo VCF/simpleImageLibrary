@@ -84,7 +84,9 @@ and tests, in this order:
    To settle while writing: the name beside TAG-06 ("Source tag fields" is
    Base Name / Domain Name); files with no source get `Unknown Source`
    (placeholder) unless decided otherwise
-5. **`ALBUMFOLDER` requirements** (draft, review, merge), then
+5. **`ALBUMFOLDER` requirements** *(Done 2026-12-19: AUD-04, merged. The
+   design below was refined while drafting; AUD-04 governs where they
+   differ, eg one cover or none per folder, and the CD mark.)*, then
 6. **`ALBUMFOLDER` build.** Agreed design:
    * `ALBUMFOLDER=~/path/` loads an album folder: refused unless it holds
      audio, and if it holds more images than an album would; `.cue`,
@@ -295,13 +297,13 @@ IDs are placeholders.
 
 | Draft ID | Covers | Depends on |
 |---|---|---|
-| AUD-04 Audio metadata | the metadata file, captured / ignored fields, unknown keys, file date | above |
+| AUD-09 Audio metadata | the metadata file, captured / ignored fields, unknown keys, file date | above |
 | AUD-05 Artist aliases | spellings and aliases of artists (H2), `feat.`; the fields themselves are drafted as [TAG-05](#tag-05). Example: an FMA file's artist is `Binärpilot` and its album artist `Binaerpilot`; matching that treats `ä`, `ae` and `a` alike could suggest aliases | TAG-05 |
-| AUD-06 Album art | art inside the file, adding art, copies for WebSIL | above |
+| AUD-06 Album art | art inside the file, adding art (from an album folder: AUD-04), copies for WebSIL | above |
 | AUD-07 Exporting to a plain folder | like `MAKEGIF`: no symlinks, names safe for FAT32, numbered for play order, optional transcoding, optional ASCII names (`Binärpilot` to `Binarpilot`) for players that can't show accents | – |
 | AUD-08 Rendering MIDI | optional `fluidsynth`, renders in `web/render/`, out of git | task 2 |
 | – Acoustic fingerprints | [audioFingerprinting.md](audioFingerprinting.md) | deferred |
-| WEB-34.. Playing audio | player bar and playlist, By Album, Album order, type filter groups, release year filter, Media Session, slideshow with audio, no true gapless, `web/audioData.js` | AUD-04 |
+| WEB-34.. Playing audio | player bar and playlist, By Album, Album order, type filter groups, release year filter, Media Session, slideshow with audio, no true gapless, `web/audioData.js` | AUD-09 |
 | REQ-10 Git | per H5 | above |
 
 Task 2's "Needs a requirement" list in `audioLibrary.md` maps onto the
@@ -386,6 +388,13 @@ default in step 3
 
 Merged into `docs/requirements.md` (step 1, 2026-12-18), with the audio
 default in step 3
+
+<a id="aud-04"></a>
+# AUD-04 Album folders
+
+Merged into `docs/requirements.md` (review task 5, 2026-12-19), with
+`ALBUMFOLDER` and `ALBUMART` in `parameters.md`, and its lines in AUD-01,
+TAG-05, REQ-06, REQ-08, REQ-10 and TECH-02
 
 <a id="web-33"></a>
 # WEB-33 Queueing field tags

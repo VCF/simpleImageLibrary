@@ -1145,3 +1145,13 @@ Further measurements and a suggested design are in
 * **No year:** `AUDIOAUTOTAG`'s default ends `|Unknown Year`, so a file with
   neither year goes under `Audio/Year/Unknown Year` rather than TAG-04's
   placeholder `Unknown Original Year` (2026-12-18)
+* **Album folders (`ALBUMFOLDER`, AUD-04):** only for a ripped CD's folder.
+  The main folder and each disc folder hold no image, or one cover named
+  `front`, `cover`, `folder`, `album`, `AlbumArt*` or the album's name;
+  anything else is refused as a whole (`NOTALBUM`), with guidance on the
+  command line and in the `.err` file, to revisit if other patterns turn up.
+  Tracks are marked as a CD rip by a media tag (`TMED` / `MEDIA` = `CD`),
+  so `@Source` gives `CD` and they are commercial (out of git), wherever the
+  file goes. `ALBUMART` is relative to the album folder and applies to the
+  next `ALBUMFOLDER` only. A failed track puts the `ALBUMFOLDER` line in the
+  `.err` file (2026-12-19)

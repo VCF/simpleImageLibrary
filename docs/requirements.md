@@ -70,6 +70,23 @@ agent consumption
 * NFC: a name, a typed tag and a field value given in decomposed form (`a`
   and a combining mark) give the same name or tag as the composed form, with
   no warning ([TAG-03](#tag-03))
+* Album folders ([AUD-04](#aud-04)) are built at test time from generated
+  clips (names with spaces), with covers made by ImageMagick. Tests check:
+  * each cover name, and each reason for `NOTALBUM`, with its guidance on the
+    command line and in the `.err` file
+  * disc folders with and without their own cover; `Scans/` and ignored files
+    named in a note; hidden files silent
+  * art added only to tracks without it, in each format that holds art
+    (`addCoverArt`, `hasCoverArt` in `test/test_helper.bash`); none in `.weba`
+  * the mark written and read back (`@Source` `CD`, `Source/CD`, a line in
+    `images/.gitignore`), surviving a `COPY`; a track already marked by its
+    ripper; a store marker winning over it
+  * source files unchanged (`sha1sum`), stored IDs equal to the sources'
+  * a large PNG cover shrunk to JPEG by `SHRINK`, and kept as is with
+    `SHRINK=0`
+  * `ALBUMART` relative and absolute, and cleared after one folder
+  * a failed track writing the `ALBUMFOLDER` line to the `.err` file, and the
+    retry giving `DUPE` for the rest
 
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
@@ -425,6 +442,10 @@ the closest match if it has a larger pixel area, as it would be stored (after
   It is not written to the error log, so a retry doesn't repeat it
 * `REMAP` is likewise carried out at its line, and not written to the error log.
   It has no need to ask the user
+* `ALBUMFOLDER` is carried out at its line ([AUD-04](#aud-04)). `ALBUMART`
+  applies to the next `ALBUMFOLDER` only, and isn't restored at the end of the
+  manifest, as it is cleared once used. An `ALBUMART` with no `ALBUMFOLDER`
+  after it is ignored with a warning, as `NAME` is
 * A line shaped like `NAME=VALUE` with an unrecognized `NAME` is reported and
   ignored, rather than treated as a file
 * A failed URI is reported and processing continues with the next line
@@ -544,6 +565,7 @@ characters.
 | NEEDSANSWER | SIL needed a yes or no, and `HEADLESS` was set, so didn't ask; the part needing it was left undone (eg a `NAME`, [REQ-16](#req-16)). Retry at a terminal |
 | NOTMOVED    | With `MOVE`, the image was copied but kept in the source, as part of the copy (eg a tag) failed, or it could not be removed; retrying finishes it |
 | BADTAGFIELD | A `TAG` or `UNTAG` used an `@` field SIL doesn't support for any kind of file, or an `@` or `|` out of place ([TAG-04](#tag-04)). The image is still stored, with its other tags; the guidance goes in the error log as comments before its URI, as for `SHRINKFAIL` |
+| NOTALBUM    | An `ALBUMFOLDER` wasn't loaded, as it isn't the folder of one ripped CD: no audio, images other than one cover, a WAV track, a `NAME` given, or an `ALBUMART` that is missing or not a JPEG or PNG ([AUD-04](#aud-04)). Nothing in it was loaded; the guidance goes in the error log as comments before it |
 
 ## Reporting
 
@@ -722,13 +744,16 @@ date with `git pull`, and can add images themselves and `git push`
 Commercial audio is kept out of git, so that purchased music isn't shared by
 accident
 
-* Audio is **commercial** if its metadata says it was sold by a store: it
-  holds a store marker for Amazon or Bandcamp, from the list in
+* Audio is **commercial** if its metadata says it was sold by a store or
+  ripped from a CD (a purchase too): it holds a marker for Amazon, Bandcamp
+  or a CD, from the list in
   [TAG-05](#tag-05)'s `Source`, kept as a growing list:
   * An ID3 `PRIV` frame owned by `www.amazon.com` (Amazon's UITS purchase
     record, or its zero-filled placeholder)
   * A comment starting `Amazon.com Song ID`
   * A comment holding a `bandcamp.com` address
+  * A media tag starting `CD` (`TMED` in ID3, `MEDIA` elsewhere), as
+    `ALBUMFOLDER` writes ([AUD-04](#aud-04))
 * Markers are checked by their presence only: what they hold is never copied
   into SIL's files, messages or reports
 * Other audio, including free downloads such as the Free Music Archive's
@@ -1313,9 +1338,14 @@ artist and album
   | `Amazon` | an ID3 `PRIV` frame owned by `www.amazon.com`, or a comment starting `Amazon.com Song ID` |
   | `Bandcamp` | a comment holding a `bandcamp.com` address |
   | `Free Music Archive` | a comment holding `freemusicarchive.org` |
+  | `CD` | a media tag (`TMED` in ID3, `MEDIA` elsewhere) starting `CD`, any case (`CD`, `CD-R`), as `ALBUMFOLDER` ([AUD-04](#aud-04)) and rippers write it |
 
-  * The same markers tell commercial audio ([REQ-10](#req-10)): Amazon's and
-    Bandcamp's are, the Free Music Archive's isn't
+  * Other media values (`Vinyl`, `Digital Media`) give no value for now, and
+    the list grows as for markers. Store markers come first, so a Bandcamp
+    download tagged `Digital Media` by Picard is still `Bandcamp`
+
+  * The same markers tell commercial audio ([REQ-10](#req-10)): Amazon's,
+    Bandcamp's and a CD's are, the Free Music Archive's isn't
   * Markers are checked by their presence only: their values (Amazon's
     holds a transaction ID) are never shown
   * It has no metadata name, so it isn't in the field list
@@ -1526,7 +1556,8 @@ hashes ([REQ-03](#req-03))
 * A file that is audio by its MIME type, but has no readable audio stream,
   or whose ID ([AUD-02](#aud-02)) can't be computed, is `BADIMAGE`
 * Audio is stored as loaded: never shrunk or converted. Its metadata changes
-  only when SIL is asked to change it (a later requirement), and never a
+  only when SIL is asked to change it (`ALBUMFOLDER` adds art and a CD mark,
+  [AUD-04](#aud-04)), and never a
   store's identifiers or a copyright or licence notice (eg `TCOP`, or a
   comment naming the licence). `SHRINK`, `SHRINKVID`, `FLATTEN` and `KEEPLARGER` don't
   apply to it
@@ -1607,6 +1638,146 @@ the song rather than the ID
   a `Joy.mp3` become `Joy~1` and `Joy~2`. Several in one tag folder
   (`Joy~1.ogg`, `Joy~2.ogg`), or many `Intro~N`, are accepted; the user can
   rename, eg `NAME=The Last Stand - Intro`
+
+<a id="aud-04"></a>
+# AUD-04 Album folders
+
+`ALBUMFOLDER` loads the folder of one ripped CD: each track is loaded as a
+file is, given the folder's cover as art and marked as a CD rip, so it is
+filed as `Source/CD` and kept out of git:
+`sil 'ALBUMFOLDER=~/Rips/Pat Benatar - Get Nervous/'`
+
+* The value is a local folder. A relative path is relative to the current
+  folder, or in a manifest to the manifest's folder ([REQ-06](#req-06)), as for
+  any local file. A missing folder is `NOFILE`, one that can't be read
+  `UNREADABLE` ([REQ-08](#req-08))
+* It is a one-time action, so can't be set in configuration files. On the
+  command line, one `ALBUMFOLDER` can be given, and it is loaded before any
+  URIs. In a manifest it is carried out at its line, and a manifest may have
+  several, one per album
+* Only for a ripped CD's folder. Anything else is refused as a whole, before
+  any track is loaded (`NOTALBUM`, below), so a folder of photos, scans or
+  mixed downloads is never loaded by accident. Other folders are loaded as
+  ordinary files
+
+## What the folder holds
+
+* **Tracks:** every file that is audio by its content ([AUD-01](#aud-01)),
+  loaded in name order (`sort -V`, so `2` comes before `10`). A folder with
+  no audio, in it or in its disc folders, is refused
+* **Disc folders:** a subfolder named `CD`, `Disc` or `Disk`, then an optional
+  space, `_` or `-`, then a number, in any case, eg `CD1`, `Disc 2`,
+  `disk_3`, `CD 2 - Bonus`. Its tracks are loaded after the main folder's, in
+  disc order. Only one level: folders inside a disc folder are ignored with a
+  note
+* **Other subfolders** (eg `Scans/`, `Artwork/`) are ignored, with one note
+  naming them. Their images don't count against the art rule
+* **Ignored files**, with one note naming them: the ripper's and player's
+  files, by suffix (`.cue`, `.log`, `.nfo`, `.m3u`, `.m3u8`, `.pls`, `.txt`,
+  `.accurip`, `.sfv`, `.md5`, `.ffp`, `.toc`, `.url`), Windows' `Thumbs.db`
+  and `desktop.ini`, and anything else that is neither audio nor a still image
+  by content (eg a video). Hidden files (names starting `.`, as macOS's `._`
+  copies) are ignored without a note
+* **Art:** the main folder and each disc folder may each hold no image, or one
+  cover (Art, below). Anything else refuses the folder
+
+## Art
+
+* A folder's cover is its one still image, if its name (without the suffix,
+  in any case) is `front`, `cover`, `folder`, `album`, starts `AlbumArt` (as
+  Windows Media Player writes), or is the album's own name (its tracks'
+  `@Album`, [TAG-05](#tag-05)), and its suffix is `.jpg`, `.jpeg` or `.png`.
+  It must be a JPEG or PNG by content, and readable by ImageMagick
+* The folder is refused if it holds two images or more, or one with another
+  name (eg `back.jpg`, `cd.jpg`, `inlay.png`, `scan01.jpg`): SIL can't tell a
+  cover from a scan of the back or the disc. Images in ignored subfolders
+  aren't counted
+* A disc folder's tracks are given its own cover, or else the main folder's.
+  No cover in either: the tracks are loaded without art, with a note
+* `ALBUMART=path` names the cover instead, for a folder the rule would refuse
+  (eg a cover called `scan01.jpg`, or several scans beside it):
+  * A relative path is inside the album folder (`ALBUMART=Scans/front.jpg`);
+    an absolute path, or one starting `~/`, is used as is
+  * It applies to the next `ALBUMFOLDER` only, then is cleared, so one album's
+    art never reaches the next. It is the art for every disc, and the folders'
+    own images are then neither counted nor used
+  * It must be a JPEG or PNG, as above; if it is missing, or isn't one, the
+    folder is refused
+* The cover goes through the image `SHRINK` rules ([REQ-07](#req-07)) once per
+  album, as if it were loaded as an image: the shrunk JPEG is used when SIL
+  would have kept it (eg it saves at least `SHRINKMINSAVE`), otherwise the
+  original. If the shrunk copy fails its PSNR check (`SHRINKFAIL` for an
+  image), the original is used, with a warning. `FLATTEN` applies as for an
+  image. With `SHRINK=0` the original is used
+* The cover is not stored as an image of the library, nor fingerprinted: it
+  lives only inside the tracks ([AUD-01](#aud-01))
+
+## Each track
+
+* Each track is loaded as a local file is ([AUD-01](#aud-01),
+  [AUD-02](#aud-02)): its source recorded as `file:<name>`, its own outcome
+  (`ADDED`, `DUPE`, `BADIMAGE` ...) reported and in the load report, `TAG`
+  and the automatic tags and names applied ([TAG-07](#tag-07),
+  [REQ-17](#req-17)). In a manifest, each track's progress starts with the
+  `ALBUMFOLDER` line's number
+* `NAME` can't be used: one name can't be every track's. With a `NAME` given
+  for it (or, in a manifest, a quoted line before it), the folder is refused
+* Before it is stored, a new track is copied to SIL's temporary folder, and
+  the copy is changed. The source files are never changed
+  * **Art** is added only to a track with none; a track's own art is never
+    replaced. It is the front cover: a picture stream (`attached_pic`) in
+    MP3, FLAC and M4A, a `METADATA_BLOCK_PICTURE` comment in Ogg Vorbis and
+    Opus. WebM (`.weba`) can't hold art: stored without it, with a note
+  * **The CD mark:** a media tag saying `CD`, `TMED` in MP3 (ID3) and `MEDIA`
+    in FLAC, Ogg, Opus and WebM, as rippers such as Picard write it; M4A's
+    form (eg Picard's `----:com.apple.iTunes:MEDIA`) to be confirmed while
+    building. Not written if the track's media tag already starts `CD`. A
+    media tag with another value (eg `Vinyl`) is kept, with a warning that the
+    track won't be filed as a CD or kept out of git
+  * The track's tags, store markers, copyright and licence notices, and an
+    ID3v1 trailer are kept ([AUD-01](#aud-01))
+  * The copy's ID must equal the source's ([AUD-02](#aud-02)); if it doesn't,
+    the track isn't stored (`STOREFAIL`). Its `sha1sum` changes, as expected
+  * A format that can't hold the mark (WAV) refuses the folder, as the tracks
+    would be shared through git: converting them to FLAC keeps the audio
+    exactly and is the usual way to keep a CD
+* A track already stored (`DUPE`) is left as it is: no art or mark is added
+  to the stored file. If it has no mark, a warning says that it stays shared
+  through git
+* With the mark, the track is a CD rip: `@Source` gives `CD`, unless a store
+  marker comes first ([TAG-05](#tag-05)), so the default automatic tags file
+  it under `Source/CD` (the user retags any that weren't from a CD). And it is
+  commercial, so listed in `images/.gitignore` ([REQ-10](#req-10)). Being in
+  the file, the mark goes with it through `COPY`, `MOVE`, `REFETCH` and
+  `REBUILD`, as store markers do
+
+## Refused folders and retries
+
+* A refused folder is `NOTALBUM` ([REQ-08](#req-08)): nothing in it is loaded.
+  The message gives what was found, the rule and how to load it, eg:
+
+  ```
+  [!] [4] ALBUMFOLDER ~/Rips/Get Nervous/: NOTALBUM, 3 images (back.jpg, cd.jpg, front.jpg)
+      ALBUMFOLDER takes the folder of one ripped CD: its tracks, and no image
+      or one cover named front, cover, folder, album, AlbumArt* or the
+      album's name (.jpg or .png). Other images may be scans of the back or
+      the disc, so the folder wasn't loaded.
+      To load it: keep only the cover, or name it with ALBUMART=front.jpg
+      just before ALBUMFOLDER; or load the tracks as ordinary files
+  ```
+
+  The other reasons are no audio, a WAV track, `NAME` given, and an
+  `ALBUMART` that is missing or not a JPEG or PNG
+* In the manifest's error log ([REQ-08](#req-08)), a refused folder, or one
+  with any failed track, is written as its `ALBUMFOLDER` line, after its
+  `ALBUMART` if one was given, so a retry loads it with the same art and mark.
+  Tracks already stored come back as `DUPE`
+  * A refused folder is set apart, with the message above as comments before
+    it, as for `SHRINKFAIL`
+  * A folder with failed tracks lists them, with their reasons, as comments
+    before it. It appears once, under its first failed track's reason
+* In the load report, a refused folder is one `NOTALBUM` row with the folder's
+  path; otherwise each track has its own row
 
 <a id="web-01"></a>
 # WEB-01 WebSIL web page
