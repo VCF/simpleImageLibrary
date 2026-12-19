@@ -122,7 +122,7 @@ The two differ in these ways:
 | Lasts for | The whole run | The URIs after it, up to the end of the manifest. Settings are then restored |
 | Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
-| `LINK`, `REMAP`, `MAKEGIF` | One of each, before any URIs | Any number, each carried out at its line |
+| `LINK`, `REMAP`, `MAKEGIF`, `ALBUMFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
 | Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun |
 
@@ -167,6 +167,8 @@ types are:
 | `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |
 | `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
 | `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only. `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
+| `ALBUMFOLDER`, `CDFOLDER` | Path | None | C M | Load the folder of one ripped CD: each track as a local file, given the folder's cover if it has no art, and marked as a CD (`TMED`/`MEDIA`), so filed under `Source/CD` and kept out of git. Disc folders (`CD1/`, `Disc 2/`) are loaded too. Refused as `NOTALBUM`, with guidance, unless it holds tracks and no image or one cover (`front`, `cover`, `folder`, `album`, `AlbumArt*` or the album's name, `.jpg` or `.png`). WAV and M4A tracks refuse it. Needs `mid3v2` (python3-mutagen), `metaflac` (flac), `vorbiscomment` (vorbis-tools) or `opustags` for the formats it holds |
+| `ALBUMART`, `COVERART` | Path | None | C M | The cover for the next `ALBUMFOLDER` only, in place of the folder's own images. A relative path is inside the album folder |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
 | `CLEANTREE` | Flag | Off | G L C | Remove a parent tag from images that also have a tag below it: `Animal` and `Animal/Dog` leave `Animal/Dog`. Turning it on cleans the whole library; while on, each tagged image is cleaned |
@@ -326,6 +328,12 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    sudo apt install torsocks
    ```
 
+   To load ripped CDs with `ALBUMFOLDER`, also install the tag writers:
+
+   ```bash
+   sudo apt install python3-mutagen flac vorbis-tools opustags
+   ```
+
    The packages, and what SIL uses each for. SIL stops with the command to
    install one if it is missing when needed:
 
@@ -340,6 +348,10 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    | `perl` | `perl`, with `Unicode::Normalize` | Reading accented letters in names and tags alike, however they were written (Ubuntu's `perl-base` alone lacks the module) | Required |
    | `util-linux` | `flock` | Keeping two runs from using one library at once (installed on every Ubuntu) | Required |
    | `torsocks` | `torsocks` | Downloading through Tor (`TOR`, onion addresses) | Optional |
+   | `python3-mutagen` | `mid3v2` | `ALBUMFOLDER`: writing cover art and the CD mark into MP3, keeping its other tags | Optional |
+   | `flac` | `metaflac` | `ALBUMFOLDER`: the same for FLAC | Optional |
+   | `vorbis-tools` | `vorbiscomment` | `ALBUMFOLDER`: the same for Ogg Vorbis | Optional |
+   | `opustags` | `opustags` | `ALBUMFOLDER`: the same for Opus (in Ubuntu's `universe`) | Optional |
 
 2. Get the code, wherever you would like to keep it. SIL needs the whole folder,
    not just the `sil` script. Either:

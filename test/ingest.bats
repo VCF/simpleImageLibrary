@@ -306,6 +306,14 @@ assert_no_temp_files() {
 }
 
 # bats test_tags=UI-04
+@test "reloadAdvice gives nothing for failures that name no setting, however many" {
+  run reloadAdvice "" "" ""
+  assert_output ""
+  run reloadAdvice "" SHRINK ""
+  assert_line --index 0 "To reload failed images, try one or more of:"
+}
+
+# bats test_tags=UI-04
 @test "outcomeSummary ends with advice on the settings failed checks name" {
   _silFailHints="SHRINKMINPSNR SHRINK"
   reportOutcome SHRINKFAIL "PSNR 20 dB <- below SHRINKMINPSNR"$'\n'"Second line" 2> /dev/null

@@ -60,6 +60,8 @@ declare -gA _silParamType=(
     [AUDIOAUTOTITLE]=value
     [IMAGEAUTOTITLE]=value
     [CLEANUNDERSCORE]=flag
+    [ALBUMFOLDER]=value
+    [ALBUMART]=value
 )
 
 ## Alias -> canonical name
@@ -80,6 +82,8 @@ declare -gA _silParamAlias=(
     [SILMAKEGIF]=MAKEGIF
     [EXPORTGIF]=MAKEGIF
     [GIFEXPORT]=MAKEGIF
+    [CDFOLDER]=ALBUMFOLDER
+    [COVERART]=ALBUMART
 )
 
 ## Values applied by resetParams before any source is read
@@ -168,6 +172,8 @@ declare -gA _silParamScope=(
     [STOPCOPY]=action
     [STOPMOVE]=action
     [MAKEGIF]=action
+    [ALBUMFOLDER]=action
+    [ALBUMART]=action
     [LIBRARY]=global
     [HEADLESS]=global
 )

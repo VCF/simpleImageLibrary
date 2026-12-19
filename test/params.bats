@@ -59,6 +59,10 @@ teardown() {
   assert_output "REMAP"
   run paramCanonical map
   assert_output "REMAP"
+  run paramCanonical CdFolder
+  assert_output "ALBUMFOLDER"
+  run paramCanonical coverart
+  assert_output "ALBUMART"
   run paramCanonical webgit
   assert_output "GITWEB"
   run paramCanonical UnTags

@@ -741,6 +741,11 @@ with guidance
 * `NAME` can't be used with it
 * On the command line, one per run, loaded before any URIs; in a manifest, at
   its line, as many as needed
+* The art and mark are written by tools that keep every other tag, installed
+  for the formats the folder holds: `mid3v2` for MP3
+  (`sudo apt install python3-mutagen`; it saves ID3v2.4), `metaflac` for FLAC
+  (`flac`), `vorbiscomment` for Ogg Vorbis (`vorbis-tools`), `opustags` for
+  Opus (`opustags`). WebM is written by ffmpeg
 
 ### ALBUMART
 

@@ -373,28 +373,33 @@ function audioYear {
     printf -v "$2" '%s' "${BASH_REMATCH[1]}"
 }
 
-## Stores whose files are commercial (REQ-10), as audioStore names them
-declare -ga _silCommercialStores=(Amazon Bandcamp)
+## Sources whose files are commercial (REQ-10), as audioStore names them:
+## stores, and CD rips, a purchase too
+declare -ga _silCommercialStores=(Amazon Bandcamp CD)
 
 #######################################
-# The store a tag marks its file as coming from (TAG-05's Source; REQ-10),
+# The source a tag marks its file as coming from (TAG-05's Source; REQ-10),
 # a growing list. Markers are checked by their presence only; what they hold
 # is never passed on, as Amazon's holds the purchase's transaction ID.
 #   * Amazon: an ID3 PRIV frame owned by www.amazon.com (its UITS purchase
 #     record), or a comment starting 'Amazon.com Song ID'
 #   * Bandcamp: a comment holding a bandcamp.com address
 #   * Free Music Archive: a comment holding freemusicarchive.org
+#   * CD: a media tag (TMED in ID3, MEDIA elsewhere) starting CD, in any
+#     case, as rippers and ALBUMFOLDER (AUD-04) write it. A store's marker
+#     outranks it, wherever it comes in the file (audioSourceBetter)
 # Arguments:
 #   $1 - Tag name, as the file spells it
 #   $2 - Tag value
-#   $3 - Name of the variable to receive the store
+#   $3 - Name of the variable to receive the source
 # Returns:
-#   0 if the tag is a store marker, 1 if not
+#   0 if the tag is a source marker, 1 if not
 #######################################
 function audioStore {
     local _asS=""
     case "${1,,}" in
         id3v2_priv.www.amazon.com) _asS=Amazon ;;
+        tmed | media) isCdMedia "$2" && _asS=CD ;;
         comment)
             if [[ "$2" == "Amazon.com Song ID"* ]]; then
                 _asS=Amazon
@@ -407,6 +412,32 @@ function audioStore {
     esac
     [[ -n "$_asS" ]] || return 1
     printf -v "$3" '%s' "$_asS"
+}
+
+#######################################
+# Test whether a media tag's value (TMED, MEDIA) says a CD (AUD-04): it
+# starts 'CD', in any case, eg 'CD' or 'CD-R'.
+# Arguments:
+#   $1 - Tag value
+# Returns:
+#   0 if a CD, 1 if not
+#######################################
+function isCdMedia {
+    [[ "${1,,}" =~ ^[[:space:]]*cd ]]
+}
+
+#######################################
+# Test whether a source marker found later in a file should replace the
+# one found so far (TAG-05): the first marker wins, except that a store's
+# outranks a CD's, so a store's download tagged CD is still the store's.
+# Arguments:
+#   $1 - The source found so far (empty if none)
+#   $2 - The source just found
+# Returns:
+#   0 if the new one wins, 1 if not
+#######################################
+function audioSourceBetter {
+    [[ -z "$1" || ( "$1" == CD && "$2" != CD ) ]]
 }
 
 #######################################
@@ -487,7 +518,7 @@ function audioIgnoreWrite {
     tmp="$(silMktemp)" || return 1
     {
         printf '%s\n' "# SIL commercial audio, kept out of git - see REQ-10 in docs/requirements.md" \
-            "# One line per stored audio file sold by a store, as its metadata says." \
+            "# One line per stored audio file sold by a store or ripped from a CD, as its metadata says." \
             "# Written by sil; sil CHECK reports problems and sil REBUILD rewrites it"
         grep -v -e '^#' -e '^[[:space:]]*$' | LC_ALL=C sort -u
     } > "$tmp"

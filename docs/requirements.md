@@ -1734,7 +1734,21 @@ filed as `Source/CD` and kept out of git:
     media tag with another value (eg `Vinyl`) is kept, with a warning that the
     track won't be filed as a CD or kept out of git
   * The track's tags, store markers, copyright and licence notices, and an
-    ID3v1 trailer are kept ([AUD-01](#aud-01))
+    ID3v1 trailer are kept ([AUD-01](#aud-01)). ffmpeg can't do this: it
+    drops MP3 frames it doesn't read (eg `UFID`, Picard's MusicBrainz
+    recording ID, and `POPM`) and FLAC's `SEEKTABLE`, `CUESHEET` and
+    `APPLICATION` blocks, and turns an Ogg track's cover into a picture
+    stream its Ogg muxer can't write back. Each format is written instead by
+    a tool that only adds: `mid3v2` (python3-mutagen) for MP3, `metaflac`
+    (flac) for FLAC, `vorbiscomment` (vorbis-tools) for Ogg Vorbis,
+    `opustags` for Opus. They are needed only for the formats a folder
+    holds, and asked for before any track is loaded. `mid3v2` saves the
+    tag as ID3v2.4, converting a v2.3 tag's frames (eg `TYER` and `TDAT`
+    become `TDRC`). WebM and FLAC in Ogg take only the mark, written by
+    ffmpeg, which keeps their tags (checked); FLAC in Ogg is given no art
+  * The changed copy must read back with the mark, with any art it had or
+    was given, and, for ffmpeg, with its other tags unchanged; otherwise it
+    isn't stored (`STOREFAIL`)
   * The copy's ID must equal the source's ([AUD-02](#aud-02)); if it doesn't,
     the track isn't stored (`STOREFAIL`). Its `sha1sum` changes, as expected
   * A format SIL can't mark refuses the folder, as the tracks would be shared

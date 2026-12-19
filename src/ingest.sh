@@ -51,7 +51,9 @@ declare -gA _silHintText=(
 #######################################
 function reloadAdvice {
     local p named=" $* "
-    [[ -n "${*// /}" ]] || return 0
+    ## Not ${*// /}, which removes spaces from each argument and then
+    ## joins them with spaces, so two empty ones give " "
+    [[ -n "${named// /}" ]] || return 0
     printf 'To reload failed images, try one or more of:\n'
     for p in "${_silHintOrder[@]}"; do
         [[ "$named" == *" $p "* ]] && printf '  * %s\n' "${_silHintText[$p]}"
@@ -236,12 +238,16 @@ function ingestFile {
 
 #######################################
 # Add a recovered audio file to the library (AUD-02): stored as it is,
-# under its ID, or a DUPE of the stored file with that ID. Given a stored
+# under its ID, or a DUPE of the stored file with that ID. A track of an
+# album folder (_silAlbumOn, AUD-04) is first given its cover and CD mark
+# (albumPrepare); a DUPE without the mark is left as it is, with a
+# warning. Given a stored
 # file to replace (REFETCH of an ID), the download must have the same ID
 # (NOMATCH otherwise); with different bytes (eg new tags) it then replaces
 # the stored file (refetchAudio).
 # Globals:
-#   Sets _silOutcome, _silOutcomeDetail, _silOutcomeHash
+#   _silAlbumOn, _silAlbumFail; sets _silOutcome, _silOutcomeDetail,
+#   _silOutcomeHash
 # Arguments:
 #   $1 - Recovered file
 #   $2 - Its format, as from audioFormat
@@ -274,6 +280,11 @@ function ingestAudio {
     if stored="$(findStoredImage "$id")"; then
         _silOutcomeHash="$id"
         setOutcome DUPE "${id:0:12} - already in library (same audio ID)"
+        if (( ${_silAlbumOn:-0} )) && ! isCdMedia "$(audioMedia "$stored")"; then
+            msgWarn "  [!] Stored before without the CD mark, and left as it is: it stays shared through git"
+        fi
+    elif (( ${_silAlbumOn:-0} )) && ! albumPrepare "$file" "$format" "$id"; then
+        setOutcome STOREFAIL "$_silAlbumFail"
     elif storeImage "$file" id; then
         _silOutcomeHash="$id"
         setOutcome ADDED "${id:0:12}"

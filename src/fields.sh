@@ -50,7 +50,7 @@ declare -g _silFieldsLoaded=0
 ## The file fields are being read from (fieldsFor): its hash, its source
 ## (as recorded, or as given in this load), its kind, and its metadata:
 ## name (lower case) -> value, and the names as the file spells them; and
-## for audio, the store its first store marker names (TAG-05's Source)
+## for audio, the source its markers name (TAG-05's Source, audioSourceBetter)
 declare -g _silFieldHash="" _silFieldSrc="" _silFieldFileKind="" _silFieldStore=""
 declare -gA _silFieldMeta=()
 declare -ga _silFieldMetaNames=()
@@ -296,7 +296,7 @@ function fileMetadata {
 #   0 on success, 1 if the file isn't stored
 #######################################
 function fieldsFor {
-    local hash="$1" src="$_silFieldSource" file name value
+    local hash="$1" src="$_silFieldSource" file name value store
     [[ -n "$src" ]] || src="$(sourcesOf "$hash" | tail -n 1)"
     [[ "$hash" == "$_silFieldHash" && "$src" == "$_silFieldSrc" ]] && return 0
     file="$(findStoredImage "$hash")" || return 1
@@ -312,8 +312,9 @@ function fieldsFor {
         [[ -n "$name" ]] || continue
         _silFieldMetaNames+=("$name")
         [[ -n "${_silFieldMeta[${name,,}]+x}" ]] || _silFieldMeta[${name,,}]="$value"
-        if [[ -z "$_silFieldStore" && "$_silFieldFileKind" == Audio ]]; then
-            audioStore "$name" "$value" _silFieldStore || :
+        if [[ "$_silFieldFileKind" == Audio ]] && audioStore "$name" "$value" store \
+            && audioSourceBetter "$_silFieldStore" "$store"; then
+            _silFieldStore="$store"
         fi
     done < <(fileMetadata "$file" "$_silFieldFileKind")
 }

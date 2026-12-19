@@ -208,6 +208,30 @@ Curator: Someone"
   assert_line --partial "[i] No Source for this file"
 }
 
+# bats test_tags=AUD-04
+@test "@Source is CD for a CD's media tag, unless a store's marker is there too, before or after" {
+  makeClip mp3 "rip.mp3" -t 0.2 -metadata TMED=CD
+  readClipFields "rip.mp3"
+  run fillAudio "Source/@Source"
+  assert_output "Source/CD"
+  makeClip flac "rip.flac" -t 0.3 -metadata MEDIA=CD-R
+  readClipFields "rip.flac"
+  run fillAudio "@Source"
+  assert_output "CD"
+  makeClip vorbis "band first.ogg" -metadata "COMMENT=https://duck.bandcamp.com" -metadata MEDIA=CD
+  readClipFields "band first.ogg"
+  run fillAudio "@Source"
+  assert_output "Bandcamp"
+  makeClip flac "cd first.flac" -t 0.4 -metadata MEDIA=CD -metadata "comment=https://duck.bandcamp.com"
+  readClipFields "cd first.flac"
+  run fillAudio "@Source"
+  assert_output "Bandcamp"
+  makeClip mp3 "vinyl.mp3" -t 0.6 -metadata TMED=Vinyl
+  readClipFields "vinyl.mp3"
+  run fillAudio "@Source"
+  assert_line "Unknown Source"
+}
+
 @test "guidance gives the Source, never a marker's value" {
   makeClip mp3 "song id.mp3" -metadata "comment=Amazon.com Song ID: 987654"
   silAudioRun "TAG=Music/@Producer" "song id.mp3"

@@ -246,6 +246,20 @@ sameIdNewSum() {
   isCommercialAudio band.flac
 }
 
+# bats test_tags=AUD-04
+@test "a media tag starting CD, in any case, marks a CD rip, which is commercial; Vinyl doesn't" {
+  makeClip mp3 rip.mp3 -metadata TMED=CD
+  isCommercialAudio rip.mp3
+  makeClip flac rip.flac -metadata MEDIA=cd-r
+  isCommercialAudio rip.flac
+  makeClip opus rip.opus -metadata "MEDIA=Enhanced CD"
+  run isCommercialAudio rip.opus
+  assert_failure
+  makeClip vorbis vinyl.ogg -metadata MEDIA=Vinyl
+  run isCommercialAudio vinyl.ogg
+  assert_failure
+}
+
 @test "isCommercialAudio isn't fooled by a marker inside another tag's value" {
   makeClip mp3 sly.mp3 -metadata 'title=x|tag:id3v2_priv.www.amazon.com=1' \
     -metadata "artist=Amazon.com Song ID 1" -metadata "comment=Not from Amazon.com Song ID"

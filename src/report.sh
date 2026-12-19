@@ -32,6 +32,7 @@ declare -gA _silOutcomeMeaning=(
     [NOTMOVED]="Copied, but kept in the source library; retry to finish the MOVE"
     [NEEDSANSWER]="Needs a yes or no, not asked (HEADLESS); retry at a terminal"
     [BADTAGFIELD]="Stored, but a tag's @field was refused; correct the TAG and retry"
+    [NOTALBUM]="Not loaded, as not the folder of one ripped CD (ALBUMFOLDER)"
 )
 
 ## Separates fields in _silLogRows. Not a tab: read merges consecutive
@@ -53,8 +54,10 @@ declare -ga _silLogRows=()
 ## Failures, for regrouping the error log by reason in logFinish: one
 ## "<tag><sep><uri>" row per failure, with the settings in effect for it
 ## (CANON=value lines, as from logSettings), its detail and the parameters
-## to change for it to load (_silLastHints) at the same index
-declare -ga _silErrRows=() _silErrSettings=() _silErrDetails=() _silErrHints=()
+## to change for it to load (_silLastHints) at the same index. A failure
+## whose detail is always kept with it when regrouped (an album folder's,
+## AUD-04) is 1 in _silErrKeep
+declare -ga _silErrRows=() _silErrSettings=() _silErrDetails=() _silErrHints=() _silErrKeep=()
 
 ## Failures whose detail is kept with each URI when the error log is
 ## regrouped: those to a measured limit the user sets, eg SHRINKMINPSNR,
@@ -143,6 +146,7 @@ function logStart {
     _silErrSettings=()
     _silErrDetails=()
     _silErrHints=()
+    _silErrKeep=()
     _silLogHaltNote=""
     ## Braces, so that the error from the redirection itself is hidden too
     if ! { : >> "$_silErrLog"; } 2> /dev/null; then
@@ -200,34 +204,69 @@ function logSettings {
 
 #######################################
 # Record one URI's outcome in the logs. Failures are appended to the
-# error log at once, preceded by any settings that changed since the
-# last failure written, and kept for logFinish to regroup.
+# error log at once (logFailure).
 # Globals:
-#   _silLastOutcome, _silLastDetail, _silLastHash; updates
-#   _silErrWritten, _silLogRows, _silErrRows, _silErrSettings,
-#   _silErrDetails, _silErrHints
+#   _silLastOutcome, _silLastDetail, _silLastHash, _silLastHints,
+#   _silNameUsedSet, _silNameUsed
 # Arguments:
 #   $1 - The URI, as written in the manifest
 #######################################
 function logOutcome {
     [[ -n "$_silErrLog" ]] || return 0
-    local uri="$1" entry="$1" settings
-    logErrBegin
-    _silLogRows+=("$_silLastOutcome$_silSep${_silLastHash:0:12}$_silSep$uri")
+    local uri="$1" entry="$1"
+    logRow "$_silLastOutcome" "$_silLastHash" "$uri"
     isSuccessTag "$_silLastOutcome" && return 0
 
     ## A NAME is for one image (REQ-16), so it is written with the URI it
     ## was for, rather than with the settings
     (( _silNameUsedSet )) && entry="NAME=$_silNameUsed"$'\n'"$uri"
+    logFailure "$entry" "$_silLastOutcome" "$_silLastDetail" "$_silLastHints" ""
+}
+
+#######################################
+# Add a row to the load report, eg for each track of an album folder.
+# Globals:
+#   Updates _silLogRows
+# Arguments:
+#   $1 - Outcome tag
+#   $2 - Hash (optional)
+#   $3 - The URI, file or folder
+#######################################
+function logRow {
+    [[ -n "$_silErrLog" ]] || return 0
+    logErrBegin
+    _silLogRows+=("$1$_silSep${2:0:12}$_silSep$3")
+}
+
+#######################################
+# Write a failure to the error log at once, preceded by any settings that
+# changed since the last failure written, and keep it for logFinish to
+# regroup.
+# Globals:
+#   Updates _silErrWritten, _silErrRows, _silErrSettings, _silErrDetails,
+#   _silErrHints, _silErrKeep
+# Arguments:
+#   $1 - The lines a retry needs, eg the URI, or NAME then the URI
+#   $2 - Outcome tag
+#   $3 - Its detail
+#   $4 - Parameters to change for it to load (optional)
+#   $5 - 1 to keep the detail with it when regrouped, as for a measured
+#        limit (_silMetricTags); optional
+#######################################
+function logFailure {
+    [[ -n "$_silErrLog" ]] || return 0
+    local settings
+    logErrBegin
     settings="$(logSettings)"
-    _silErrRows+=("$_silLastOutcome$_silSep$entry")
+    _silErrRows+=("$2$_silSep$1")
     _silErrSettings+=("$settings")
-    _silErrDetails+=("$_silLastDetail")
-    _silErrHints+=("$_silLastHints")
+    _silErrDetails+=("$3")
+    _silErrHints+=("${4:-}")
+    _silErrKeep+=("${5:-}")
     {
         logSettingsChanged "$settings"
-        logComment "$_silLastOutcome: $_silLastDetail"
-        printf '%s\n\n' "$entry"
+        logComment "$2: $3"
+        printf '%s\n\n' "$1"
     } >> "$_silErrLog"
 }
 
@@ -299,11 +338,11 @@ function logSettingsChanged {
 # setting is first set; reasons can appear once in each run. A failure
 # to a measured limit (_silMetricTags) is set apart by a blank line, and
 # keeps its own detail as a comment just before its URI, after any
-# settings. Advice on what to change for those to load (reloadAdvice)
-# comes before the failures.
+# settings, as does an album folder's (_silErrKeep). Advice on what to
+# change for those to load (reloadAdvice) comes before the failures.
 # Globals:
 #   _silErrLog, _silErrRows, _silErrSettings, _silErrDetails,
-#   _silErrHints, _silParamScope, _silMetricTags, _silOutcomeMeaning;
+#   _silErrHints, _silErrKeep, _silParamScope, _silMetricTags, _silOutcomeMeaning;
 #   resets _silErrWritten
 # Outputs:
 #   The error log file
@@ -360,7 +399,7 @@ function logErrGrouped {
                 for (( j = start; j < end; j++ )); do
                     [[ "${_silErrRows[j]%%"$_silSep"*}" == "$tag" ]] || continue
                     uri="${_silErrRows[j]#*"$_silSep"}"
-                    if [[ -n "${_silMetricTags[$tag]:-}" && -n "${_silErrDetails[j]:-}" ]]; then
+                    if [[ -n "${_silMetricTags[$tag]:-}${_silErrKeep[j]:-}" && -n "${_silErrDetails[j]:-}" ]]; then
                         printf '\n'
                         logSettingsChanged "${_silErrSettings[j]}"
                         logComment "${_silErrDetails[j]}"

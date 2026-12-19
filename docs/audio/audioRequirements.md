@@ -87,9 +87,14 @@ and tests, in this order:
 5. **`ALBUMFOLDER` requirements** *(Done 2026-12-19: AUD-04, merged. The
    design below was refined while drafting; AUD-04 governs where they
    differ, eg one cover or none per folder, and the CD mark.)*, then
-6. **`ALBUMFOLDER` build.** *(First check done 2026-12-19: ffmpeg can't
-   write M4A's `MEDIA` tag without losing iTunes tags, so M4A is refused as
-   WAV is; AUD-04 updated.)* Agreed design:
+6. **`ALBUMFOLDER` build.** *(Done 2026-12-19: `src/album.sh`,
+   `test/album.bats`. ffmpeg can't write M4A's `MEDIA` tag without losing
+   iTunes tags, so M4A is refused as WAV is. ffmpeg also loses MP3 frames,
+   FLAC blocks and an Ogg track's cover, so, as decided, the art and mark
+   are written by mid3v2, metaflac, vorbiscomment and opustags (WebM by
+   ffmpeg); AUD-04 updated. The CD mark gives `@Source` `CD`, so the
+   default tags file tracks under `Source/CD` in place of `Unknown
+   Source`.)* Agreed design:
    * `ALBUMFOLDER=~/path/` loads an album folder: refused unless it holds
      audio, and if it holds more images than an album would; `.cue`,
      `.log`, `.nfo`, `.m3u`, `.txt` and the like ignored, with one note

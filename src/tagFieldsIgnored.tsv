@@ -10,4 +10,4 @@
 # Within one context, a name may not be both ignored here and a field's
 # source in tagFields.tsv, nor a source start with an ignored prefix.
 # test/fields.bats checks these rules
-Audio	encoder,major_brand,minor_version,compatible_brands,handler_name,vendor_id,language,duration,tracktotal,totaltracks,disctotal,totaldiscs,TDAT,id3v2_priv.*
+Audio	encoder,major_brand,minor_version,compatible_brands,handler_name,vendor_id,language,duration,tracktotal,totaltracks,disctotal,totaldiscs,TDAT,TMED,media,id3v2_priv.*

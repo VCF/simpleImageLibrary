@@ -55,6 +55,17 @@ See these documents for more detail:
   (or else its file name), so its tag links read as the song. Images and audio
   share names, numbered `Joy~1`, `Joy~2` across both. `AUDIOAUTOTAG=` and
   `AUDIOAUTOTITLE=` turn the defaults off
+* `ALBUMFOLDER` (alias `CDFOLDER`) loads the folder of one ripped CD: each
+  track as a local file, given the folder's cover if it has no art, and
+  marked as a CD (`TMED`/`MEDIA`), so tagged `Source/CD` and kept out of git.
+  Disc folders (`CD1/`, `Disc 2/`) load after it with their own cover or the
+  main one. A folder that isn't plainly a CD's (scans beside the cover, WAV
+  or M4A tracks, a `NAME`) is refused as `NOTALBUM`, with what to do.
+  `ALBUMART` (alias `COVERART`) names the cover for the next one. Needs
+  `mid3v2`, `metaflac`, `vorbiscomment` or `opustags` for the formats it holds
+* A media tag starting `CD`, as rippers such as Picard write it, makes audio
+  `@Source` `CD`, and commercial, so kept out of git. A store's marker still
+  wins
 * The README lists each package SIL uses and what for. `perl` is now needed
   (for its `Unicode::Normalize` module), and SIL says how to install it if
   missing
@@ -101,6 +112,9 @@ See these documents for more detail:
 
 ### Fixed
 
+* A manifest's error log no longer starts with an empty "To reload failed
+  images" heading when two or more failures name no setting to change
+
 * WebSIL: the settings drawer no longer opens partly off the left edge of a
   narrow window
 * WebSIL: Ctrl+click (Cmd+click on a Mac) on a tag in the tag tree filters
@@ -112,6 +126,9 @@ See these documents for more detail:
   the slideshow's delay showing in the info line, as it pauses
 
 ### Internal
+
+* `src/album.sh`, tested in `test/album.bats` (AUD-04); `logRow` and
+  `logFailure` (src/report.sh) log what isn't one URI, such as an album folder
 
 * `imagePsnr` (src/image.sh) measures PSNR between two images, one frame
   each, on white, at the smaller size; shared by the shrink and `REFETCH`

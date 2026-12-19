@@ -8,12 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-946 tests (785 BATS, 161 browser), 0 without a requirement tag. Requirements 65/66 tagged, parameters and aliases 59/59 named, outcomes 30/31 named.
+969 tests (808 BATS, 161 browser), 0 without a requirement tag. Requirements 66/66 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
-- Requirement AUD-04 (Album folders): no test is tagged with it
-- Outcome NOTALBUM (failure): no test names it
+None.
 
 ## Requirements
 
@@ -24,7 +23,7 @@ check it. Run one requirement's tests with eg
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 68 | help 13, params 55 |
-| UI-04 | Actionable feedback for load failures | 6 | ingest 2, manifest 2, shrink 2 |
+| UI-04 | Actionable feedback for load failures | 7 | ingest 3, manifest 2, shrink 2 |
 | REQ-01 | Command line operation | 41 | help 13, sil 28 |
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
@@ -32,9 +31,9 @@ check it. Run one requirement's tests with eg
 | REQ-05 | Image hashing, fingerprints and storage | 124 | copy 1, image 33, index 17, ingest 13, maintain 16, manifest 1, replace 38, sil 5 |
 | REQ-06 | Manifest files | 48 | gif 2, manifest 33, sil 8, web 5 |
 | REQ-07 | Image shrinking | 46 | ingest 2, manifest 1, replace 1, shrink 42 |
-| REQ-08 | Handling issues and problems during image processing | 83 | audioFields 1, copy 8, fetch 4, fields 2, ingest 21, manifest 27, replace 18, sil 2 |
+| REQ-08 | Handling issues and problems during image processing | 84 | audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 27, replace 18, sil 2 |
 | REQ-09 | Library maintenance | 50 | audioLoad 2, maintain 48 |
-| REQ-10 | Git-friendly libraries | 29 | audio 4, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
+| REQ-10 | Git-friendly libraries | 30 | audio 5, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
 | REQ-11 | Changing and removing images | 72 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49, utils 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
@@ -46,13 +45,13 @@ check it. Run one requirement's tests with eg
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
 | TAG-03 | Untagged images and tag names | 19 | copy 1, fields 2, ingest 3, replace 1, tags 12 |
 | TAG-04 | Extracted tags | 14 | fields 14 |
-| TAG-05 | Audio tag fields | 12 | audioFields 12 |
+| TAG-05 | Audio tag fields | 13 | audioFields 13 |
 | TAG-06 | Source tag fields | 4 | fields 4 |
 | TAG-07 | Automatic tags | 15 | audioFields 6, fields 8, params 1 |
 | AUD-01 | Audio files | 8 | audio 5, audioLoad 3 |
 | AUD-02 | Audio identity and storage | 14 | audio 8, audioLoad 6 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
-| AUD-04 | Album folders | 0 |  |
+| AUD-04 | Album folders | 22 | album 20, audio 1, audioFields 1 |
 | WEB-01 | WebSIL web page | 28 | copy 1, maintain 1, web 24, web/test_websil 2 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
@@ -90,6 +89,8 @@ check it. Run one requirement's tests with eg
 
 | Parameter | Tests | Aliases (tests) |
 | --- | ---: | --- |
+| ALBUMART | 8 | COVERART (2) |
+| ALBUMFOLDER | 20 | CDFOLDER (2) |
 | AUDIOAUTOTAG | 6 |  |
 | AUDIOAUTOTITLE | 6 |  |
 | AUTOTAG | 10 |  |
@@ -98,26 +99,26 @@ check it. Run one requirement's tests with eg
 | CHECK | 34 |  |
 | CLEANTREE | 9 |  |
 | CLEANUNDERSCORE | 5 |  |
-| COPY | 33 | CP (2), SILCOPY (4) |
+| COPY | 34 | CP (2), SILCOPY (4) |
 | FLATTEN | 6 |  |
 | GIFFOLDER | 5 |  |
 | GITWEB | 10 | WEBGIT (2) |
-| HEADLESS | 8 |  |
+| HEADLESS | 10 |  |
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 186 |  |
+| LIBRARY | 194 |  |
 | LINK | 27 |  |
 | MAKEGIF | 22 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
-| NAME | 55 | RENAME (3) |
+| NAME | 56 | RENAME (3) |
 | REBUILD | 44 |  |
 | REFETCH | 22 |  |
 | REFETCHPSNR | 3 |  |
 | REMAP | 20 | MAP (1), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 21 |  |
 | SHARED | 11 |  |
-| SHRINK | 43 |  |
+| SHRINK | 45 |  |
 | SHRINKMINPSNR | 9 |  |
 | SHRINKMINQUAL | 8 |  |
 | SHRINKMINSAVE | 6 |  |
@@ -127,7 +128,7 @@ check it. Run one requirement's tests with eg
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 158 | TAGS (6) |
+| TAG | 161 | TAGS (6) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 25 | UNTAGS (1) |
@@ -138,11 +139,11 @@ check it. Run one requirement's tests with eg
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 45 |
-| SHRINK | success | 43 |
+| ADDED | success | 50 |
+| SHRINK | success | 45 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 9 |
-| DUPE | success | 36 |
+| DUPE | success | 38 |
 | FOUND | success | 17 |
 | REMOVED | success | 15 |
 | COPIED | success | 9 |
@@ -153,11 +154,11 @@ check it. Run one requirement's tests with eg
 | RATELIMIT | failure | 1 |
 | HTTPERROR | failure | 1 |
 | NOTIMAGE | failure | 3 |
-| BADIMAGE | failure | 4 |
+| BADIMAGE | failure | 5 |
 | UNSUPPORTED | failure | 5 |
 | TORFAIL | failure | 1 |
-| NOFILE | failure | 19 |
-| UNREADABLE | failure | 1 |
+| NOFILE | failure | 20 |
+| UNREADABLE | failure | 2 |
 | NOHASH | failure | 6 |
 | NOTSTORED | failure | 6 |
 | NOSOURCE | failure | 4 |
@@ -168,7 +169,7 @@ check it. Run one requirement's tests with eg
 | NEEDSANSWER | failure | 2 |
 | NOTMOVED | failure | 2 |
 | BADTAGFIELD | failure | 2 |
-| NOTALBUM | failure | 0 |
+| NOTALBUM | failure | 7 |
 
 ## Tests without a requirement tag
 

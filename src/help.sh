@@ -54,6 +54,11 @@ Tags and images:
   NAME=NAME            Name the image given, for its links in tags; NAME=
                        removes its name. One image only (alias RENAME)
   REMOVE               Remove images from the library
+  ALBUMFOLDER=PATH     Load the folder of one ripped CD: its tracks, given its
+                       cover and marked as a CD, so kept out of git. Refused
+                       with guidance if not a CD's folder (alias CDFOLDER)
+  ALBUMART=FILE        The cover for the next ALBUMFOLDER, inside it unless
+                       absolute (alias COVERART)
   LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST
   REMAP='SRC -> DEST'  Quietly replace tag SRC with tag DEST, now and later
                        (alias MAPTAG, TAGMAP, MAP)

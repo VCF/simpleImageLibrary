@@ -42,6 +42,7 @@ srcLib "manifest"
 srcLib "maintain"
 srcLib "web"
 srcLib "gif"
+srcLib "album"
 
 ## Tell the open web page of any library this run changes that its data
 ## is out of date (BUILDWEB), however the run ends
@@ -54,7 +55,7 @@ loadParams "$@"
 ## With no library yet, manifests may name one (REQ-06); anything else
 ## needs one now
 needLibrary=0
-if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}" ]]; then
+if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
     needLibrary=1
 fi
 for arg in "${_silArgs[@]}"; do
@@ -79,7 +80,7 @@ showParams
 
 ## One date for the whole run, even past midnight (TAG-02)
 _silToday="$(todayDate)"
-if (( ${#_silArgs[@]} )) && ! flagIsSet REMOVE && [[ -z "${SIL_UNTAG:-}" ]]; then
+if (( ${#_silArgs[@]} )) || [[ -n "${SIL_ALBUMFOLDER:-}" ]] && ! flagIsSet REMOVE && [[ -z "${SIL_UNTAG:-}" ]]; then
     msgInfo "New images will be tagged $_silDateTag/${_silToday:0:4}/$_silToday"
 fi
 
@@ -101,7 +102,7 @@ fi
 ## Nothing else may change a library still in an older image layout, as
 ## REBUILD reported (or CHECK, run alone)
 if [[ -n "$maintainMode" && -n "${SIL_LIBRARY:-}" ]] && ! layoutProblem "$SIL_LIBRARY" > /dev/null; then
-    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}" ]]; then
+    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
         msgWarn "[!] Nothing more was done, as the library's images are still in an older layout"
     fi
     exit 1
@@ -130,23 +131,19 @@ if [[ -n "${SIL_GITWEB:-}" ]] && ! flagIsSet BUILDWEB; then
     webGitNote
 fi
 
-if (( ${#_silArgs[@]} == 0 )); then
-    if flagIsSet BUILDWEB; then
-        buildWeb || status=1
-    elif ! flagIsSet REBUILD && ! flagIsSet CHECK && [[ -z "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}" ]]; then
-        msgInfo "No images or manifests given, nothing more to do"
-    fi
-    exit "$status"
-fi
-
-## NAME is for one image (REQ-16): the first URI given, not a manifest
+## NAME is for one image (REQ-16): the first URI given, not a manifest.
+## With no URI, a NAME given with ALBUMFOLDER is for the album, which
+## refuses it (AUD-04)
 named=0
 if cliHasParam NAME; then
     images=0
     for arg in "${_silArgs[@]}"; do
         [[ -f "$arg" && "${arg,,}" == *.txt ]] || images=$(( images + 1 ))
     done
-    if (( images == 0 )); then
+    if (( images == 0 )) && [[ -n "${SIL_ALBUMFOLDER:-}" ]]; then
+        nameNextSet "$SIL_NAME" "command line" || :
+        named=1
+    elif (( images == 0 )); then
         msgWarn "[!] NAME ignored: it names one image, and no image was given
     In a manifest, put NAME on the line before the image"
         status=1
@@ -156,8 +153,33 @@ if cliHasParam NAME; then
     fi
 fi
 
-## Command line paths are relative to the current folder (REQ-03)
+## ALBUMART is for the ALBUMFOLDER given with it (AUD-04)
+if [[ -n "${SIL_ALBUMART:-}" && -z "${SIL_ALBUMFOLDER:-}" ]]; then
+    msgWarn "[!] ALBUMART '$SIL_ALBUMART' ignored: it is the cover for an ALBUMFOLDER, and none was given"
+    SIL_ALBUMART=""
+    status=1
+fi
+
+## Command line paths are relative to the current folder (REQ-03). An
+## album folder is loaded first, before any URIs (AUD-04)
 started="$(clockMark)"
+if [[ -n "${SIL_ALBUMFOLDER:-}" ]]; then
+    albumLoad "$SIL_ALBUMFOLDER" || status=1
+    SIL_ALBUMFOLDER=""
+    if (( ${#_silArgs[@]} == 0 )); then
+        outcomeSummary "$started"
+        flagIsSet BUILDWEB && { buildWeb || status=1; }
+        exit "$status"
+    fi
+fi
+if (( ${#_silArgs[@]} == 0 )); then
+    if flagIsSet BUILDWEB; then
+        buildWeb || status=1
+    elif ! flagIsSet REBUILD && ! flagIsSet CHECK && [[ -z "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}" ]]; then
+        msgInfo "No images or manifests given, nothing more to do"
+    fi
+    exit "$status"
+fi
 for arg in "${_silArgs[@]}"; do
     if [[ -f "$arg" && "${arg,,}" == *.txt ]]; then
         ## REQ-06: manifests are text files with a .txt suffix

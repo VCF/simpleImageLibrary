@@ -6,6 +6,7 @@ srcLib "report"
 srcLib "library"
 srcLib "copy"
 srcLib "gif"
+srcLib "album"
 
 ## Parameters that can't change within a manifest
 declare -gA _silManifestBlocked=(
@@ -32,7 +33,8 @@ declare -gA _silManifestBase=()
 # restores what it was before the manifest changed it. LINK and REMAP
 # are carried out at their line, LINK waiting for the user if it must ask.
 # GITWEB is recorded in the web page's stamp at its line, so it lasts.
-# MAKEGIF exports its image at its line.
+# MAKEGIF exports its image at its line. ALBUMFOLDER loads an album folder
+# at its line (albumLoad, AUD-04), with the ALBUMART given before it.
 # NAME, or a line in quotes ("Duck"), names the next image only (REQ-16).
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
 # A COPY or MOVE line starts a block: the hashes (or their first 6 or
@@ -62,7 +64,7 @@ declare -gA _silManifestBase=()
 function parseManifest {
     local path="$1"
     local base line lineNum=0 canon lib home was now rv=0 urisSeen=0
-    local mode value token
+    local mode value token artFrom=""
     local -a tokens=()
 
     if [[ ! -f "$path" || ! -r "$path" ]]; then
@@ -171,6 +173,27 @@ function parseManifest {
                 syncCleanTree || rv=1
                 continue
             fi
+            ## Loaded at its line (AUD-04). ALBUMART is for the next
+            ## ALBUMFOLDER only, so not kept with the settings
+            if [[ "$canon" == ALBUMFOLDER || "$canon" == ALBUMART ]]; then
+                if [[ -z "${SIL_LIBRARY:-}" ]]; then
+                    msgWarn "[!] $canon needs a library - ignored
+    Found in: $path line $lineNum"
+                    rv=1
+                    continue
+                fi
+                setParamToken "$line" "$path line $lineNum"
+                if [[ "$canon" == ALBUMART ]]; then
+                    artFrom="$path line $lineNum"
+                    msgInfo "  ALBUMART = $SIL_ALBUMART, for the next ALBUMFOLDER (line $lineNum)"
+                    continue
+                fi
+                urisSeen=1
+                artFrom=""
+                albumLoad "$SIL_ALBUMFOLDER" "$base" "$lineNum" || rv=1
+                SIL_ALBUMFOLDER=""
+                continue
+            fi
             ## For the next image only, so not kept with the settings
             if [[ "$canon" == NAME ]]; then
                 if [[ "$line" != *=* ]]; then
@@ -270,6 +293,10 @@ function parseManifest {
     done < "$path"
 
     nameNextDrop "no image follows it" || rv=1
+    if [[ -n "$artFrom" && -n "${SIL_ALBUMART:-}" ]]; then
+        msgWarn "[!] ALBUMART '$SIL_ALBUMART' ($artFrom) ignored: no ALBUMFOLDER follows it"
+        rv=1
+    fi
     closeCopyBlock
     logFinish
     _silHaltHook=""
