@@ -16,8 +16,8 @@ setup() {
   "$sil" LIBRARY=a TAG=Animal/Dog,Fun "$PROJECT_ROOT/test/data/images/plasma.png" \
     "$PROJECT_ROOT/test/data/images/animated.gif" 2> /dev/null
   "$sil" LIBRARY=b 2> /dev/null
-  png="$(storedHash a png)"
-  gif="$(storedHash a gif)"
+  png="$(libHash a png)"
+  gif="$(libHash a gif)"
 }
 
 teardown() {
@@ -25,7 +25,7 @@ teardown() {
 }
 
 # The hash of the one stored image of a type in a library
-storedHash() {
+libHash() {
   find "$1/images" -name "*.$2" -printf '%f\n' | cut -c1-40
 }
 
@@ -73,7 +73,7 @@ storedHash() {
     -pix_fmt yuv420p anim.avif
   "$sil" LIBRARY=a anim.avif 2> /dev/null
   local avif
-  avif="$(storedHash a avif)"
+  avif="$(libHash a avif)"
   printf 'COPY a -> b\n%s\n' "$avif" > m.txt
   run "$sil" m.txt
   assert_success
@@ -459,4 +459,47 @@ spacedLibraries() {
   assert_output --partial "[NOHASH]"
   run grep -B1 -x "$missing" "my list.txt.err"
   assert_line --index 0 "NAME=Lost one"
+}
+
+# --- audio ------------------------------------------------------------
+# bats file_tags=REQ-14
+
+@test "COPY and MOVE take audio by its ID, with its tags, sources and name" {
+  makeClip mp3 "a  song.mp3"
+  "$sil" LIBRARY=a TAG=Road/Trip 'NAME=Joy' "a  song.mp3" 2> /dev/null
+  local id
+  id="$(libHash a mp3)"
+  printf 'COPY a -> b\n%s\n' "${id:0:10}" > m.txt
+  run "$sil" m.txt
+  assert_success
+  assert_output --partial "[COPIED] $TEST_SANDBOX/b: ADDED ${id:0:12}"
+  cmp "a/images/${id:0:2}/$id.mp3" "b/images/${id:0:2}/$id.mp3"
+  assert_link_exists "b/tags/Road/Trip/Joy.mp3"
+  run grep -c "$id file:a  song.mp3" b/images/sources.txt
+  assert_output 1
+  ## Retagged in the target, it is still the same audio
+  ffmpeg -v error -nostdin -y -i "a/images/${id:0:2}/$id.mp3" -c copy -metadata title=New \
+    "b/images/${id:0:2}/$id.mp3"
+  printf 'MOVE a -> b\n%s\n' "$id" > m.txt
+  run "$sil" m.txt
+  assert_success
+  assert_output --partial "[MOVED] $TEST_SANDBOX/b: DUPE ${id:0:12}"
+  assert_file_not_exists "a/images/${id:0:2}/$id.mp3"
+  "$sil" LIBRARY=b CHECK 2> /dev/null
+}
+
+# bats test_tags=REQ-10
+@test "COPY lists commercial audio in the target's images/.gitignore; MOVE drops it from the source" {
+  makeClip mp3 sold.mp3 -metadata "comment=Amazon.com Song ID: 1"
+  "$sil" LIBRARY=a sold.mp3 2> /dev/null
+  local id
+  id="$(libHash a mp3)"
+  assert_file_exists a/images/.gitignore
+  printf 'MOVE a -> b\n%s\n' "$id" > m.txt
+  run "$sil" m.txt
+  assert_success
+  assert_output --partial "[MOVED]"
+  run grep -v '^#' b/images/.gitignore
+  assert_output "/${id:0:2}/$id.mp3"
+  assert_file_not_exists a/images/.gitignore
 }

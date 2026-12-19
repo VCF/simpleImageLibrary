@@ -1388,8 +1388,9 @@ function remapAdd {
 
 #######################################
 # Remove a stored image from the library (REMOVE): the image file, every
-# tag link to it (including its date tag), and its lines in the
-# fingerprint index and sources file. Folders left empty are removed.
+# tag link to it (including its date tag), its name, and its lines in the
+# fingerprint index, sources file and images/.gitignore (REQ-10). Folders
+# left empty are removed.
 # The file goes first, so if it can't be removed, nothing has changed.
 # Globals:
 #   SIL_LIBRARY
@@ -1411,5 +1412,6 @@ function removeImage {
         pruneTagFolder "$(realpath -- "$(dirname -- "$link")")"
     done
     find "$SIL_LIBRARY/images" -mindepth 1 -type d -empty -delete
-    indexRemove "$hash" && sourcesRemove "$hash" && nameSet "$hash" ""
+    indexRemove "$hash" && sourcesRemove "$hash" && nameSet "$hash" "" \
+        && audioIgnoreRemove "$hash"
 }

@@ -540,48 +540,12 @@ Merged (step 2, 2026-12-18)
 <a id="req-09-audio"></a>
 # REQ-09 (extends) Library maintenance
 
-Merged, apart from these, for step 2d (2026-12-18):
-
-* `CHECK` reports a stored commercial audio file missing from
-  `images/.gitignore`, and a line there for a file that isn't stored or isn't
-  commercial ([REQ-10](#req-10-audio)). `REBUILD` rewrites the file from the
-  stored audio
-* A tag link to commercial audio that isn't in this copy of the library (a
-  clone, where git left it out) is reported as a note, not a problem: it
-  doesn't make `CHECK` fail, and `REBUILD` leaves the link alone
+Merged (step 2, 2026-12-18)
 
 <a id="req-10-audio"></a>
 # REQ-10 (extends) Git-friendly libraries
 
-Commercial audio is kept out of git, so that purchased music isn't shared by
-accident
-
-* Audio is **commercial** if its metadata says it was sold by a store. The
-  markers, kept as a growing list:
-  * An ID3 `PRIV` frame owned by `www.amazon.com` (Amazon's UITS purchase
-    record, or its zero-filled placeholder)
-  * A comment starting `Amazon.com Song ID`
-  * A comment holding a `bandcamp.com` address
-* Markers are checked by their presence only: what they hold is never
-  copied into SIL's files, messages or reports (task 1)
-* Other audio, including free downloads such as the Free Music Archive's
-  (comment naming `freemusicarchive.org`), isn't commercial and is shared
-  through git as images are. Its licence is the user's to respect: SIL keeps
-  its copyright and licence notices intact ([AUD-01](#aud-01))
-* Each stored commercial file is listed in `images/.gitignore`, a file SIL
-  keeps, one line per file, sorted by ID, after an explanatory header, eg
-  `/f1/f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.mp3`. Git reads a `.gitignore` in any folder. It is merged by
-  `union` ([REQ-10](#req-10)), so two clones adding files combine their lines
-* Everything else about a commercial file is shared as usual: its tag links,
-  name, source and date. A clone then has its links but not the file
-  ([REQ-09](#req-09-audio))
-* A line is added when the file is stored, and removed with it
-  ([REQ-11](#req-11)). A `COPY` or `MOVE` adds it in the target, which sees
-  the same markers
-* Git ignores only files it doesn't already track: one committed before it
-  was listed stays in the repository and its history. SIL doesn't run git
-  (REQ-10), so it can't check this. The first time a library gains a line,
-  a note says so
+Merged (step 2, 2026-12-18)
 
 <a id="req-11-audio"></a>
 # REQ-11 (extends) Changing and removing images
@@ -591,14 +555,12 @@ Merged (step 2, 2026-12-18)
 <a id="req-14-audio"></a>
 # REQ-14 (extends) Copying and moving images between libraries
 
-* Audio IDs are accepted as hashes are. In the target, audio is matched by
-  ID, not by fingerprint ([AUD-02](#aud-02)), and its name goes with it as an
-  image's does
+Merged (step 2, 2026-12-18)
 
 <a id="req-15-audio"></a>
 # REQ-15 (extends) Exporting as GIF
 
-* `MAKEGIF` of an audio ID is refused: there is nothing to show
+Merged (step 2, 2026-12-18)
 
 <a id="req-16-audio"></a>
 # REQ-16 (extends) Image names
@@ -614,9 +576,7 @@ step 3, with audio:
 <a id="web-01-audio"></a>
 # WEB-01 (extends) WebSIL web page
 
-* Until WebSIL plays audio (WEB-34 onward), `BUILDWEB` leaves audio files
-  out of `web/imageData.js` and the page's statistics, and says how many it
-  left out. The page is otherwise unchanged
+Merged (step 2, 2026-12-18)
 
 <a id="tech-02-audio"></a>
 # TECH-02 (extends) Testing

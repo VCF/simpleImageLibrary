@@ -144,7 +144,8 @@ function gifSimilarity {
 # copied as it is; anything else is converted (encodeGif), a still image
 # giving a one-frame GIF. An earlier export of the same file name is
 # replaced. Reports the file (with the hash, if named), its size against
-# the source, and how well its fingerprint matches.
+# the source, and how well its fingerprint matches. Audio is refused, as
+# there is nothing to show (REQ-15).
 # Globals:
 #   SIL_LIBRARY, SIL_GIFFOLDER, SIL_THRESHOLD
 # Arguments:
@@ -157,6 +158,10 @@ function gifSimilarity {
 function makeGif {
     local src dir format hash out tmp err srcBytes outBytes shown file which=""
     findStoredPrefix "$1" src || return 1
+    if isAudioFile "$src"; then
+        msgWarn "[!] MAKEGIF: ${src##*/} is audio, which has nothing to show as a GIF"
+        return 1
+    fi
     dir="$(gifFolder)"
     format="$(imageFormat "$src")"
     hash="${src##*/}"

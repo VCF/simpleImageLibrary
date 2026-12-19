@@ -660,6 +660,15 @@ stored images. Run as action parameters, eg `sil CHECK` (see
   ([AUD-01](#aud-01)), as it does images by `sha1sum`, and regenerates the
   fingerprint index from images only
 * "Files not readable as images" become: not readable as images or audio
+* `CHECK` reports a stored commercial audio file missing from
+  `images/.gitignore`, and a line there for a file that isn't stored or isn't
+  commercial ([REQ-10](#req-10)). `REBUILD` rewrites the file from the stored
+  audio
+* In a clone, where git left commercial audio out, a line for a file that
+  isn't stored is kept while tag links still reach it. `CHECK` gives one note
+  for such files, not a problem; their tag links, sources and names aren't
+  reported, and `REBUILD` keeps them. Once no tag link reaches the file, its
+  line is reported, and `REBUILD` drops it
 
 <a id="req-10"></a>
 # REQ-10 Git-friendly libraries
@@ -673,6 +682,7 @@ date with `git pull`, and can add images themselves and `git push`
     `*.txt.md`, [REQ-08](#req-08)) and images replaced by `KEEPLARGER`
     (`replacedWithHigherRes/`)
   * `.gitattributes` - merges `images/fingerprints.txt`, `images/sources.txt`,
+    `images/.gitignore` (commercial audio, below),
     `images/names.txt`, `RemappedTags.txt` and `ReplacedImages.tsv` with git's
     built-in `union` driver, so images and remaps added by two people are
     combined rather than reported as a conflict
@@ -691,6 +701,41 @@ date with `git pull`, and can add images themselves and `git push`
   * Tag links are symlinks, which git on Windows does not create by default
   * Git keeps every version of every image, so a repository only grows; images
     removed later still take space in its history
+
+## Audio
+
+Commercial audio is kept out of git, so that purchased music isn't shared by
+accident
+
+* Audio is **commercial** if its metadata says it was sold by a store. The
+  markers, kept as a growing list:
+  * An ID3 `PRIV` frame owned by `www.amazon.com` (Amazon's UITS purchase
+    record, or its zero-filled placeholder)
+  * A comment starting `Amazon.com Song ID`
+  * A comment holding a `bandcamp.com` address
+* Markers are checked by their presence only: what they hold is never copied
+  into SIL's files, messages or reports
+* Other audio, including free downloads such as the Free Music Archive's
+  (comment naming `freemusicarchive.org`), isn't commercial and is shared
+  through git as images are. Its licence is the user's to respect: SIL keeps
+  its copyright and licence notices intact ([AUD-01](#aud-01))
+* Each stored commercial file is listed in `images/.gitignore`, a file SIL
+  keeps, one line per file, sorted by ID, after an explanatory header, eg
+  `/f1/f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.mp3`. Git reads a
+  `.gitignore` in any folder. It is merged by `union` (its `.gitattributes`
+  line is added when the file is first written), so two clones adding files
+  combine their lines. A library with no commercial audio has no such file
+* Everything else about a commercial file is shared as usual: its tag links,
+  name, source and date. A clone then has its links but not the file
+  ([REQ-09](#req-09))
+* A line is added before the file is stored, so it is never in the library
+  unlisted, and removed with it ([REQ-11](#req-11)). A `REFETCH` that
+  replaces the file follows the new file's markers. A `COPY` or `MOVE` adds
+  it in the target, which sees the same markers
+* Git ignores only files it doesn't already track: one committed before it
+  was listed stays in the repository and its history. SIL doesn't run git, so
+  it can't check this. The first time a library gains a line, a note says so,
+  giving `git rm --cached` as the way to untrack a file
 
 <a id="req-11"></a>
 # REQ-11 Changing and removing images
@@ -808,6 +853,12 @@ from a manifest. See [parameters.md](./parameters.md) for both
   queue blocks. It can't know the target library, so writes a placeholder that
   SIL refuses until it is replaced
 
+## Audio
+
+* Audio IDs are accepted as hashes are. In the target, audio is matched by
+  ID, not by fingerprint ([AUD-02](#aud-02)), and its name goes with it as an
+  image's does
+
 <a id="req-15"></a>
 # REQ-15 Exporting as GIF
 
@@ -828,6 +879,7 @@ and frameworks that can't show AVIF or other video formats. See
   from the source. A poor match is warned of but never rejected, as exports are
   used and then discarded
 * The library itself is not changed
+* `MAKEGIF` of an audio ID is refused: there is nothing to show
 * [WEB-27](#web-27): WebSIL offers the reserved tag `SILMAKEGIF` to queue
   exports
 
@@ -1407,6 +1459,12 @@ the WEB requirements use them
     unless the page's address holds them ([WEB-20](#web-20))
   * A browser that refuses local storage (eg some private windows) keeps
     nothing, and the page still works
+
+## Audio
+
+* Until WebSIL plays audio (WEB-34 onward), `BUILDWEB` leaves audio files
+  out of `web/imageData.js` and the page's statistics, and says how many it
+  left out. The page is otherwise unchanged
 
 <a id="web-02"></a>
 # WEB-02 WebSIL in git

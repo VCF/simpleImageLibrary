@@ -37,6 +37,15 @@ See these documents for more detail:
   stored by `COPY` or `MOVE` gets the target's. A value that can't work stops
   SIL where it is set. `AUDIOAUTOTAG` and `AUDIOAUTOTITLE` are ready for audio
 * `CLEANUNDERSCORE`: read `_` as a space in names taken from file names
+* Audio (MP3, Ogg, Opus, FLAC, M4A, WebM audio, WAV) can be loaded, tagged,
+  copied, moved, removed and refetched as images are. It is stored as it is,
+  under an ID made from its audio alone, so retagging it doesn't change it
+* Audio sold by a store (Amazon, Bandcamp, by markers in its metadata) is
+  listed in `images/.gitignore`, so git doesn't share purchased music. `CHECK`
+  reports a file missing from the list, and `REBUILD` rewrites it; a clone
+  without those files keeps their tags and names
+* `MAKEGIF` refuses audio; `BUILDWEB` leaves audio out of WebSIL for now and
+  says how many files it left out
 * The README lists each package SIL uses and what for. `perl` is now needed
   (for its `Unicode::Normalize` module), and SIL says how to install it if
   missing
@@ -117,6 +126,8 @@ See these documents for more detail:
   `test/fields.bats`; the field lists are `src/tagFields.tsv` and
   `src/tagFieldsIgnored.tsv`, checked by a test. A test checks the README's
   package list against what SIL asks for
+* `test/copy.bats` no longer shadows `storedHash` with its own helper, which
+  had stopped every COPY and MOVE test since audio IDs came in
 
 ## 1.0.0 - 2026-12-05
 

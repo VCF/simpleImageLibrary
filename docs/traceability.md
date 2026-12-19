@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-885 tests (724 BATS, 161 browser), 0 without a requirement tag. Requirements 61/61 tagged, parameters and aliases 59/59 named, outcomes 30/30 named.
+924 tests (763 BATS, 161 browser), 0 without a requirement tag. Requirements 63/63 tagged, parameters and aliases 59/59 named, outcomes 30/30 named.
 
 ## Gaps
 
@@ -32,13 +32,13 @@ None.
 | REQ-06 | Manifest files | 48 | gif 2, manifest 33, sil 8, web 5 |
 | REQ-07 | Image shrinking | 46 | ingest 2, manifest 1, replace 1, shrink 42 |
 | REQ-08 | Handling issues and problems during image processing | 82 | copy 8, fetch 4, fields 2, ingest 21, manifest 27, replace 18, sil 2 |
-| REQ-09 | Library maintenance | 46 | maintain 46 |
-| REQ-10 | Git-friendly libraries | 18 | gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
+| REQ-09 | Library maintenance | 50 | audioLoad 2, maintain 48 |
+| REQ-10 | Git-friendly libraries | 28 | audio 3, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5 |
 | REQ-11 | Changing and removing images | 72 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49, utils 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
-| REQ-14 | Copying and moving images between libraries | 34 | copy 32, fields 1, tags 1 |
-| REQ-15 | Exporting as GIF | 27 | gif 20, index 4, tags 1, web/test_websil 2 |
+| REQ-14 | Copying and moving images between libraries | 36 | copy 34, fields 1, tags 1 |
+| REQ-15 | Exporting as GIF | 28 | gif 21, index 4, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 86 | copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_websil 15 |
 | REQ-17 | Automatic names | 7 | fields 6, params 1 |
 | TAG-01 | Tagging | 26 | sil 2, tags 24 |
@@ -47,7 +47,9 @@ None.
 | TAG-04 | Extracted tags | 14 | fields 14 |
 | TAG-06 | Source tag fields | 4 | fields 4 |
 | TAG-07 | Automatic tags | 9 | fields 8, params 1 |
-| WEB-01 | WebSIL web page | 27 | copy 1, maintain 1, web 23, web/test_websil 2 |
+| AUD-01 | Audio files | 8 | audio 5, audioLoad 3 |
+| AUD-02 | Audio identity and storage | 14 | audio 8, audioLoad 6 |
+| WEB-01 | WebSIL web page | 28 | copy 1, maintain 1, web 24, web/test_websil 2 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 7 | web/test_selection 1, web/test_video 5, web/test_websil 1 |
 | WEB-04 | Full window view | 11 | web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
@@ -88,11 +90,11 @@ None.
 | AUDIOAUTOTITLE | 1 |  |
 | AUTOTAG | 9 |  |
 | AUTOTITLE | 8 |  |
-| BUILDWEB | 35 |  |
-| CHECK | 31 |  |
+| BUILDWEB | 36 |  |
+| CHECK | 34 |  |
 | CLEANTREE | 9 |  |
 | CLEANUNDERSCORE | 4 |  |
-| COPY | 31 | CP (2), SILCOPY (4) |
+| COPY | 33 | CP (2), SILCOPY (4) |
 | FLATTEN | 6 |  |
 | GIFFOLDER | 5 |  |
 | GITWEB | 10 | WEBGIT (2) |
@@ -100,18 +102,18 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 158 |  |
+| LIBRARY | 177 |  |
 | LINK | 27 |  |
-| MAKEGIF | 21 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
-| MOVE | 14 | MV (1), SILMOVE (2) |
-| NAME | 50 | RENAME (3) |
-| REBUILD | 40 |  |
-| REFETCH | 18 |  |
+| MAKEGIF | 22 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (5) |
+| MOVE | 16 | MV (1), SILMOVE (2) |
+| NAME | 53 | RENAME (3) |
+| REBUILD | 44 |  |
+| REFETCH | 22 |  |
 | REFETCHPSNR | 3 |  |
 | REMAP | 20 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 19 |  |
+| REMOVE | 21 |  |
 | SHARED | 11 |  |
-| SHRINK | 42 |  |
+| SHRINK | 43 |  |
 | SHRINKMINPSNR | 9 |  |
 | SHRINKMINQUAL | 8 |  |
 | SHRINKMINSAVE | 6 |  |
@@ -121,10 +123,10 @@ None.
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 147 | TAGS (5) |
+| TAG | 155 | TAGS (5) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 24 | UNTAGS (1) |
+| UNTAG | 25 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
 
@@ -132,30 +134,30 @@ None.
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 39 |
-| SHRINK | success | 42 |
+| ADDED | success | 44 |
+| SHRINK | success | 43 |
 | UPGRADED | success | 6 |
-| REFETCHED | success | 7 |
-| DUPE | success | 32 |
-| FOUND | success | 15 |
-| REMOVED | success | 14 |
-| COPIED | success | 8 |
-| MOVED | success | 14 |
+| REFETCHED | success | 9 |
+| DUPE | success | 36 |
+| FOUND | success | 17 |
+| REMOVED | success | 15 |
+| COPIED | success | 9 |
+| MOVED | success | 16 |
 | UNREACHABLE | failure | 3 |
 | TIMEOUT | failure | 4 |
 | NOTFOUND | failure | 6 |
 | RATELIMIT | failure | 1 |
 | HTTPERROR | failure | 1 |
 | NOTIMAGE | failure | 3 |
-| BADIMAGE | failure | 3 |
-| UNSUPPORTED | failure | 3 |
+| BADIMAGE | failure | 4 |
+| UNSUPPORTED | failure | 4 |
 | TORFAIL | failure | 1 |
 | NOFILE | failure | 19 |
 | UNREADABLE | failure | 1 |
 | NOHASH | failure | 6 |
 | NOTSTORED | failure | 6 |
-| NOSOURCE | failure | 3 |
-| NOMATCH | failure | 5 |
+| NOSOURCE | failure | 4 |
+| NOMATCH | failure | 6 |
 | STOREFAIL | failure | 4 |
 | SHRINKFAIL | failure | 4 |
 | NOLIBRARY | failure | 3 |

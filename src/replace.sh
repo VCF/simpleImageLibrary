@@ -189,7 +189,8 @@ function refetchReplace {
 # they are. The replaced file is first kept in the replaced folder, named
 # with the start of its sha1sum as several may share an ID, and logged.
 # The same audio in another container (eg Opus in WebM, not Ogg) is left
-# as it is, as replacing it would change its suffix.
+# as it is, as replacing it would change its suffix. Its line in
+# images/.gitignore follows any change to its store markers (REQ-10).
 # Globals:
 #   SIL_LIBRARY, _silReplacedDir, _silReplacedLog; _silOutcomeHash, its
 #   ID; sets _silOutcome, _silOutcomeDetail
@@ -218,11 +219,18 @@ function refetchAudio {
         setOutcome STOREFAIL "Could not keep ${id:0:12} in $_silReplacedDir, or log it; left unchanged"
         return
     fi
-    ## Its time is when it was stored, which REBUILD dates it by (TAG-02)
-    if ! { tmp="$(silMktemp)" && cp -- "$file" "$tmp" && touch -r "$stored" -- "$tmp" \
+    ## Its time is when it was stored, which REBUILD dates it by (TAG-02).
+    ## Its store markers may have changed: listed before it is in place,
+    ## unlisted after (REQ-10)
+    if ! { audioIgnoreAdd "$file" "${stored##*/}" && tmp="$(silMktemp)" \
+        && cp -- "$file" "$tmp" && touch -r "$stored" -- "$tmp" \
         && placeLibraryFile "$tmp" "$stored"; }; then
         rm -f -- "$tmp"
         setOutcome STOREFAIL "Could not write to the library"
+        return
+    fi
+    if ! isCommercialAudio "$stored" && ! audioIgnoreRemove "$id"; then
+        setOutcome STOREFAIL "Replaced ${id:0:12}, but could not update $(audioIgnoreFile)"
         return
     fi
     setOutcome REFETCHED "${id:0:12} - replaced its file with the same audio ($sizes)"

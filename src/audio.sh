@@ -259,3 +259,297 @@ function audioId {
         | sha1sum)" || return 1
     printf '%s\n' "${sum:0:40}"
 }
+
+#######################################
+# An audio file's metadata tags, read with ffprobe's compact output (TAG-04),
+# which keeps tag names as the file spells them and escapes line breaks and
+# '|' in values. Tags are read from the container and the audio streams, not
+# from cover art, whose own tags (eg comment=Cover (front)) aren't the
+# file's. Values are passed on as ffprobe escapes them, but for '|'.
+# Arguments:
+#   $1 - Audio file path
+# Outputs:
+#   One '<name><TAB><value>' line per tag to STDOUT
+#######################################
+function audioTags {
+    ffprobe -v error -select_streams a -show_entries format_tags:stream_tags -of compact \
+        "file:$1" < /dev/null 2> /dev/null | awk '
+        function emit(f,   eq, value) {
+            if (substr(f, 1, 4) != "tag:") return
+            f = substr(f, 5)
+            eq = index(f, "=")
+            if (eq < 2) return
+            value = substr(f, eq + 1)
+            gsub(/\\\|/, "|", value)
+            print substr(f, 1, eq - 1) "\t" value
+        }
+        ## The first field names the section (format or stream). A field
+        ## ending in an odd run of backslashes ended in an escaped "|",
+        ## which split() cut at
+        {
+            n = split($0, part, "|")
+            field = ""
+            for (i = 2; i <= n; i++) {
+                field = field part[i]
+                if (i < n && match(field, /\\+$/) && RLENGTH % 2) {
+                    field = field "|"
+                    continue
+                }
+                emit(field)
+                field = ""
+            }
+        }'
+}
+
+#######################################
+# Test whether audio is commercial (REQ-10): marked in its metadata as sold
+# by a store. Markers are checked by their presence only; what they hold is
+# never passed on, as Amazon's holds the purchase's transaction ID.
+#   * An ID3 PRIV frame owned by www.amazon.com (its UITS purchase record)
+#   * A comment starting 'Amazon.com Song ID'
+#   * A comment holding a bandcamp.com address
+# Arguments:
+#   $1 - Audio file path
+# Returns:
+#   0 if commercial, 1 otherwise
+#######################################
+function isCommercialAudio {
+    local name value
+    while IFS=$'\t' read -r name value; do
+        case "${name,,}" in
+            id3v2_priv.www.amazon.com) return 0 ;;
+            comment)
+                [[ "$value" == "Amazon.com Song ID"* || "${value,,}" == *bandcamp.com* ]] \
+                    && return 0
+                ;;
+        esac
+    done < <(audioTags "$1")
+    return 1
+}
+
+## A line naming commercial audio in images/.gitignore (REQ-10),
+## /<xx>/<ID>.<suffix>: captures the folder, the file name and the ID
+declare -g _silAudioIgnoreRe='^/([0-9a-f]{2})/(([0-9a-f]{40})\.[a-z0-9]+)$'
+
+#######################################
+# Path of the library's list of commercial audio kept out of git (REQ-10).
+# Git reads a .gitignore in any folder, so this one sits in images/.
+# Globals:
+#   SIL_LIBRARY
+# Outputs:
+#   Path to STDOUT
+#######################################
+function audioIgnoreFile {
+    printf '%s\n' "$SIL_LIBRARY/images/.gitignore"
+}
+
+#######################################
+# The line in images/.gitignore for a stored audio file.
+# Arguments:
+#   $1 - Stored file name, <ID>.<suffix>
+# Outputs:
+#   The line to STDOUT, eg /f1/f1d2...ec15.mp3
+#######################################
+function audioIgnoreLine {
+    printf '/%s/%s\n' "${1:0:2}" "$1"
+}
+
+#######################################
+# List the entries of images/.gitignore: every line but comments and blank
+# lines, malformed ones included.
+# Outputs:
+#   One line per entry to STDOUT
+#######################################
+function audioIgnoreEntries {
+    local file
+    file="$(audioIgnoreFile)"
+    [[ -f "$file" ]] || return 0
+    grep -v -e '^#' -e '^[[:space:]]*$' -- "$file" || true
+}
+
+#######################################
+# Write images/.gitignore: its explanatory header, then the entries sorted
+# by ID, each once (a git union merge may repeat them). With no entries
+# the file is removed, as a library without commercial audio needs none.
+# The library's .gitattributes is given the line merging it by union.
+# Globals:
+#   SIL_LIBRARY
+# Inputs:
+#   Entry lines on STDIN
+# Outputs:
+#   A note to STDERR the first time the library lists a file
+# Returns:
+#   0 on success, 1 if a file can't be written
+#######################################
+function audioIgnoreWrite {
+    local file tmp had
+    file="$(audioIgnoreFile)"
+    had="$(audioIgnoreEntries | head -n 1)"
+    tmp="$(silMktemp)" || return 1
+    {
+        printf '%s\n' "# SIL commercial audio, kept out of git - see REQ-10 in docs/requirements.md" \
+            "# One line per stored audio file sold by a store, as its metadata says." \
+            "# Written by sil; sil CHECK reports problems and sil REBUILD rewrites it"
+        grep -v -e '^#' -e '^[[:space:]]*$' | LC_ALL=C sort -u
+    } > "$tmp"
+    if ! grep -q -v '^#' -- "$tmp"; then
+        rm -f -- "$tmp" "$file"
+        return 0
+    fi
+    ensureFileLine "$SIL_LIBRARY/.gitattributes" "images/.gitignore merge=union" || return 1
+    if cmp -s -- "$tmp" "$file"; then
+        rm -f -- "$tmp"
+        return 0
+    fi
+    placeLibraryFile "$tmp" "$file" || return 1
+    [[ -n "$had" ]] || msgNote "[i] Commercial audio is now kept out of git, listed in images/.gitignore (REQ-10)
+    Git still shares a file it already tracks. If one was committed before
+    it was listed, untrack it with: git rm --cached <file>"
+    return 0
+}
+
+#######################################
+# Keep a stored audio file out of git (REQ-10), if it is commercial. Called
+# before the file is put in place, so it is never in the library unlisted.
+# Arguments:
+#   $1 - The audio file, as it will be stored
+#   $2 - Its stored file name, <ID>.<suffix>
+# Returns:
+#   0 on success (listed, or not commercial), 1 if the list can't be written
+#######################################
+function audioIgnoreAdd {
+    local line
+    isCommercialAudio "$1" || return 0
+    line="$(audioIgnoreLine "$2")"
+    audioIgnoreEntries | grep -qxF -- "$line" && return 0
+    { audioIgnoreEntries; printf '%s\n' "$line"; } | audioIgnoreWrite
+}
+
+#######################################
+# Drop a file's line from images/.gitignore, once it is no longer stored or
+# no longer commercial.
+# Arguments:
+#   $1 - Its hash or audio ID
+# Returns:
+#   0 on success (or nothing to drop), 1 if the list can't be written
+#######################################
+function audioIgnoreRemove {
+    audioIgnoreEntries | grep -q -- "/$1\." || return 0
+    audioIgnoreEntries | grep -v -- "/$1\." | audioIgnoreWrite
+}
+
+#######################################
+# Find commercial audio missing from this copy of the library: named in
+# images/.gitignore but not stored, as in a git clone, where git left it
+# out (REQ-10).
+# Globals:
+#   SIL_LIBRARY, _silAudioIgnoreRe
+# Arguments:
+#   $1 - Name of an associative array to fill: audio ID -> file name
+#######################################
+function absentAudio {
+    local -n _absent="$1"
+    local _line
+    while IFS= read -r _line; do
+        [[ "$_line" =~ $_silAudioIgnoreRe ]] || continue
+        [[ -f "$SIL_LIBRARY/images$_line" ]] || _absent["${BASH_REMATCH[3]}"]="${BASH_REMATCH[2]}"
+    done < <(audioIgnoreEntries)
+    return 0
+}
+
+#######################################
+# Find the file names tag links point at, whether or not the file is there,
+# in one pass over the tags.
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - Name of an associative array to fill: file name -> 1
+#######################################
+function linkedFileNames {
+    local -n _linked="$1"
+    local _name
+    while IFS= read -r _name; do
+        _linked["$_name"]=1
+    done < <(find "$SIL_LIBRARY/tags" -type l -printf '%l\n' 2> /dev/null | sed 's|.*/||')
+    return 0
+}
+
+#######################################
+# Find absent commercial audio (absentAudio) that tag links still reach: a
+# clone's share of files git left out, rather than lines left behind.
+# Arguments:
+#   $1 - Name of an associative array to fill: audio ID -> file name
+#######################################
+function linkedAbsentAudio {
+    local -n _kept="$1"
+    local _id
+    local -A _all=() _links=()
+    absentAudio _all
+    (( ${#_all[@]} )) || return 0
+    linkedFileNames _links
+    for _id in "${!_all[@]}"; do
+        [[ -n "${_links[${_all[$_id]}]:-}" ]] && _kept["$_id"]="${_all[$_id]}"
+    done
+    return 0
+}
+
+#######################################
+# A regular expression (POSIX extended) matching a stored audio file's
+# path or name, by its suffix.
+# Globals:
+#   _silAudioSuffixFormat
+# Outputs:
+#   The expression to STDOUT, eg .*\.(mp3|ogg)
+#######################################
+function audioFileRe {
+    printf '.*\\.(%s)\n' "$(IFS='|'; printf '%s' "${!_silAudioSuffixFormat[*]}")"
+}
+
+#######################################
+# List the stored audio files.
+# Globals:
+#   SIL_LIBRARY
+# Outputs:
+#   One path per line to STDOUT, sorted
+#######################################
+function listAudioFiles {
+    find "$SIL_LIBRARY/images" -mindepth 2 -maxdepth 2 -type f -regextype posix-extended \
+        -regex "$(audioFileRe)" | LC_ALL=C sort
+}
+
+#######################################
+# Rewrite images/.gitignore from the stored audio (REBUILD, REQ-10): a line
+# per commercial file, keeping those for absent audio that tag links still
+# reach (linkedAbsentAudio).
+# Outputs:
+#   What changed, and problems, to STDERR
+# Returns:
+#   0 on success, 1 if the list can't be written
+#######################################
+function audioIgnoreRebuild {
+    local f id before after
+    local -A absent=()
+    local -a lines=()
+    linkedAbsentAudio absent
+    for id in "${!absent[@]}"; do
+        lines+=("$(audioIgnoreLine "${absent[$id]}")")
+    done
+    while IFS= read -r f; do
+        msgStatus "  Checking audio for store markers: ${f#"$SIL_LIBRARY"/}"
+        isCommercialAudio "$f" && lines+=("$(audioIgnoreLine "${f##*/}")")
+    done < <(listAudioFiles)
+    before="$(audioIgnoreEntries | LC_ALL=C sort -u)"
+    (( ${#lines[@]} )) && after="$(printf '%s\n' "${lines[@]}" | LC_ALL=C sort -u)"
+    ## Unchanged, already sorted, and merged by union if there is a list
+    if [[ "$before" == "$after" && "$(audioIgnoreEntries)" == "$after" ]] && { [[ -z "$after" ]] \
+        || grep -qxF "images/.gitignore merge=union" -- "$SIL_LIBRARY/.gitattributes" 2> /dev/null; }; then
+        return 0
+    fi
+    if ! printf '%s\n' "$after" | audioIgnoreWrite; then
+        msgWarn "[!] Could not write $(audioIgnoreFile)"
+        return 1
+    fi
+    [[ "$before" == "$after" ]] \
+        || msgInfo "  Commercial audio kept out of git: $(grep -c . <<< "$after") files listed in images/.gitignore"
+    return 0
+}

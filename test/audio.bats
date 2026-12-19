@@ -197,3 +197,42 @@ sameIdNewSum() {
   run grep -c "^$id" "$SIL_LIBRARY/images/fingerprints.txt"
   assert_output 0
 }
+
+# --- tags and store markers ------------------------------------------
+# bats file_tags=REQ-10
+
+@test "audioTags reads container and stream tags, not cover art's, with '|' kept" {
+  makeClip mp3 "a  song.mp3" -metadata "title=One | Two" -metadata "artist=Duck"
+  addCoverArt "a  song.mp3" art.mp3 mp3
+  run audioTags art.mp3
+  assert_success
+  assert_line "$(printf 'title\tOne | Two')"
+  assert_line "$(printf 'artist\tDuck')"
+  refute_output --partial "Cover"
+  makeClip vorbis "a  song.ogg" -metadata "ARTIST=Goose"
+  run audioTags "a  song.ogg"
+  assert_line "$(printf 'ARTIST\tGoose')"
+}
+
+@test "isCommercialAudio finds each store marker, in MP3, Ogg and FLAC" {
+  makeClip mp3 plain.mp3 -metadata "comment=freemusicarchive.org/music/Duck"
+  run isCommercialAudio plain.mp3
+  assert_failure
+  makeClip mp3 uits.mp3 -metadata 'id3v2_priv.www.amazon.com=\x00\x00'
+  isCommercialAudio uits.mp3
+  makeClip mp3 "song id.mp3" -metadata "comment=Amazon.com Song ID: 123"
+  isCommercialAudio "song id.mp3"
+  makeClip vorbis band.ogg -metadata "COMMENT=Visit https://duck.Bandcamp.com"
+  isCommercialAudio band.ogg
+  makeClip flac band.flac -metadata "comment=https://duck.bandcamp.com"
+  isCommercialAudio band.flac
+}
+
+@test "isCommercialAudio isn't fooled by a marker inside another tag's value" {
+  makeClip mp3 sly.mp3 -metadata 'title=x|tag:id3v2_priv.www.amazon.com=1' \
+    -metadata "artist=Amazon.com Song ID 1" -metadata "comment=Not from Amazon.com Song ID"
+  run audioTags sly.mp3
+  assert_line "$(printf 'title\tx|tag:id3v2_priv.www.amazon.com=1')"
+  run isCommercialAudio sly.mp3
+  assert_failure
+}

@@ -200,8 +200,9 @@ function webFacts {
             printf 'N\t%s\t%s\n' "$key" "${_silNameStems[$key]}"
         done
     ) | sed 's/\\/\\\\/g; s/"/\\"/g'
-    find "$SIL_LIBRARY/images" -mindepth 2 -maxdepth 2 -type f -printf 'I\t%f\t%s\n' \
-        | LC_ALL=C sort
+    ## Audio is left out until WebSIL plays it (WEB-01)
+    find "$SIL_LIBRARY/images" -mindepth 2 -maxdepth 2 -type f -regextype posix-extended \
+        ! -regex "$(audioFileRe)" -printf 'I\t%f\t%s\n' | LC_ALL=C sort
 }
 
 #######################################
@@ -372,13 +373,14 @@ function webGitNote {
 # Globals:
 #   SIL_LIBRARY, myDir, _silWebFiles
 # Outputs:
-#   Progress, then the image count, total size and time taken, and the
-#   page's location, to STDERR
+#   Progress, then the image count, total size and time taken, the
+#   page's location, and how many audio files were left out (WEB-01), to
+#   STDERR
 # Returns:
 #   0 on success, 1 if any file can't be written
 #######################################
 function buildWeb {
-    local lib="$SIL_LIBRARY" name tmp built count bytes started
+    local lib="$SIL_LIBRARY" name tmp built count bytes started audio
     started="$(clockMark)"
     msgInfo "BUILDWEB: building the library web page"
     mkdir -p -- "$lib/web" || return 1
@@ -406,4 +408,7 @@ function buildWeb {
     webStamp "$built" "$built" || return 1
     msgInfo "  $count images, $(humanSize "$bytes"), $(elapsedText "$started")
   Open in a web browser: $lib/WebSIL.html"
+    audio="$(listAudioFiles | wc -l)"
+    (( audio )) && msgNote "[i] Left out $audio audio files, which WebSIL can't show yet"
+    return 0
 }

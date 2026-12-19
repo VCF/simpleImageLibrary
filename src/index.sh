@@ -294,7 +294,7 @@ function indexMatch {
 # Store an image file in the library under its hash, and add it to the
 # fingerprint index. Does not check for similar images; callers do that
 # first with indexMatch. Audio is stored under its ID, with no index line
-# (AUD-02).
+# (AUD-02); commercial audio is listed in images/.gitignore (REQ-10).
 # Arguments:
 #   $1 - Image or audio file (already shrunk etc; stored exactly as is)
 #   $2 - Name of the variable to receive the image hash
@@ -311,6 +311,8 @@ function storeImage {
     _hash="$(fileHash "$_src" "$_format")" || return 1
     [[ -n "$_audio" || -n "$_fp" ]] || _fp="$(imageFingerprint "$_src")" || return 1
     _dest="$(storedImagePath "$_hash" "$(formatSuffix "$_format")")"
+    ## Commercial audio is listed first, so it is never stored unlisted
+    [[ -z "$_audio" ]] || audioIgnoreAdd "$_src" "${_dest##*/}" || return 1
     if [[ ! -f "$_dest" ]]; then
         ## Copied in full, then moved into place, so an interrupted run can't
         ## leave part of an image under the name that marks it as stored

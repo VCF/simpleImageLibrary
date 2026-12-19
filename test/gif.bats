@@ -284,3 +284,14 @@ assert_no_temp_files() {
   assert_success
   assert_file_exists "$TEST_SANDBOX/exported  gifs/Dog photo.gif"
 }
+
+# bats test_tags=REQ-15
+@test "MAKEGIF refuses audio, as there is nothing to show" {
+  makeClip mp3 "a  song.mp3"
+  local id
+  storeImage "a  song.mp3" id
+  run makeGif "${id:0:10}"
+  assert_failure
+  assert_output --partial "[!] MAKEGIF: $id.mp3 is audio, which has nothing to show as a GIF"
+  assert_file_not_exists "$SIL_LIBRARY/gifexport"
+}

@@ -5,7 +5,8 @@ srcLib "tags"
 
 #######################################
 # List every file under the library's images folder, except the
-# fingerprint index, sources, layout and names files.
+# fingerprint index, sources, layout and names files and the list of
+# commercial audio (images/.gitignore).
 # Globals:
 #   SIL_LIBRARY
 # Outputs:
@@ -14,7 +15,7 @@ srcLib "tags"
 function listImageFiles {
     find "$SIL_LIBRARY/images" -type f ! -path "$(indexFile)" \
         ! -path "$(sourcesFile)" ! -path "$(layoutFile "$SIL_LIBRARY")" \
-        ! -path "$(namesFile)" | sort
+        ! -path "$(namesFile)" ! -path "$(audioIgnoreFile)" | sort
 }
 
 #######################################
@@ -554,7 +555,8 @@ function repairPermissions {
 # older layout (REQ-05; stopping there if that fails), relink broken tag
 # links, repair stored image
 # names and places while keeping their tags and sources, correct the
-# Untagged tag (TAG-03), relink the date tag's days, regenerate the
+# Untagged tag (TAG-03), relink the date tag's days, rewrite the list of
+# commercial audio (images/.gitignore, REQ-10), regenerate the
 # fingerprint index, then apply SHARED to the permissions of everything.
 # A library web page is rebuilt if images were moved to a new layout, as
 # it finds images by the layout.
@@ -595,6 +597,7 @@ function libraryRebuild {
     fi
     repairDateTags || rv=1
     repairUntagged || rv=1
+    audioIgnoreRebuild || rv=1
     namesTidy || rv=1
     nameRelinkAll || rv=1
     relinkDays
@@ -611,6 +614,69 @@ function libraryRebuild {
 }
 
 #######################################
+# Check the list of commercial audio kept out of git (REQ-10) against the
+# stored audio: each commercial file listed, and each line naming a stored
+# commercial file or, in a clone, one git left out that tag links still
+# reach (linkedAbsentAudio), reported as a note.
+# Globals:
+#   SIL_LIBRARY, _silAudioIgnoreRe
+# Arguments:
+#   $1 - Name of an associative array: stored hash -> path in the library
+#   $2 - Name of an associative array: stored audio ID -> 1
+#   $3 - Name of an associative array to fill with the absent audio
+#        (linkedAbsentAudio): ID -> file name
+#   $4 - Name of the variable to receive the number of problems found
+# Outputs:
+#   Problems and notes to STDERR
+#######################################
+function audioIgnoreCheck {
+    local -n _stored="$1" _audio="$2" _absent="$3"
+    local _line _id _rel _problems=0 _absentCount=0
+    local -A _listed=()
+    linkedAbsentAudio _absent
+    while IFS= read -r _line; do
+        if [[ ! "$_line" =~ $_silAudioIgnoreRe ]]; then
+            msgWarn "[!] Unexpected line in images/.gitignore: $_line
+    Fix: sil REBUILD rewrites the file"
+            _problems=$(( _problems + 1 ))
+            continue
+        fi
+        _id="${BASH_REMATCH[3]}"
+        _listed[$_id]=1
+        if [[ -n "${_absent[$_id]:-}" ]]; then
+            _absentCount=$(( _absentCount + 1 ))
+        elif [[ -z "${_audio[$_id]:-}" || "${_stored[$_id]}" != "images$_line" ]]; then
+            msgWarn "[!] images/.gitignore lists a file that isn't stored: $_line
+    Fix: sil REBUILD removes the line"
+            _problems=$(( _problems + 1 ))
+        elif ! isCommercialAudio "$SIL_LIBRARY/${_stored[$_id]}"; then
+            msgWarn "[!] images/.gitignore lists audio that isn't commercial: ${_stored[$_id]}
+    Fix: sil REBUILD removes the line, so git shares it"
+            _problems=$(( _problems + 1 ))
+        fi
+    done < <(audioIgnoreEntries)
+    for _id in "${!_audio[@]}"; do
+        [[ -n "${_listed[$_id]:-}" ]] && continue
+        _rel="${_stored[$_id]}"
+        msgStatus "  Checking audio for store markers: $_rel"
+        if isCommercialAudio "$SIL_LIBRARY/$_rel"; then
+            msgWarn "[!] Commercial audio not listed in images/.gitignore, so git would share it: $_rel
+    Fix: sil REBUILD"
+            _problems=$(( _problems + 1 ))
+        fi
+    done
+    if (( ${#_listed[@]} )) \
+        && ! grep -qxF "images/.gitignore merge=union" -- "$SIL_LIBRARY/.gitattributes" 2> /dev/null; then
+        msgWarn "[!] .gitattributes doesn't merge images/.gitignore by union, so git merges may conflict
+    Fix: sil REBUILD"
+        _problems=$(( _problems + 1 ))
+    fi
+    (( _absentCount )) && msgNote "[i] $_absentCount commercial audio files aren't in this copy of the library, as git leaves them out (REQ-10)
+    Their tags, names and sources are kept. To add them, load them again"
+    printf -v "$4" '%s' "$_problems"
+}
+
+#######################################
 # Check the library for problems (REQ-09), reporting each with a fix.
 # Changes nothing.
 # Globals:
@@ -622,9 +688,9 @@ function libraryRebuild {
 #######################################
 function libraryCheck {
     local problems=0 indexProblems=0 n=0 oldLayout=0
-    local -A stored=() indexed=() audio=()
+    local -A stored=() indexed=() audio=() absent=() known=()
     local f rel name hash dir expected actual fix idName
-    local index line lineNum=0 action added=0 dropped=0 nameProblems
+    local index line lineNum=0 action added=0 dropped=0 nameProblems ignoreProblems
     local -a undated
 
     msgInfo "Checking library: $SIL_LIBRARY"
@@ -692,6 +758,9 @@ function libraryCheck {
         problems=$(( problems + 1 ))
     fi
 
+    audioIgnoreCheck stored audio absent ignoreProblems
+    problems=$(( problems + ignoreProblems ))
+
     index="$(indexFile)"
     if [[ -f "$index" ]]; then
         while IFS= read -r line || [[ -n "$line" ]]; do
@@ -736,7 +805,7 @@ function libraryCheck {
                 msgWarn "[!] Malformed sources line $lineNum: $line
     Fix: correct or remove this line in images/sources.txt"
                 problems=$(( problems + 1 ))
-            elif [[ -z "${stored[${BASH_REMATCH[1]}]:-}" ]]; then
+            elif [[ -z "${stored[${BASH_REMATCH[1]}]:-}" && -z "${absent[${BASH_REMATCH[1]}]:-}" ]]; then
                 msgWarn "[!] Source recorded for an image that isn't stored: $line
     Fix: if the image was removed on purpose, remove this line from images/sources.txt"
                 problems=$(( problems + 1 ))
@@ -744,13 +813,22 @@ function libraryCheck {
         done < "$(sourcesFile)"
     fi
 
-    namesCheck stored nameProblems
+    ## Names of absent commercial audio are kept (REQ-10)
+    for hash in "${!stored[@]}" "${!absent[@]}"; do
+        # shellcheck disable=SC2034  # Read by namesCheck, through its name
+        known[$hash]=1
+    done
+    namesCheck known nameProblems
     problems=$(( problems + nameProblems ))
 
     while IFS= read -r f; do
         fix="remove the link"
         name="$(readlink -- "$f")"
         name="${name##*/}"
+        if [[ "$name" =~ $_silStoredNameRe && "${absent[${BASH_REMATCH[1]}]:-}" == "$name" ]]; then
+            ## Commercial audio git left out of this copy: noted above
+            continue
+        fi
         if [[ "$name" =~ $_silStoredNameRe ]] && findStoredImage "${BASH_REMATCH[1]}" > /dev/null; then
             fix="sil REBUILD points it at its image"
         fi

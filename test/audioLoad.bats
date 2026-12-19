@@ -242,3 +242,135 @@ stubFetch() {
   run libraryCheck
   assert_success
 }
+
+# --- commercial audio kept out of git ---------------------------------
+# bats file_tags=REQ-10
+
+## A copy of the setup's clip marked as sold by Amazon, with the same ID
+makeSold() {
+  ffmpeg -v error -nostdin -y -i "some  clips/a  song.mp3" -c copy \
+    -metadata 'id3v2_priv.www.amazon.com=\x00\x00' "$1"
+}
+
+@test "commercial audio is listed in images/.gitignore when stored, noted the first time" {
+  makeSold "some  clips/sold.mp3"
+  run processURI "some  clips/sold.mp3"
+  assert_success
+  assert_output --partial "[ADDED] ${ID:0:12}"
+  assert_output --partial "Commercial audio is now kept out of git"
+  run grep -v '^#' "$SIL_LIBRARY/images/.gitignore"
+  assert_output "/${ID:0:2}/$ID.mp3"
+  run grep -c 'images/.gitignore merge=union' "$SIL_LIBRARY/.gitattributes"
+  assert_output 1
+  run libraryCheck
+  assert_success
+
+  makeClip mp3vbr "some  clips/other.mp3" -metadata "comment=https://duck.bandcamp.com"
+  run processURI "some  clips/other.mp3"
+  assert_output --partial "[ADDED]"
+  refute_output --partial "now kept out of git"
+  run grep -c -v '^#' "$SIL_LIBRARY/images/.gitignore"
+  assert_output 2
+}
+
+@test "audio that isn't commercial, and images, leave images/.gitignore alone" {
+  run processURI "some  clips/a  song.mp3"
+  assert_success
+  run processURI "$PROJECT_ROOT/test/data/images/plasma.png"
+  assert_success
+  assert_file_not_exists "$SIL_LIBRARY/images/.gitignore"
+}
+
+@test "REMOVE drops the line; the last one takes the file with it" {
+  makeSold "some  clips/sold.mp3"
+  makeClip mp3vbr "some  clips/other.mp3" -metadata "comment=Amazon.com Song ID: 7"
+  processURI "some  clips/sold.mp3" 2> /dev/null
+  processURI "some  clips/other.mp3" 2> /dev/null
+  run grep -c -v '^#' "$SIL_LIBRARY/images/.gitignore"
+  assert_output 2
+  removeImage "$ID"
+  run grep -c "$ID" "$SIL_LIBRARY/images/.gitignore"
+  assert_output 0
+  removeImage "$(audioId "some  clips/other.mp3" MP3)"
+  assert_file_not_exists "$SIL_LIBRARY/images/.gitignore"
+}
+
+@test "REFETCH follows the store markers of the new file" {
+  stubFetch
+  cp "some  clips/a  song.mp3" served/song.mp3
+  processURI https://example.com/song.mp3 2> /dev/null
+  SIL_REFETCH=1
+  makeSold served/song.mp3
+  run processURI "$ID"
+  assert_output --partial "[REFETCHED]"
+  run grep -c "$ID" "$SIL_LIBRARY/images/.gitignore"
+  assert_output 1
+  ffmpeg -v error -nostdin -y -i "some  clips/a  song.mp3" -c copy -metadata "title=Free" \
+    served/song.mp3
+  run processURI "$ID"
+  assert_output --partial "[REFETCHED]"
+  assert_file_not_exists "$SIL_LIBRARY/images/.gitignore"
+}
+
+@test "CHECK reports commercial audio not listed, and lines for no or other files; REBUILD fixes them" {
+  makeSold "some  clips/sold.mp3"
+  processURI "some  clips/sold.mp3" 2> /dev/null
+  local list="$SIL_LIBRARY/images/.gitignore"
+  local stray
+  stray="$(printf '%040d' 0)"
+  printf '%s\n' "/00/$stray.mp3" "not a line" >> "$list"
+  sed -i "/$ID/d" "$list"
+  sed -i '/images\/.gitignore/d' "$SIL_LIBRARY/.gitattributes"
+  run libraryCheck
+  assert_failure
+  assert_output --partial "Commercial audio not listed in images/.gitignore, so git would share it: images/${ID:0:2}/$ID.mp3"
+  assert_output --partial "images/.gitignore lists a file that isn't stored: /00/$stray.mp3"
+  assert_output --partial "Unexpected line in images/.gitignore: not a line"
+  assert_output --partial ".gitattributes doesn't merge images/.gitignore by union"
+  refute_output --partial "Unexpected file in images"
+  run libraryRebuild
+  assert_success
+  assert_output --partial "Commercial audio kept out of git: 1 files listed"
+  run grep -v '^#' "$list"
+  assert_output "/${ID:0:2}/$ID.mp3"
+  run libraryCheck
+  assert_success
+
+  ## Retagged by hand, no longer sold: listed, but not commercial
+  ffmpeg -v error -nostdin -y -i "some  clips/a  song.mp3" -c copy "$STORED"
+  run libraryCheck
+  assert_failure
+  assert_output --partial "images/.gitignore lists audio that isn't commercial: images/${ID:0:2}/$ID.mp3"
+  run libraryRebuild
+  assert_success
+  assert_file_not_exists "$list"
+  run libraryCheck
+  assert_success
+}
+
+@test "a clone without its commercial audio keeps links, name and sources, with a note" {
+  makeSold "some  clips/sold.mp3"
+  SIL_TAG="Road  Trip"
+  processURI "some  clips/sold.mp3" 2> /dev/null
+  nameSet "$ID" "Joy"
+  ## As git clones it: everything but the listed file
+  rm "$STORED"
+  run libraryCheck
+  assert_success
+  assert_output --partial "1 commercial audio files aren't in this copy of the library"
+  refute_output --partial "Broken tag link"
+  run libraryRebuild
+  assert_success
+  assert_link_exists "$SIL_LIBRARY/tags/Road Trip/Joy.mp3"
+  run grep -c "$ID" "$SIL_LIBRARY/images/.gitignore" "$SIL_LIBRARY/images/names.txt" \
+    "$SIL_LIBRARY/images/sources.txt"
+  refute_output --partial ":0"
+  run libraryCheck
+  assert_success
+
+  ## Once no tag reaches it, the line is left behind
+  find "$SIL_LIBRARY/tags" -lname "*$ID*" -delete
+  run libraryCheck
+  assert_failure
+  assert_output --partial "images/.gitignore lists a file that isn't stored"
+}

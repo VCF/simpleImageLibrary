@@ -493,6 +493,8 @@ $(printf '    %s\n' "${_misnamed[@]#"$SIL_LIBRARY"/}" | head -n 5)
 #######################################
 # Tidy the names file (REBUILD): one line per image, sorted, keeping the
 # last of repeated lines, and dropping names of images no longer stored.
+# Commercial audio git left out of this copy keeps its name while tag links
+# reach it (linkedAbsentAudio, REQ-10).
 # Globals:
 #   SIL_LIBRARY, _silNames
 # Outputs:
@@ -502,11 +504,13 @@ $(printf '    %s\n' "${_misnamed[@]#"$SIL_LIBRARY"/}" | head -n 5)
 #######################################
 function namesTidy {
     local hash dropped=0
+    local -A absent=()
     [[ -f "$(namesFile)" ]] || return 0
+    linkedAbsentAudio absent
     _silNamesStamp=""
     namesLoad
     for hash in "${!_silNames[@]}"; do
-        if ! findStoredImage "$hash" > /dev/null; then
+        if [[ -z "${absent[$hash]:-}" ]] && ! findStoredImage "$hash" > /dev/null; then
             unset '_silNames[$hash]'
             dropped=$(( dropped + 1 ))
         fi

@@ -649,6 +649,7 @@ library, and the library is not changed
   full hash works too. Any case
   * If no image matches, or several do, nothing is exported and SIL reports
     the problem (listing up to 10 matches), and exits with status 1
+  * Audio is refused the same way, as there is nothing to show
 * Carried out once: on the command line, before any URIs; in a manifest, at
   its line (`REQ-06`). Only one `MAKEGIF` can be given on a command line; a
   manifest may have several, eg one per image
@@ -893,6 +894,8 @@ folder in any web browser, with no server or network. See WebSIL in the README
   hash is used everywhere else, eg in manifests). It is JavaScript rather than
   JSON as browsers won't let a page read a local JSON file, but will run a
   local script
+* Audio is left out until WebSIL can play it; the build says how many audio
+  files it left out
 * The page files are copied from SIL's `templates/web` on each build, so a
   library picks up changes to the page from SIL updates
 * Runs after everything else on the command line, so the page shows its
