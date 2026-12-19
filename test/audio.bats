@@ -50,12 +50,17 @@ teardown() {
   assert_equal "$(formatSuffix WEBA)" weba
 }
 
-@test "audio with cover art is audio; an MP4 with a video stream is a video" {
-  makeClip aac "plain clip"
-  addCoverArt "plain clip" "art clip" ipod
-  run audioFormat "art clip"
-  assert_success
-  assert_output M4A
+@test "audio with cover art is audio in each format; an MP4 with a video stream is a video" {
+  local kind want muxer
+  for kind in mp3:MP3:mp3 flac:FLAC:flac aac:M4A:ipod vorbis:OGG:ogg opus:OPUS:ogg; do
+    IFS=: read -r kind want muxer <<< "$kind"
+    makeClip "$kind" "plain $kind"
+    addCoverArt "plain $kind" "art $kind" "$muxer"
+    hasCoverArt "art $kind" || fail "no art added to $kind"
+    run audioFormat "art $kind"
+    assert_success
+    assert_output "$want"
+  done
   ffmpeg -v error -nostdin -f lavfi -i "testsrc=size=64x64:rate=5:duration=1" \
     -f lavfi -i "sine=duration=1" -c:v libx264 -c:a aac -shortest -f mp4 "a video"
   run audioFormat "a video"
@@ -140,19 +145,17 @@ sameIdNewSum() {
   sameIdNewSum MP3 plain.mp3 v23.mp3 "v1 trailer.mp3" "with art.mp3" "art removed.mp3"
 }
 
-@test "FLAC, Ogg, Opus and M4A IDs survive retagging and art" {
-  makeClip flac "plain.flac"
-  ffmpeg -v error -nostdin -i plain.flac -c copy -metadata "title=Name" "tagged.flac"
-  addCoverArt plain.flac "art.flac" flac
-  sameIdNewSum FLAC plain.flac tagged.flac art.flac
-  local kind format
-  for kind in vorbis:ogg opus:ogg aac:ipod; do
-    format="${kind#*:}"
+@test "FLAC, Ogg Vorbis, Opus and M4A IDs survive retagging and art" {
+  local kind muxer
+  for kind in flac:flac vorbis:ogg opus:ogg aac:ipod; do
+    muxer="${kind#*:}"
     kind="${kind%%:*}"
     makeClip "$kind" "plain $kind"
-    ffmpeg -v error -nostdin -i "plain $kind" -c copy -metadata "title=Name" -f "$format" \
+    ffmpeg -v error -nostdin -i "plain $kind" -c copy -metadata "title=Name" -f "$muxer" \
       "tagged $kind"
-    sameIdNewSum "$(audioFormat "plain $kind")" "plain $kind" "tagged $kind"
+    addCoverArt "tagged $kind" "art $kind" "$muxer"
+    hasCoverArt "art $kind" || fail "no art added to $kind"
+    sameIdNewSum "$(audioFormat "plain $kind")" "plain $kind" "tagged $kind" "art $kind"
   done
 }
 
@@ -215,6 +218,7 @@ sameIdNewSum() {
 }
 
 @test "audioTags decodes ffprobe's escapes; line breaks and tabs become spaces" {
+  # shellcheck disable=SC1003 # The backslashes before quotes are meant literally
   makeClip mp3 "a  song.mp3" -metadata "title=$(printf 'Line one\nLine two')" \
     -metadata "artist=$(printf 'Tab\there')" -metadata "comment=$(printf 'cr\rhere')" \
     -metadata 'album=back\slash, \n kept\' -metadata 'id3v2_priv.www.amazon.com=\x00'
@@ -223,6 +227,7 @@ sameIdNewSum() {
   assert_line "$(printf 'title\tLine one Line two')"
   assert_line "$(printf 'artist\tTab here')"
   assert_line "$(printf 'comment\tcr here')"
+  # shellcheck disable=SC1003
   assert_line "$(printf 'album\t%s' 'back\slash, \n kept\')"
   assert_line "$(printf 'id3v2_priv.www.amazon.com\t%s' '\x00')"
 }

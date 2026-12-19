@@ -112,17 +112,64 @@ makeClip() {
     -map_metadata -1 -fflags +bitexact -flags:a +bitexact "${enc[@]}" "$@" "$out"
 }
 
-# Add cover art (a small red square) to an audio file, as an attached
-# picture, keeping its audio as it is.
+# Write a number as 4 bytes, big-endian, as a FLAC picture block holds it
+# Arguments:
+#   $1 - Number
+_testBigEndian32() {
+  local shift
+  for shift in 24 16 8 0; do
+    # shellcheck disable=SC2059 # The format is the byte, built as an escape
+    printf "\\x$(printf %02x $((($1 >> shift) & 255)))"
+  done
+}
+
+# Add cover art (a small red square) to an audio file, keeping its audio as
+# it is. MP3, FLAC and MP4 get an attached picture stream. ffmpeg can't add
+# one to Ogg, so Vorbis and Opus get the standard Vorbis comment
+# METADATA_BLOCK_PICTURE: a FLAC picture block (front cover, MIME type,
+# size, image) in base64, written from an ffmetadata file, with the file's
+# own tags copied back beside it.
 # Arguments:
 #   $1 - Audio file
 #   $2 - Output file
-#   $3 - Output format for ffmpeg (eg mp3, flac, ipod)
+#   $3 - Output format for ffmpeg (eg mp3, flac, ipod, ogg)
 addCoverArt() {
-  local art
+  local art meta
   art="$(mktemp --suffix=.png)"
   ffmpeg -v error -nostdin -y -f lavfi -i color=c=red:s=32x32 -frames:v 1 "$art"
-  ffmpeg -v error -nostdin -y -i "file:$1" -i "$art" -map 0:a -map 1 -c copy \
-    -disposition:v attached_pic -f "$3" "$2"
-  rm -f "$art"
+  if [[ "$3" != ogg ]]; then
+    ffmpeg -v error -nostdin -y -i "file:$1" -i "$art" -map 0:a -map 1 -c copy \
+      -disposition:v attached_pic -f "$3" "$2"
+    rm -f "$art"
+    return
+  fi
+  meta="$(mktemp)"
+  ## Type 3, MIME type, no description, 32x32 at 24 bits, no palette
+  {
+    printf ';FFMETADATA1\nMETADATA_BLOCK_PICTURE='
+    {
+      _testBigEndian32 3
+      _testBigEndian32 9
+      printf 'image/png'
+      _testBigEndian32 0
+      _testBigEndian32 32
+      _testBigEndian32 32
+      _testBigEndian32 24
+      _testBigEndian32 0
+      _testBigEndian32 "$(stat -c %s "$art")"
+      cat "$art"
+    } | base64 -w0 | sed 's/=/\\=/g'
+    printf '\n'
+  } > "$meta"
+  ffmpeg -v error -nostdin -y -i "file:$1" -f ffmetadata -i "$meta" -map 0:a -c copy \
+    -map_metadata 0:s:a:0 -map_metadata:s:a:0 1:g -metadata:s:a:0 encoder= -f ogg "$2"
+  rm -f "$art" "$meta"
+}
+
+# Succeed if an audio file holds cover art that ffprobe reads as a picture
+# Arguments:
+#   $1 - Audio file
+hasCoverArt() {
+  ffprobe -v error -show_entries stream=codec_name:stream_disposition=attached_pic \
+    -of compact "file:$1" < /dev/null | grep -q '^stream|codec_name=png|disposition:attached_pic=1'
 }

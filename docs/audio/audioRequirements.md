@@ -73,7 +73,7 @@ and tests, in this order:
    name `Line onenLine two`, and a tab was removed (`Tabhere`). Decode
    `\n`, `\r`, `\t`, `\\` in `audioTags`; whitespace becomes a space
    before cleaning (REQ-16). Add a test
-2. **Album art tests.** For every format that holds art (MP3, FLAC, M4A,
+2. **Album art tests.** *(Done 2026-12-19.)* For every format that holds art (MP3, FLAC, M4A,
    Ogg Vorbis, Opus): the ID is kept, the file is still audio, the art never
    reaches fields or guidance. Ogg art is a `METADATA_BLOCK_PICTURE` comment
    (method under "Album art inside the file" below). Fix the misnamed test

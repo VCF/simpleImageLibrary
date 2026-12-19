@@ -185,6 +185,34 @@ line two" -metadata "id3v2_priv.www.example.com=secret-order-42"
   assert_output --partial "Did you mean @Artist?"
 }
 
+@test "art in any format keeps the ID, stays in the stored file, and is never a field" {
+  local kind muxer id stored art
+  for kind in mp3:mp3 flac:flac aac:ipod vorbis:ogg opus:ogg; do
+    muxer="${kind#*:}"
+    kind="${kind%%:*}"
+    makeClip "$kind" "plain $kind" -metadata title=Joy -metadata artist=Duck
+    addCoverArt "plain $kind" "art $kind" "$muxer"
+    silAudioRun "TAG=Music/@Producer" "art $kind"
+    assert_output --partial "[ADDED]"
+    assert_output --partial "* Title: Joy"
+    assert_output --partial "* Artist: Duck"
+    ## The picture block's start in base64: type 3, then "image/png"
+    for art in Cover METADATA_BLOCK_PICTURE image/png AAAAAwAAAAlpbWFnZS9wbmc attached; do
+      refute_output --partial "$art"
+    done
+    id="$(audioId "plain $kind" "$(audioFormat "plain $kind")")"
+    stored="$SIL_LIBRARY/images/${id:0:2}/$id.$(formatSuffix "$(audioFormat "plain $kind")")"
+    assert_file_exists "$stored"
+    hasCoverArt "$stored" || fail "$kind art not kept in the stored file"
+    _silFieldSource="art $kind"
+    fieldsFor "$id"
+    assert_equal "$kind $(fillAudio "@Title/@Artist")" "$kind Joy/Duck"
+    run audioTags "$stored"
+    refute_output --partial "METADATA_BLOCK_PICTURE"
+    refute_output --partial "Cover"
+  done
+}
+
 # --- defaults for audio -----------------------------------------------
 # bats file_tags=TAG-07,REQ-17
 
