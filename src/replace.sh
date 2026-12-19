@@ -183,6 +183,52 @@ function refetchReplace {
 }
 
 #######################################
+# Replace a stored audio file with a download of the same audio (same ID,
+# AUD-02) but different bytes, eg new tags or art, as REFETCH of an ID
+# asks. The file keeps its ID, so its name, tags, date and sources stay as
+# they are. The replaced file is first kept in the replaced folder, named
+# with the start of its sha1sum as several may share an ID, and logged.
+# The same audio in another container (eg Opus in WebM, not Ogg) is left
+# as it is, as replacing it would change its suffix.
+# Globals:
+#   SIL_LIBRARY, _silReplacedDir, _silReplacedLog; _silOutcomeHash, its
+#   ID; sets _silOutcome, _silOutcomeDetail
+# Arguments:
+#   $1 - The download
+#   $2 - Its format
+#   $3 - The stored file
+#   $4 - Its source URL
+# Returns:
+#   0 if the outcome is a success, 1 if replacing failed
+#######################################
+function refetchAudio {
+    local file="$1" format="$2" stored="$3" source="$4" id="$_silOutcomeHash"
+    local dir kept sizes tmp
+    if [[ "${stored##*.}" != "$(formatSuffix "$format")" ]]; then
+        setOutcome DUPE "${id:0:12} - the same audio as $format, not .${stored##*.}; unchanged"
+        return
+    fi
+    sizes="$(humanSize "$(stat -c %s -- "$stored")") -> $(humanSize "$(stat -c %s -- "$file")")"
+    dir="$SIL_LIBRARY/$_silReplacedDir"
+    kept="$dir/$id-$(sha1sum < "$stored" | cut -c1-12).${stored##*.}"
+    if ! { mkdir -p -- "$dir" && cp -- "$stored" "$kept" \
+        && ensureFileLine "$SIL_LIBRARY/.gitignore" "$_silReplacedDir/" \
+        && ensureFileLine "$SIL_LIBRARY/.gitattributes" "$_silReplacedLog merge=union" \
+        && replacedLogAdd "$id" "$id" - - - "$source"; }; then
+        setOutcome STOREFAIL "Could not keep ${id:0:12} in $_silReplacedDir, or log it; left unchanged"
+        return
+    fi
+    ## Its time is when it was stored, which REBUILD dates it by (TAG-02)
+    if ! { tmp="$(silMktemp)" && cp -- "$file" "$tmp" && touch -r "$stored" -- "$tmp" \
+        && placeLibraryFile "$tmp" "$stored"; }; then
+        rm -f -- "$tmp"
+        setOutcome STOREFAIL "Could not write to the library"
+        return
+    fi
+    setOutcome REFETCHED "${id:0:12} - replaced its file with the same audio ($sizes)"
+}
+
+#######################################
 # Store a file and move the matched image's tags, sources and place to it
 # (replaceStored), unless the file is already stored, which is then the
 # outcome (DUPE). Shared by keepLarger and refetchReplace.

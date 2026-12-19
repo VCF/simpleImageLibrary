@@ -197,7 +197,7 @@ assert_no_temp_files() {
   assert_output --partial "[NOFILE]"
 
   run processURI "$DATA/not-an-image.jpg"
-  assert_output --partial "[NOTIMAGE] Not an image (text/html)"
+  assert_output --partial "[NOTIMAGE] Not an image or audio (text/html)"
 
   printf '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' > pic.svg
   run processURI pic.svg

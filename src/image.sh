@@ -425,6 +425,19 @@ function fileHash {
 }
 
 #######################################
+# Test whether a stored file is audio, by its suffix (AUD-01).
+# Globals:
+#   _silAudioSuffixFormat
+# Arguments:
+#   $1 - Stored file path
+# Returns:
+#   0 if audio, 1 otherwise
+#######################################
+function isAudioFile {
+    [[ -n "${_silAudioSuffixFormat[${1##*.}]:-}" ]]
+}
+
+#######################################
 # A stored file's hash (fileHash), its format judged by its suffix, which
 # is quicker than by content.
 # Globals:

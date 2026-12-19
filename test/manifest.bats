@@ -601,7 +601,7 @@ EOF2
   printf 'inner.txt\nanimated.gif\n' > work/m.txt
   run parseManifest work/m.txt
   assert_failure
-  assert_output --partial "[NOTIMAGE] Not an image (text/plain)"
+  assert_output --partial "[NOTIMAGE] Not an image or audio (text/plain)"
   assert_output --partial "[ADDED]"
   run find lib/images -name '*.png'
   assert_output ""

@@ -649,6 +649,18 @@ stored images. Run as action parameters, eg `sil CHECK` (see
 * Each problem found by `CHECK` is reported with the action that would fix it,
   eg running `REBUILD`
 
+## Audio
+
+* `CHECK` reports a stored audio file whose ID ([AUD-02](#aud-02)) doesn't
+  match its name, in place of the `sha1sum` check. It reads each audio file
+  whole: about 0.1 s for an 8 MB MP3 on a local disk, more over NFS
+* Audio files are expected in `images`, and have no fingerprint index line.
+  `CHECK` reports an index line for one, and `REBUILD` drops it
+* `REBUILD` renames each stored audio file to its current ID and suffix
+  ([AUD-01](#aud-01)), as it does images by `sha1sum`, and regenerates the
+  fingerprint index from images only
+* "Files not readable as images" become: not readable as images or audio
+
 <a id="req-10"></a>
 # REQ-10 Git-friendly libraries
 
@@ -712,6 +724,10 @@ replaced by another (`REMAP`). See [parameters.md](./parameters.md) for each
 * `REMAP` moves files out of a source tag without asking, as removing that tag
   is its purpose. Remaps are kept in `RemappedTags.txt` in the library, which
   can be edited directly. Every run reads it and acts on any changes
+* A local file identifies a stored audio file if it has the same ID
+  ([AUD-02](#aud-02)), even if retagged. Removing audio removes the same
+  things as an image, apart from the fingerprint index line it doesn't have,
+  and also its `images/.gitignore` line ([REQ-10](#req-10-audio))
 
 <a id="req-12"></a>
 # REQ-12 One run at a time

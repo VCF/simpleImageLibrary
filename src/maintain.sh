@@ -483,6 +483,8 @@ function indexRebuild {
         ## Unexpected files are reported by CHECK, not indexed
         [[ "$name" =~ $_silStoredNameRe ]] || continue
         hash="${BASH_REMATCH[1]}"
+        ## Audio is matched by ID, never by fingerprint (AUD-02)
+        isAudioFile "$f" && continue
         msgStatus "  Fingerprinting $(( count + failed + 1 )): ${f#"$SIL_LIBRARY"/}"
         if ! fp="$(imageFingerprint "$f")" || ! hex="$(fingerprintToHex "$fp")"; then
             msgWarn "[!] Could not fingerprint, left out of the index: ${f#"$SIL_LIBRARY"/}"
@@ -620,8 +622,8 @@ function libraryRebuild {
 #######################################
 function libraryCheck {
     local problems=0 indexProblems=0 n=0 oldLayout=0
-    local -A stored=() indexed=()
-    local f rel name hash dir expected actual fix
+    local -A stored=() indexed=() audio=()
+    local f rel name hash dir expected actual fix idName
     local index line lineNum=0 action added=0 dropped=0 nameProblems
     local -a undated
 
@@ -659,9 +661,14 @@ function libraryCheck {
             problems=$(( problems + 1 ))
         fi
         actual="$(storedHash "$f")"
+        idName=sha1sum
+        if isAudioFile "$f"; then
+            audio[$hash]=1
+            idName="audio ID"
+        fi
         if [[ "$actual" != "$hash" ]]; then
             msgWarn "[!] File does not match its name, it may be damaged or edited: $rel
-    Its sha1sum is $actual
+    Its $idName is ${actual:-not readable}
     Fix: if the change was intended, sil REBUILD renames it, keeping its
     tags; otherwise restore it from a backup"
             problems=$(( problems + 1 ))
@@ -702,12 +709,15 @@ function libraryCheck {
             elif [[ -z "${stored[$hash]:-}" ]]; then
                 msgWarn "[!] Fingerprint index lists an image that isn't stored: $hash"
                 indexProblems=$(( indexProblems + 1 ))
+            elif [[ -n "${audio[$hash]:-}" ]]; then
+                msgWarn "[!] Fingerprint index lists audio, which has no fingerprint: ${stored[$hash]}"
+                indexProblems=$(( indexProblems + 1 ))
             fi
             indexed[$hash]=1
         done < "$index"
     fi
     for hash in "${!stored[@]}"; do
-        if [[ -z "${indexed[$hash]:-}" ]]; then
+        if [[ -z "${indexed[$hash]:-}" && -z "${audio[$hash]:-}" ]]; then
             msgWarn "[!] Not in fingerprint index: ${stored[$hash]}"
             indexProblems=$(( indexProblems + 1 ))
         fi

@@ -171,16 +171,22 @@ function ingestFile {
     msgStatus "  Checking image"
     format="$(imageFormat "$file")"
     rc=$?
-    case "$rc" in
-        0) ;;
-        2) setOutcome BADIMAGE "Damaged $format image"; return ;;
-        3) setOutcome UNSUPPORTED "$format images are not supported"; return ;;
+    mime="$(file -b --mime-type -- "$file" 2> /dev/null)"
+    case "$rc:$mime" in
+        0:*) ;;
+        2:audio/*) setOutcome BADIMAGE "Damaged audio, with no readable audio stream ($mime)"; return ;;
+        3:audio/*) setOutcome UNSUPPORTED "$format is not supported"; return ;;
+        2:*) setOutcome BADIMAGE "Damaged $format image"; return ;;
+        3:*) setOutcome UNSUPPORTED "$format images are not supported"; return ;;
         *)
-            mime="$(file -b --mime-type -- "$file" 2> /dev/null)"
-            setOutcome NOTIMAGE "Not an image${mime:+ ($mime)}"
+            setOutcome NOTIMAGE "Not an image or audio${mime:+ ($mime)}"
             return
             ;;
     esac
+    if isAudioFormat "$format"; then
+        ingestAudio "$file" "$format" "$source" "$replace"
+        return
+    fi
 
     if [[ -n "$replace" ]]; then
         msgStatus "  Comparing with the stored image"
@@ -226,6 +232,54 @@ function ingestFile {
     rc=$?
     [[ "$kept" != "$file" ]] && rm -f -- "$kept"
     return "$rc"
+}
+
+#######################################
+# Add a recovered audio file to the library (AUD-02): stored as it is,
+# under its ID, or a DUPE of the stored file with that ID. Given a stored
+# file to replace (REFETCH of an ID), the download must have the same ID
+# (NOMATCH otherwise); with different bytes (eg new tags) it then replaces
+# the stored file (refetchAudio).
+# Globals:
+#   Sets _silOutcome, _silOutcomeDetail, _silOutcomeHash
+# Arguments:
+#   $1 - Recovered file
+#   $2 - Its format, as from audioFormat
+#   $3 - The URI it came from
+#   $4 - ID of the stored audio it should replace (optional)
+# Returns:
+#   0 if added or matched, 1 on failure
+#######################################
+function ingestAudio {
+    local file="$1" format="$2" source="$3" replace="${4:-}" id stored
+    msgStatus "  Identifying audio"
+    if ! id="$(audioId "$file" "$format")"; then
+        setOutcome BADIMAGE "Damaged $format audio: no audio ID could be computed"
+        return
+    fi
+    if [[ -n "$replace" ]]; then
+        if [[ "$id" != "$replace" ]]; then
+            setOutcome NOMATCH "No longer the same audio as ${replace:0:12} (its ID is now ${id:0:12}); left unchanged"
+            return
+        fi
+        _silOutcomeHash="$id"
+        stored="$(findStoredImage "$id")"
+        if cmp -s -- "$file" "$stored"; then
+            setOutcome DUPE "${id:0:12} - unchanged"
+            return
+        fi
+        refetchAudio "$file" "$format" "$stored" "$source"
+        return
+    fi
+    if stored="$(findStoredImage "$id")"; then
+        _silOutcomeHash="$id"
+        setOutcome DUPE "${id:0:12} - already in library (same audio ID)"
+    elif storeImage "$file" id; then
+        _silOutcomeHash="$id"
+        setOutcome ADDED "${id:0:12}"
+    else
+        setOutcome STOREFAIL "Could not write to the library"
+    fi
 }
 
 #######################################

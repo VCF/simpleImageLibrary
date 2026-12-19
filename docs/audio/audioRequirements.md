@@ -540,15 +540,8 @@ Merged (step 2, 2026-12-18)
 <a id="req-09-audio"></a>
 # REQ-09 (extends) Library maintenance
 
-* `CHECK` reports a stored audio file whose ID ([AUD-02](#aud-02)) doesn't
-  match its name, in place of the `sha1sum` check. It reads each audio file
-  whole: about 0.1 s for an 8 MB MP3 on a local disk, more over NFS
-* Audio files are expected in `images`, and have no fingerprint index line.
-  `CHECK` reports an index line for one, and `REBUILD` drops it
-* `REBUILD` renames each stored audio file to its current ID and suffix
-  ([AUD-01](#aud-01)), as it does images by `sha1sum`, and regenerates the
-  fingerprint index from images only
-* "Files not readable as images" become: not readable as images or audio
+Merged, apart from these, for step 2d (2026-12-18):
+
 * `CHECK` reports a stored commercial audio file missing from
   `images/.gitignore`, and a line there for a file that isn't stored or isn't
   commercial ([REQ-10](#req-10-audio)). `REBUILD` rewrites the file from the
@@ -593,10 +586,7 @@ accident
 <a id="req-11-audio"></a>
 # REQ-11 (extends) Changing and removing images
 
-* A local file identifies a stored audio file if it has the same ID
-  ([AUD-02](#aud-02)), even if retagged. Removing audio removes the same
-  things as an image, apart from the fingerprint index line it doesn't have,
-  and also its `images/.gitignore` line ([REQ-10](#req-10-audio))
+Merged (step 2, 2026-12-18)
 
 <a id="req-14-audio"></a>
 # REQ-14 (extends) Copying and moving images between libraries
