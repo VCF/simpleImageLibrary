@@ -293,9 +293,10 @@ function indexMatch {
 #######################################
 # Store an image file in the library under its hash, and add it to the
 # fingerprint index. Does not check for similar images; callers do that
-# first with indexMatch.
+# first with indexMatch. Audio is stored under its ID, with no index line
+# (AUD-02).
 # Arguments:
-#   $1 - Image file (already shrunk etc; stored exactly as is)
+#   $1 - Image or audio file (already shrunk etc; stored exactly as is)
 #   $2 - Name of the variable to receive the image hash
 #   $3 - Optional raw fingerprint of the file, if already computed
 # Returns:
@@ -304,11 +305,12 @@ function indexMatch {
 #######################################
 function storeImage {
     local _src="$1" _resultVar="$2" _fp="${3:-}"
-    local _format _hash _dest _tmp
+    local _format _hash _dest _tmp _audio=""
     _format="$(imageFormat "$_src")" || return 1
-    _hash="$(fileHash "$_src")" || return 1
-    [[ -n "$_fp" ]] || _fp="$(imageFingerprint "$_src")" || return 1
-    _dest="$(storedImagePath "$_hash" "${_silImageSuffix[$_format]}")"
+    isAudioFormat "$_format" && _audio=1
+    _hash="$(fileHash "$_src" "$_format")" || return 1
+    [[ -n "$_audio" || -n "$_fp" ]] || _fp="$(imageFingerprint "$_src")" || return 1
+    _dest="$(storedImagePath "$_hash" "$(formatSuffix "$_format")")"
     if [[ ! -f "$_dest" ]]; then
         ## Copied in full, then moved into place, so an interrupted run can't
         ## leave part of an image under the name that marks it as stored
@@ -319,7 +321,7 @@ function storeImage {
             return 1
         fi
     fi
-    indexAdd "$_hash" "$_fp" || return 1
+    [[ -n "$_audio" ]] || indexAdd "$_hash" "$_fp" || return 1
     printf -v "$_resultVar" '%s' "$_hash"
 }
 

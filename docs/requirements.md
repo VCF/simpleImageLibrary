@@ -36,6 +36,27 @@ agent consumption
 * These reports show where tests are, not how well they check: they report, and
   fail only when a test does
 
+## Audio
+
+* Test audio is made with ffmpeg at test time, e.g. a sine tone encoded as
+  MP3, Ogg Vorbis, Opus, FLAC, M4A (AAC and ALAC), audio-only WebM and WAV,
+  with tags and cover art added with `-metadata` and `attached_pic`. No
+  music is committed: purchased files may not be shared
+* Tests show that the ID stays the same when a file is retagged, its art is
+  added or removed, its ID3 version is changed or its ID3v1 trailer removed,
+  while its `sha1sum` changes
+* Tests check that SIL's own MP3 and FLAC IDs equal ffmpeg's, and pin the IDs
+  of a few small committed clips (generated tones, a few KB each), so a tool
+  update that changed an ID fails a test
+* Commercial markers are tested on generated clips given a fake `PRIV` frame
+  or store comment, never on purchased files
+* Free downloads (eg Creative Commons tracks from FMA) aren't committed
+  either: their licences require credit and notices, and may not allow
+  sharing at all
+* NFC: a name, a typed tag and a field value given in decomposed form (`a`
+  and a combining mark) give the same name or tag as the composed form, with
+  no warning ([REQ-16](#req-16-audio))
+
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
 
@@ -194,8 +215,8 @@ Each stored image has two identifiers with different jobs:
     of FAT32 USB drives (about 13,000 SIL names per folder), shell globs, file
     managers and network shares, while a whole-library walk (`CHECK`,
     `BUILDWEB`) reads only 257 folders, which matters over NFS or SMB
-* Any stored file can be checked against its name with `sha1sum`
-  ([REQ-09](#req-09))
+* Any stored image can be checked against its name with `sha1sum`, and any
+  stored audio file with ffmpeg ([AUD-02](#aud-02), [REQ-09](#req-09))
 
 ## Image layout
 
@@ -250,6 +271,7 @@ Each stored image has two identifiers with different jobs:
   recognized by `file --mime-type` and checked with ffprobe for a readable video
   stream. Only the header is checked, so damage further into a video is not
   caught as `BADIMAGE`
+* Audio files are also accepted, and stored as they are ([AUD-01](#aud-01))
   * Videos are stored as is, with suffix `.mp4`, `.webm` or `.mov`, unless
     `SHRINKVID` converts them
   * ImageMagick sees only the first frame of an animated AVIF, so frames of GIF
@@ -473,8 +495,8 @@ Successful outcomes, with their status tag:
 | ADDED   | Recovered and added to the library                          |
 | SHRINK  | Recovered, shrunk ([REQ-07](#req-07)) and added                      |
 | UPGRADED | Recovered and replaced a smaller duplicate (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
-| REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits) |
-| DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
+| REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a download with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
+| DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
 | FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
 | REMOVED | The image was removed from the library (`REMOVE`, [REQ-11](#req-11)) |
 | COPIED  | The image was copied to another library (`COPY`, [REQ-14](#req-14)). Reported with the copy's hash, and its outcome in the target (eg `ADDED`, `DUPE`) |
@@ -491,16 +513,16 @@ characters.
 | NOTFOUND    | Website available, but the URL was not found (HTTP 404/410) |
 | RATELIMIT   | Website refused because of too many requests (HTTP 429). Common over Tor, where many users share few exit nodes |
 | HTTPERROR   | Any other HTTP error, eg 403 forbidden or 500 server error  |
-| NOTIMAGE    | Something was returned, but not an image, eg an HTML login or "not allowed" page |
-| BADIMAGE    | An image, but damaged (eg truncated) or could not be fingerprinted |
-| UNSUPPORTED | An image, but in an unsupported format (eg SVG)             |
+| NOTIMAGE    | Something was returned, but not an image, video or audio file, eg an HTML login or "not allowed" page |
+| BADIMAGE    | An image, video or audio file, but damaged (eg truncated) or could not be fingerprinted; for audio, no readable audio stream or no ID ([AUD-01](#aud-01)) |
+| UNSUPPORTED | An image or audio file, but in an unsupported format (eg SVG, MIDI, tracker modules, raw AAC; [AUD-01](#aud-01)) |
 | TORFAIL     | The request failed within Tor (eg Tor service not running)  |
 | NOFILE      | Local file does not exist                                   |
 | UNREADABLE  | Local file exists but cannot be read (permissions)          |
 | NOHASH      | A hash URI ([REQ-03](#req-03)) does not match exactly one image in the library |
 | NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file ([REQ-11](#req-11)); nothing is downloaded |
 | NOSOURCE    | With `REFETCH`, a hash URI's image has no URL source to download again (eg it was added from a local file) |
-| NOMATCH     | With `REFETCH`, a hash URI's image was downloaded again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is |
+| NOMATCH     | With `REFETCH`, a hash URI's image was downloaded again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is. For audio, the download has a different ID ([AUD-02](#aud-02)) |
 | STOREFAIL   | The image could not be written into the library (eg disk full) |
 | SHRINKFAIL  | The shrunk copy failed its quality (PSNR) check ([REQ-07](#req-07)), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
 | NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run ([REQ-14](#req-14)) |
@@ -1226,6 +1248,106 @@ Tags a library applies to every file it loads, filled from the file's fields
     parameter is read, not for each file
 * In the `.err` file, the automatic tag parameters are written with the others
   in effect ([REQ-08](#req-08)), so a retry uses the same rules
+
+<a id="aud-01"></a>
+# AUD-01 Audio files
+
+Audio files are loaded wherever images are: local files, URLs, manifests and
+hashes ([REQ-03](#req-03))
+
+* The format is judged from content, never from the file or URL suffix, as
+  for images ([REQ-05](#req-05)). `file --mime-type` gives the container
+  first, and ffprobe then confirms a readable audio stream
+  * A container with a video stream is a video ([REQ-05](#req-05)), even
+    with sound, unless its only video is a cover picture (disposition
+    `attached_pic`, as MP3, FLAC and M4A files carry art). Otherwise a file
+    with an audio stream is audio. So an audio-only MP4 or WebM, which `file`
+    calls `video/mp4` or `video/webm`, is audio
+* Supported, with the suffix each is stored with:
+
+  | `file --mime-type` | Container | Codecs | Suffix |
+  |---|---|---|---|
+  | `audio/mpeg` | MP3 | MP3 | `.mp3` |
+  | `audio/ogg` | Ogg | Vorbis, FLAC | `.ogg` |
+  | `audio/ogg` | Ogg | Opus | `.opus` |
+  | `audio/flac` | FLAC | FLAC | `.flac` |
+  | `audio/x-m4a`, `video/mp4` | MP4 | AAC, ALAC | `.m4a` |
+  | `video/webm` | WebM | Opus, Vorbis | `.weba` |
+  | `audio/x-wav` | WAV | PCM | `.wav` |
+
+  * Audio suffixes differ from those of images and videos, so anything
+    walking the library can tell audio from video by suffix alone: an
+    audio-only MP4 is `.m4a`, never `.mp4`
+* Not supported for now (`UNSUPPORTED`, [REQ-08](#req-08)): MIDI
+  (`audio/midi`; later, AUD-08), tracker modules (`audio/x-mod`; later scope),
+  and any other audio, e.g. raw AAC (`audio/x-hx-aac-adts`)
+* A file that is audio by its MIME type, but has no readable audio stream,
+  or whose ID ([AUD-02](#aud-02)) can't be computed, is `BADIMAGE`
+* Audio is stored as loaded: never shrunk or converted. Its metadata changes
+  only when SIL is asked to change it (a later requirement), and never a
+  store's identifiers or a copyright or licence notice (eg `TCOP`, or a
+  comment naming the licence). `SHRINK`, `SHRINKVID`, `FLATTEN` and `KEEPLARGER` don't
+  apply to it
+  ([REQ-07](#req-07)), and `THRESHOLD` doesn't, as audio is matched by ID
+  rather than by fingerprint
+
+<a id="aud-02"></a>
+# AUD-02 Audio identity and storage
+
+Each stored audio file has one identifier, its **ID**: a SHA-1 of its audio
+stream, not of the whole file
+
+* The ID is a SHA-1, as 40 lower-case hex characters, of the file's audio
+  data, without its tags or cover art. So it stays the same when a file is
+  retagged, its art is added or removed, or its ID3 version changes, while
+  its `sha1sum` changes each time. Which bytes count is SIL's rule, not a
+  tool's, so a new tool version can't change an ID:
+  * MP3: the bytes after an ID3v2 tag and before an ID3v1 trailer, leaving
+    out the first frame if it is a `Xing`, `Info` or `VBRI` header (it holds
+    the encoder's summary, not audio). Computed by SIL itself (`head`, `tail`,
+    `od`, `sha1sum`)
+  * FLAC: the bytes after the metadata blocks (where its tags and pictures
+    are). Computed by SIL itself
+  * Ogg, MP4, WebM and WAV: the audio packets in order, without the codec's
+    header packets: `ffmpeg -i FILE -map 0:a -c copy -f hash -hash sha160
+    -`. For MP3 and FLAC this gives the same ID as the rules above
+* Stored as images are ([REQ-05](#req-05)): `images/xx/<id>.<suffix>`, where
+  `xx` is the first two characters of the ID and the suffix is from
+  [AUD-01](#aud-01), eg `images/f1/f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.mp3`
+* An ID has the same form as an image hash, and is used wherever a hash is: a
+  hash URI ([REQ-03](#req-03)), the load report, `sources.txt`,
+  `names.txt`, `COPY` and `MOVE` ([REQ-14](#req-14)), and `REMOVE` and
+  `UNTAG` ([REQ-11](#req-11))
+* A file whose ID is already stored, under any suffix, is a `DUPE`
+  ([REQ-08](#req-08)) of it: the stored file is kept, and remaining
+  operations (eg tagging) apply to it. Audio is never compared by
+  fingerprint, and has no line in `images/fingerprints.txt`
+* Sources are recorded as for images ([REQ-05](#req-05)): a URL as given, a
+  local file as `file:<name>`. A URL already recorded is a `DUPE` without
+  being downloaded
+* Tags work as for images: tag links in `tags/`, a date tag for the day it was
+  first stored ([TAG-02](#tag-02)), and `Untagged` while it has no other tag
+  ([TAG-03](#tag-03)). Images and audio share one tag tree
+* `CHECK` and `REBUILD` verify and rename audio by its ID
+  ([REQ-09](#req-09))
+* `REFETCH` ([REQ-05](#req-05) and `parameters.md`):
+  * With `REFETCH` on, an audio URL already recorded as a source is
+    downloaded again and identified by ID, as any new file is: `ADDED` or
+    `DUPE`
+  * `REFETCH` of an audio ID downloads it again from its recorded URL
+    sources, chosen as for images. Local sources are skipped, as they are
+    recorded by name only; with no URL source it is `NOSOURCE`
+  * A download with the same ID that is identical to the stored file is a
+    `DUPE`, and nothing changes. One with the same ID but different bytes
+    (e.g. new tags or art) replaces the stored file, which keeps its ID,
+    name, tags and date: `REFETCHED`. The replaced file is kept in
+    `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, as for
+    images
+  * A download with a different ID is `NOMATCH`, and nothing changes: without
+    fingerprints SIL can't tell a better copy of the same recording from
+    different audio. Once fingerprints exist
+    ([audioFingerprinting.md](audioFingerprinting.md)), a close match could
+    replace it instead
 
 <a id="web-01"></a>
 # WEB-01 WebSIL web page

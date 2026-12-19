@@ -74,3 +74,55 @@ linkMap() {
     printf '%s -> %s\n' "${link#"$1"/}" "${target##*/}"
   done
 }
+
+# Make a short audio clip for a test (TECH-02): a sine tone, encoded as
+# the kind given, with any further ffmpeg output options (eg -metadata).
+# The same kind and options give the same audio, so the same ID.
+# Arguments:
+#   $1 - Kind: mp3, mp3vbr, mp3mono (MPEG-2), vorbis, oggflac, opus, flac,
+#        aac, alac, mp4 (audio-only MP4, which file(1) calls video/mp4),
+#        weba, wav, adts (raw AAC), midi (fixed bytes, not ffmpeg)
+#   $2 - Output file
+#   $@ - Further ffmpeg output options
+makeClip() {
+  local kind="$1" out="$2"
+  shift 2
+  local -a enc
+  case "$kind" in
+    mp3) enc=(-c:a libmp3lame -b:a 32k -f mp3) ;;
+    mp3vbr) enc=(-c:a libmp3lame -q:a 6 -f mp3) ;;
+    mp3mono) enc=(-c:a libmp3lame -b:a 16k -ar 16000 -f mp3) ;;
+    vorbis) enc=(-c:a libvorbis -f ogg) ;;
+    oggflac) enc=(-c:a flac -f ogg) ;;
+    opus) enc=(-c:a libopus -ar 16000 -b:a 16k -f ogg) ;;
+    flac) enc=(-c:a flac -f flac) ;;
+    aac) enc=(-c:a aac -b:a 32k -f ipod) ;;
+    alac) enc=(-c:a alac -f ipod) ;;
+    mp4) enc=(-c:a aac -b:a 32k -f mp4) ;;
+    weba) enc=(-c:a libopus -ar 16000 -b:a 16k -f webm) ;;
+    wav) enc=(-c:a pcm_s16le -f wav) ;;
+    adts) enc=(-c:a aac -b:a 32k -f adts) ;;
+    midi)
+      printf 'MThd\0\0\0\006\0\0\0\001\0\140MTrk\0\0\0\004\0\377\057\0' > "$out"
+      return
+      ;;
+    *) return 1 ;;
+  esac
+  ffmpeg -v error -nostdin -y -f lavfi -i "sine=frequency=440:duration=0.5" -ac 1 \
+    -map_metadata -1 -fflags +bitexact -flags:a +bitexact "${enc[@]}" "$@" "$out"
+}
+
+# Add cover art (a small red square) to an audio file, as an attached
+# picture, keeping its audio as it is.
+# Arguments:
+#   $1 - Audio file
+#   $2 - Output file
+#   $3 - Output format for ffmpeg (eg mp3, flac, ipod)
+addCoverArt() {
+  local art
+  art="$(mktemp --suffix=.png)"
+  ffmpeg -v error -nostdin -y -f lavfi -i color=c=red:s=32x32 -frames:v 1 "$art"
+  ffmpeg -v error -nostdin -y -i "file:$1" -i "$art" -map 0:a -map 1 -c copy \
+    -disposition:v attached_pic -f "$3" "$2"
+  rm -f "$art"
+}

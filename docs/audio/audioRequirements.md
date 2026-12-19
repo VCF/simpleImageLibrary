@@ -273,102 +273,12 @@ checks and removes audio files. WebSIL leaves audio out until WEB-34 onward.
 <a id="aud-01"></a>
 # AUD-01 Audio files
 
-Audio files are loaded wherever images are: local files, URLs, manifests and
-hashes ([REQ-03](#req-03))
-
-* The format is judged from content, never from the file or URL suffix, as
-  for images ([REQ-05](#req-05)). `file --mime-type` gives the container
-  first, and ffprobe then confirms a readable audio stream
-  * A container with a video stream is a video ([REQ-05](#req-05)), even
-    with sound, unless its only video is a cover picture (disposition
-    `attached_pic`, as MP3, FLAC and M4A files carry art). Otherwise a file
-    with an audio stream is audio. So an audio-only MP4 or WebM, which `file`
-    calls `video/mp4` or `video/webm`, is audio
-* Supported, with the suffix each is stored with:
-
-  | `file --mime-type` | Container | Codecs | Suffix |
-  |---|---|---|---|
-  | `audio/mpeg` | MP3 | MP3 | `.mp3` |
-  | `audio/ogg` | Ogg | Vorbis, FLAC | `.ogg` |
-  | `audio/ogg` | Ogg | Opus | `.opus` |
-  | `audio/flac` | FLAC | FLAC | `.flac` |
-  | `audio/x-m4a`, `video/mp4` | MP4 | AAC, ALAC | `.m4a` |
-  | `video/webm` | WebM | Opus, Vorbis | `.weba` |
-  | `audio/x-wav` | WAV | PCM | `.wav` |
-
-  * Audio suffixes differ from those of images and videos, so anything
-    walking the library can tell audio from video by suffix alone: an
-    audio-only MP4 is `.m4a`, never `.mp4`
-* Not supported for now (`UNSUPPORTED`, [REQ-08](#req-08)): MIDI
-  (`audio/midi`; later, AUD-08), tracker modules (`audio/x-mod`; later scope),
-  and any other audio, e.g. raw AAC (`audio/x-hx-aac-adts`)
-* A file that is audio by its MIME type, but has no readable audio stream,
-  or whose ID ([AUD-02](#aud-02)) can't be computed, is `BADIMAGE`
-* Audio is stored as loaded: never shrunk or converted. Its metadata changes
-  only when SIL is asked to change it (a later requirement), and never a
-  store's identifiers or a copyright or licence notice (eg `TCOP`, or a
-  comment naming the licence). `SHRINK`, `SHRINKVID`, `FLATTEN` and `KEEPLARGER` don't
-  apply to it
-  ([REQ-07](#req-07)), and `THRESHOLD` doesn't, as audio is matched by ID
-  rather than by fingerprint
+Merged into `docs/requirements.md` (step 2, 2026-12-18)
 
 <a id="aud-02"></a>
 # AUD-02 Audio identity and storage
 
-Each stored audio file has one identifier, its **ID**: a SHA-1 of its audio
-stream, not of the whole file
-
-* The ID is a SHA-1, as 40 lower-case hex characters, of the file's audio
-  data, without its tags or cover art. So it stays the same when a file is
-  retagged, its art is added or removed, or its ID3 version changes, while
-  its `sha1sum` changes each time. Which bytes count is SIL's rule, not a
-  tool's, so a new tool version can't change an ID:
-  * MP3: the bytes after an ID3v2 tag and before an ID3v1 trailer, leaving
-    out the first frame if it is a `Xing` / `Info` header (it holds the
-    encoder's summary, not audio). Computed by SIL itself (`head`, `tail`,
-    `od`, `sha1sum`)
-  * FLAC: the bytes after the metadata blocks (where its tags and pictures
-    are). Computed by SIL itself
-  * Ogg, MP4, WebM and WAV: the audio packets in order, without the codec's
-    header packets: `ffmpeg -i FILE -map 0:a -c copy -f hash -hash sha160
-    -`. For MP3 and FLAC this gives the same ID as the rules above
-* Stored as images are ([REQ-05](#req-05)): `images/xx/<id>.<suffix>`, where
-  `xx` is the first two characters of the ID and the suffix is from
-  [AUD-01](#aud-01), eg `images/f1/f1d2d2f924e986ac86fdf7b36c94bcdf32beec15.mp3`
-* An ID has the same form as an image hash, and is used wherever a hash is: a
-  hash URI ([REQ-03](#req-03)), the load report, `sources.txt`,
-  `names.txt`, `COPY` and `MOVE` ([REQ-14](#req-14)), and `REMOVE` and
-  `UNTAG` ([REQ-11](#req-11))
-* A file whose ID is already stored, under any suffix, is a `DUPE`
-  ([REQ-08](#req-08)) of it: the stored file is kept, and remaining
-  operations (eg tagging) apply to it. Audio is never compared by
-  fingerprint, and has no line in `images/fingerprints.txt`
-* Sources are recorded as for images ([REQ-05](#req-05)): a URL as given, a
-  local file as `file:<name>`. A URL already recorded is a `DUPE` without
-  being downloaded
-* Tags work as for images: tag links in `tags/`, a date tag for the day it was
-  first stored ([TAG-02](#tag-02)), and `Untagged` while it has no other tag
-  ([TAG-03](#tag-03)). Images and audio share one tag tree
-* `CHECK` and `REBUILD` verify and rename audio by its ID
-  ([REQ-09](#req-09))
-* `REFETCH` ([REQ-05](#req-05) and `parameters.md`):
-  * With `REFETCH` on, an audio URL already recorded as a source is
-    downloaded again and identified by ID, as any new file is: `ADDED` or
-    `DUPE`
-  * `REFETCH` of an audio ID downloads it again from its recorded URL
-    sources, chosen as for images. Local sources are skipped, as they are
-    recorded by name only; with no URL source it is `NOSOURCE`
-  * A download with the same ID that is identical to the stored file is a
-    `DUPE`, and nothing changes. One with the same ID but different bytes
-    (e.g. new tags or art) replaces the stored file, which keeps its ID,
-    name, tags and date: `REFETCHED`. The replaced file is kept in
-    `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, as for
-    images
-  * A download with a different ID is `NOMATCH`, and nothing changes: without
-    fingerprints SIL can't tell a better copy of the same recording from
-    different audio. Once fingerprints exist
-    ([audioFingerprinting.md](audioFingerprinting.md)), a close match could
-    replace it instead
+Merged into `docs/requirements.md` (step 2, 2026-12-18)
 
 <a id="aud-03"></a>
 # AUD-03 Audio names
@@ -620,27 +530,12 @@ Merged: `BADTAGFIELD` (step 1, 2026-12-18)
 <a id="req-05-audio"></a>
 # REQ-05 (extends) Image hashing, fingerprints and storage
 
-* Under "Hashing and storage", replace "Any stored file can be checked
-  against its name with `sha1sum`" with: any stored image can be checked
-  against its name with `sha1sum`, and any stored audio file with ffmpeg
-  ([AUD-02](#aud-02))
-* Under "Format", add: audio files are also accepted, and stored as they are
-  ([AUD-01](#aud-01))
+Merged (step 2, 2026-12-18)
 
 <a id="req-08-audio"></a>
 # REQ-08 (extends) Handling issues and problems
 
-Outcome names are kept; their meanings widen:
-
-* `DUPE`: matched by fingerprint, or for audio by ID ([AUD-02](#aud-02))
-* `NOTIMAGE`: not an image, video or audio file
-* `BADIMAGE`: an image, video or audio file, but damaged, or for audio with
-  no readable audio stream or no ID ([AUD-01](#aud-01))
-* `UNSUPPORTED`: add MIDI, tracker modules and other audio formats
-  ([AUD-01](#aud-01))
-* `REFETCHED`: for audio, the stored file was replaced by a download with the
-  same ID; reported with both file sizes ([AUD-02](#aud-02))
-* `NOMATCH`: for audio, the download has a different ID ([AUD-02](#aud-02))
+Merged (step 2, 2026-12-18)
 
 <a id="req-09-audio"></a>
 # REQ-09 (extends) Library maintenance
@@ -736,22 +631,4 @@ step 3, with audio:
 <a id="tech-02-audio"></a>
 # TECH-02 (extends) Testing
 
-* Test audio is made with ffmpeg at test time, e.g. a sine tone encoded as
-  MP3, Ogg Vorbis, Opus, FLAC, M4A (AAC and ALAC), audio-only WebM and WAV,
-  with tags and cover art added with `-metadata` and `attached_pic`. No
-  music is committed: purchased files may not be shared
-* Tests show that the ID stays the same when a file is retagged, its art is
-  added or removed, its ID3 version is changed or its ID3v1 trailer removed,
-  while its `sha1sum` changes
-* Tests check that SIL's own MP3 and FLAC IDs equal ffmpeg's, and pin the IDs
-  of a few small committed clips (generated tones, a few KB each), so a tool
-  update that changed an ID fails a test
-* Commercial markers are tested on generated clips given a fake `PRIV` frame
-  or store comment, never on purchased files
-* Free downloads (eg Creative Commons tracks from FMA) aren't committed
-  either: their licences require credit and notices, and may not allow
-  sharing at all
-* NFC: a name, a typed tag and a field value given in decomposed form (`a`
-  and a combining mark) give the same name or tag as the composed form, with
-  no warning ([REQ-16](#req-16-audio))
-
+Merged (step 2, 2026-12-18)

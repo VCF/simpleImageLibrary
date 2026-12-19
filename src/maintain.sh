@@ -296,8 +296,8 @@ function repairStoredImages {
             failed=$(( failed + 1 ))
             continue
         fi
-        hash="$(fileHash "$f")"
-        want="$(storedImagePath "$hash" "${_silImageSuffix[$format]}")"
+        hash="$(fileHash "$f" "$format")"
+        want="$(storedImagePath "$hash" "$(formatSuffix "$format")")"
         [[ "$f" == "$want" ]] && continue
 
         if ! recordMove "$f" "$want"; then
@@ -658,7 +658,7 @@ function libraryCheck {
     Fix: sil REBUILD moves it to $expected/, keeping its tags"
             problems=$(( problems + 1 ))
         fi
-        actual="$(fileHash "$f")"
+        actual="$(storedHash "$f")"
         if [[ "$actual" != "$hash" ]]; then
             msgWarn "[!] File does not match its name, it may be damaged or edited: $rel
     Its sha1sum is $actual

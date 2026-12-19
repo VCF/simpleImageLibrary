@@ -8,6 +8,7 @@ folder; tests reference files here explicitly.
 | Path           | In git? | Contents                                         |
 | -------------- | ------- | ------------------------------------------------ |
 | `images/`      | Yes     | Image files we may redistribute (see below)      |
+| `audio/`       | Yes     | Generated tones only: no music, even free (TECH-02); other test audio is made by `makeClip` in `test/test_helper.bash` |
 | `local/`       | No      | Image files we may not redistribute              |
 | `manifest.txt` | Yes     | Test manifest, with the expected outcome of each URI. Run by hand, as it needs network access; `make test` doesn't use it |
 
@@ -67,3 +68,6 @@ anyone re-download them.
 | `transparent.png` | images | PNG with 60% alpha | Generated: plasma, seed 12, alpha 60% | CC0 |
 | `animated.gif` | images | 2-frame animated GIF | Generated: plasma, seeds 13 and 14 | CC0 |
 | `not-an-image.jpg` | images | HTML "login required" page with a `.jpg` suffix | Hand written | CC0 |
+| `tone.mp3` | audio | 0.5 s 440 Hz tone, MP3 32 kbit/s mono; its ID is pinned in `test/audio.bats` | Generated: ffmpeg `sine`, `libmp3lame` | CC0 |
+| `tone.flac` | audio | As `tone.mp3`, FLAC | Generated: ffmpeg `sine`, `flac` | CC0 |
+| `tone.opus` | audio | As `tone.mp3`, Opus 16 kbit/s in Ogg | Generated: ffmpeg `sine`, `libopus` | CC0 |

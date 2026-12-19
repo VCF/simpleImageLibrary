@@ -1,5 +1,8 @@
 ## Image inspection and fingerprinting - see REQ-05
 
+## Audio is recognized and identified alongside images (AUD-01, AUD-02)
+srcLib "audio"
+
 ## Supported formats, as reported by identify (%m) or videoFormat, and
 ## the suffix used when storing them. Anything else is rejected, including
 ## SVG (shelved)
@@ -99,8 +102,10 @@ function magickInput {
 }
 
 #######################################
-# Determine an image's format from its content: videos with videoFormat,
-# anything else with ImageMagick. ImageMagick also takes hints from the
+# Determine a file's format from its content: audio with audioFormat,
+# videos with videoFormat, anything else with ImageMagick. Audio counts
+# as an image here, so callers check isAudioFormat where they differ.
+# ImageMagick also takes hints from the
 # file suffix (eg trying to render '.html' files), so files being
 # identified should have no suffix. A file that file(1) calls an image
 # but ImageMagick can't read is damaged if its format is supported, and
@@ -112,13 +117,20 @@ function magickInput {
 # Outputs:
 #   Format name to STDOUT (eg JPEG), when one is recognized
 # Returns:
-#   0 - supported image
-#   1 - not an image
-#   2 - supported image, but damaged (eg truncated)
-#   3 - an image, but an unsupported format (eg SVG)
+#   0 - supported image or audio
+#   1 - not an image or audio
+#   2 - supported image, but damaged (eg truncated), or audio with no
+#       readable audio stream
+#   3 - an image or audio, but an unsupported format (eg SVG, MIDI)
 #######################################
 function imageFormat {
     local format errTxt input mime rc=0
+    format="$(audioFormat "$1")" || rc=$?
+    if (( rc != 1 )); then
+        printf '%s\n' "$format"
+        return "$rc"
+    fi
+    rc=0
     format="$(videoFormat "$1")" || rc=$?
     if [[ -n "$format" ]]; then
         printf '%s\n' "$format"
@@ -377,18 +389,55 @@ function imageFingerprint {
 }
 
 #######################################
-# An image's hash: the SHA1 of the file, used as its stored name (REQ-05).
+# Suffix a format is stored with, eg jpg for JPEG or mp3 for MP3.
+# Globals:
+#   _silImageSuffix, _silAudioSuffix
+# Arguments:
+#   $1 - Format name, as from imageFormat
+# Outputs:
+#   The suffix to STDOUT; nothing for an unsupported format
+#######################################
+function formatSuffix {
+    printf '%s\n' "${_silImageSuffix[$1]:-${_silAudioSuffix[$1]:-}}"
+}
+
+#######################################
+# A file's hash, used as its stored name: for audio its ID (audioId,
+# AUD-02), for anything else the SHA1 of the file (REQ-05). Without a
+# format, audio is recognized from content (audioFormat).
 # Arguments:
 #   $1 - File path
+#   $2 - Its format, as from imageFormat (optional)
 # Outputs:
 #   40 character hex SHA1 to STDOUT
 # Returns:
 #   0 on success, 1 if the file can't be read
 #######################################
 function fileHash {
-    local sum
+    local sum format="${2:-}"
+    [[ -n "$format" ]] || format="$(audioFormat "$1")" || format=""
+    if isAudioFormat "$format"; then
+        audioId "$1" "$format"
+        return
+    fi
     sum="$(sha1sum -- "$1" 2> /dev/null)" || return 1
     printf '%s\n' "${sum:0:40}"
+}
+
+#######################################
+# A stored file's hash (fileHash), its format judged by its suffix, which
+# is quicker than by content.
+# Globals:
+#   _silAudioSuffixFormat
+# Arguments:
+#   $1 - Stored file path
+# Outputs:
+#   40 character hex SHA1 to STDOUT
+# Returns:
+#   0 on success, 1 if the file can't be read
+#######################################
+function storedHash {
+    fileHash "$1" "${_silAudioSuffixFormat[${1##*.}]:-image}"
 }
 
 #######################################
