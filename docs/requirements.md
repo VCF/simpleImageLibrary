@@ -1901,7 +1901,7 @@ the WEB requirements use them
   * For each library: the queue ([WEB-23](#web-23)) and the recent tags
     ([WEB-25](#web-25))
   * For every library alike: Tiles ([WEB-17](#web-17)), Layout
-    ([WEB-18](#web-18)), the theme ([WEB-11](#web-11)) and the pixel ratio
+    ([WEB-18](#web-18)), Gather tags ([WEB-22](#web-22)), the theme ([WEB-11](#web-11)) and the pixel ratio
     chosen with `P` ([WEB-08](#web-08))
   * Nothing else: filters, sort, the tag tree and the selection start afresh,
     unless the page's address holds them ([WEB-20](#web-20)), and the player
@@ -1981,7 +1981,8 @@ The WEB requirements name the page's parts as follows
   * The tag tree button ([WEB-21](#web-21))
   * The WebSIL logo, in the library's accent color ([WEB-11](#web-11)), whose
     tooltip is the tab's title
-  * The filter box ([WEB-19](#web-19)), ending with the image count, the
+  * The filter box ([WEB-19](#web-19)), starting with the magnifier, the
+    eraser and the magnet, and ending with the image count, the
     bookmark button ([WEB-20](#web-20)) and `?` for the filter help
   * The settings button ([WEB-12](#web-12)), and with Random sort, the Shuffle
     button ([WEB-16](#web-16))
@@ -2346,6 +2347,11 @@ The WEB requirements name the page's parts as follows
     `Animal`. Typed in the filter box, a pattern is offered with the number of
     images it matches. A pattern follows no aliases
 * The filter box offers only the library's tags and patterns, never a new tag
+* The filter box starts with a magnifier, then the eraser and the magnet
+  ([WEB-22](#web-22)), then the chips
+* The eraser ("Clear tag filters") removes every tag filter, required and
+  excluded, leaving the date, size and type filters as they are. It shows only
+  while the filter box holds at least one chip
 * A filter for a tag already filtered replaces it, so a tag can be switched
   between required and excluded, or recursive and exact
 * `/`, when not typing, goes to the filter box. Backspace in an empty filter box
@@ -2371,14 +2377,15 @@ The WEB requirements name the page's parts as follows
   * `type`
   * `sort` as `newest`, `oldest`, `name`, `largest`, `smallest` or `random`
   * `tiles` (`fill`, or `fit` if this browser keeps Fill)
+  * `gather` (`on`, or `off` if this browser keeps it on)
   * `layout` (`tags`, or `grid` if this browser keeps By Tag)
   * `tree=open`
 * Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except `/ ! *`,
   which are legal in a fragment and have no meaning in its syntax
 * The page applies its address on loading, and whenever it changes (eg edited by
   hand, or Back), leaving the full window view first. Settings left out return
-  to their defaults; `tiles` and `layout` don't change the browser's saved
-  choices
+  to their defaults; `tiles`, `layout` and `gather` don't change the browser's
+  saved choices
 * Names are any case, `+` is a space, and a `tag` value may hold several tags,
   one per line
 * Settings it can't use (unknown names, bad values, types no image has) are
@@ -2419,13 +2426,37 @@ The WEB requirements name the page's parts as follows
 <a id="web-22"></a>
 # WEB-22 Tag tree and tag filters
 
-* Clicking a tag in the tag tree adds it to the tag filters ([WEB-19](#web-19))
-  as required, Shift+click as excluded, and Alt+click as exact (`=`). As many
-  desktops take Alt+click to move the window, Ctrl+click (Cmd+click on a Mac)
-  is exact too. An alias adds the tag it stands for
-* Clicking a tag already filtered the same way removes its filter; a plain click
-  removes it however it is filtered. Shift, Alt or Ctrl+click on a tag filtered
-  another way switches it to that way
+* Clicking a tag in the tag tree filters by it ([WEB-19](#web-19)): a plain
+  click as required, Shift+click as excluded, and Alt+click as exact (`=`). As
+  many desktops take Alt+click to move the window, Ctrl+click (Cmd+click on a
+  Mac) is exact too. An alias filters by the tag it stands for
+* Only the tag tree's clicks follow these rules. Filters typed in the filter
+  box are always added
+* The magnet in the filter box (🧲, "Gather tags") is off or on. It shows its
+  state: dimmed when off, in the accent color when on. Its tooltip says
+  "Gather tags (off)" or "(on)", then: "Clicking a tag in the tag tree replaces
+  any required tags. Turn on to add to them instead. Excluded tags
+  (Shift+click, `!`) and typed tags are always added". It has no key, so it
+  can't be turned on by accident. It starts off; the browser keeps it, and so
+  can the page's address ([WEB-20](#web-20))
+* With the magnet off, a click requiring a tag (plain, Alt or Ctrl) replaces
+  every required filter, typed ones and patterns included, with that tag.
+  Excluded filters are kept, unless the clicked tag is one of them, when it is
+  switched to required
+  * Clicking the only required tag, required the same way, removes it, leaving
+    no required filter. With other required filters, the click replaces them
+    all with it
+  * When the replaced filters held more than one tag or pattern, a toast says
+    what it replaced, eg `Replaced Animal, Pet`, with an Undo button that puts
+    them back
+* With the magnet on, a click adds a filter rather than replacing:
+  * Clicking a tag already filtered the same way removes its filter; a plain
+    click removes it however it is filtered. Shift, Alt or Ctrl+click on a tag
+    filtered another way switches it to that way
+* Shift+click adds an excluded filter, whatever the magnet's state. On a tag
+  already excluded the same way it removes its filter; on a tag filtered
+  another way it switches it to excluded. Excluded filters stay until removed
+  (their chip, the eraser, or Reset filters, [WEB-12](#web-12))
 * The tree marks tags filtered, however the filter was added: required in the
   accent color and bold, excluded struck through in red, and exact with a dashed
   outline. Removing a filter's chip removes its mark

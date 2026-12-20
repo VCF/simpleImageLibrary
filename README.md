@@ -261,8 +261,10 @@ not even a network connection.
   tag's `SEEALSO` links come first in the tree, in a color of their own, and
   clicking one jumps to the tag it points to, without filtering. The tree's
   Find tag box shows only the tags whose names hold some text, and with a `+`
-  after it, the tags below them as well; its `?` lists the clicks. All
-  tags given must match, and `!` excludes a tag, eg `SciFi` and `!Fantasy`. A
+  after it, the tags below them as well; its `?` lists the clicks. A click
+  in the tree replaces the required tags with the one clicked, unless the
+  magnet (🧲) in the filter box is on, when it adds to them; the eraser clears
+  every tag filter. All tags given must match, and `!` excludes a tag, eg `SciFi` and `!Fantasy`. A
   tag also matches the tags below it: `Animal` includes `Animal/Dog`, and with
   `LINK=Pet/Dog -> Animal/Dog`, `Pet` includes `Animal/Dog` too. `=`
   matches only the tag itself (`=Animal`; Alt or Ctrl+click in the tree), and `*` any

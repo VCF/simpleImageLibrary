@@ -14,6 +14,21 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: the magnet (🧲, Gather tags) in the filter box. When on, tag tree
+  clicks add required tags as before; it is kept by the browser and in the
+  page's address as `gather`
+* WebSIL: the eraser in the filter box clears every tag filter
+
+### Changed
+
+* WebSIL: with the magnet off (the default), a tag tree click replaces the
+  required tags with the one clicked, with an Undo toast when it replaced
+  several. Excluded tags (Shift+click) are still added
+* Requirements: Gather tags, the eraser and the new click rules (WEB-19,
+  WEB-20, WEB-22)
+
 ## 2.4.0 - 2026-12-20
 
 Not released: a version tag only.
