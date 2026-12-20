@@ -1,0 +1,189 @@
+# Tag tree context menu and TAGRENAME (working document, v2.3.0)
+
+Working notes for v2.3.0. When the work is done, the requirements below are
+folded into `docs/requirements.md` (REQ-11, WEB-21, WEB-23, new WEB-40/41),
+`docs/parameters.md` and `README.md`, and this file is deleted.
+
+Status: **requirements agreed 2026-12-20; next is task 1**.
+
+## Draft requirements
+
+### TAGRENAME (REQ-11, parameters.md)
+
+`TAGRENAME='SOURCE -> TARGET'`, carried out at its line like `REMAP`
+(`_silParamScope` `action`, C M only, not in `sil.conf`).
+
+* On a tag folder: exactly what `REMAP` does to the library now
+  (`clearRemappedTag`): links to it, and to tags below it, are pointed at the
+  target (`repointTagLinks`); its contents, subfolders included, move into
+  `TARGET`, created if needed (merged if it exists); the source folder is
+  removed; `CLEANTREE` is resynced
+* Unlike `REMAP`, nothing is written to `RemappedTags.txt`, and the source
+  stays usable as a tag afterwards. Meant for one-off fixes such as a
+  misspelling: `TAGRENAME='Animal/Mose -> Animal/Moose'`
+* Refused as `REMAP` is: target is the source or inside it, reserved tags,
+  `@`/`|`. A remapped target is followed (`remapTag`), as `LINK` does
+* On a `LINK` alias: the link is renamed, so `SOURCE` becomes a link at
+  `TARGET`'s path, to the same tag folder. Nothing moves. Refused if `TARGET`
+  already exists (as a tag, alias or see-also link) *(Q5)*
+* On a `SEEALSO` link: changes its display name. The source is the link's
+  path, the target the new text after the prefix:
+  `TAGRENAME='Reaction/Confused/See also - Concerned -> Worried'` gives
+  `Reaction/Confused/See also - Worried`. The link stays in its folder,
+  pointing where it did; refused if that name is taken
+  * A custom name survives its target being renamed or remapped
+    (`repointTagLinks`): only a link whose name is the automatic one for its
+    old target (`seeAlsoName`: last level, or whole path joined by ` - `)
+    is renamed for the new target
+  * Renaming it back to the automatic name makes it automatic again
+* Source doesn't exist: note (`msgNote`), nothing done, not an error
+* Not in `CHECK`, `REBUILD` or the error log (as `REMAP`)
+
+### LINK removal (REQ-11, parameters.md)
+
+`LINK='SOURCE -> !TARGET'` removes the alias `SOURCE`, if it is a link to
+`TARGET`, as `SEEALSO`'s `!` does. Nothing moves: the files were always in
+`TARGET`. A parent folder left empty is pruned. Not an alias of `TARGET`:
+note, nothing done. (Syntax chosen to match SEEALSO; Q9.)
+
+### WEB-40 Tag tree context menu
+
+* Right-clicking an entry in the tag tree (a tag, a `LINK` alias or a
+  `SEEALSO` link) opens the tree menu. Shift+right-click gives the browser's
+  own menu, noted at the menu's foot as for WEB-24. Reserved tags
+  (`Untagged`) get no menu
+* It starts with a header naming what it acts on:
+  * `Tag: Animal/Mammal/Moose`
+  * `Symbolic link:` then `From: Science/Meme` / `To: Meme/Science`
+  * `See also: Meme/Funny` (and where it is: `In: Meme/Silly`)
+* Then the operations that apply, each with an ⓘ to its left whose tooltip is
+  the operation's info text:
+
+  | Operation | Tag | Alias | See also | Queues |
+  | --------- | --- | ----- | -------- | ------ |
+  | MAP       | ✓   |       |          | `REMAP='SRC -> TGT'` |
+  | LINK      | ✓   |       |          | `LINK='SRC -> TGT'` |
+  | TAGRENAME | ✓   | ✓     | ✓        | `TAGRENAME='SRC -> TGT'` |
+  | SEEALSO   | ✓   |       |          | `SEEALSO='SRC -> TGT'` |
+  | Remove    |     | ✓     | ✓        | `LINK='SRC -> !TGT'`, `SEEALSO='SRC -> !TGT'` |
+  | Unqueue   | ✓   | ✓     | ✓        | (takes the entry's queued change off the queue) |
+
+  Remove queues at once, with no box. Unqueue is shown only on an entry with
+  a queued tree change
+
+* Picking an operation opens, beneath it, its info text and a tag box with
+  autocomplete (WEB-28) that takes an existing tag or a new one. Enter
+  queues it and closes the menu; Escape backs out. For TAGRENAME the box
+  starts filled with the current path, text selected, as fixing a spelling
+  is its use
+* The box refuses, with a reason, what SIL would refuse: the source itself,
+  for MAP and LINK a target inside the source, and reserved tags
+* Closing: as WEB-24 (Escape, outside click, scrolling the tree, resize)
+
+Info texts (tidied from the request: typos fixed, LINK's repeated clause
+merged):
+
+* **MAP**: Move all the content currently in this tag to a different tag,
+  which will be created if it does not already exist. After content is moved,
+  this tag will be removed. SIL will remember this mapping, and will
+  automatically map future tags against the old tag to the new one. Intended
+  to harmonize similar terms, eg Mood/Joyous -> Mood/Happy
+* **LINK**: Replace this tag with a symbolic link pointing to a different
+  tag, which will be created if it does not already exist. All content
+  currently in the tag will be moved to the new tag. The link will remain in
+  the tag tree, and any future files assigned to it will instead go to the
+  link's target. The link will be 'recognized' by any parent tags, so viewing
+  those tags will include files within the link. Intended to allow tags to 'be
+  in several places at once', eg Genre/SciFi/Star Wars -> Movie/Star Wars
+* **TAGRENAME**: Rename this tag to a different one, which will be created if
+  it does not already exist. After content is moved, this tag will be
+  removed. Unlike MAP, TAGRENAME is not remembered for the future. Intended
+  for one-off fixes, such as misspellings, eg Artist/Vincent van Go ->
+  Artist/Vincent van Gogh
+  * Added for an alias: This is a symbolic link; this action will rename the
+    link within its parent tag. If you want to rename the target of the link,
+    perform the same action on the target: SIL will refresh the links to
+    follow the rename.
+* **SEEALSO**: Add a symbolic link within this tag to a related tag. This link
+  is for navigation purposes only, to allow jumping to a tag that is similar.
+  Unlike LINK, any files within the See Also target tag will NOT be collected
+  under the link's parent tag. Intended to ease navigation within related
+  tags, eg Reaction/Confused -> See Also: Reaction/Concerned
+
+### WEB-41 Queued tag tree changes (extends WEB-23, WEB-32)
+
+* Tree operations are queue entries of their own, with no hashes: `{op,
+  src, target}`, kept in queue order
+* Done detection on reload, from the data: REMAP once `data.remaps` has the
+  source; LINK once `data.aliases` has it; TAGRENAME once the source is gone
+  from tags/aliases/see-also; SEEALSO once `data.seeAlso` has (or, for `!`,
+  lacks) the link
+* In the manifest they form one block after tag changes and names, before
+  operations, in queue order, with a comment saying what each does. After tag
+  changes so that a tag queued under the old name is carried along by the
+  rename; before operations so copies carry the new tags. A LINK that moves
+  images still asks at the terminal (Q2); its comment says to expect it
+* The badge counts each tree change as one
+* The tree marks an entry with a queued change (queued color, the operation
+  as a tooltip), and its menu offers to unqueue it
+
+### README Parameters section
+
+* New `General file recovery` (wording: "files", not "images"): `TOR`/`USETOR`,
+  `HEADLESS`, `REFETCH`, `REMOVE`, `COPY`/`CP`/`SILCOPY`, `MOVE`/`MV`/`SILMOVE`,
+  `STOPCOPY`, `STOPMOVE`. `REFETCHPSNR` stays in Image recovery, with
+  `KEEPLARGER`
+* `THRESHOLD` moves to `Image and video management`
+* New `Audio recovery`: `ALBUMFOLDER`/`CDFOLDER`, `ALBUMART`/`COVERART`
+* New `Image export`: `MAKEGIF` (+3 aliases), `GIFFOLDER`. It will become
+  `File export` later, so audio comes before it
+* Order: Core library management, Tag management, General file recovery,
+  Image recovery, Audio recovery, Image export, Image and video management,
+  WebSIL configuration and building
+* `TAGRENAME` added to `Tag management`
+
+## Tasks
+
+Each task ends with the checkpoint (notes here, commit, /clear prompt).
+
+1. **README regroup** (docs only). Check `test/help.bats` still passes (it
+   reads the README table). CHANGELOG entry under Changed
+2. **TAGRENAME in bash**: `renameTag` in `src/tags.sh` (reusing
+   `clearRemappedTag`'s body, split so REMAP and TAGRENAME share it; the alias
+   and see-also cases), wired in `sil.sh` and `src/manifest.sh` next to
+   REMAP; `src/params.sh`, `src/help.sh`, README row, `docs/parameters.md`.
+   `templates/sil.conf` skips it (action scope). Custom see-also names kept
+   by `repointTagLinks`. `LINK='SRC -> !TGT'` removal in `linkTag`. Tests in `test/tags.bats`
+   and `test/manifest.bats` with spaces in every name; `make test`,
+   `make test-spaces`, `make lint`, `make trace`
+3. **Tree menu UI**: markup in `WebSIL.html`, `openTreeMenu` and friends in
+   `websil.js` (`contextmenu` on `#treeBody`, entries found by `button.tn`
+   with `data-tag`/`data-see`; `buildTree` gains the alias/see data it needs
+   on each button), CSS. Reuse `attachComplete`. No queueing yet: the ops box
+   toasts what it would queue
+4. **Tree queue entries**: queue, `savePending`/`loadPending` done detection,
+   `manifestText` block, badge, tree marks, unqueue
+5. **Web tests** in `test/web/` (new `test_treemenu.py`): menu per entry
+   kind, header text, ops shown, info tooltips, refusals, manifest lines,
+   done detection after a rebuild; `make webtest`, `make webcoverage`
+6. **Docs and version**: fold this file into requirements.md (WEB-40/41,
+   REQ-11, WEB-21/23/32), `make trace`; CHANGELOG; `VERSION` 2.3.0; rename
+   `## Unreleased`; annotated tag `v2.3.0`; delete this file
+
+## Open questions
+
+Asked 2026-12-20; answers recorded here.
+
+* Q1 SEEALSO display rename: link path on the left, new text on the right;
+  custom names kept
+* Q2 A WebSIL-queued LINK still asks at the terminal: no new mechanism
+* Q3 Extra items: Remove see also, Remove alias, Unqueue, queued marks
+* Q4 README: audio before export (export becomes File export later);
+  REFETCHPSNR stays in Image recovery
+* Q5 (default taken unless told otherwise) TAGRENAME of an alias may move it
+  to any path, not only within its parent; refused if the new path exists
+* Q6 (default) No alias for TAGRENAME. `RENAMETAG` would be the obvious one
+* Q7 (default) `src/help.sh` keeps its own groups; only the README is
+  regrouped
+* Q8 (default) WebSIL writes `REMAP=`, the canonical name, for MAP
+* Q9 (default) Alias removal is `LINK='SRC -> !TGT'`, matching SEEALSO
