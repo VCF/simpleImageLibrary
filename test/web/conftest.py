@@ -362,6 +362,17 @@ def server(site):
         def log_message(self, *args):
             pass
 
+        def end_headers(self):
+            """Have the browser check each file again before using it.
+
+            A test that runs sil on a library and reopens its page must
+            see the new web/imageData.js. Without this, a file served with
+            an old Last-Modified time (a copied library keeps its build's)
+            may be taken from the cache unasked.
+            """
+            self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
         def send_head(self):
             """Answer a single `bytes=a-b` range with 206, else as usual.
 

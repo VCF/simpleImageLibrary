@@ -3952,6 +3952,78 @@
   }
 
   /**
+   * Where a tree change comes in the manifest's tree block (treeOrder):
+   * 0 a link removal, 1 a change to links only (a SEEALSO addition, a link
+   * rename), 2 a move of a tag (REMAP, LINK, a tag's TAGRENAME).
+   * @param {TreeChange} p
+   * @returns {number}
+   */
+  function treeRank(p) {
+    if (p.target.startsWith('!')) return 0;
+    return p.op === 'SEEALSO' || p.kind !== 'tag' ? 1 : 2;
+  }
+
+  /**
+   * Whether a move of a tag (treeRank 2) moves another change's source or
+   * target, ie that change's paths are in the tag it moves.
+   * @param {TreeChange} q - The move
+   * @param {TreeChange} p - The other change
+   * @returns {boolean}
+   */
+  function treeMoves(q, p) {
+    const l = (s) => s.toLowerCase();
+    const src = l(q.src);
+    const under = (a) => a === src || a.startsWith(src + '/');
+    return treeRank(q) === 2 && p !== q && (under(l(p.src)) || under(l(p.target.replace(/^!/, ''))));
+  }
+
+  /**
+   * The tree changes in the order the manifest gives them (WEB-41). Each
+   * was queued against the tree as shown, so they are ordered to keep the
+   * names they use valid: link removals first, as a link names its target;
+   * then changes to links only, which a later move carries along; then the
+   * moves of tags (treeRank). A move goes before one that moves its source
+   * or its target (treeMoves), eg Animal/Dgo -> Animal/Dog before
+   * Animal -> Fauna, or A -> B before B -> C, so each finds its source and
+   * the later one carries the result. Otherwise, and for a loop (A -> B,
+   * B -> A), the order queued.
+   * @param {TreeChange[]} tree - In queue order
+   * @returns {TreeChange[]}
+   */
+  function treeOrder(tree) {
+    const l = (s) => s.toLowerCase();
+    // Whether x must come before y: both moves, of different tags
+    const before = (x, y) => treeRank(x) === 2 && l(x.src) !== l(y.src) && treeMoves(y, x);
+    const out = [];
+    for (const r of [0, 1, 2]) {
+      const left = tree.filter((p) => treeRank(p) === r);
+      while (left.length) {
+        const i = left.findIndex((y) => !left.some((x) => before(x, y)));
+        out.push(...left.splice(Math.max(i, 0), 1));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The tree changes the library data shows done (treeChangeDone). A
+   * change that a later move in the same manifest carried along (treeOrder,
+   * treeMoves) is done once that move is: the data shows it under the new
+   * name, eg a SEEALSO link added in Animal/Dog, then renamed Animal/Hound.
+   * @param {TreeChange[]} tree - In queue order
+   * @returns {Set<TreeChange>}
+   */
+  function treeChangesDone(tree) {
+    const order = treeOrder(tree);
+    const done = new Set();
+    for (let i = order.length - 1; i >= 0; i--) {
+      const p = order[i];
+      if (treeChangeDone(p) || order.slice(i + 1).some((q) => done.has(q) && treeMoves(q, p))) done.add(p);
+    }
+    return done;
+  }
+
+  /**
    * Mark the tree entries with a queued change (WEB-41): the queued color,
    * and the change as a tooltip.
    * @returns {void}
@@ -4080,14 +4152,15 @@
    * A field tag (WEB-33) is done for a file once it has the tag its
    * preview gives (a removal, once it hasn't), or for all once the data
    * is rebuilt after it was queued, as the page can't be sure of its
-   * preview. Tree changes are done as treeChangeDone finds, and are kept
+   * preview. Tree changes are done as treeChangesDone finds, and are kept
    * after the rest, in their order.
    * @returns {void}
    */
   function loadPending() {
     let saved;
     try { saved = JSON.parse(localStorage.getItem(storeKey) || '{}').pending || []; } catch (e) { saved = []; }
-    const tree = saved.filter((p) => isTreeChange(p) && !treeChangeDone(p));
+    const tree = saved.filter(isTreeChange);
+    const done = treeChangesDone(tree);
     saved = saved.filter((p) => !isTreeChange(p));
     pending = [];
     for (const p of saved) {
@@ -4116,7 +4189,7 @@
           : p.tags.some((t) => fileHasTag(im, t) !== false);
       }),
     })).filter((p) => p.hashes.length);
-    pending.push(...tree);
+    pending.push(...tree.filter((p) => !done.has(p)));
     savePending();
   }
 
@@ -4296,7 +4369,7 @@
   /**
    * The queued changes as a SIL manifest. LIBRARY is given, so it works
    * from any folder, eg Downloads. Names follow every tag change, which
-   * then ends, then tag tree changes (WEB-41), then operations, so that images are tagged and named before
+   * then ends, then tag tree changes (WEB-41, treeOrder), then operations, so that images are tagged and named before
    * they are sent or exported, and nothing is tagged twice: GIF exports, copies and moves, then refetches (which give
    * images new hashes, so must follow anything naming the old ones), then
    * removals.
@@ -4337,10 +4410,12 @@
     }
     const tree = pending.filter(isTreeChange);
     if (tree.length) {
-      lines.push('', '# Tag tree changes, in the order queued. They follow the tag changes, so',
-        '# a tag queued under an old name moves with its rename, and come before',
-        '# operations, so copies carry the new tags.');
-      for (const p of tree) lines.push(treeComment(p), treeLine(p));
+      lines.push('', '# Tag tree changes. Each names the tree as WebSIL showed it, so they run',
+        '# in an order that keeps those names: link removals, other link changes,',
+        '# then moves, each before a move of its source or target. They follow the',
+        '# tag changes, so a tag queued under an old name moves with its rename,',
+        '# and come before operations, so copies carry the new tags.');
+      for (const p of treeOrder(tree)) lines.push(treeComment(p), treeLine(p));
     }
     for (const op of OP_ORDER) {
       for (const p of pending.filter((x) => x.op === op)) {

@@ -29,7 +29,10 @@ See these documents for more detail:
   queue `REMAP`, `LINK`, `TAGRENAME` or `SEEALSO` on it, or remove a link.
   Queued tree changes are marked in the tree, can be unqueued from the same
   menu, and are written to the manifest after tag changes and names, each
-  with a comment saying what it does
+  with a comment saying what it does. They are put in an order that keeps
+  the names WebSIL showed valid: link removals, then other link changes,
+  then moves of tags, a move before one that would move its tag (eg
+  `Animal/Dgo` renamed before `Animal`)
 
 ### Changed
 

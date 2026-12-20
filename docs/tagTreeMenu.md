@@ -4,9 +4,9 @@ Working notes for v2.3.0. When the work is done, the requirements below are
 folded into `docs/requirements.md` (REQ-11, WEB-21, WEB-23, new WEB-40/41),
 `docs/parameters.md` and `README.md`, and this file is deleted.
 
-Status: **tasks 1-4 done (README regroup; TAGRENAME and LINK removal in
-bash; case-only TAGRENAME; tree menu UI; tree queue entries); next is task 5
-(web tests)**.
+Status: **tasks 1-5 done (README regroup; TAGRENAME and LINK removal in
+bash; case-only TAGRENAME; tree menu UI; tree queue entries; web tests and
+tree block order); next is task 6 (docs and version)**.
 
 ## Draft requirements
 
@@ -133,10 +133,27 @@ merged):
   from tags/aliases/see-also; SEEALSO once `data.seeAlso` has (or, for `!`,
   lacks) the link
 * In the manifest they form one block after tag changes and names, before
-  operations, in queue order, with a comment saying what each does. After tag
+  operations, with a comment saying what each does. After tag
   changes so that a tag queued under the old name is carried along by the
   rename; before operations so copies carry the new tags. A LINK that moves
   images still asks at the terminal (Q2); its comment says to expect it
+* Order within the block (user question, 2026-12-20; built in task 5): each
+  change names the tree as WebSIL showed it, so they run in an order that
+  keeps those names valid (`treeOrder`):
+  1. Link removals (`LINK`/`SEEALSO` with `!`), as a link names its target:
+     `LINK='Funny -> !Meme'` before `TAGRENAME='Meme -> Joke'`, which would
+     repoint Funny to Joke first
+  2. Changes to links only: SEEALSO additions, alias and see-also renames.
+     A later move carries them along (repointed or moved with the folder)
+  3. Moves of tags (REMAP, LINK, a tag's TAGRENAME, case-only included). A
+     move goes before one that moves its source or its target
+     (`treeMoves`): `Animal/Dgo -> Animal/Dog` before `Animal -> Fauna`
+     (else Animal/Dgo is gone), and `A -> B` before `B -> C` (C then gets
+     A's files too, as tag changes are carried by a rename)
+  Otherwise, and in a loop (`A -> B`, `B -> A`), queue order
+* Done detection follows the order: a change that a later move in the
+  block carried along is done once that move is (`treeChangesDone`), eg a
+  SEEALSO added in Animal/Dog, then Animal/Dog renamed
 * The badge counts each tree change as one
 * The tree marks an entry with a queued change (queued color, the operation
   as a tooltip), and its menu offers to unqueue it
@@ -251,9 +268,33 @@ Each task ends with the checkpoint (notes here, commit, /clear prompt).
      renamed earlier in the same manifest gets "No alias to remove", as the
      alias then points to the new name. Not handled; for the user to decide
    * `make webtest`: 348 passed
-5. **Web tests** in `test/web/` (new `test_treemenu.py`): menu per entry
+5. **Done.** **Web tests** in `test/web/` (new `test_treemenu.py`): menu per entry
    kind, header text, ops shown, info tooltips, refusals, manifest lines,
    done detection after a rebuild; `make webtest`, `make webcoverage`
+   * As built: 36 tests, `req("WEB-40")` for the module, `WEB-41` on the
+     queue ones. Helpers `tree_button`, `open_tree_menu`, `pick_op`,
+     `tree_submit` (hides the list so the text typed is taken),
+     `queue_tree`, `tree_queue` (from localStorage), `tree_block`, `seed`.
+     Pages open with `tree=open`. A reserved tag's "no menu" is tested by
+     setting an entry's `data-path` to `Untagged`, as the test tree has no
+     reserved tag in it. One test runs a queued manifest through
+     `sil ... BUILDWEB` on a copy of lib (`copytree(symlinks=True)`, or
+     the Funny alias is copied as a folder) and checks the page sees every
+     change done
+   * Also built (user's question on the Funny/Meme case): the block order
+     above (`treeRank`, `treeMoves`, `treeOrder`, `treeChangesDone` in
+     `websil.js`); CHANGELOG Added entry extended
+   * `test/web/conftest.py`'s server now sends `Cache-Control: no-cache`:
+     in the serial `make webcoverage` run, Chromium took the copied
+     library's old `imageData.js` from its cache (heuristic freshness from
+     the build's Last-Modified) after sil rebuilt it
+   * `make webtest` 384 passed; `make webcoverage` 384 passed, 233 of 234
+     functions (`seekBy` as before); tree code lines missed only in part
+     (an ⓘ focus handler, see-also prefix branches, tooltip placement).
+     The report's "arrow functions never run" list wrongly names entered
+     functions: pre-existing, as the `audio native`/`audio seek` variants'
+     `websil.js` is a character shorter, shifting V8's offsets (left for a
+     separate fix); `make lint` clean
 6. **Docs and version**: fold this file into requirements.md (WEB-40/41,
    REQ-11, WEB-21/23/32), `make trace`; CHANGELOG; `VERSION` 2.3.0; rename
    `## Unreleased`; annotated tag `v2.3.0`; delete this file
