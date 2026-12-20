@@ -133,6 +133,12 @@ def test_bars_stack_their_kinds_with_a_legend(page):
     plasma = [t for t in tips if "images" in t]
     assert len(plasma) == 1 and ": 1 images" in plasma[0].split("%)")[1]
     assert sum(int(t.split(" files")[0].split(": ")[-1]) for t in tips) == 4
+    # Drawn over the dialog, not behind it: the topmost element at its middle
+    on_top = page.driver.execute_script(
+        "const t = document.getElementById('tooltip'); t.style.pointerEvents = 'auto';"
+        "const r = t.getBoundingClientRect();"
+        "return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === t;")
+    assert on_top
 
 
 @pytest.mark.req("WEB-10")

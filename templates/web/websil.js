@@ -3744,7 +3744,10 @@
     };
     const base = H - padB;
     el('line', { x1: padL, x2: W - padL, y1: base + 0.5, y2: base + 0.5, class: 'axis' });
+    // Statistics is a modal dialog, in the top layer, which no z-index
+    // reaches: the tooltip must be inside it to be drawn over it
     const tip = $('tooltip');
+    $('infoDlg').append(tip);
     bins.forEach((b, i) => {
       const x = padL + i * slot + 1, h = b.n ? Math.max(2, (base - padT) * b.n / max) : 0, y = base - h;
       const r = Math.min(4, h, barW / 2);
