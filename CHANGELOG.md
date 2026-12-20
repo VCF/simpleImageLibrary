@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.5.0 - 2026-12-20
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: the magnet (🧲, Gather tags) in the filter box. When on, tag tree
