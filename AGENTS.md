@@ -39,3 +39,18 @@ You are assisting a human programmer with a goal to:
 * Web Testing: WebSIL is tested in a headless browser with pytest and
   Selenium (`python3-pytest`, `python3-selenium`) in `./test/web`. Run
   `make webtest`. Use the `page` fixture in `test/web/conftest.py`.
+
+## Versions
+
+* When the user names a version for the current work, set the first line of
+  `VERSION` to it in that work's commits. `sil --version` and WebSIL's
+  library statistics read it, so it must match the code being run, including
+  during development
+* Then rename `## Unreleased` in `CHANGELOG.md` to `## x.y.z - YYYY-MM-DD`
+  and start a new, empty `## Unreleased` (see `docs/conventions.md`)
+* Track versions with git tags: tag the final commit of a version as
+  `vX.Y.Z` (annotated). Tag management beyond that is still to be decided
+* Releases (GitHub release pages and archives):
+  * Patch versions (x.y.Z): never released, only tagged
+  * Minor versions (x.Y.0): released only occasionally, when the user asks
+  * Major versions (X.0.0): always released

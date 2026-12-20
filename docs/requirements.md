@@ -3027,7 +3027,7 @@ both. About 430 pixels wide
     `1`, so most files say just `Track 7`
   * `size · length · type`
   * Clicking `ⓘ` pins it, with its own `✕`, until that or `ⓘ` is clicked
-* **Jump:** an arrow out of a box, "Jump to fullscreen view for this file",
+* **Jump:** a crosshair, "Jump to fullscreen view for this file",
   opens the full window view ([WEB-36](#web-36)) at the player's file, from
   the grid or from another file, so its context menu ([WEB-24](#web-24)) is a
   right-click away. It stops a slideshow. A file the view no longer holds,

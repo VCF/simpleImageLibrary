@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.0.2 - 2026-12-20
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: the player has a button, between `ⓘ` and `✕`, that jumps to the full
