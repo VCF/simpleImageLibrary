@@ -3225,6 +3225,23 @@ grid's filter help (`?`) those of the grid
     autocomplete
   * A pick from the list that matches the text typed in all but case keeps
     the case typed, so a case-only rename can be queued
+* LINK on a tag adds, beneath its tag box, a checkbox `Add link as child of
+  selected tag`, with an ⓘ to its left. Checked, it shows a `Link Name` box
+  and a `Done` button: the link is made as a new child of the tag, which
+  stays as it is, and no files move. It queues `LINK='TAG/NAME -> TARGET'`,
+  a LINK whose source is new, eg `LINK='Artist/Mozart/Classical ->
+  Music/Genre/Classical'`
+  * The Link Name follows the target, taking its last level (`Classical` for
+    `Music/Genre/Classical`), until typed in. Emptied, it follows again
+  * Enter in the tag box, or a pick from its list, takes the target and
+    moves to the Link Name. Enter there, or Done, queues it. The tag box's
+    list opens above it, room allowing, so it doesn't cover the checkbox
+  * Done refuses, with a reason: no name (`Enter a Link Name, or uncheck 'Add
+    link as child of selected tag'`); a name with `/` or `:`, as the link is
+    one level down, or with what a tag level can't hold ([TAG-03](#tag-03));
+    a name already in the tag, as a tag, alias or see-also link; a reserved
+    target; and a target that would loop: the tag itself, a tag above it, or
+    the new link or inside it
 * The box refuses, with a reason, what SIL would refuse ([REQ-11](#req-11)):
   the source itself, for MAP and LINK a target inside the source, and reserved
   tags. A TAGRENAME that changes only the case is taken, with SIL's note on
@@ -3259,6 +3276,10 @@ grid's filter help (`?`) those of the grid
     similar. Unlike LINK, any files within the See Also target tag will NOT be
     collected under the link's parent tag. Intended to ease navigation within
     related tags, eg Reaction/Confused -> See Also: Reaction/Concerned
+  * **Add link as child of selected tag**: Select this box if you wish for
+    the current tag to remain in place, and the link to be created as a child
+    of it. You will be given the option to name the link. No content will be
+    moved with this option, just a new child link created
 
 <a id="web-41"></a>
 # WEB-41 Queued tag tree changes
@@ -3271,7 +3292,8 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
   see-also rename's target the name after the prefix
 * A new change replaces one of the same operation queued for the same entry,
   as the latest is meant, except that `SEEALSO`s to different tags are all
-  kept. Different operations on one entry are all kept, in queue order.
+  kept. A new child link ([WEB-40](#web-40)) is an entry of the tag it is made
+  in, and replaces only one of the same Link Name there. Different operations on one entry are all kept, in queue order.
   Unqueue takes off all of an entry's changes
 * Done detection on reload, from the data:
   * `REMAP` once the data's remaps have the source; `LINK` once its aliases
@@ -3288,14 +3310,15 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
 * In the manifest they form one block, after names and before operations
   ([WEB-23](#web-23)), each line preceded by a comment saying what it does. A
   `LINK` that moves images still asks at the terminal ([REQ-11](#req-11)), and
-  its comment says to expect it
+  its comment says to expect it. A new child link's comment says no files
+  move
 * Each names the tree as WebSIL showed it, so the block is put in an order that
   keeps those names valid:
   1. Link removals (`LINK` or `SEEALSO` with `!`), as a link names its target:
      `LINK='Funny -> !Meme'` comes before `TAGRENAME='Meme -> Joke'`, which
      would first repoint `Funny` to `Joke`
-  2. Changes to links only: `SEEALSO` additions, and alias and see-also
-     renames. A later move carries them along, repointed or moved with their
+  2. Changes to links only: `SEEALSO` additions, new child links, and alias
+     and see-also renames. A later move carries them along, repointed or moved with their
      folder
   3. Moves of tags (`REMAP`, `LINK`, a tag's `TAGRENAME`, case-only included).
      A move comes before one that moves its source or its target:

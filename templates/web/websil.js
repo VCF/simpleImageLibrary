@@ -106,6 +106,9 @@
     REMOVE_ALIAS: 'Remove this symbolic link. No files move: they were always in the tag it ' +
       'points to.',
     REMOVE_SEE: 'Remove this see also link. Nothing else changes.',
+    LINK_CHILD: 'Select this box if you wish for the current tag to remain in place, and the ' +
+      'link to be created as a child of it. You will be given the option to name the link. No ' +
+      'content will be moved with this option, just a new child link created',
     UNQUEUE: 'Take the change queued for this entry off the queue. Nothing else queued is ' +
       'affected.',
   };
@@ -348,6 +351,11 @@
   let treeTyped = '';
   /** The text the tree box opened with, about which nothing is said. */
   let treePrefill = '';
+  /**
+   * Whether the tree box's Link Name was typed in, so no longer follows its
+   * target (LINK's 'Add link as child', WEB-40).
+   */
+  let treeNameTyped = false;
   /** Where the tree menu was opened, to place it again as it grows. */
   let treeAt = { x: 0, y: 0 };
   /** A left click closed the tag menu; the click it ends shouldn't act too. */
@@ -1349,6 +1357,9 @@
    *     name is what a rename box is for
    * @param {function(): boolean} [opts.off] - Offer nothing while it gives
    *     true, as for a name that isn't a tag
+   * @param {function(): boolean} [opts.above] - Show the list above the
+   *     input, room allowing, while it gives true, so it doesn't cover what
+   *     is beneath, as the tree box's 'Add link as child' box
    * @param {boolean} [opts.filter] - A filter box: '=' may lead too, and
    *     text with '*' is offered as a pattern, with the images it matches
    * @param {function(): void} [opts.onBackspace] - Empty input and Backspace;
@@ -1480,6 +1491,8 @@
       list.style.left = r.left + 'px';
       list.style.top = r.bottom + 4 + 'px';
       list.hidden = false;
+      const h = list.getBoundingClientRect().height;
+      if (opts.above && opts.above() && r.top - 4 - h >= 8) list.style.top = r.top - 4 - h + 'px';
       mark();
     }
 
@@ -3662,6 +3675,11 @@
     const input = $('trInput');
     input.placeholder = op === 'TAGRENAME' ? 'New name' : 'Target tag';
     input.value = treePrefill = treeTyped = op === 'TAGRENAME' ? treeEntry.path : '';
+    $('trChildRow').hidden = !(op === 'LINK' && treeEntry.kind === 'tag');
+    $('trChild').checked = false;
+    $('trChildBox').hidden = true;
+    $('trName').value = '';
+    treeNameTyped = false;
     showTreeMsg('');
     $('trBox').hidden = false;
     placeTreeMenu();
@@ -3788,6 +3806,112 @@
   }
 
   /**
+   * Whether the tree box makes a LINK as a new child of the tag, its 'Add
+   * link as child of selected tag' box checked (WEB-40).
+   * @returns {boolean}
+   */
+  function treeChildOn() {
+    return treeOp === 'LINK' && $('trChild').checked;
+  }
+
+  /**
+   * Check a new child link's Link Name: one tag level, not already taken
+   * in the tag.
+   * @param {TreeEntry} entry - The tag the link is made in
+   * @param {string} raw - The text typed
+   * @returns {{name: string, fault: string}} The name as it would be
+   *     queued, and why SIL would refuse it ('' if not)
+   */
+  function childNameCheck(entry, raw) {
+    const name = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+    const out = (fault = '') => ({ name, fault });
+    if (!name) return out("Enter a Link Name, or uncheck 'Add link as child of selected tag'");
+    if (/[/:]/.test(name)) return out("The link is made in this tag, so its name can't hold '/' or ':'");
+    if (!TAG_LEVEL_RE.test(name)) return out('It needs a name, of letters, digits, space, _ and -');
+    if (name.toLowerCase().startsWith(SEE_ALSO_PREFIX.toLowerCase())) {
+      return out(`A tag can't start with '${SEE_ALSO_PREFIX}'`);
+    }
+    if (treePathTaken(entry.path + '/' + name)) return out(`'${entry.path}/${name}' already exists`);
+    return out();
+  }
+
+  /**
+   * Check a new child link's target. It must not loop: the target can't
+   * be the tag the link is made in, a tag above it, or the link itself.
+   * @param {TreeEntry} entry - The tag the link is made in
+   * @param {string} raw - The target typed or picked
+   * @param {string} name - The Link Name as childNameCheck gives it; '' if
+   *     not yet known
+   * @returns {{target: string, fault: string}} As treeCheck
+   */
+  function childTargetCheck(entry, raw, name) {
+    const target = cleanTag(raw);
+    const out = (fault = '') => ({ target, fault });
+    if (!target) return out('Type a tag');
+    const top = reservedTop(target);
+    if (top) return out(`'${top}' is a reserved tag; SIL won't use it here`);
+    const within = (a, b) => a === b || a.startsWith(b + '/');
+    if (within(followAliases(entry.path), tagKey(target))) {
+      return out('This tag is the target or inside it: the link would loop');
+    }
+    if (name && within(target.toLowerCase(), (entry.path + '/' + name).toLowerCase())) {
+      return out("The target can't be the link or inside it");
+    }
+    return out();
+  }
+
+  /**
+   * Fill the Link Name with the leaf of the tree box's target, unless the
+   * Link Name was typed in.
+   * @returns {void}
+   */
+  function followChildName() {
+    if (treeNameTyped || !treeChildOn()) return;
+    const target = cleanTag(treeTyped);
+    $('trName').value = target.slice(target.lastIndexOf('/') + 1);
+  }
+
+  /**
+   * Take the tree box's target, for a new child link: fill the Link Name
+   * (followChildName) and move to it, unless the target is refused.
+   * @param {string} raw - The target typed or picked
+   * @returns {void}
+   */
+  function takeChildTarget(raw) {
+    $('trInput').value = treeTyped = raw;
+    followChildName();
+    const c = childTargetCheck(treeEntry, raw, '');
+    if (c.fault) {
+      showTreeMsg(c.fault, true);
+      $('trInput').focus();
+      return;
+    }
+    showTreeMsg('');
+    $('trName').focus();
+    $('trName').select();
+  }
+
+  /**
+   * Take a new child link, on Done: check its Link Name and target, and
+   * if SIL would take them, close the menu and queue it, as LINK of a new
+   * source, which moves no files. If refused, the box stays open with the
+   * reason.
+   * @returns {void}
+   */
+  function submitChild() {
+    const n = childNameCheck(treeEntry, $('trName').value);
+    const c = n.fault ? n : childTargetCheck(treeEntry, treeTyped, n.name);
+    if (c.fault) {
+      showTreeMsg(c.fault, true);
+      (n.fault ? $('trName') : $('trInput')).focus();
+      return;
+    }
+    const change = { op: 'LINK', src: treeEntry.path + '/' + n.name, target: c.target, kind: 'child' };
+    closeTreeMenu();
+    queueTree(change);
+  }
+
+  /**
    * A queued tag tree change (WEB-41): the parameter it writes, as
    * `${op}='${src} -> ${target}'`.
    * @typedef {Object} TreeChange
@@ -3797,7 +3921,9 @@
    * @property {string} target - The target as treeCheck gives it; for a
    *     see also rename, the new name after the prefix; '!' and the link's
    *     target for a removal
-   * @property {('tag'|'alias'|'see')} kind - The tree entry's kind
+   * @property {('tag'|'alias'|'see'|'child')} kind - The tree entry's
+   *     kind; 'child' for a LINK made as a new child of a tag, its src the
+   *     new link's path in that tag
    */
 
   /**
@@ -3844,8 +3970,10 @@
    * @returns {boolean}
    */
   function treeChangeIs(p, entry) {
-    if (p.kind !== entry.kind) return false;
     const l = (s) => s.toLowerCase();
+    // A new child link marks the tag it is made in
+    if (p.kind === 'child') return entry.kind === 'tag' && l(p.src.slice(0, p.src.lastIndexOf('/'))) === l(entry.path);
+    if (p.kind !== entry.kind) return false;
     if (entry.kind === 'see' && p.op === 'SEEALSO') {
       return l(p.src) === l(entry.parent) && l(p.target) === '!' + l(entry.target);
     }
@@ -3933,6 +4061,10 @@
     if (p.op === 'REMAP') {
       return `# Move everything in ${p.src} to ${target}, and remove ${p.src}. SIL remembers this, applying ${target} whenever ${p.src} is given`;
     }
+    if (p.op === 'LINK' && p.kind === 'child') {
+      const cut = p.src.lastIndexOf('/');
+      return `# Add the link ${p.src.slice(cut + 1)} in ${p.src.slice(0, cut)}, pointing to ${target}. No files move`;
+    }
     if (p.op === 'LINK') {
       return p.target.startsWith('!')
         ? `# Remove the link ${p.src} (to ${target}). No files move`
@@ -3954,7 +4086,7 @@
   /**
    * Where a tree change comes in the manifest's tree block (treeOrder):
    * 0 a link removal, 1 a change to links only (a SEEALSO addition, a link
-   * rename), 2 a move of a tag (REMAP, LINK, a tag's TAGRENAME).
+   * rename, a new child link), 2 a move of a tag (REMAP, LINK, a tag's TAGRENAME).
    * @param {TreeChange} p
    * @returns {number}
    */
@@ -4059,6 +4191,13 @@
    * @returns {void}
    */
   function showTreeCheck() {
+    if (treeChildOn()) {
+      const typed = $('trName').value.trim();
+      const n = typed ? childNameCheck(treeEntry, typed) : { name: '', fault: '' };
+      const c = n.fault || !treeTyped.trim() ? n : childTargetCheck(treeEntry, treeTyped, n.name);
+      showTreeMsg(c.fault, !!c.fault);
+      return;
+    }
     if (!treeOp || !treeTyped.trim() || treeTyped === treePrefill) { showTreeMsg(''); return; }
     const c = treeCheck(treeOp, treeEntry, treeTyped);
     showTreeMsg(c.fault || c.note, !!c.fault);
@@ -4067,11 +4206,13 @@
   /**
    * Take the tree box's target: check it (treeCheck), and if SIL would
    * take it, close the menu and queue it (queueTree). If refused, the box
-   * stays open with the reason.
+   * stays open with the reason. For a new child link, the target is taken
+   * and the Link Name is next (takeChildTarget).
    * @param {string} [picked] - A tag picked from the box's list; else its text
    * @returns {void}
    */
   function submitTree(picked) {
+    if (treeChildOn()) { takeChildTarget(picked ?? treeTyped); return; }
     let raw = treeTyped;
     // A tag picked stands, but one matching the text in all but case keeps
     // the case typed, for a TAGRENAME that changes only that
@@ -5452,8 +5593,36 @@
       allowNew: true,
       get newFirst() { return treeOp === 'TAGRENAME'; },
       off: () => treeEntry?.kind === 'see',
+      above: () => !$('trChildRow').hidden,
     });
-    $('trInput').addEventListener('input', () => { treeTyped = $('trInput').value; showTreeCheck(); });
+    $('trInput').addEventListener('input', () => {
+      treeTyped = $('trInput').value;
+      followChildName();
+      showTreeCheck();
+    });
+    const childInfo = $('trChildInfo');
+    childInfo.setAttribute('aria-label', TREE_INFO.LINK_CHILD);
+    childInfo.addEventListener('mouseenter', () => showTreeTip(childInfo, TREE_INFO.LINK_CHILD));
+    childInfo.addEventListener('focus', () => showTreeTip(childInfo, TREE_INFO.LINK_CHILD));
+    childInfo.addEventListener('mouseleave', hideTreeTip);
+    childInfo.addEventListener('blur', hideTreeTip);
+    $('trChild').addEventListener('change', () => {
+      $('trChildBox').hidden = !$('trChild').checked;
+      followChildName();
+      showTreeCheck();
+      placeTreeMenu();
+    });
+    // Typed in, the Link Name no longer follows the target, unless emptied
+    $('trName').addEventListener('input', () => {
+      treeNameTyped = $('trName').value.trim() !== '';
+      showTreeCheck();
+    });
+    $('trName').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      submitChild();
+    });
+    $('trDone').addEventListener('click', submitChild);
     // Enter with no list open takes the text; with one, attachComplete
     // takes the tag marked, and has prevented this
     $('trInput').addEventListener('keydown', (e) => {

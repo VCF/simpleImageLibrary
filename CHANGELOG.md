@@ -37,6 +37,10 @@ Not released: a version tag only.
   the names WebSIL showed valid: link removals, then other link changes,
   then moves of tags, a move before one that would move its tag (eg
   `Animal/Dgo` renamed before `Animal`)
+* WebSIL: the tree menu's `LINK` can instead add a link as a new child of
+  the tag, leaving the tag in place and moving nothing: check "Add link as
+  child of selected tag", then give the link's name, which starts as the
+  target's last level
 
 ### Changed
 

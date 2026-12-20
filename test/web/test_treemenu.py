@@ -524,6 +524,173 @@ def test_the_empty_queue_mentions_the_tree(page):
     assert "right-click it in the tag tree" in page.el("#pendingBody").text
 
 
+# ------------------------------------------------------- new child link
+
+
+def open_child(page, path):
+    """Open LINK in a tag's tree menu and check 'Add link as child of
+    selected tag'.
+
+    Args:
+        page: The WebSIL fixture, opened.
+        path: The tag, eg 'Meme'.
+
+    Returns:
+        None, with the Link Name showing.
+    """
+    open_tree_menu(page, tree_button(page, path))
+    pick_op(page, "LINK")
+    page.wait(lambda d: page.visible("#trBox"))
+    page.el("#trChild").click()
+    page.wait(lambda d: page.visible("#trChildBox"))
+
+
+def link_name(page):
+    """The Link Name's text.
+
+    Args:
+        page: The WebSIL fixture, with a new child link's box open.
+
+    Returns:
+        str
+    """
+    return page.el("#trName").get_attribute("value")
+
+
+def test_only_link_offers_a_child_link_with_its_info_text(page):
+    page.open("tree=open")
+    open_tree_menu(page, tree_button(page, "Meme"))
+    for label in ("MAP", "TAGRENAME", "SEEALSO"):
+        pick_op(page, label)
+        page.wait(lambda d: page.visible("#trBox"))
+        assert not page.visible("#trChildRow")
+    pick_op(page, "LINK")
+    page.wait(lambda d: page.visible("#trChildRow"))
+    assert " ".join(page.el("#trChildRow").text.split()) == "ⓘ Add link as child of selected tag"
+    assert not page.el("#trChild").is_selected()
+    assert not page.visible("#trChildBox")
+    info = page.el("#trChildInfo")
+    ActionChains(page.driver).move_to_element(info).perform()
+    page.wait(lambda d: page.visible("#tooltip"))
+    text = page.el("#tooltip").get_attribute("textContent")
+    assert text.startswith("Select this box if you wish for the current tag to remain in place")
+    assert info.get_attribute("aria-label") == text
+    # Unchecked again, Enter queues LINK as before
+    page.el("#trChild").click()
+    page.el("#trChild").click()
+    page.wait(lambda d: not page.visible("#trChildBox"))
+    tree_submit(page, "Joke")
+    page.wait(lambda d: not page.visible("#treeMenu"))
+    assert tree_queue(page) == [{"op": "LINK", "src": "Meme", "target": "Joke", "kind": "tag"}]
+
+
+def test_the_link_name_follows_the_target_until_typed_in(page):
+    page.open("tree=open")
+    open_child(page, "Meme")
+    assert link_name(page) == ""
+    tree_type(page, "animal/dog")
+    page.wait(lambda d: link_name(page) == "Dog")
+    tree_type(page, "Animal/Cat")
+    page.wait(lambda d: link_name(page) == "Cat")
+    page.el("#trName").send_keys(" Pics")
+    tree_type(page, "Animal/Dog")
+    assert link_name(page) == "Cat Pics"
+    # Emptied, it follows again
+    page.el("#trName").send_keys(Keys.CONTROL, "a")
+    page.el("#trName").send_keys(Keys.DELETE)
+    tree_type(page, "Animal")
+    page.wait(lambda d: link_name(page) == "Animal")
+
+
+def test_a_target_typed_before_checking_fills_the_link_name(page):
+    page.open("tree=open")
+    open_tree_menu(page, tree_button(page, "Meme"))
+    pick_op(page, "LINK")
+    page.wait(lambda d: page.visible("#trBox"))
+    tree_type(page, "Animal/Dog")
+    # The list opens above the box, leaving the checkbox to click
+    page.wait(lambda d: page.visible("#complete"))
+    assert page.el("#complete").rect["y"] + page.el("#complete").rect["height"] \
+        <= page.el("#trInput").rect["y"]
+    page.el("#trChild").click()
+    page.wait(lambda d: link_name(page) == "Dog")
+
+
+def test_enter_moves_to_the_link_name_and_queues_from_it(page):
+    page.open("tree=open")
+    open_child(page, "Meme")
+    tree_submit(page, "Animal/Dog")
+    page.wait(lambda d: page.driver.switch_to.active_element.get_attribute("id") == "trName")
+    assert page.visible("#treeMenu")
+    assert tree_queue(page) == []
+    page.el("#trName").send_keys(Keys.ENTER)
+    page.wait(lambda d: not page.visible("#treeMenu"))
+    toast_says(page, "Queued: LINK='Meme/Dog -> Animal/Dog'")
+    assert tree_queue(page) == [
+        {"op": "LINK", "src": "Meme/Dog", "target": "Animal/Dog", "kind": "child"}]
+
+
+def test_done_queues_a_child_link_that_marks_its_tag(page):
+    page.open("tree=open")
+    open_child(page, "Animal/Cat")
+    tree_type(page, "Meme")
+    page.el("#trName").send_keys(Keys.CONTROL, "a")
+    page.el("#trName").send_keys("Cat Memes")
+    page.el("#trDone").click()
+    page.wait(lambda d: not page.visible("#treeMenu"))
+    cat = tree_button(page, "Animal/Cat")
+    assert "queued" in cat.get_attribute("class")
+    assert cat.get_attribute("title") == "Queued: LINK='Animal/Cat/Cat Memes -> Meme'"
+    # A LINK of the tag itself is kept beside it; Unqueue takes both off
+    queue_tree(page, tree_button(page, "Animal/Cat"), "LINK", "Pets/Cat")
+    assert len(tree_queue(page)) == 2
+    lines = pending_manifest(page)
+    assert tree_block(lines) == ["LINK='Animal/Cat/Cat Memes -> Meme'", "LINK='Animal/Cat -> Pets/Cat'"]
+    assert "# Add the link Cat Memes in Animal/Cat, pointing to Meme. No files move" in lines
+    page.open("tree=open")
+    open_tree_menu(page, tree_button(page, "Animal/Cat"))
+    pick_op(page, "Unqueue")
+    page.wait(lambda d: not page.visible("#treeMenu"))
+    assert tree_queue(page) == []
+
+
+@pytest.mark.parametrize("tag,target,name,reason", [
+    ("Meme", "Animal", "", "Enter a Link Name, or uncheck 'Add link as child of selected tag'"),
+    ("Meme", "Animal", "%%", "It needs a name, of letters, digits, space, _ and -"),
+    ("Meme", "Animal", "Cute/Dog", "The link is made in this tag, so its name can't hold '/' or ':'"),
+    ("Meme", "Animal", "See also - Pets", "A tag can't start with 'See also - '"),
+    ("Animal", "Meme", "Dog", "'Animal/Dog' already exists"),
+    ("Animal/Dog", "Animal", "Up", "This tag is the target or inside it: the link would loop"),
+    ("Animal/Dog", "Animal/Dog", "Self", "This tag is the target or inside it: the link would loop"),
+    ("Animal/Dog", "Doge", "Self", "This tag is the target or inside it: the link would loop"),
+    ("Meme", "Date/2021", "Old", "'Date' is a reserved tag; SIL won't use it here"),
+    ("Meme", "Meme/Pics/Cats", "Pics", "The target can't be the link or inside it"),
+])
+def test_done_refuses_what_sil_would(page, tag, target, name, reason):
+    page.open("tree=open")
+    open_child(page, tag)
+    tree_type(page, target)
+    box = page.el("#trName")
+    box.send_keys(Keys.CONTROL, "a")
+    box.send_keys(Keys.DELETE)
+    if name:
+        box.send_keys(name)
+    page.el("#trDone").click()
+    page.wait(lambda d: tree_message(page) == (reason, True))
+    assert page.visible("#trChildBox")
+    assert tree_queue(page) == []
+
+
+@pytest.mark.req("WEB-41")
+def test_a_child_link_is_done_once_its_alias_is_there(page):
+    page.open("tree=open")
+    seed(page, [
+        {"op": "LINK", "src": "Funny", "target": "Meme", "kind": "child"},
+        {"op": "LINK", "src": "Meme/Dog", "target": "Animal/Dog", "kind": "child"},
+    ])
+    assert [p["src"] for p in tree_queue(page)] == ["Meme/Dog"]
+
+
 # ------------------------------------------------------------------ order
 
 
@@ -651,3 +818,30 @@ def test_sil_carries_out_the_tree_block_and_the_page_sees_it_done(page, site):
     assert not {"Meme", "Animal/Dog"} & set(data["tags"])
     assert data["aliases"] == []
     assert data["seeAlso"] == [["animal/Hound/See also - Joke Box", "Joke Box"]]
+
+
+@pytest.mark.req("WEB-41", "REQ-11")
+def test_sil_makes_a_child_link_and_moves_nothing(page, site):
+    name = f"tree child {uuid.uuid4().hex[:8]}"
+    lib = site / name
+    shutil.copytree(site / "lib", lib, symlinks=True)
+    page.open("tree=open", library=name)
+    before = page.driver.execute_script("return window.SIL_DATA.tags")
+    open_child(page, "Animal/Cat")
+    tree_type(page, "Meme")
+    page.el("#trName").send_keys(Keys.CONTROL, "a")
+    page.el("#trName").send_keys("Cat Memes")
+    page.el("#trDone").click()
+    page.wait(lambda d: not page.visible("#treeMenu"))
+    manifest = site / f"{name}.txt"
+    queued = "\n".join(pending_manifest(page))
+    manifest.write_text(re.sub(r"(?m)^LIBRARY=.*$", f"LIBRARY={lib}", queued))
+    env = dict(os.environ, HOME=str(site / "home"))
+    # HEADLESS: a LINK that would move files changes nothing rather than ask
+    subprocess.run([PROJECT_ROOT / "sil", f"LIBRARY={lib}", "HEADLESS", "BUILDWEB", manifest],
+                   cwd=site, env=env, check=True, capture_output=True, text=True)
+    page.open("tree=open", library=name)
+    assert tree_queue(page) == []
+    data = page.driver.execute_script("return window.SIL_DATA")
+    assert ["Animal/Cat/Cat Memes", "Meme"] in data["aliases"]
+    assert data["tags"] == before
