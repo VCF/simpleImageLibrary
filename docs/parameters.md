@@ -950,10 +950,12 @@ folder in any web browser, with no server or network. See WebSIL in the README
 * Audio files are in `web/imageData.js` too, with their metadata and cover art
   in `web/audioData.js`, read through a cache in `web/cache/` so a build reads
   only audio files that are new or have changed, and says how many it read.
-  The cache's cover art is capped at 800 pixels and follows `SHRINK`; changing
-  `SHRINK` or its parameters empties the cache, so the next build reads every
-  audio file again. Deleting `web/cache/` is safe, at the cost of one slow
-  build. The page itself doesn't show audio yet
+  The cache's cover art is capped at 800 pixels and follows `SHRINK` as the
+  configuration files set it (a `SHRINK` on the command line or in a manifest
+  is for the files loaded, and leaves the cache alone); changing `SHRINK` or
+  its parameters there empties the cache, so the next build reads every audio
+  file again. Deleting `web/cache/` is safe, at the cost of one slow
+  build
 * The page files are copied from SIL's `templates/web` on each build, so a
   library picks up changes to the page from SIL updates
 * Runs after everything else on the command line, so the page shows its

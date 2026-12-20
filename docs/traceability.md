@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1071 tests (832 BATS, 239 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+1073 tests (833 BATS, 240 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -75,17 +75,17 @@ None.
 | WEB-21 | Tag tree | 2 | web/test_websil 2 |
 | WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
 | WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
-| WEB-24 | Context menu | 7 | web/test_audio_page 4, web/test_menu 2, web/test_websil 1 |
+| WEB-24 | Context menu | 8 | web/test_audio_page 5, web/test_menu 2, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 11 | web/test_audio_page 1, web/test_menu 9, web/test_selection 1 |
 | WEB-26 | Context menu: name | 3 | web/test_websil 3 |
-| WEB-27 | Operation tags | 18 | copy 1, manifest 1, tags 3, web/test_audio_page 4, web/test_menu 5, web/test_selection 2, web/test_websil 2 |
+| WEB-27 | Operation tags | 19 | copy 1, manifest 1, tags 3, web/test_audio_page 5, web/test_menu 5, web/test_selection 2, web/test_websil 2 |
 | WEB-28 | Tag autocomplete | 5 | web/test_websil 5 |
 | WEB-29 | Queueing names | 5 | web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 17 | web/test_audio_page 1, web/test_player 1, web/test_selection 15 |
 | WEB-32 | Queued changes dialog | 7 | web/test_selection 7 |
 | WEB-33 | Queueing field tags | 19 | web/test_fields 18, webcache 1 |
-| WEB-34 | Audio in the page's data | 24 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 20 |
+| WEB-34 | Audio in the page's data | 25 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 21 |
 | WEB-35 | Audio tiles | 18 | web/test_audio 15, web/test_player 3 |
 | WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
 | WEB-37 | The player | 23 | web/test_keys 1, web/test_player 22 |
@@ -102,12 +102,12 @@ None.
 | AUDIOAUTOTITLE | 6 |  |
 | AUTOTAG | 10 |  |
 | AUTOTITLE | 9 |  |
-| BUILDWEB | 57 |  |
+| BUILDWEB | 58 |  |
 | CHECK | 35 |  |
 | CLEANTREE | 9 |  |
 | CLEANUNDERSCORE | 5 |  |
 | COPY | 34 | CP (2), SILCOPY (4) |
-| FLATTEN | 7 |  |
+| FLATTEN | 8 |  |
 | GIFFOLDER | 5 |  |
 | GITWEB | 11 | WEBGIT (2) |
 | HEADLESS | 10 |  |
@@ -125,7 +125,7 @@ None.
 | REMAP | 20 | MAP (1), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 22 |  |
 | SHARED | 11 |  |
-| SHRINK | 48 |  |
+| SHRINK | 49 |  |
 | SHRINKMINPSNR | 9 |  |
 | SHRINKMINQUAL | 8 |  |
 | SHRINKMINSAVE | 6 |  |
@@ -147,7 +147,7 @@ None.
 | Tag | Kind | Tests |
 | --- | --- | ---: |
 | ADDED | success | 50 |
-| SHRINK | success | 48 |
+| SHRINK | success | 49 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 9 |
 | DUPE | success | 38 |

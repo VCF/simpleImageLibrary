@@ -301,7 +301,23 @@ not even a network connection.
   by several images shows its number, eg `~2`, in another color. Names are
   queued as `NAME=` lines, after the tag changes
 
-* **Summary**: counts and sizes of images by type, and a histogram of sizes
+* **Audio**: audio files are tiles too, showing their cover art, title and
+  artist, with a play button in the middle. The full window view shows the
+  cover beside the details (album, track, year, length). The type filter has
+  All images, All audio and All video, and an Album sort groups tracks by
+  album, disc and track. The Play audio button, beside Slideshow, plays the
+  audio shown, in the order shown, as a playlist that wraps. The player opens
+  at the bottom right, and the keyboard's media keys work through it
+  * Keys, while it is open: Space plays or pauses, Up and Down set the volume
+    in the full window view, `M` mutes, Shift+Left and Shift+Right seek 10
+    seconds, and `[` and `]` go to the previous or next file. Keys typed into
+    a text box always go to the text
+* **Field tags**: a tag can hold `@` fields that SIL fills in from each file's
+  metadata (see `TAG` above), eg `Audio/@Artist/@Album`. The tag boxes list
+  the fields as `@` is typed, and preview what each selected file would get.
+  The rule is queued as written, for SIL to fill in when the manifest runs
+* **Summary**: counts and sizes of files by kind (images, video, audio), the
+  total playing time, and a histogram of sizes
 
 The page's data isn't updated by every run, which would be slow for a large
 library. Instead, each run that changes the library notes the time in
@@ -310,6 +326,16 @@ says when its data is out of date and how to rebuild it. `web/` and
 `WebSIL.html` are kept out of git, as each copy of a library builds its own.
 To share the page with people who clone the library but don't run `sil`, run
 `sil GITWEB=on BUILDWEB`, then commit `web/` and `WebSIL.html`.
+
+Audio metadata and cover art are read through a cache, `web/cache/`, so a
+build reads only the audio files that are new or have changed (about 45 ms a
+file over NFS, or 8 minutes for 10,000 tracks read in full). Covers there are
+capped at 800 pixels and follow the `SHRINK` in `sil.conf` (not a one-off on
+the command line); changing that, or the fields SIL knows, empties the cache,
+and the next build reads every file again. The
+cache is derived, so deleting it is safe, at the cost of one slow build. It
+is always kept out of git, `GITWEB` or not, as purchased covers belong to the
+store: a clone shows no covers until its first `BUILDWEB`.
 
 # Installation
 

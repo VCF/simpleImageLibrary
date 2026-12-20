@@ -262,3 +262,14 @@ def test_other_operations_apply_to_audio(page):
     toast_says(page, "Queued: remove this audio file from the library")
     lines = pending_manifest(page)
     assert lines[lines.index("REMOVE") + 1].startswith(file_id(page, "ogg"))
+    assert "# Remove 1 file(s) from this library: each file, its tags, and its" in lines
+
+
+@pytest.mark.req("WEB-27", "WEB-24")
+def test_the_refetch_dialog_names_audio_as_files(page):
+    open_audio(page)
+    open_menu(page, tile(page, "Zed"))
+    offered(page, "silrefetch")
+    page.el("#complete [role=option]").click()
+    page.wait(lambda d: page.visible("#refetchDlg"))
+    assert page.el("#rfHead").text == "Refetching this audio file"

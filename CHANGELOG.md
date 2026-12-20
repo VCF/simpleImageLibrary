@@ -48,12 +48,27 @@ See these documents for more detail:
 * `BUILDWEB` writes audio files' metadata and cover art for WebSIL, through a
   cache in `web/cache/` (kept out of git), so a build reads only new or
   changed audio files and says how many it read. Cover art there is capped at
-  800 pixels and follows `SHRINK`
-* WebSIL shows audio: tiles of cover art (or musical notes) with the title
-  and artist, and the full window view, larger. Nothing plays yet. The
-  slideshow skips audio. The type filter groups suffixes under All images,
-  All audio and All video; a new Album sort, and Newest and Oldest put a
-  day's audio in album order. The count and empty grid say "files"
+  800 pixels and follows the `SHRINK` of the configuration files (a one-off
+  `SHRINK` on the command line leaves the cache alone)
+* WebSIL shows and plays audio: tiles of cover art (or musical notes) with
+  the title and artist, and the full window view, larger, each with a play
+  button. The slideshow skips audio. The type filter groups suffixes under
+  All images, All audio and All video; a new Album sort, and Newest and
+  Oldest put a day's audio in album order. The count and empty grid say
+  "files"
+* WebSIL's player, at the bottom right: play and pause, seek, perceptual
+  volume, previous and next, and the keyboard's media keys (Media Session).
+  The Play audio button plays the audio shown as a playlist that wraps.
+  Keys: Space plays or pauses, `S` the slideshow, Up and Down the volume,
+  `M` mutes, Shift+Left and Shift+Right seek, `[` and `]` previous and next;
+  the slideshow's delay moves to `,` and `.`. Keys typed into a text box go
+  to the text
+* WebSIL's statistics count images, video and audio apart, with the total
+  playing time; the right-click menu says "audio file", and `SILMAKEGIF`
+  leaves audio out
+* WebSIL queues field tags such as `Audio/@Artist/@Album`: the tag boxes
+  list the fields after `@`, preview what each file will get, and refuse
+  what SIL would
 * Audio fields, read from a file's tags: `@Artist`, `@AlbumArtist`, `@Album`,
   `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear` and
   `@OriginalYear`; and `@Source`, the store it came from (`Amazon`,

@@ -26,8 +26,8 @@
   /* Field tags (WEB-33), rules SIL fills in per file */
   --field: #ff9e64;
   --heat: #22a855;
-  /* The statistics' kinds (WEB-10): clear of the accent's default blue and
-     of the colors above */
+  /* The statistics' kinds (WEB-10): clear of the accent's default blue.
+     Video shares --field's orange, which never shows in the statistics */
   --kImages: #4cc9d6; --kVideo: #f59e4b; --kAudio: #e86fc4;
   --glass: rgb(22 25 30 / 0.72);
   --tile: 180px;

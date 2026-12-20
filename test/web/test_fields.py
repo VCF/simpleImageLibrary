@@ -179,6 +179,13 @@ def test_an_at_after_a_letter_lists_no_fields_and_is_refused(page):
     ("Rock|Pop", "'Rock|Pop': '|' is a reserved character for field fallback"),
     ("@Title|", "'@Title|': '|' is a reserved character for field fallback"),
     ("@Title|Un@known", "'@Title|Un@known': '@' is a reserved character for extracted tags"),
+    # SIL's [[:alnum:]] holds every letter, not only ASCII
+    ("Café@Artist", "'Café@Artist': '@' is a reserved character for extracted tags"),
+    # Cleaning would bring the fields together, which SIL refuses
+    ("@Disc.@Track x", "'@Disc.@Track x': cleaned, it would be '@Disc@Track x', where a field "
+                     "follows a letter or digit; put a space before the field"),
+    ("@Title(@Album)", "'@Title(@Album)': cleaned, it would be '@Title@Album', where a field "
+                       "follows a letter or digit; put a space before the field"),
 ])
 def test_tags_sil_would_refuse_are_refused_with_sils_reason(page, text, fault):
     open_audio(page)
@@ -246,7 +253,7 @@ def test_the_selection_bar_shows_a_field_tag_chip_with_its_previews(page):
     assert chip.get_attribute("title") == (
         "Audio/@Artist, filled in by SIL from each file:\nAudio/Solo  (Zed)\nAudio/The Band  (Alpha)")
     page.el("#addTagsBtn").click()
-    toast_says(page, "Queued: add Audio/@Artist for 2 image(s)")
+    toast_says(page, "Queued: add Audio/@Artist for 2 file(s)")
     entry = queued(page)[0]
     assert entry["tags"] == ["Audio/@Artist"] and len(entry["hashes"]) == 2 and entry["at"] > 0
 

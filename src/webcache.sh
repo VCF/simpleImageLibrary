@@ -41,6 +41,9 @@ declare -g _silWebCacheProbeMs=50
 ## files, and those read
 declare -g _silWebAudioCount=0 _silWebAudioRead=0
 
+## The parameters the cache's art follows, as shrinkImage reads them
+declare -ga _silWebArtParams=(SHRINK SHRINKTRIGGER SHRINKMINSAVE SHRINKMINQUAL SHRINKMINPSNR FLATTEN)
+
 #######################################
 # Path of the library's web page cache.
 # Globals:
@@ -53,9 +56,34 @@ function webCacheDir {
 }
 
 #######################################
+# The art settings (_silWebArtParams) as the configuration files give
+# them, ~/.sil.conf then the library's sil.conf, over the defaults: not
+# the command line or a manifest, so a one-off SHRINK neither empties the
+# cache nor shrinks its art. Worked out in a subshell, leaving this run's
+# settings alone; the files' warnings were given when they were read.
+# Globals:
+#   HOME, SIL_LIBRARY, _silWebArtParams
+# Outputs:
+#   One NAME<tab>VALUE line per setting that is set, to STDOUT
+#######################################
+function webArtConf {
+    (
+        lib="$SIL_LIBRARY"
+        resetParams
+        parseParamFile "$HOME/.sil.conf" global
+        parseParamFile "$lib/sil.conf" library
+        for name in "${_silWebArtParams[@]}"; do
+            var="SIL_$name"
+            [[ -n "${!var+x}" ]] && printf '%s\t%s\n' "$name" "${!var}"
+        done
+    ) 2> /dev/null
+}
+
+#######################################
 # The rules the cache's values depend on, as one SHA-1: the field list
 # (TAG-05) and the art rule (the pixel cap, and SHRINK with the parameters
-# it reads, REQ-07), so changing any of them reads every file again.
+# it reads, REQ-07, as webCacheUpdate sets them from webArtConf), so
+# changing any of them reads every file again.
 # Globals:
 #   _silFieldListFile, _silWebArtPixels, SIL_SHRINK, SIL_SHRINKTRIGGER,
 #   SIL_SHRINKMINSAVE, SIL_SHRINKMINQUAL, SIL_SHRINKMINPSNR, SIL_FLATTEN
@@ -274,6 +302,8 @@ function webCacheRow {
 # Rows of files no longer stored are dropped, and art no row names is
 # removed. Only shard files whose rows changed are rewritten, each through
 # a temporary file, so an interrupted build leaves every file whole.
+# The art follows the configuration files' SHRINK (webArtConf), not this
+# run's.
 # Globals:
 #   SIL_LIBRARY, _silWebCacheAnnounce, _silWebCacheProbeMs; sets
 #   _silWebAudioCount and _silWebAudioRead
@@ -283,7 +313,12 @@ function webCacheRow {
 #   0 on success, 1 if the cache can't be written
 #######################################
 function webCacheUpdate {
-    local cache work id bytes modified changed path count=0 missing shard rc=0
+    local cache work id bytes modified changed path count=0 missing shard rc=0 name value
+    ## Shadowed for everything called from here (webCacheRules, shrinkImage)
+    local SIL_SHRINK SIL_SHRINKTRIGGER SIL_SHRINKMINSAVE SIL_SHRINKMINQUAL SIL_SHRINKMINPSNR SIL_FLATTEN
+    while IFS=$'\t' read -r name value; do
+        printf -v "SIL_$name" '%s' "$value"
+    done < <(webArtConf)
     cache="$(webCacheDir)"
     _silWebAudioCount=0
     _silWebAudioRead=0

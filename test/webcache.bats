@@ -55,6 +55,12 @@ function shardStamps {
   find "$CACHE/audio" -type f -printf '%f %i %T@\n' | sort
 }
 
+## Set an art parameter in the library's sil.conf, which the cache's art
+## follows (webArtConf), as a setting there would be
+function confSet {
+  printf '%s\n' "$1" >> "$SIL_LIBRARY/sil.conf"
+}
+
 ## The shard lines that differ between two shardStamps
 function changedShards {
   diff <(printf '%s\n' "$1") <(printf '%s\n' "$2") | sed -n 's/^> \([0-9a-f]*\)\.tsv .*/\1/p'
@@ -227,12 +233,24 @@ function mp3WithCover {
 
 @test "a changed SHRINK setting empties the cache, and remakes the art" {
   buildWeb 2> /dev/null
-  SIL_SHRINK=$(( 200 * 1024 ))
+  confSet SHRINK=200kb
   run buildWeb
   assert_output --partial "[i] Emptied the page's audio cache"
   assert_output --partial "read 3 of 3 files"
   run buildWeb
   refute_output --partial "Emptied"
+}
+
+@test "this run's SHRINK (the command line, a manifest) leaves the cache alone" {
+  confSet SHRINK=200kb
+  buildWeb 2> /dev/null
+  SIL_SHRINK=$(( 40 * 1024 ))
+  SIL_FLATTEN=1
+  run buildWeb
+  refute_output --partial "Emptied"
+  assert_output --partial "read 0 of 3 files"
+  ## Nor is the run's setting changed
+  assert_equal "$SIL_SHRINK" $(( 40 * 1024 ))
 }
 
 @test "a damaged cache row is read again, and an unreadable version empties the cache" {
@@ -288,12 +306,12 @@ function mp3WithCover {
   mp3WithCover "plain one.mp3" big.png "big art.mp3"
   rm -f -- "$(stored "$one")"
   storeImage "big art.mp3" one
-  SIL_SHRINK=$(( 40 * 1024 ))
+  confSet SHRINK=40kb
   buildWeb 2> /dev/null
   run find "$CACHE/art" -name "$(sha1sum < big.png | cut -c 1-40).*" -printf '%f %s\n'
   assert_output --regexp '\.jpg [0-9]+$'
   (( ${output##* } < 60 * 1024 ))
-  SIL_SHRINK=0
+  confSet SHRINK=0
   buildWeb 2> /dev/null
   run cmp "$CACHE/art/$(sha1sum < big.png | cut -c 1-40).png" big.png
   assert_success
@@ -304,7 +322,7 @@ function mp3WithCover {
   mp3WithCover "plain one.mp3" big.png "big art.mp3"
   rm -f -- "$(stored "$one")"
   storeImage "big art.mp3" one
-  SIL_SHRINK=$(( 10 * 1024 ))
+  confSet SHRINK=10kb
   run buildWeb
   assert_success
   assert_output --partial "[i] Cover art of $one.mp3 kept as it is: transparent"

@@ -2805,9 +2805,10 @@ section), the page leaves these rows out
     * `web/cache/version`: a comment, then the cache's format number and a
       SHA-1 of what its values depend on: the field list
       (`src/tagFields.tsv`, TAG-05) and the art rule (the pixel cap, and
-      `SHRINK` with the parameters it reads). If it differs (SIL upgraded, a
-      field added, `SHRINK` changed) or can't be read, the cache is emptied,
-      with a note, rather than mixing rows read under different rules
+      `SHRINK` with the parameters it reads, as the configuration files set
+      them). If it differs (SIL upgraded, a field added, `SHRINK` changed in
+      `sil.conf`) or can't be read, the cache is emptied, with a note, rather
+      than mixing rows read under different rules
     * `web/cache/audio/xx.tsv`: one file per ID prefix, as `images/xx/`, two
       comment lines naming the columns, then one row per audio file, sorted
       by ID: the ID, size, modification time and change time (to the
@@ -2854,7 +2855,11 @@ section), the page leaves these rows out
     thumbnails for them would be a separate improvement
   * Then the copy follows the library's image rules, `SHRINK` and its
     parameters ([REQ-07](#req-07)), as `ALBUMART` covers do when stored
-    ([AUD-04](#aud-04)). Only the copy in `web/cache/art/` is changed: the
+    ([AUD-04](#aud-04)). These are as `~/.sil.conf` and the library's
+    `sil.conf` set them, not the command line or a manifest (decided in
+    step 7's review, 2026-12-19): a one-off `sil SHRINK=300k <url>
+    BUILDWEB` is for the files it loads, and would otherwise empty the
+    cache, then empty it again at the next build. Only the copy in `web/cache/art/` is changed: the
     audio file keeps its own art, as store files are kept as sold. It is a
     derived copy, so where shrinking would refuse an image (`SHRINKFAIL`,
     transparency without `FLATTEN`, ImageMagick failing) the art is kept as

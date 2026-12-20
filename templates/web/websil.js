@@ -531,8 +531,20 @@
   const fieldBySource = new Map();
   /** Rule text -> parseRule's answer, as previews ask often. */
   const parsedRules = new Map();
+  /**
+   * Rule text -> file -> previewRule's answer. What a preview reads (the
+   * fields, the file's values, tagSpelling) is set once, at load, and the
+   * tag menu asks for every recent tag, file and queue entry.
+   * @type {Map<string, WeakMap<Img, Object>>}
+   */
+  const previews = new Map();
   const FAULT_AT = "'@' is a reserved character for extracted tags";
   const FAULT_BAR = "'|' is a reserved character for field fallback";
+  /**
+   * A character that can be part of a word, so an '@' after it starts no
+   * field: SIL's [[:alnum:]] under C.UTF-8, any letter or decimal digit.
+   */
+  const WORD_CHAR_RE = /[\p{L}\p{Nd}]/u;
 
   /**
    * Read the supported fields from SIL_AUDIO (web/audioData.js). Data
@@ -634,7 +646,7 @@
       }
       if (rest[0] === '|') return { fault: FAULT_BAR };
       // A field starts only after a character that can't be part of a word
-      if (/[A-Za-z0-9]/.test(prev) || !(m = field.exec(rest))) return { fault: FAULT_AT };
+      if (WORD_CHAR_RE.test(prev) || !(m = field.exec(rest))) return { fault: FAULT_AT };
       const keys = [];
       let fb = null;
       for (;;) {
@@ -693,8 +705,14 @@
       if (p.fault) { fault = p.fault.startsWith('@') ? p.fault : `'${given}': ${p.fault}`; break; }
       levels.push(p.parts);
     }
-    const rule = fault ? given : levels.map((parts) =>
+    const cleaned = fault ? given : levels.map((parts) =>
       squeeze(parts.map((part) => ('lit' in part ? part.lit : groupText(part))).join(''))).filter(Boolean).join('/');
+    // Cleaning can bring an '@' up against a word, as '@Disc.@Track' becomes
+    // '@Disc@Track', which SIL refuses when it reads the manifest
+    if (!fault && cleaned.split('/').some((level) => parseLevel(level).fault)) {
+      fault = `'${given}': cleaned, it would be '${cleaned}', where a field follows a letter or digit; put a space before the field`;
+    }
+    const rule = fault ? given : cleaned;
     const out = { rule, levels, fault: fault || (rule ? null : 'it has no characters allowed in tags') };
     parsedRules.set(text, out);
     return out;
@@ -715,6 +733,19 @@
    *     skip is null otherwise
    */
   function previewRule(rule, im) {
+    if (!previews.has(rule)) previews.set(rule, new WeakMap());
+    const known = previews.get(rule);
+    if (!known.has(im)) known.set(im, previewUncached(rule, im));
+    return known.get(im);
+  }
+
+  /**
+   * previewRule's answer, worked out.
+   * @param {string} rule
+   * @param {Img} im
+   * @returns {{text: string, known: boolean, skip: ?string}}
+   */
+  function previewUncached(rule, im) {
     const { levels, fault } = parseRule(rule);
     if (fault) return { text: rule, known: false, skip: '' };
     const kind = fileKindOf(im);
@@ -1214,7 +1245,7 @@
      */
     function fieldItems(raw) {
       const caret = input.selectionStart ?? raw.length;
-      const m = /(^|[^A-Za-z0-9])@([A-Za-z0-9]*)$/.exec(raw.slice(0, caret));
+      const m = /(^|[^\p{L}\p{Nd}])@([A-Za-z0-9]*)$/u.exec(raw.slice(0, caret));
       const whole = () => {
         const { rule, fault } = parseRule(raw);
         if (fault) return { label: rule, target: rule, note: fault, fault, count: 0 };
@@ -3024,7 +3055,7 @@
         hashes = gif.hashes;
         n = `${hashes.length.toLocaleString()} ${hashes.length === 1 ? 'image' : 'images'}`;
       }
-      askShrink(OP_TAGS[tag].op, hashes.length, (shrink) => {
+      askShrink(OP_TAGS[tag].op, hashes, (shrink) => {
         queueOp(OP_TAGS[tag].op, hashes, shrink);
         toast('Queued: ' + OP_TAGS[tag].verb.replace('{n}', n) + (gif ? gif.note : ''));
         done();
@@ -3050,6 +3081,17 @@
     const audio = hashes.some((h) => imageByHash.get(h)?.audio);
     if (hashes.length === 1) return audio ? 'this audio file' : 'this image';
     return `${hashes.length.toLocaleString()} ${selection ? 'selected ' : ''}${audio ? 'files' : 'images'}`;
+  }
+
+  /**
+   * A count of files for a toast or a manifest comment: eg '3 image(s)',
+   * or '3 file(s)' when any of them is audio.
+   * @param {string[]} hashes
+   * @returns {string}
+   */
+  function countWords(hashes) {
+    const audio = hashes.some((h) => imageByHash.get(h)?.audio);
+    return `${hashes.length.toLocaleString()} ${audio ? 'file(s)' : 'image(s)'}`;
   }
 
   /**
@@ -3091,15 +3133,15 @@
    * Before queueing REFETCH, offer to change SHRINK for the images
    * refetched. Other operations go straight on.
    * @param {string} op - The operation about to be queued
-   * @param {number} count - Images it is for
+   * @param {string[]} hashes - The files it is for
    * @param {function(string): void} onOk - Called with the SHRINK in KB,
    *     or '' to keep the library's; not called if the user cancels
    * @returns {void}
    */
-  function askShrink(op, count, onOk) {
+  function askShrink(op, hashes, onOk) {
     if (op !== 'REFETCH') { onOk(''); return; }
     const dlg = $('refetchDlg'), input = $('rfShrink');
-    $('rfHead').textContent = `Refetching ${count === 1 ? 'this image' : count.toLocaleString() + ' images'}`;
+    $('rfHead').textContent = 'Refetching ' + targetWords(hashes);
     input.value = '';
     $('rfError').hidden = true;
     dlg.onclose = null;
@@ -3297,7 +3339,7 @@
     const hashes = [...selected];
     const gif = ops.length ? gifHashes(OP_TAGS[ops[0]].op, hashes) : null;
     if (gif && !gif.hashes.length) { toast(gif.note); return; }
-    askShrink(ops.length ? OP_TAGS[ops[0]].op : '', hashes.length, (shrink) => {
+    askShrink(ops.length ? OP_TAGS[ops[0]].op : '', hashes, (shrink) => {
       const done = [];
       if (tags.length) {
         cancelOpposite(op, hashes, tags);
@@ -3310,7 +3352,7 @@
         done.push(OP_TAGS[ops[0]].verb.replace('{n} ', ''));
       }
       const left = leftOutNote(tags, hashes);
-      toast(`Queued: ${done.join(', then ')} for ${hashes.length} image(s)` + (gif ? gif.note : '') + left,
+      toast(`Queued: ${done.join(', then ')} for ${countWords(hashes)}` + (gif ? gif.note : '') + left,
         left ? 4000 : undefined);
       editTags = [];
       selected.clear();
@@ -3347,17 +3389,16 @@
    * @returns {string[]} The block's lines
    */
   function sendBlock(p) {
-    const n = p.hashes.length;
     const lines = [
-      `# ${p.op === 'COPY' ? 'Copy' : 'Move'} ${n} image(s) from this library to another one.`,
+      `# ${p.op === 'COPY' ? 'Copy' : 'Move'} ${countWords(p.hashes)} from this library to another one.`,
       '# Before running this file, replace the path after "->" below with the',
       '# folder of the library to send them to. It must already be a SIL library;',
-      '# SIL refuses the placeholder. The images keep their tags and sources there.',
+      '# SIL refuses the placeholder. They keep their tags and sources there.',
     ];
     if (p.op === 'MOVE') {
       lines.push(
         '#',
-        '# !!! MOVE DELETES THESE IMAGES FROM THIS LIBRARY once each is copied.',
+        '# !!! MOVE DELETES THEM FROM THIS LIBRARY once each is copied.',
         '# !!! To keep them here as well, change MOVE to COPY and STOPMOVE to STOPCOPY.',
       );
     }
@@ -3386,15 +3427,15 @@
     }
     if (p.op === 'REMOVE') {
       return [
-        `# Remove ${n} image(s) from this library: each file, its tags, and its`,
+        `# Remove ${countWords(p.hashes)} from this library: each file, its tags, and its`,
         '# records. A library under git keeps them in its history.',
         'REMOVE', ...p.hashes, 'REMOVE=off',
       ];
     }
     const lines = [
-      `# Download ${n} image(s) again from the web addresses they came from. Each`,
-      '# download replaces its image if it still matches it, keeping its tags and',
-      '# date; the old file is kept in replacedWithHigherRes/. Images with no web',
+      `# Download ${countWords(p.hashes)} again from the web addresses they came from. Each`,
+      '# download replaces its file if it still matches it, keeping its tags and',
+      '# date; the old file is kept in replacedWithHigherRes/. Files with no web',
       '# address recorded are left as they are (NOSOURCE).',
     ];
     if (p.shrink) {
@@ -3444,7 +3485,7 @@
   function manifestText() {
     const lines = [
       `# WebSIL changes, ${new Date().toLocaleString(undefined, { timeZone: TIME_ZONE, timeZoneName: 'short' })}`,
-      '# Images are given by hash. Run with:',
+      '# Files are given by hash. Run with:',
       `#   sil LIBRARY=${shellQuote(libraryPath)} BUILDWEB <this file>`,
       `LIBRARY=${libraryPath}`,
     ];
@@ -3470,8 +3511,8 @@
     if (untag) lines.push('UNTAG=');
     const names = pending.filter((p) => p.op === 'NAME');
     if (names.length) {
-      lines.push('', `# Name ${names.length} image(s). Their tag links take the name; an empty`,
-        '# NAME removes it. Each NAME is for the image on the line after it.');
+      lines.push('', `# Name ${countWords(names.map((p) => p.hashes[0]))}. Their tag links take the name; an empty`,
+        '# NAME removes it. Each NAME is for the file on the line after it.');
       for (const p of names) lines.push('NAME=' + p.name, p.hashes[0]);
     }
     for (const op of OP_ORDER) {

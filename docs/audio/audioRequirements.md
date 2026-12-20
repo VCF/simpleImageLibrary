@@ -560,6 +560,21 @@ Steps:
 7. **Review and merge**: a code review of the branch, the README (cache,
    `.gitignore`), the prototype's real-browser checks in Firefox and
    Chromium, then merge to main
+   **Review done 2026-12-19**, fixed with tests: a field tag whose literal
+   text cleans away, bringing a field against a word (`@Disc.@Track`), is
+   refused, as SIL would refuse the cleaned rule; a field may not follow any
+   letter (SIL's `[[:alnum:]]` under C.UTF-8 holds `é`, `α`), not only
+   ASCII; the cache's art follows the configuration files' `SHRINK`
+   (`webArtConf`), so a one-off `SHRINK` no longer empties it (the user's
+   choice, in WEB-34). Also: manifest comments and the selection bar's
+   toast say `file(s)` when audio is among them (`countWords`), the refetch
+   dialog `this audio file`; previews are cached per rule and file (all
+   they read is set at load); `--field` shares video's orange, which never
+   shows in the statistics, so it stays. README gains Audio and Field tags
+   items and the cache paragraph; CHANGELOG brought up to date. The
+   real-browser checks run on a built WebSIL (the user's choice), a test
+   library of public-domain Musopen recordings (Wikimedia Commons), cut to
+   15 seconds in MP3, FLAC, Ogg Vorbis, Opus and M4A
 
 <a id="web-34"></a>
 # WEB-34 Audio in the page's data

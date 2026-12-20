@@ -402,7 +402,7 @@ def test_copy_and_move_blocks_say_what_they_do(page, op):
     assert block[stop - 1] == h
     assert block[stop - 2].startswith(f"{op} ")
     assert block[stop - 2].endswith(" -> update/this/path/to/your/desired/destination/library")
-    warned = any("MOVE DELETES THESE IMAGES" in ln for ln in block[:stop])
+    warned = any("MOVE DELETES THEM" in ln for ln in block[:stop])
     assert warned == (op == "MOVE")
 
 
