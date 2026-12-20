@@ -122,7 +122,7 @@ The two differ in these ways:
 | Lasts for | The whole run | The URIs after it, up to the end of the manifest. Settings are then restored |
 | Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
-| `LINK`, `SEEALSO`, `REMAP`, `MAKEGIF`, `ALBUMFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
+| `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `ALBUMFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
 | Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun |
 
@@ -162,9 +162,10 @@ types are:
 | `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |
 | `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
 | `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only. `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
-| `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |
+| `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE`. `SOURCE -> !TARGET` removes the alias |
 | `SEEALSO` | `SOURCE -> TARGET` | None | C M | Put a "see also" link to tag `TARGET` in tag `SOURCE`'s folder, eg `SOURCE/See also - Sad`, pointing the way to a related tag. Not an alias: holds and counts no images. `SOURCE -> !TARGET` removes it |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
+| `TAGRENAME`, `RENAMETAG` | `SOURCE -> TARGET` | None | C M | Rename tag `SOURCE` to `TARGET` once, eg to fix a misspelling: its files move, merged with any already in `TARGET`. Unlike `REMAP`, not remembered. Also renames a `LINK` alias, or a "see also" link given by its path (`Mood/See also - Sad -> Glum`) |
 | `CLEANTREE` | Flag | Off | G L C | Remove a parent tag from images that also have a tag below it: `Animal` and `Animal/Dog` leave `Animal/Dog`. Turning it on cleans the whole library; while on, each tagged image is cleaned |
 
 ### General file recovery

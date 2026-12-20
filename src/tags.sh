@@ -1091,11 +1091,13 @@ function parseTagPair {
 # agrees (askYesNo); a source that is already a link is pointed at the
 # new target. Reserved tags (reservedTag) can't be used on either side. A
 # remapped target (REMAP) is followed; a remapped source is refused, as the
-# link would be removed by the next run.
+# link would be removed by the next run. A '!' before the target removes
+# the alias instead (unlinkTag), as SEEALSO's does.
 # Globals:
 #   SIL_LIBRARY, _silRemaps
 # Arguments:
-#   $1 - LINK value: 'SOURCE -> TARGET', eg 'Politics -> Meme/Politics'
+#   $1 - LINK value: 'SOURCE -> TARGET', eg 'Politics -> Meme/Politics',
+#        or 'SOURCE -> !TARGET'
 # Outputs:
 #   What was done, and problems, to STDERR
 # Returns:
@@ -1106,6 +1108,10 @@ function parseTagPair {
 function linkTag {
     local value="$1" src target parent name entry entryDir targetDir parentDir
     local count was answer
+    if [[ "$value" == *"->"* && "$(trim "${value#*->}")" == '!'* ]]; then
+        unlinkTag "$value"
+        return
+    fi
     parseTagPair LINK "$value" src target || return 1
     syncRemaps || :
     if [[ "$(remapTag "$src")" != "$src" ]]; then
@@ -1181,6 +1187,44 @@ function linkTag {
 }
 
 #######################################
+# Remove a LINK alias (LINK='SOURCE -> !TARGET'), if it links to TARGET
+# (remaps followed). Nothing moves, as the files were always in TARGET.
+# The alias's folder is removed if left empty.
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - LINK value: 'SOURCE -> !TARGET'
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success or if SOURCE is no alias of TARGET, 1 if the value is
+#   invalid
+#######################################
+function unlinkTag {
+    local value="$1" src target parentDir entry targetDir
+    target="$(trim "${value#*->}")"
+    parseTagPair LINK "${value%%->*}-> ${target#!}" src target || return 1
+    syncRemaps || :
+    target="$(remapTag "$target")" || :
+    if [[ "$src" == */* ]]; then
+        parentDir="$(tagFolder "${src%/*}" find)" || parentDir=""
+    else
+        parentDir="$(realpath -- "$SIL_LIBRARY/tags")"
+    fi
+    if [[ -n "$parentDir" ]] && entry="$(tagEntry "$parentDir" "${src##*/}")" \
+        && [[ -L "$entry" && "${entry##*/}" != "$_silSeeAlsoPrefix"* ]] \
+        && targetDir="$(tagFolder "$target" find)" \
+        && [[ "$(realpath -- "$entry")" == "$targetDir" ]]; then
+        rm -f -- "$entry"
+        tagPathOf "$targetDir" target
+        msgInfo "  Removed alias: ${entry#"$(realpath -- "$SIL_LIBRARY/tags")"/} -> $target"
+        pruneTagFolder "$parentDir"
+        return 0
+    fi
+    msgNote "[i] No alias to remove: $src -> $target"
+}
+
+#######################################
 # The name for a new "see also" link (SEEALSO) in a folder: the prefix
 # and the target's last level, eg 'See also - Sad'. If a link of that
 # name already points elsewhere, the target's whole tag path is used,
@@ -1198,6 +1242,28 @@ function seeAlsoName {
     printf -v "$3" '%s%s' "$_silSeeAlsoPrefix" "${2##*/}"
     [[ -L "$1/${!3}" || -e "$1/${!3}" ]] || return 0
     printf -v "$3" '%s%s' "$_silSeeAlsoPrefix" "${_path//\// - }"
+}
+
+#######################################
+# Whether a "see also" link's name is one seeAlsoName gives for its target:
+# the prefix and the target's last level, or its whole tag path joined by
+# ' - ', compared case-insensitively. Any other name was given by the user
+# (TAGRENAME), and is kept when the target moves (repointTagLinks).
+# Globals:
+#   SIL_LIBRARY, _silSeeAlsoPrefix
+# Arguments:
+#   $1 - Link name, eg 'See also - Sad'
+#   $2 - Target tag folder (physical path)
+# Returns:
+#   0 if the name is automatic, 1 otherwise
+#######################################
+function seeAlsoAutomatic {
+    local LC_ALL=C.UTF-8
+    local name="${1,,}" path last
+    tagPathOf "$2" path
+    last="${_silSeeAlsoPrefix}${2##*/}"
+    path="${_silSeeAlsoPrefix}${path//\// - }"
+    [[ "$name" == "${last,,}" || "$name" == "${path,,}" ]]
 }
 
 #######################################
@@ -1354,9 +1420,10 @@ function loadRemaps {
 #######################################
 # Point every LINK alias of a folder, or of a folder below it, at the same
 # place under a tag, so the folder can go. "See also" links (SEEALSO) are
-# pointed there too, and renamed for their new target (seeAlsoName);
-# one left pointing at its own folder, or at a folder already linked
-# from there, is removed.
+# pointed there too. One with the automatic name for its old target
+# (seeAlsoAutomatic) is renamed for the new one (seeAlsoName); one given
+# its own name (TAGRENAME) keeps it. One left pointing at its own folder,
+# or at a folder already linked from there, is removed.
 # Globals:
 #   SIL_LIBRARY, _silDateTag, _silSeeAlsoPrefix
 # Arguments:
@@ -1383,8 +1450,10 @@ function repointTagLinks {
                 msgInfo "  Removed ${link#"$root"/}, as it now leads where its tag is or already links"
                 continue
             fi
-            seeAlsoName "$home" "$dir" name
-            link="$home/$name"
+            if seeAlsoAutomatic "${link##*/}" "$dest"; then
+                seeAlsoName "$home" "$dir" name
+                link="$home/$name"
+            fi
         fi
         ln -s -- "$(relativePath "$(dirname -- "$link")" "$dir")" "$link" || { rv=1; continue; }
         msgInfo "  Link ${link#"$root"/} now points to $to${dest#"$from"}"
@@ -1394,9 +1463,9 @@ function repointTagLinks {
 
 #######################################
 # Clear a remapped tag out of the tag folders: its contents are moved to
-# the target, keeping subfolders, and the source folder removed. A source
+# the target, and the source folder removed (mergeTagFolder). A source
 # that is a LINK alias is only removed, as its images belong to the tag it
-# points to. Links to the source are pointed at the target.
+# points to.
 # Arguments:
 #   $1 - Source tag path, eg Dog
 #   $2 - Target tag path, fully remapped, eg Animal/Canine
@@ -1407,7 +1476,7 @@ function repointTagLinks {
 #   0 on success or if the source doesn't exist, 1 if it can't be cleared
 #######################################
 function clearRemappedTag {
-    local src="$1" target="$2" parentDir entry entryDir targetDir count files
+    local src="$1" target="$2" parentDir entry
     if [[ "$src" == */* ]]; then
         parentDir="$(tagFolder "${src%/*}" find)" || return 0
     else
@@ -1420,14 +1489,33 @@ function clearRemappedTag {
         pruneTagFolder "$parentDir"
         return 0
     fi
+    mergeTagFolder REMAP "$src" "$(realpath -- "$entry")" "$target"
+}
 
-    entryDir="$(realpath -- "$entry")"
+#######################################
+# Move a tag folder into another tag (REMAP, TAGRENAME): links to it, and
+# to folders below it, are pointed at the target (repointTagLinks); its
+# contents are moved there, keeping subfolders, merged with any already
+# there (moveTagContents); and the source folder is removed.
+# Arguments:
+#   $1 - Parameter name, for messages
+#   $2 - Source tag path, eg Dog
+#   $3 - Source tag folder (physical path)
+#   $4 - Target tag path, eg Animal/Canine
+# Outputs:
+#   What was done, including the count of files moved, and problems, to
+#   STDERR
+# Returns:
+#   0 on success, 1 if the source can't be moved, and is left in place
+#######################################
+function mergeTagFolder {
+    local param="$1" src="$2" entryDir="$3" target="$4" targetDir count files
     if ! targetDir="$(tagFolder "$target")"; then
         msgWarn "[!] Could not create tag folder for $target; $src left in place"
         return 1
     fi
     if [[ "$targetDir" == "$entryDir" || "$targetDir" == "$entryDir"/* ]]; then
-        msgWarn "[!] REMAP target '$target' is inside source '$src' (through a LINK); $src left in place"
+        msgWarn "[!] $param target '$target' is inside source '$src' (through a LINK); $src left in place"
         pruneTagFolder "$targetDir"
         return 1
     fi
@@ -1448,6 +1536,195 @@ function clearRemappedTag {
     find "$entryDir" -mindepth 1 -depth -type d -empty -delete
     pruneTagFolder "$entryDir"
     pruneTagFolder "$targetDir"
+}
+
+#######################################
+# Rename a tag, a LINK alias or a "see also" link (TAGRENAME), once: unlike
+# REMAP, nothing is remembered, and the old name may be used again.
+#   * A tag folder is moved into the target as REMAP would move it
+#     (mergeTagFolder), merged with the target if it exists. A remapped
+#     target is followed
+#   * A LINK alias is moved to the target's path, still pointing where it
+#     did. Nothing else moves
+#   * A "see also" link, given by its path (eg 'Mood/See also - Sad'), is
+#     given the target as its new name, after the prefix (eg 'Glum', for
+#     'Mood/See also - Glum'), in the same folder. A name other than the
+#     automatic one is kept when its target moves (repointTagLinks)
+# A source that doesn't exist is noted, not an error. Refused: a target
+# that is the source or inside it, one already there (for a link), and
+# the reserved tags (parseTagPair).
+# Globals:
+#   SIL_LIBRARY, _silSeeAlsoPrefix
+# Arguments:
+#   $1 - TAGRENAME value: 'SOURCE -> TARGET'
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success or with no source, 1 if the value is invalid or the
+#   rename can't be done
+#######################################
+function renameTag {
+    local LC_ALL=C.UTF-8
+    local value="$1" given level src target parentDir entry
+    nfcText "${value%%->*}" given
+    squeezeSpaces "${given##*[/:]}" level
+    if [[ "$value" == *"->"* && "${level,,}" == "${_silSeeAlsoPrefix,,}"* ]]; then
+        renameSeeAlso "$value"
+        return
+    fi
+    parseTagPair TAGRENAME "$value" src target || return 1
+    syncRemaps || :
+    target="$(remapTag "$target")" || :
+    if [[ "${target,,}" == "${src,,}" && "$target" != "$src" ]]; then
+        msgWarn "[!] TAGRENAME can't change only the case of a tag, as tags are matched whatever their case; rename it through another name: $value"
+        return 1
+    fi
+    if [[ "${target,,}" == "${src,,}" || "${target,,}" == "${src,,}"/* ]]; then
+        msgWarn "[!] TAGRENAME target can't be its source or inside it: $value"
+        return 1
+    fi
+    if [[ "$src" == */* ]]; then
+        parentDir="$(tagFolder "${src%/*}" find)" || parentDir=""
+    else
+        parentDir="$(realpath -- "$SIL_LIBRARY/tags")"
+    fi
+    if [[ -z "$parentDir" ]] || ! entry="$(tagEntry "$parentDir" "${src##*/}")"; then
+        msgNote "[i] No tag to rename: $src"
+        return 0
+    fi
+    if [[ -L "$entry" ]]; then
+        renameAlias "$src" "$entry" "$target"
+        return
+    fi
+    tagPathOf "$(realpath -- "$entry")" src
+    mergeTagFolder TAGRENAME "$src" "$(realpath -- "$entry")" "$target" || return 1
+    msgInfo "  Renamed: $src -> $target"
+}
+
+#######################################
+# Move a LINK alias to another tag path (TAGRENAME), still pointing to the
+# same tag folder. Folders on the new path are created as needed; the old
+# path's folder is removed if left empty. Refused if something is already
+# at the new path, or the alias would be inside its own target (a loop).
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - Alias tag path, eg Fun/Politics
+#   $2 - The alias link (path, not resolved)
+#   $3 - New tag path, eg Meme/Politics
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success, 1 if refused or the link can't be made
+#######################################
+function renameAlias {
+    local src="$1" link="$2" target="$3" linkTo parentDir name
+    linkTo="$(realpath -- "$link")"
+    ## The alias as the library has it, for messages
+    tagPathOf "$(dirname -- "$link")/${link##*/}" src
+    name="${target##*/}"
+    if [[ "$target" == */* ]]; then
+        parentDir="$(tagFolder "${target%/*}")" || return 1
+    else
+        parentDir="$(realpath -- "$SIL_LIBRARY/tags")"
+    fi
+    if [[ "$parentDir" == "$linkTo" || "$parentDir" == "$linkTo"/* ]]; then
+        msgWarn "[!] TAGRENAME can't put alias '$src' inside the tag it links to, it would loop: $src -> $target"
+        pruneTagFolder "$parentDir"
+        return 1
+    fi
+    if tagEntry "$parentDir" "$name" > /dev/null || [[ -e "$parentDir/$name" || -L "$parentDir/$name" ]]; then
+        msgWarn "[!] TAGRENAME can't rename alias '$src': '$target' already exists"
+        return 1
+    fi
+    ln -s -- "$(relativePath "$parentDir" "$linkTo")" "$parentDir/$name" || return 1
+    rm -f -- "$link"
+    pruneTagFolder "$(dirname -- "$link")"
+    tagPathOf "$linkTo" linkTo
+    msgInfo "  Renamed alias: $src -> $target (links to $linkTo)"
+}
+
+#######################################
+# Give a "see also" link (SEEALSO) a name of the user's own (TAGRENAME),
+# kept when its target moves. The link stays in its folder, pointing where
+# it did. The new name takes the characters tags take (parseTags), and may
+# be given alone ('Glum'), with the prefix, or as the link's whole new path
+# ('Mood/See also - Glum'). Giving the automatic name (seeAlsoName) makes
+# the link automatic again.
+# Globals:
+#   SIL_LIBRARY, _silSeeAlsoPrefix, _silTagLatin1
+# Arguments:
+#   $1 - TAGRENAME value: '<tag>/See also - <name> -> <new name>'
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success or if there is no such link, 1 if the value is invalid
+#   or the name taken
+#######################################
+function renameSeeAlso {
+    local LC_ALL=C.UTF-8
+    local value="$1" src parent="" old new newParent="" dir link cur where reserved
+    if [[ "$value" == *"->"*"->"* ]]; then
+        msgWarn "[!] TAGRENAME needs a source and target, eg: TAGRENAME='Source -> Target'
+    Got: $value"
+        return 1
+    fi
+    nfcText "${value%%->*}" src
+    nfcText "${value#*->}" new
+    squeezeSpaces "${src##*[/:]}" old
+    [[ "$src" == *[/:]* ]] && parent="$(parseTags "${src%[/:]*}")"
+    if [[ "$new" == *[/:]* ]]; then
+        newParent="$(parseTags "${new%[/:]*}")"
+        new="${new##*[/:]}"
+        if [[ "${newParent,,}" != "${parent,,}" ]]; then
+            msgWarn "[!] TAGRENAME can't move a see also link to another tag, only rename it: $value"
+            return 1
+        fi
+    fi
+    squeezeSpaces "$new" new
+    ## The prefix alone, squeezed, has lost its final space
+    if [[ "${new,,}" == "${_silSeeAlsoPrefix,,}"* ]]; then
+        new="${new:${#_silSeeAlsoPrefix}}"
+    elif [[ "${new,,} " == "${_silSeeAlsoPrefix,,}" ]]; then
+        new=""
+    fi
+    if [[ -z "$new" || "$new" == *[^a-zA-Z0-9\ _${_silTagLatin1}-]* ]]; then
+        msgWarn "[!] TAGRENAME of a see also link needs a new name, of letters, digits, space, _ and -: $value"
+        return 1
+    fi
+    if [[ "$parent" == *$'\n'* ]] || { [[ "$src" == *[/:]* ]] && [[ -z "$parent" ]]; }; then
+        msgWarn "[!] TAGRENAME needs a see also link's whole path, eg 'Mood/See also - Sad -> Glum': $value"
+        return 1
+    fi
+    if reserved="$(reservedTag "$parent")"; then
+        msgWarn "[!] '$reserved' is a reserved tag; it can't be used in a TAGRENAME: $value"
+        return 1
+    fi
+    if [[ -n "$parent" ]]; then
+        dir="$(tagFolder "$parent" find)" || dir=""
+    else
+        dir="$(realpath -- "$SIL_LIBRARY/tags")"
+    fi
+    if [[ -z "$dir" ]] || ! link="$(tagEntry "$dir" "$old")" || [[ ! -L "$link" ]]; then
+        msgNote "[i] No see also link to rename: ${parent:+$parent/}$old"
+        return 0
+    fi
+    tagPathOf "$dir" where
+    [[ "$dir" == "$(realpath -- "$SIL_LIBRARY/tags")" ]] && where=""
+    cur="${link##*/}"
+    new="$_silSeeAlsoPrefix$new"
+    if [[ "$cur" == "$new" ]]; then
+        msgInfo "  Already named: ${where:+$where/}$new"
+        return 0
+    fi
+    ## A change of case only is the same entry
+    if [[ "${cur,,}" != "${new,,}" ]] \
+        && { tagEntry "$dir" "$new" > /dev/null || [[ -e "$dir/$new" || -L "$dir/$new" ]]; }; then
+        msgWarn "[!] TAGRENAME can't rename '${where:+$where/}$cur': '$new' is already there"
+        return 1
+    fi
+    mv -T -- "$link" "$dir/$new" || return 1
+    msgInfo "  Renamed: ${where:+$where/}$cur -> $new"
 }
 
 #######################################

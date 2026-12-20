@@ -51,8 +51,8 @@ precedence). Blank lines and lines starting with `#` are ignored.
 Configuration files hold settings that apply broadly. Some parameters can't be
 set in them; SIL warns and ignores those lines:
 
-* `TAG`, `UNTAG`, `REMOVE`, `LINK`, `SEEALSO`, `REMAP`, `STOPSIL`, `COPY`,
-  `MOVE`, `STOPCOPY` and `STOPMOVE` - in neither file. They apply to individual images
+* `TAG`, `UNTAG`, `REMOVE`, `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `STOPSIL`,
+  `COPY`, `MOVE`, `STOPCOPY` and `STOPMOVE` - in neither file. They apply to individual images
   or are one-time actions; use the command line or a manifest
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
 
@@ -302,6 +302,10 @@ effectively allow "alias tags" that will share a common folder of image symlinks
 * A remapped TARGET (`REMAP`) is followed. A remapped SOURCE is refused, as the
   next run would remove the link
 * "See also" links (`SEEALSO`) in SOURCE move with it to TARGET, without asking
+* `!` before TARGET removes the alias: `LINK='Politics -> !Meme/Politics'`.
+  Nothing moves, as the files were always in TARGET. SOURCE's folder is removed
+  if that leaves it empty. If SOURCE isn't an alias of TARGET, a note says so
+  and nothing changes
 
 ### SEEALSO
 
@@ -329,7 +333,10 @@ tag, `SEEALSO` only points the way, so the tags stay apart
   * It keeps no folder from being removed. A tag folder holding only "see also"
     links is empty, so is removed with them when it would be (eg by `UNTAG`).
     When a tag folder is removed, the links to it go too
-  * When `REMAP` moves TARGET, the link follows it, renamed for its new name
+  * When `REMAP` or `TAGRENAME` moves TARGET, the link follows it, renamed for
+    its new name. A link given a name of its own (`TAGRENAME`) keeps it
+* `TAGRENAME` gives a link a name of its own:
+  `TAGRENAME='Reaction/Confused/See also - Concerned -> Worried'`
 * Refused, with a warning: SOURCE and TARGET the same tag, and a SOURCE or
   TARGET in the reserved tags (`Date`, `Untagged` and the operation tags)
 * As tags must not be mistaken for these links, no tag name may start with
@@ -394,6 +401,51 @@ SIL reads the file each time it runs, and treats it as the truth:
 * `REMAP` itself only appends or replaces its own line; comments and the rest of
   the file are kept
 
+### TAGRENAME
+
+* ALIAS: `RENAMETAG`
+
+Renames a tag once. Where `REMAP` is remembered, so that the source tag keeps
+being changed into the target, `TAGRENAME` is done and forgotten: the source
+can be used as a tag again afterwards. Use it for one-off fixes, such as a
+misspelling: `TAGRENAME='Animal/Mose -> Animal/Moose'`
+
+* Can't be set in configuration files, and carried out once, as for `REMAP`.
+  Only one `TAGRENAME` can be given on a command line; a manifest may have
+  several. On the command line it is done after `REMAP` and before `LINK` and
+  `SEEALSO`
+* The format of the value is `SOURCE -> TARGET`, as for `REMAP`
+* Nothing is written to `RemappedTags.txt`, and it isn't reported by `CHECK` or
+  logged in a manifest's error log
+* If SOURCE doesn't exist, a note says so and nothing changes
+* What happens depends on what SOURCE is:
+  * A tag: exactly what `REMAP` does to its folder. Its files move to TARGET,
+    keeping subfolders, merged with any already there; TARGET is created if
+    needed; links to SOURCE, and to tags below it, are pointed at TARGET; and
+    the SOURCE folder is removed. A remapped TARGET is followed
+  * A `LINK` alias: the link itself moves to TARGET's path, still pointing to
+    the same tag. Nothing else moves.
+    `TAGRENAME='Science/Meme -> Science/Memes'` with `Science/Meme` a link to
+    `Meme/Science` gives a link `Science/Memes` to `Meme/Science`
+  * A "see also" link (`SEEALSO`), given by its path: TARGET is its new name,
+    after the `See also - ` prefix, and the link stays in its folder, pointing
+    where it did. `TAGRENAME='Reaction/Confused/See also - Concerned -> Worried'`
+    gives `Reaction/Confused/See also - Worried`. TARGET may also be given with
+    the prefix, or as the whole new path
+    * The name is kept when the tag it points to is renamed or remapped. Only a
+      link with the automatic name (the tag's last level, or its whole path
+      joined by ` - `) is renamed with its tag
+    * Renaming it back to the automatic name makes it automatic again
+* Refused, with a warning: a TARGET that is SOURCE or inside it (including
+  through a `LINK`), a SOURCE or TARGET in the reserved tags, and, for an alias
+  or a "see also" link, a TARGET already there (a tag, alias or link). A "see
+  also" link can't be moved to another tag this way: remove it and add it there
+  with `SEEALSO`
+* A change of case only, eg `TAGRENAME='Animal/moose -> Animal/Moose'`, is
+  refused for a tag or alias, as tags are matched case-insensitively and the
+  target is the source. It can be done in two steps, through another name. For a
+  "see also" link it is allowed
+
 ### CLEANTREE
 
 * Default: off
@@ -414,7 +466,7 @@ below a tag
   `Removed parent tag (CLEANTREE): Animal`. This includes giving an image the
   parent of a tag it has: `TAG=Animal` on an image tagged `Animal/Dog` adds,
   then removes, `Animal`
-* `REMAP` and `LINK` merge tags in bulk, so may leave an image with both; the
+* `REMAP`, `TAGRENAME` and `LINK` merge tags in bulk, so may leave an image with both; the
   whole tree is cleaned again after them
 * Turning it off changes nothing. Removing a child tag later (`UNTAG`) doesn't
   bring the parent back; tag the image with it again if wanted

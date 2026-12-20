@@ -14,7 +14,20 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* `TAGRENAME='SOURCE -> TARGET'` (alias `RENAMETAG`) renames a tag once, eg
+  to fix a misspelling: its files move to `TARGET`, merged with any already
+  there, as `REMAP` would move them, but nothing is remembered. It also
+  renames a `LINK` alias, and gives a "see also" link a name of its own:
+  `TAGRENAME='Mood/See also - Sad -> Glum'`
+* `LINK='SOURCE -> !TARGET'` removes the alias `SOURCE`, as `SEEALSO`'s `!`
+  does
+
 ### Changed
+
+* A "see also" link given its own name keeps it when the tag it points to is
+  renamed or remapped; one with the automatic name is still renamed with it
 
 * README: the parameter tables are regrouped, with new General file
   recovery, Audio recovery and Image export sections; `THRESHOLD` moves to

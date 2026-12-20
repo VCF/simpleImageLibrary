@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1104 tests (851 BATS, 253 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 64/64 named, outcomes 31/31 named.
+1120 tests (867 BATS, 253 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -24,17 +24,17 @@ None.
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 68 | help 13, params 55 |
 | UI-04 | Actionable feedback for load failures | 7 | ingest 3, manifest 2, shrink 2 |
-| REQ-01 | Command line operation | 42 | help 13, sil 29 |
+| REQ-01 | Command line operation | 43 | help 13, sil 30 |
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
 | REQ-05 | Image hashing, fingerprints and storage | 125 | copy 1, image 34, index 17, ingest 13, maintain 16, manifest 1, replace 38, sil 5 |
 | REQ-06 | Manifest files | 48 | gif 2, manifest 33, sil 8, web 5 |
 | REQ-07 | Image shrinking | 46 | ingest 2, manifest 1, replace 1, shrink 42 |
-| REQ-08 | Handling issues and problems during image processing | 85 | audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 28, replace 18, sil 2 |
+| REQ-08 | Handling issues and problems during image processing | 86 | audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 29, replace 18, sil 2 |
 | REQ-09 | Library maintenance | 51 | audioLoad 2, maintain 49 |
 | REQ-10 | Git-friendly libraries | 33 | audio 6, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 87 | copy 1, ingest 9, manifest 7, replace 1, sil 6, tags 62, utils 1 |
+| REQ-11 | Changing and removing images | 103 | copy 1, ingest 9, manifest 8, replace 1, sil 7, tags 76, utils 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 36 | copy 34, fields 1, tags 1 |
@@ -104,7 +104,7 @@ None.
 | AUTOTITLE | 9 |  |
 | BUILDWEB | 59 |  |
 | CHECK | 36 |  |
-| CLEANTREE | 10 |  |
+| CLEANTREE | 11 |  |
 | CLEANUNDERSCORE | 5 |  |
 | COPY | 34 | CP (2), SILCOPY (5) |
 | FLATTEN | 8 |  |
@@ -114,8 +114,8 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 236 |  |
-| LINK | 32 |  |
+| LIBRARY | 237 |  |
+| LINK | 41 |  |
 | MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (8) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
 | NAME | 59 | RENAME (3) |
@@ -136,7 +136,8 @@ None.
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 167 | TAGS (7) |
+| TAG | 174 | TAGS (7) |
+| TAGRENAME | 13 | RENAMETAG (14) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 28 | UNTAGS (1) |
@@ -153,9 +154,9 @@ None.
 | REFETCHED | success | 9 |
 | DUPE | success | 38 |
 | FOUND | success | 17 |
-| REMOVED | success | 18 |
+| REMOVED | success | 20 |
 | COPIED | success | 9 |
-| MOVED | success | 16 |
+| MOVED | success | 17 |
 | UNREACHABLE | failure | 3 |
 | TIMEOUT | failure | 8 |
 | NOTFOUND | failure | 6 |
@@ -165,7 +166,7 @@ None.
 | BADIMAGE | failure | 5 |
 | UNSUPPORTED | failure | 5 |
 | TORFAIL | failure | 1 |
-| NOFILE | failure | 21 |
+| NOFILE | failure | 22 |
 | UNREADABLE | failure | 2 |
 | NOHASH | failure | 6 |
 | NOTSTORED | failure | 6 |

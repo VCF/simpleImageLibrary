@@ -30,8 +30,9 @@ declare -gA _silManifestBase=()
 # library, a manifest inside a library starts out using it. LIBRARY may be
 # set before the first URI, and the library's settings are then loaded
 # (REQ-02). An empty value for a setting that isn't a flag (eg 'SHRINK=')
-# restores what it was before the manifest changed it. LINK, SEEALSO and
-# REMAP are carried out at their line, LINK waiting for the user if it must ask.
+# restores what it was before the manifest changed it. LINK, SEEALSO, REMAP
+# and TAGRENAME are carried out at their line, LINK waiting for the user if it
+# must ask.
 # GITWEB is recorded in the web page's stamp at its line, so it lasts.
 # MAKEGIF exports its image at its line. ALBUMFOLDER loads an album folder
 # at its line (albumLoad, AUD-04), with the ALBUMART given before it.
@@ -154,7 +155,8 @@ function parseManifest {
                 syncCleanTree || rv=1
                 continue
             fi
-            if [[ "$canon" == LINK || "$canon" == REMAP || "$canon" == SEEALSO ]]; then
+            if [[ "$canon" == LINK || "$canon" == REMAP || "$canon" == SEEALSO \
+                || "$canon" == TAGRENAME ]]; then
                 if [[ -z "${SIL_LIBRARY:-}" ]]; then
                     msgWarn "[!] $canon needs a library - ignored
     Found in: $path line $lineNum"
@@ -169,6 +171,8 @@ function parseManifest {
                         "LINK needs a yes or no to move images: $SIL_LINK" || rv=1
                 elif [[ "$canon" == SEEALSO ]]; then
                     seeAlsoTag "$SIL_SEEALSO" || rv=1
+                elif [[ "$canon" == TAGRENAME ]]; then
+                    renameTag "$SIL_TAGRENAME" || rv=1
                 else
                     remapAdd "$SIL_REMAP" || rv=1
                 fi

@@ -4,7 +4,8 @@ Working notes for v2.3.0. When the work is done, the requirements below are
 folded into `docs/requirements.md` (REQ-11, WEB-21, WEB-23, new WEB-40/41),
 `docs/parameters.md` and `README.md`, and this file is deleted.
 
-Status: **task 1 done (README regroup); next is task 2 (TAGRENAME in bash)**.
+Status: **tasks 1-2 done (README regroup; TAGRENAME and LINK removal in
+bash); next is task 3 (tree menu UI)**.
 
 ## Draft requirements
 
@@ -149,7 +150,7 @@ Each task ends with the checkpoint (notes here, commit, /clear prompt).
 
 1. **Done.** **README regroup** (docs only). Check `test/help.bats` still passes (it
    reads the README table). CHANGELOG entry under Changed
-2. **TAGRENAME in bash**: `renameTag` in `src/tags.sh` (reusing
+2. **Done.** **TAGRENAME in bash**: `renameTag` in `src/tags.sh` (reusing
    `clearRemappedTag`'s body, split so REMAP and TAGRENAME share it; the alias
    and see-also cases), wired in `sil.sh` and `src/manifest.sh` next to
    REMAP; `src/params.sh` (with alias `RENAMETAG`), `src/help.sh`, README
@@ -158,6 +159,19 @@ Each task ends with the checkpoint (notes here, commit, /clear prompt).
    by `repointTagLinks`. `LINK='SRC -> !TGT'` removal in `linkTag`. Tests in `test/tags.bats`
    and `test/manifest.bats` with spaces in every name; `make test`,
    `make test-spaces`, `make lint`, `make trace`
+   * As built: `clearRemappedTag` now finds the entry and calls
+     `mergeTagFolder` (shared with TAGRENAME); `renameTag` dispatches to
+     `renameAlias` and `renameSeeAlso`; `seeAlsoAutomatic` decides whether
+     `repointTagLinks` renames a see-also link; `unlinkTag` does
+     `LINK='SRC -> !TGT'`. On the command line TAGRENAME runs after REMAP,
+     before LINK and SEEALSO
+   * Decided while building (tell the user; change if they disagree):
+     a see-also rename's target may also be given with the prefix or as the
+     link's whole new path (`Mood/See also - Glum`), since the WebSIL box
+     starts filled with the path; another folder is refused. A case-only
+     rename of a tag or alias is refused with its own message (tags match
+     case-insensitively, so target = source); a see-also link's case can be
+     changed. Task 3's box should refuse a case-only tag rename too
 3. **Tree menu UI**: markup in `WebSIL.html`, `openTreeMenu` and friends in
    `websil.js` (`contextmenu` on `#treeBody`, entries found by `button.tn`
    with `data-tag`/`data-see`; `buildTree` gains the alias/see data it needs

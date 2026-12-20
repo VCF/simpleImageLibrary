@@ -59,12 +59,16 @@ Tags and images:
                        with guidance if not a CD's folder (alias CDFOLDER)
   ALBUMART=FILE        The cover for the next ALBUMFOLDER, inside it unless
                        absolute (alias COVERART)
-  LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST
+  LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST; 'SRC -> !DEST'
+                       removes the alias
   SEEALSO='SRC -> DEST'
                        Put a 'See also - DEST' link to related tag DEST in
                        tag SRC; 'SRC -> !DEST' removes it
   REMAP='SRC -> DEST'  Quietly replace tag SRC with tag DEST, now and later
                        (alias MAPTAG, TAGMAP, MAP)
+  TAGRENAME='SRC -> DEST'
+                       Rename tag, alias or see also link SRC to DEST, once,
+                       merging into DEST if it exists (alias RENAMETAG)
   CLEANTREE            Remove a parent tag from images with a tag below it,
                        eg Animal when Animal/Dog is there too (default off)
 

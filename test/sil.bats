@@ -265,6 +265,19 @@ f 644"
 }
 
 # bats test_tags=REQ-11
+@test "sil TAGRENAME works without any URIs, and before a LINK given with it" {
+  cp "$PROJECT_ROOT/test/data/images/plasma.png" .
+  "$PROJECT_ROOT/sil" LIBRARY=lib TAG="Big Mose" plasma.png 2> /dev/null
+  run "$PROJECT_ROOT/sil" LIBRARY=lib 'RENAMETAG=Big Mose -> Big Moose' \
+    'LINK=Large Elk -> Big Moose'
+  assert_success
+  assert_output --partial "Renamed: Big Mose -> Big Moose"
+  refute_output --partial "nothing more to do"
+  assert_not_exists "lib/tags/Big Mose"
+  assert_equal "$(readlink "lib/tags/Large Elk")" "Big Moose"
+}
+
+# bats test_tags=REQ-11
 @test "sil REMAP works without any URIs, and applies before URIs given with it" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   run "$PROJECT_ROOT/sil" LIBRARY=lib 'REMAP=Dog -> Animal/Canine'

@@ -615,6 +615,33 @@ EOF2
   refute_output --partial "REMAP"
 }
 
+# bats test_tags=REQ-11
+@test "TAGRENAME and RENAMETAG run at their line in a manifest, and aren't logged for retry" {
+  cat > work/m.txt <<'EOF2'
+TAG=Big Mose
+plasma.png
+TAGRENAME=Big Mose -> Animal/Big Moose
+LINK=Big Meme -> Meme/Big Science
+RENAMETAG=Big Meme -> Fun Stuff/Big Memes
+LINK=Fun Stuff/Big Memes -> !Meme/Big Science
+missing.png
+EOF2
+  run parseManifest work/m.txt
+  assert_failure
+  assert_output --partial "Renamed: Big Mose -> Animal/Big Moose"
+  assert_output --partial "Renamed alias: Big Meme -> Fun Stuff/Big Memes"
+  assert_output --partial "Removed alias: Fun Stuff/Big Memes"
+  assert_not_exists "lib/tags/Big Mose"
+  assert_not_exists "lib/tags/Fun Stuff"
+  run find "lib/tags/Animal/Big Moose" -type l
+  assert_equal "${#lines[@]}" 1
+  assert_not_exists lib/RemappedTags.txt
+  run cat work/m.txt.err
+  refute_output --partial "TAGRENAME"
+  refute_output --partial "RENAMETAG"
+  assert_output --partial "# NOFILE"
+}
+
 # --- what a manifest may hold (REQ-06) ---------------------------------
 # bats file_tags=REQ-06
 

@@ -1006,6 +1006,223 @@ EOF
   assert_equal "$(readlink lib/tags/Hound)" "Animal/Canine"
 }
 
+# --- LINK removal ----------------------------------------------------
+# bats file_tags=REQ-11
+
+@test "LINK with '!' before the target removes the alias, moving nothing" {
+  tagImage "$hash" "Meme/Big Science"
+  linkTag "Fun Stuff/Big Meme -> Meme/Big Science" 2> /dev/null
+  run linkTag "fun stuff/big meme -> ! meme/big science"
+  assert_success
+  assert_output --partial "Removed alias: Fun Stuff/Big Meme -> Meme/Big Science"
+  assert_not_exists "lib/tags/Fun Stuff"
+  assert_link_exists "lib/tags/Meme/Big Science/$hash.png"
+}
+
+@test "LINK's '!' leaves alone what isn't an alias of the target" {
+  tagImage "$hash" "Meme/Big Science"
+  tagImage "$hash" "Fun Stuff"
+  linkTag "Fun Stuff/Big Meme -> Meme/Big Science" 2> /dev/null
+  seeAlsoTag "Fun Stuff -> Other Tag" 2> /dev/null
+  local value
+  for value in "Fun Stuff/Big Meme -> !Other Tag" "Fun Stuff -> !Meme/Big Science" \
+    "No Such/Tag -> !Other Tag"; do
+    run linkTag "$value"
+    assert_success
+    assert_output --partial "No alias to remove"
+  done
+  assert_link_exists "lib/tags/Fun Stuff/Big Meme"
+  assert_link_exists "lib/tags/Fun Stuff/See also - Other Tag"
+  assert_link_exists "lib/tags/Fun Stuff/$hash.png"
+}
+
+@test "LINK's '!' follows a remapped target, and refuses bad values" {
+  tagImage "$hash" "Animal/Big Dog"
+  linkTag "Big Hound -> Animal/Big Dog" 2> /dev/null
+  remapAdd "Old Dog -> Animal/Big Dog" 2> /dev/null
+  run linkTag "Big Hound -> !Old Dog"
+  assert_success
+  assert_not_exists "lib/tags/Big Hound"
+  run linkTag "Big Hound -> !Date/2026"
+  assert_failure
+  assert_output --partial "reserved tag"
+}
+
+# --- TAGRENAME -------------------------------------------------------
+# bats file_tags=REQ-11
+
+@test "TAGRENAME moves a tag's files, keeping subfolders, and forgets it" {
+  tagImage "$hash" "Animal/Big Mose"
+  tagImage "$hash" "Animal/Big Mose/Young One"
+  run renameTag "animal/big mose -> Animal/Big Moose"
+  assert_success
+  assert_output --partial "Moved 2 files from Animal/Big Mose to Animal/Big Moose"
+  assert_output --partial "Renamed: Animal/Big Mose -> Animal/Big Moose"
+  assert_not_exists "lib/tags/Animal/Big Mose"
+  assert_link_exists "lib/tags/Animal/Big Moose/$hash.png"
+  assert_link_exists "lib/tags/Animal/Big Moose/Young One/$hash.png"
+  assert_not_exists lib/RemappedTags.txt
+  ## The old name is a tag like any other again
+  SIL_TAG="Animal/Big Mose"
+  applyTags "$hash" 2> /dev/null
+  assert_link_exists "lib/tags/Animal/Big Mose/$hash.png"
+}
+
+@test "TAGRENAME merges into a target that exists, and points links at it" {
+  storeImage "$PROJECT_ROOT/test/data/images/transparent.png" other
+  tagImage "$hash" "Big Mose"
+  tagImage "$other" "Big Moose"
+  tagImage "$hash" "Big Moose"
+  ln -s "Big Mose" "lib/tags/Old Alias"
+  run renameTag "Big Mose -> Big Moose"
+  assert_success
+  assert_output --partial "Link Old Alias now points to Big Moose"
+  run find "lib/tags/Big Moose" -type l
+  assert_equal "${#lines[@]}" 2
+  assert_equal "$(readlink "lib/tags/Old Alias")" "Big Moose"
+}
+
+@test "TAGRENAME follows a remapped target, and resyncs CLEANTREE" {
+  remapAdd "Big Moose -> Animal/Big Moose" 2> /dev/null
+  tagImage "$hash" "Big Mose"
+  : > "lib/.tmp/$_silCleanTreeFile"
+  run renameTag "Big Mose -> Big Moose"
+  assert_success
+  assert_link_exists "lib/tags/Animal/Big Moose/$hash.png"
+  assert_not_exists "lib/tags/Big Moose"
+  assert_not_exists "lib/.tmp/$_silCleanTreeFile"
+}
+
+@test "TAGRENAME notes a source that doesn't exist, and changes nothing" {
+  run renameTag "No Such/Tag Here -> Other Tag"
+  assert_success
+  assert_output --partial "No tag to rename: No Such/Tag Here"
+  assert_not_exists "lib/tags/Other Tag"
+  run renameTag "No Such/See also - Tag Here -> Other Tag"
+  assert_success
+  assert_output --partial "No see also link to rename"
+}
+
+@test "TAGRENAME refuses bad values, loops, case alone and reserved tags" {
+  tagImage "$hash" "Big Mose"
+  local bad reason
+  while IFS='|' read -r bad reason; do
+    run renameTag "$bad"
+    assert_failure
+    assert_output --partial "$reason"
+  done <<'END'
+Big Mose|needs a source and target
+Big Mose -> |exactly one source and one target
+Big Mose -> Big  Mose/|can't be its source
+Big Mose -> Big Mose/Inner Part|can't be its source or inside it
+Big Mose -> big MOSE|only the case
+Big Mose -> Date/2026|reserved tag
+Untagged -> Big Moose|reserved tag
+Big Mose -> Sites/@DomainName|takes no fields
+END
+  assert_link_exists "lib/tags/Big Mose/$hash.png"
+}
+
+@test "TAGRENAME refuses a target inside the source through a LINK" {
+  tagImage "$hash" "Big Mose"
+  linkTag "Some Alias -> Big Mose/Inner Part" 2> /dev/null
+  run renameTag "Big Mose -> Some Alias/Deeper"
+  assert_failure
+  assert_output --partial "is inside source"
+  assert_link_exists "lib/tags/Big Mose/$hash.png"
+}
+
+@test "TAGRENAME of a LINK alias moves the link, still pointing to its tag" {
+  tagImage "$hash" "Meme/Big Science"
+  linkTag "Science Stuff/Big Meme -> Meme/Big Science" 2> /dev/null
+  run renameTag "science stuff/big meme -> Other Place/Big Memes"
+  assert_success
+  assert_output --partial "Renamed alias: Science Stuff/Big Meme -> Other Place/Big Memes (links to Meme/Big Science)"
+  assert_not_exists "lib/tags/Science Stuff"
+  run readlink "lib/tags/Other Place/Big Memes"
+  assert_output "../Meme/Big Science"
+  assert_link_exists "lib/tags/Meme/Big Science/$hash.png"
+}
+
+@test "TAGRENAME of a LINK alias refuses a path taken, or inside its target" {
+  tagImage "$hash" "Meme/Big Science"
+  tagImage "$hash" "Taken Tag"
+  linkTag "Big Meme -> Meme/Big Science" 2> /dev/null
+  run renameTag "Big Meme -> taken tag"
+  assert_failure
+  assert_output --partial "'taken tag' already exists"
+  run renameTag "Big Meme -> Meme/Big Science/Inner Part"
+  assert_failure
+  assert_output --partial "it would loop"
+  assert_not_exists "lib/tags/Meme/Big Science/Inner Part"
+  assert_link_exists "lib/tags/Big Meme"
+}
+
+@test "TAGRENAME gives a see also link a name of its own, in its folder" {
+  seeAlsoTag "Reaction/Very Confused -> Reaction/Very Concerned" 2> /dev/null
+  run renameTag "reaction/very confused/see also -  very concerned -> Quite Worried"
+  assert_success
+  assert_output --partial "Renamed: Reaction/Very Confused/See also - Very Concerned -> See also - Quite Worried"
+  run readlink "lib/tags/Reaction/Very Confused/See also - Quite Worried"
+  assert_output "../Very Concerned"
+  assert_not_exists "lib/tags/Reaction/Very Confused/See also - Very Concerned"
+  ## With the prefix, as the whole path, or a change of case
+  renameTag "Reaction/Very Confused/See also - Quite Worried -> See also - Rather Worried" 2> /dev/null
+  renameTag "Reaction/Very Confused/See also - Rather Worried -> Reaction/Very Confused/See also - Worried Sick" 2> /dev/null
+  run renameTag "Reaction/Very Confused/See also - Worried Sick -> worried sick"
+  assert_success
+  assert_link_exists "lib/tags/Reaction/Very Confused/See also - worried sick"
+  run renameTag "Reaction/Very Confused/See also - worried sick -> worried sick"
+  assert_output --partial "Already named"
+}
+
+@test "TAGRENAME of a see also link refuses a name taken, bad names, and moving it" {
+  seeAlsoTag "Very Confused -> Very Concerned" 2> /dev/null
+  seeAlsoTag "Very Confused -> Quite Worried" 2> /dev/null
+  tagImage "$hash" "Very Confused/Some Tag"
+  local bad reason
+  while IFS='|' read -r bad reason; do
+    run renameTag "$bad"
+    assert_failure
+    assert_output --partial "$reason"
+  done <<'END'
+Very Confused/See also - Very Concerned -> Quite Worried|'See also - Quite Worried' is already there
+Very Confused/See also - Very Concerned -> Sad!|needs a new name
+Very Confused/See also - Very Concerned -> See also - |needs a new name
+Very Confused/See also - Very Concerned -> Elsewhere/See also - Here|can't move a see also link
+Date/See also - Very Concerned -> Here|reserved tag
+END
+  assert_link_exists "lib/tags/Very Confused/See also - Very Concerned"
+}
+
+@test "a see also link's own name is kept when its target is renamed or remapped" {
+  local tag
+  for tag in "Very Happy" "Very Glad" "Very Merry" "Very Sad" "Mood/Very Sad"; do
+    tagImage "$hash" "$tag"
+  done
+  seeAlsoTag "Very Happy -> Mood/Very Sad" 2> /dev/null
+  seeAlsoTag "Very Glad -> Mood/Very Sad" 2> /dev/null
+  seeAlsoTag "Very Merry -> Very Sad" 2> /dev/null
+  seeAlsoTag "Very Merry -> Mood/Very Sad" 2> /dev/null
+  assert_link_exists "lib/tags/Very Merry/See also - Mood - Very Sad"
+  renameTag "Very Happy/See also - Very Sad -> The Opposite" 2> /dev/null
+  run renameTag "Mood/Very Sad -> Other Mood/Quite Glum"
+  assert_success
+  run readlink "lib/tags/Very Happy/See also - The Opposite"
+  assert_output "../Other Mood/Quite Glum"
+  ## Automatic names follow, including one named by the whole path
+  assert_link_exists "lib/tags/Very Glad/See also - Quite Glum"
+  assert_link_exists "lib/tags/Very Merry/See also - Quite Glum"
+  assert_link_exists "lib/tags/Very Merry/See also - Very Sad"
+  remapAdd "Other Mood/Quite Glum -> Down Days" 2> /dev/null
+  assert_link_exists "lib/tags/Very Happy/See also - The Opposite"
+  assert_link_exists "lib/tags/Very Glad/See also - Down Days"
+  ## Given its automatic name back, it follows its target again
+  renameTag "Very Happy/See also - The Opposite -> Down Days" 2> /dev/null
+  renameTag "Down Days -> Low Days" 2> /dev/null
+  assert_link_exists "lib/tags/Very Happy/See also - Low Days"
+}
+
 # --- REMOVE ----------------------------------------------------------
 # bats file_tags=REQ-11
 
