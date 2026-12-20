@@ -14,7 +14,18 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: the player has a button, between `ⓘ` and `✕`, that jumps to the full
+  window view of the file it is playing, where its context menu is a
+  right-click away
+* WebSIL: a file queued for `SILREMOVE` shows a red `SILREMOVE` chip in the
+  full window view's info line; its `×` takes the file out of the removal
+
 ### Changed
+
+* WebSIL: the date filter's `←` and `→` skip days with no images, and stop
+  (disabled) at the first and last days with images
 
 * `TAG` and `UNTAG` report each tag as the library has it, after `REMAP`,
   `LINK` and the case of existing folders: `TAG=animal/puppy` given

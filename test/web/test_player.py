@@ -303,6 +303,39 @@ def test_the_info_shows_only_what_the_file_has(page):
     assert len(info()) == 3 and info()[2][0].endswith(" · 0:01 · ogg")
 
 
+def test_jump_shows_the_players_file_in_the_full_window_view(page):
+    open_audio(page)
+    press(page, "Alpha")
+    wait_playing(page, "Alpha")
+    jump = page.el("#pJump")
+    assert jump.get_attribute("title") == "Jump to fullscreen view for this file"
+    # Between the info and close buttons
+    assert page.driver.execute_script(
+        "return [...document.querySelectorAll('.p-hd > button')].map((b) => b.id)") == \
+        ["pInfoBtn", "pJump", "pClose"]
+    jump.click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    assert view_parts(page)["title"] == "Alpha"
+    # From another file: the slideshow's, on plasma.png, which it stops
+    page.driver.execute_script("document.getElementById('slideBtn').click()")
+    page.wait(lambda d: page.all("#lbCaption .slide"))
+    page.el("#pJump").click()
+    page.wait(lambda d: view_parts(page)["title"] == "Alpha")
+    assert not page.all("#lbCaption .slide")
+    assert player(page)["title"] == "Alpha"
+
+
+def test_jump_says_so_when_the_view_doesnt_hold_the_file(page):
+    open_audio(page)
+    press(page, "Alpha")
+    wait_playing(page, "Alpha")
+    page.driver.execute_script("location.hash = 'type=png'")
+    page.wait_count("1 / 4")
+    page.el("#pJump").click()
+    assert "Alpha isn't in the current view" in toast_says(page, "change the filters")
+    assert not page.visible("#lightbox")
+
+
 @pytest.mark.req("WEB-37", "REQ-16")
 def test_a_queued_name_retitles_the_player(page):
     open_audio(page)
@@ -396,11 +429,11 @@ def test_native_mode_swaps_in_the_browsers_controls(page, library):
     press(page, "Alpha")
     wait_playing(page, "Alpha")
     shown = page.driver.execute_script(
-        "return ['pPlay', 'pTrack', 'pVolBtn', 'pAudio', 'pPrev', 'pNext', 'pInfoBtn', 'pClose',"
-        " 'pTitle']"
+        "return ['pPlay', 'pTrack', 'pVolBtn', 'pAudio', 'pPrev', 'pNext', 'pInfoBtn', 'pJump',"
+        " 'pClose', 'pTitle']"
         ".map((id) => document.getElementById(id).getClientRects().length > 0)")
     native = library == "audio native"
-    assert shown == [not native] * 3 + [native] + [True] * 5
+    assert shown == [not native] * 3 + [native] + [True] * 6
 
 
 # --- WEB-38: playlists ------------------------------------------------------

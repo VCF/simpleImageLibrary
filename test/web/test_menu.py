@@ -256,6 +256,33 @@ def test_operation_tag_in_the_menu_queues_it_and_is_not_recent(page):
     assert recent(page) == []
 
 
+@pytest.mark.req("WEB-27", "WEB-05")
+def test_silremove_shows_an_alarming_chip_whose_cross_unqueues_this_image(page):
+    opened(page)
+    dog, cat = image_hash(page, "Animal/Dog"), image_hash(page, "Animal/Cat")
+    open_menu(page, tile(page, cat))
+    menu_add(page, "SILREMOVE")
+    toast_says(page, "Queued")
+    # Queued from the view's own menu, the chip shows at once, before the tags
+    open_on(page, "Animal/Dog")
+    open_menu(page, page.el("#lbMedia img"))
+    menu_add(page, "SILREMOVE")
+    page.wait(lambda d: len(info_tags(page)) == 2)
+    assert info_tags(page) == [("SILREMOVE", "lbtag remove", "×"), ("Animal/Dog", "lbtag", "×")]
+    assert queued(page)[0]["hashes"] == [cat, dog]
+    style = page.driver.execute_script(
+        "const s = getComputedStyle(document.querySelector('#lbCaption .lbtag.remove'));"
+        "return [s.color, s.backgroundColor]")
+    assert style == ["rgb(253, 224, 71)", "rgba(185, 28, 28, 0.92)"]
+    assert page.driver.execute_script(
+        "return document.querySelector('#lbCaption .lbtag.remove button').title") == \
+        "Don't remove from the library"
+    info_tag_button(page, "SILREMOVE")
+    page.wait(lambda d: info_tags(page) == [("Animal/Dog", "lbtag", "×")])
+    [entry] = queued(page)
+    assert (entry["op"], entry["hashes"]) == ("REMOVE", [cat])
+
+
 @pytest.mark.req("WEB-05", "WEB-23")
 def test_info_line_cross_queues_removing_a_tag_and_the_arrow_keeps_it(page):
     h = open_on(page, "Animal/Dog")

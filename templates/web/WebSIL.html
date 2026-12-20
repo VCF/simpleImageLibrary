@@ -60,6 +60,7 @@
   <symbol id="i-start" viewBox="0 0 24 24"><rect x="4" y="5" width="2.6" height="14" rx="1"/><path d="M20 6.2v11.6a1 1 0 0 1-1.55.83L9.6 12.83a1 1 0 0 1 0-1.66l8.85-5.8A1 1 0 0 1 20 6.2Z"/></symbol>
   <symbol id="i-end" viewBox="0 0 24 24"><rect x="17.4" y="5" width="2.6" height="14" rx="1"/><path d="M4 6.2v11.6a1 1 0 0 0 1.55.83l8.85-5.8a1 1 0 0 0 0-1.66L5.55 5.37A1 1 0 0 0 4 6.2Z"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
+  <symbol id="i-jump" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-vol3" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
   <symbol id="i-vol1" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/></symbol>
   <symbol id="i-vol0" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
@@ -94,11 +95,11 @@
   <div id="filterPop" class="pop" hidden>
     <label for="dateFrom"><svg class="i sm"><use href="#i-calendar"/></svg>Added</label>
     <div class="dates" id="dates">
-      <button type="button" id="dayBack" title="A day earlier" aria-label="A day earlier" hidden>←</button>
+      <button type="button" id="dayBack" title="The next earlier day with images" aria-label="The next earlier day with images" hidden>←</button>
       <span class="datebox"><input id="dateFrom" placeholder="MM/DD/YYYY" autocomplete="off" aria-label="Added from"><button type="button" id="calFrom" aria-expanded="false" aria-controls="calendar" title="Calendar" aria-label="Calendar, added from"><svg class="i sm"><use href="#i-calendar"/></svg></button></span>
       <button type="button" id="addTo" title="Extend your date filter to a multi-date range" hidden>Add To</button>
       <span id="toPicker" hidden>–<span class="datebox"><input id="dateTo" placeholder="MM/DD/YYYY" autocomplete="off" aria-label="Added to"><button type="button" id="calTo" aria-expanded="false" aria-controls="calendar" title="Calendar" aria-label="Calendar, added to"><svg class="i sm"><use href="#i-calendar"/></svg></button></span></span>
-      <button type="button" id="dayOn" title="A day later" aria-label="A day later" hidden>→</button>
+      <button type="button" id="dayOn" title="The next later day with images" aria-label="The next later day with images" hidden>→</button>
       <div id="calendar" class="cal" role="dialog" aria-label="Calendar" hidden></div>
     </div>
     <label for="sizeMin"><svg class="i sm"><use href="#i-weight"/></svg>Size</label>
@@ -244,6 +245,7 @@
         <svg class="i sm"><use href="#i-vol0"/></svg></span>
     </span>
     <button type="button" class="pb sm p-i" id="pInfoBtn" aria-pressed="false" title="About this file" aria-label="About this file"><svg class="i"><use href="#i-info"/></svg></button>
+    <button type="button" class="pb sm" id="pJump" title="Jump to fullscreen view for this file" aria-label="Jump to fullscreen view for this file"><svg class="i"><use href="#i-jump"/></svg></button>
     <button type="button" class="pb sm" id="pClose" title="Stop and close" aria-label="Stop and close"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
   <div class="p-sk"><span id="pCur">0:00</span><span class="p-track" id="pTrack"><span class="p-fill" id="pFill"></span><span class="p-knob" id="pKnob"></span></span><span id="pDur">0:00</span></div>

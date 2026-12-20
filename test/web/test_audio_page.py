@@ -269,6 +269,11 @@ def test_other_operations_apply_to_audio(page):
     lines = pending_manifest(page)
     assert lines[lines.index("REMOVE") + 1].startswith(file_id(page, "ogg"))
     assert "# Remove 1 file(s) from this library: each file, its tags, and its" in lines
+    # The full window view shows it queued, as for an image
+    # By script, as the toast may cover the tile
+    page.driver.execute_script("arguments[0].click()", tile(page, "Zed"))
+    page.wait(lambda d: page.visible("#lightbox"))
+    assert page.el("#lbCaption .lbtag.remove").get_attribute("textContent") == "SILREMOVE×"
 
 
 @pytest.mark.req("WEB-27", "WEB-24")

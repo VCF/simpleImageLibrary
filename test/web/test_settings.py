@@ -394,18 +394,62 @@ def test_choosing_days_makes_a_range_then_clears_it(page):
 
 
 @pytest.mark.req("WEB-13")
-def test_arrows_move_the_dates_a_day(page):
+def test_arrows_skip_days_with_no_images(page):
     page.open("from=2021-02-28", library="busy")
     drawer(page)
     page.el("#dayOn").click()
-    assert dates(page) == ["03/01/2021"]
+    assert dates(page) == ["03/06/2021"]
     page.el("#dayBack").click()
-    page.el("#addTo").click()
-    set_input(page, "dateTo", "03/05/2021")
-    page.wait_count("0 / 144")
+    assert dates(page) == ["02/12/2021"]
+    page.el("#dayBack").click()
+    page.wait_count("50 / 144")
+    assert dates(page) == ["02/11/2021"]
+    assert page.el("#dayBack").get_attribute("title") == "The next earlier day with images"
+
+
+@pytest.mark.req("WEB-13")
+def test_arrows_stop_at_the_first_and_last_days(page):
+    page.open("from=2021-02-03", library="busy")
+    drawer(page)
+    page.el("#dayBack").click()
+    assert dates(page) == ["01/31/2021"]
+    assert not page.el("#dayBack").is_enabled()
+    assert page.el("#dayBack").get_attribute("title") == "No earlier day with images"
+    page.el("#dayBack").click()
+    assert dates(page) == ["01/31/2021"]
+    # The test library's own images come last, added the day it was built
+    set_input(page, "dateFrom", "03/06/2021")
     page.el("#dayOn").click()
+    assert dates(page) == [built_day(page).strftime("%m/%d/%Y")]
+    assert not page.el("#dayOn").is_enabled()
+    assert page.el("#dayBack").is_enabled()
+
+
+@pytest.mark.req("WEB-13")
+def test_arrows_move_a_range_to_the_next_day_with_images(page):
+    # From each end: `to` going on, `from` going back, keeping the span
+    page.open("from=2021-02-03&to=2021-02-10", library="busy")
+    drawer(page)
+    page.wait_count("26 / 144")
+    page.el("#dayOn").click()
+    page.wait_count("75 / 144")
+    assert dates(page) == ["02/04/2021", "02/11/2021"]
+    page.el("#dayBack").click()
+    page.el("#dayBack").click()
     page.wait_count("3 / 144")
-    assert dates(page) == ["03/01/2021", "03/06/2021"]
+    assert dates(page) == ["01/31/2021", "02/07/2021"]
+    assert not page.el("#dayBack").is_enabled()
+
+
+@pytest.mark.req("WEB-13")
+def test_arrows_count_days_as_the_calendar_does(page):
+    # The busy library's own images are all GIFs, so PNGs have one day
+    page.open("from=2021-02-10&type=png", library="busy")
+    drawer(page)
+    assert not page.el("#dayBack").is_enabled()
+    page.el("#dayOn").click()
+    assert dates(page) == [built_day(page).strftime("%m/%d/%Y")]
+    assert not page.el("#dayOn").is_enabled()
 
 
 @pytest.mark.req("WEB-13")

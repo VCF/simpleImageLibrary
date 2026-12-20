@@ -489,6 +489,9 @@ body.selecting .tile { cursor: pointer; }
 .lbtag.adding { background: rgb(28 82 50 / 0.75); color: #b6f2cb; }
 .lbtag.field { background: rgb(105 52 18 / 0.75); color: #ffd2b0; }
 .lbtag.dim { opacity: 0.6; }
+/* A queued SILREMOVE: alarming, unlike any tag */
+.lbtag.remove { background: rgb(185 28 28 / 0.92); color: #fde047; font-weight: 700; text-shadow: none; }
+.lbtag.remove button:hover { color: #fff; }
 /* An image's name (REQ-16), its number if shared, and the box to edit it */
 .lbname { cursor: text; font-weight: 600; }
 .lbname:hover { text-decoration: underline dotted; }

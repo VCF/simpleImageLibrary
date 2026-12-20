@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1074 tests (833 BATS, 241 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+1086 tests (836 BATS, 250 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -34,16 +34,16 @@ None.
 | REQ-08 | Handling issues and problems during image processing | 84 | audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 27, replace 18, sil 2 |
 | REQ-09 | Library maintenance | 50 | audioLoad 2, maintain 48 |
 | REQ-10 | Git-friendly libraries | 33 | audio 6, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 72 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 49, utils 1 |
+| REQ-11 | Changing and removing images | 73 | copy 1, ingest 9, manifest 6, replace 1, sil 5, tags 50, utils 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 36 | copy 34, fields 1, tags 1 |
 | REQ-15 | Exporting as GIF | 28 | gif 21, index 4, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 91 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_audio 1, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 13 | audioFields 6, fields 6, params 1 |
-| TAG-01 | Tagging | 26 | sil 2, tags 24 |
+| TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
-| TAG-03 | Untagged images and tag names | 19 | copy 1, fields 2, ingest 3, replace 1, tags 12 |
+| TAG-03 | Untagged images and tag names | 20 | copy 1, fields 2, ingest 3, replace 1, tags 13 |
 | TAG-04 | Extracted tags | 14 | fields 14 |
 | TAG-05 | Audio tag fields | 13 | audioFields 13 |
 | TAG-06 | Source tag fields | 4 | fields 4 |
@@ -52,11 +52,11 @@ None.
 | AUD-02 | Audio identity and storage | 15 | audio 9, audioLoad 6 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
 | AUD-04 | Album folders | 22 | album 20, audio 1, audioFields 1 |
-| WEB-01 | WebSIL web page | 29 | copy 1, maintain 1, web 24, web/test_websil 2, webcache 1 |
+| WEB-01 | WebSIL web page | 30 | copy 1, maintain 1, web 25, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 11 | web/test_audio 1, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
 | WEB-04 | Full window view | 16 | web/test_audio 1, web/test_keys 4, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
-| WEB-05 | Full window view: info line | 16 | web/test_audio 1, web/test_menu 4, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
+| WEB-05 | Full window view: info line | 17 | web/test_audio 1, web/test_menu 5, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
 | WEB-08 | Full window view: pixels per page pixel | 4 | web 2, web/test_view 2 |
@@ -64,22 +64,22 @@ None.
 | WEB-10 | Library statistics | 10 | web 2, web/test_audio_page 5, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
 | WEB-12 | Settings drawer | 8 | web/test_settings 8 |
-| WEB-13 | Date filter | 15 | web/test_keys 1, web/test_settings 14 |
+| WEB-13 | Date filter | 18 | web/test_keys 1, web/test_settings 17 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
 | WEB-16 | Sort order | 6 | web/test_audio 1, web/test_settings 3, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
-| WEB-19 | Tag filters | 8 | web/test_settings 1, web/test_websil 7 |
+| WEB-19 | Tag filters | 11 | web 1, web/test_settings 1, web/test_websil 9 |
 | WEB-20 | Settings in the page's address | 13 | web/test_audio 2, web/test_settings 5, web/test_websil 6 |
-| WEB-21 | Tag tree | 2 | web/test_websil 2 |
+| WEB-21 | Tag tree | 3 | web/test_websil 3 |
 | WEB-22 | Tag tree and tag filters | 2 | web/test_websil 2 |
 | WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
 | WEB-24 | Context menu | 8 | web/test_audio_page 5, web/test_menu 2, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 11 | web/test_audio_page 1, web/test_menu 9, web/test_selection 1 |
 | WEB-26 | Context menu: name | 3 | web/test_websil 3 |
-| WEB-27 | Operation tags | 19 | copy 1, manifest 1, tags 3, web/test_audio_page 5, web/test_menu 5, web/test_selection 2, web/test_websil 2 |
-| WEB-28 | Tag autocomplete | 5 | web/test_websil 5 |
+| WEB-27 | Operation tags | 20 | copy 1, manifest 1, tags 3, web/test_audio_page 5, web/test_menu 6, web/test_selection 2, web/test_websil 2 |
+| WEB-28 | Tag autocomplete | 7 | web/test_websil 7 |
 | WEB-29 | Queueing names | 5 | web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 17 | web/test_audio_page 1, web/test_player 1, web/test_selection 15 |
@@ -88,7 +88,7 @@ None.
 | WEB-34 | Audio in the page's data | 25 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 21 |
 | WEB-35 | Audio tiles | 18 | web/test_audio 15, web/test_player 3 |
 | WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
-| WEB-37 | The player | 23 | web/test_keys 1, web/test_player 22 |
+| WEB-37 | The player | 25 | web/test_keys 1, web/test_player 24 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
 | WEB-39 | Player keys | 14 | web/test_keys 13, web/test_view 1 |
 
@@ -102,9 +102,9 @@ None.
 | AUDIOAUTOTITLE | 6 |  |
 | AUTOTAG | 10 |  |
 | AUTOTITLE | 9 |  |
-| BUILDWEB | 58 |  |
+| BUILDWEB | 59 |  |
 | CHECK | 35 |  |
-| CLEANTREE | 9 |  |
+| CLEANTREE | 10 |  |
 | CLEANUNDERSCORE | 5 |  |
 | COPY | 34 | CP (2), SILCOPY (4) |
 | FLATTEN | 8 |  |
@@ -114,16 +114,16 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 226 |  |
-| LINK | 27 |  |
+| LIBRARY | 233 |  |
+| LINK | 29 |  |
 | MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (8) |
 | MOVE | 16 | MV (1), SILMOVE (2) |
 | NAME | 59 | RENAME (3) |
 | REBUILD | 44 |  |
 | REFETCH | 22 |  |
 | REFETCHPSNR | 3 |  |
-| REMAP | 20 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 22 |  |
+| REMAP | 21 | MAP (1), MAPTAG (1), TAGMAP (1) |
+| REMOVE | 23 |  |
 | SHARED | 11 |  |
 | SHRINK | 49 |  |
 | SHRINKMINPSNR | 9 |  |
@@ -135,10 +135,10 @@ None.
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 163 | TAGS (7) |
+| TAG | 165 | TAGS (7) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 27 | UNTAGS (1) |
+| UNTAG | 28 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
 
@@ -152,7 +152,7 @@ None.
 | REFETCHED | success | 9 |
 | DUPE | success | 38 |
 | FOUND | success | 17 |
-| REMOVED | success | 15 |
+| REMOVED | success | 16 |
 | COPIED | success | 9 |
 | MOVED | success | 16 |
 | UNREACHABLE | failure | 3 |

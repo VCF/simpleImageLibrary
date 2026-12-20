@@ -1046,6 +1046,7 @@
       (!s.onlySelected || selected.has(im.hash)));
     dayCounts = new Map();
     for (const im of anyDay) if (im.date) dayCounts.set(im.date, (dayCounts.get(im.date) || 0) + 1);
+    updateDaySteps();
     // `from` alone is that one day; `to` alone is every day up to it
     const last = s.dateTo || s.dateFrom;
     const view = last ? anyDay.filter((im) => im.date && im.date >= s.dateFrom && im.date <= last) : anyDay;
@@ -1816,10 +1817,12 @@
     const tags = document.createElement('span');
     tags.className = 'lbtags';
     const adding = queuedTags(im);
-    if (!im.tags.length && !adding.length) {
+    const removing = pending.some((p) => p.op === 'REMOVE' && p.hashes.includes(im.hash));
+    if (!im.tags.length && !adding.length && !removing) {
       tags.textContent = 'no tags';
       tags.classList.add('muted');
     }
+    if (removing) tags.append(removeChip(im));
     for (const t of im.tags) tags.append(lightboxTag(im, t));
     for (const t of adding) tags.append(lightboxTag(im, t, true));
     cap.append(tags);
@@ -1979,6 +1982,34 @@
       if (adding) unqueueTag('TAG', im.hash, tag);
       else if (queued) unqueueTag('UNTAG', im.hash, tag);
       else queueTag('UNTAG', [im.hash], tag);
+      savePending();
+      refreshTiles();
+      showLightbox();
+    });
+    el.append(b);
+    return el;
+  }
+
+  /**
+   * The full window view's chip for a file queued to be removed from the
+   * library (SILREMOVE, WEB-27), drawn to alarm, whose × takes the file
+   * out of every queued REMOVE.
+   * @param {Img} im - A file with a queued REMOVE
+   * @returns {HTMLElement}
+   */
+  function removeChip(im) {
+    const el = document.createElement('span');
+    el.className = 'lbtag remove';
+    el.textContent = 'SILREMOVE';
+    el.title = 'Queued to be removed from the library';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '×';
+    b.title = 'Don\'t remove from the library';
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+      for (const p of pending) if (p.op === 'REMOVE') p.hashes = p.hashes.filter((h) => h !== im.hash);
+      pending = pending.filter((p) => p.hashes.length);
       savePending();
       refreshTiles();
       showLightbox();
@@ -2531,6 +2562,22 @@
   }
 
   /**
+   * Show the player's file in the full window view, where its context menu
+   * is, from the grid or from another file. Stops a slideshow, which would
+   * move on from it. A file the view doesn't hold (filtered out since it
+   * was played) can't be shown, and a toast says so.
+   * @returns {void}
+   */
+  function jumpToPlayerFile() {
+    const im = playerFile();
+    if (!im) return;
+    const i = view.indexOf(im);
+    if (i < 0) { toast(`${titleOf(im)} isn't in the current view; change the filters to show it`, 4000); return; }
+    if (slideTimer) stopSlideshow();
+    openLightbox(i);
+  }
+
+  /**
    * Show the player, at the bottom right, if it isn't open already.
    * @returns {void}
    */
@@ -2892,6 +2939,7 @@
     $('pPrev').addEventListener('click', playerPrev);
     $('pNext').addEventListener('click', playerNext);
     $('pClose').addEventListener('click', closePlayer);
+    $('pJump').addEventListener('click', jumpToPlayerFile);
 
     // The track: a click or a drag along it moves playback there
     const track = $('pTrack');
@@ -4114,6 +4162,45 @@
   }
 
   /**
+   * The end of the date filter that the ← or → button moves past: `from`
+   * going back and `to` going on, or the one date set.
+   * @param {number} dir - -1 for ←, 1 for →
+   * @returns {string} YYYY-MM-DD, or '' with no date set
+   */
+  function dateEdge(dir) {
+    const { dateFrom, dateTo } = state;
+    return (dir < 0 ? dateFrom || dateTo : dateTo || dateFrom) || '';
+  }
+
+  /**
+   * The nearest day with images (as the calendar counts them, in dayCounts)
+   * before or after a day.
+   * @param {string} day - YYYY-MM-DD
+   * @param {number} dir - -1 for earlier, 1 for later
+   * @returns {string} YYYY-MM-DD, or '' if there is none
+   */
+  function nextImageDay(day, dir) {
+    let best = '';
+    for (const d of dayCounts.keys()) {
+      if (dir < 0 ? d < day && d > best : d > day && (!best || d < best)) best = d;
+    }
+    return best;
+  }
+
+  /**
+   * Disable ← or → when no day with images lies beyond the date filter
+   * that way, so they stop at the first and last days.
+   * @returns {void}
+   */
+  function updateDaySteps() {
+    for (const [id, dir, word] of [['dayBack', -1, 'earlier'], ['dayOn', 1, 'later']]) {
+      const b = $(id);
+      b.disabled = !nextImageDay(dateEdge(dir), dir);
+      setTip(b, b.disabled ? `No ${word} day with images` : `The next ${word} day with images`);
+    }
+  }
+
+  /**
    * Turn the calendar to a day's month, unless the day is already in view.
    * @param {string} day - YYYY-MM-DD, or '' to leave it
    * @returns {void}
@@ -4185,9 +4272,13 @@
       openCalendar('dateTo');
       $('dateTo').focus();
     });
-    for (const [id, n] of [['dayBack', -1], ['dayOn', 1]]) {
+    for (const [id, dir] of [['dayBack', -1], ['dayOn', 1]]) {
       $(id).addEventListener('click', () => {
         const { dateFrom, dateTo } = state;
+        const edge = dateEdge(dir);
+        const day = nextImageDay(edge, dir);
+        if (!day) return;
+        const n = Math.round((Date.parse(day) - Date.parse(edge)) / 86400000);
         setDates(dateFrom && addDays(dateFrom, n), dateTo && addDays(dateTo, n));
       });
     }

@@ -2165,7 +2165,12 @@ The WEB requirements name the page's parts as follows
     sets `to`, and shows the images added on both days and between. Dates given
     in the wrong order are swapped
   * `←` before the pickers and `→` after them, which move `from`, and `to` if
-    set, a day earlier or later
+    set, to the next earlier or later day with images, skipping days with
+    none. Days are counted as the calendar counts them, so the other filters
+    apply. `←` moves `from` (or `to`, alone) to the nearest such day before it,
+    and `→` moves `to` (or `from`, alone) to the nearest after it; the other
+    date moves as many days, keeping the span. They stop at the first and last days with
+    images: disabled, with a tooltip saying so, when there is none further
 * `to` alone, eg from a page address, shows images added up to and on that day
 * The calendar:
   * Shows a month in whole weeks from Sunday, including the days of the months
@@ -2486,7 +2491,8 @@ The WEB requirements name the page's parts as follows
   They are offered in the selection bar ([WEB-31](#web-31)) and the context menu
   ([WEB-25](#web-25)), not the filter box
 * The autocomplete and chips show them in purple, described as `SIL:` operations
-* Only one can be added at a time, and none removed
+* Only one can be added at a time, and none removed, but for `SILREMOVE` in the
+  full window view (below)
 * They apply to audio files as to images, but for `SILMAKEGIF`
   ([REQ-15](#req-15) refuses audio): it isn't offered in the context menu of an
   audio file or a selection of audio only, and typed there, or in the selection
@@ -2532,6 +2538,10 @@ The WEB requirements name the page's parts as follows
 
 * Queues a `REMOVE` block: `REMOVE`, the hashes, `REMOVE=off`
 * Done once the data no longer has its images
+* The full window view's info line shows a file queued for removal with a
+  `SILREMOVE` chip before its tags, red with yellow text to alarm. Its `×`
+  ("Don't remove from the library") takes the file out of the queued removal,
+  leaving any other files in it. Other operations have no chip
 
 <a id="web-28"></a>
 # WEB-28 Tag autocomplete
@@ -2956,8 +2966,8 @@ both. About 430 pixels wide
     `currentTime`, `volume`) and redraw from its events (`play`, `pause`,
     `timeupdate`, `ended`, `volumechange`, `error`). Playlists, Media Session
     and the keys work through the same calls, never through the controls
-  * In native mode the player keeps its frame, title, `|◀◀`, `▶▶|`, `ⓘ`, `✕`
-    and playlist line, and shows the element's own controls in place of Play,
+  * In native mode the player keeps its frame, title, `|◀◀`, `▶▶|`, `ⓘ`, jump,
+    `✕` and playlist line, and shows the element's own controls in place of Play,
     the track and the volume
   * The mode is one switch near the top of `websil.js`, so the change is one
     line and a rebuild. A browser test runs in each mode, so native mode stays
@@ -2980,7 +2990,7 @@ both. About 430 pixels wide
 * **Parts:**
   * The title at the top, as on the tile ([WEB-35](#web-35)), cut with `…`
     (the full title in its tooltip and the info). At its right, the volume,
-    `ⓘ` and `✕`
+    `ⓘ`, jump and `✕`
   * Play / Pause, which starts paused when autoplay is refused, else playing.
     A key press is the gesture browsers ask for before sound, as a click is,
     so Space in the full window view plays at once ([WEB-39](#web-39))
@@ -3017,6 +3027,11 @@ both. About 430 pixels wide
     `1`, so most files say just `Track 7`
   * `size · length · type`
   * Clicking `ⓘ` pins it, with its own `✕`, until that or `ⓘ` is clicked
+* **Jump:** an arrow out of a box, "Jump to fullscreen view for this file",
+  opens the full window view ([WEB-36](#web-36)) at the player's file, from
+  the grid or from another file, so its context menu ([WEB-24](#web-24)) is a
+  right-click away. It stops a slideshow. A file the view no longer holds,
+  filtered out since it was played, can't be shown: a toast says so
 * One file plays at a time: starting any playback stops what was playing,
   whatever started it. Videos in the full window view play muted
   ([WEB-04](#web-04)), so they don't count
