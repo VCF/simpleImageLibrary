@@ -14,6 +14,13 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Changed
+
+* README: the parameter tables are regrouped, with new General file
+  recovery, Audio recovery and Image export sections; `THRESHOLD` moves to
+  Image and video management, and `REMOVE`, `COPY`, `MOVE` and `REFETCH`
+  now say they apply to all files
+
 ## 2.2.0 - 2026-12-20
 
 Not released: a version tag only.

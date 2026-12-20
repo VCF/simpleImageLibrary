@@ -4,14 +4,14 @@ Working notes for v2.3.0. When the work is done, the requirements below are
 folded into `docs/requirements.md` (REQ-11, WEB-21, WEB-23, new WEB-40/41),
 `docs/parameters.md` and `README.md`, and this file is deleted.
 
-Status: **requirements agreed 2026-12-20; next is task 1**.
+Status: **task 1 done (README regroup); next is task 2 (TAGRENAME in bash)**.
 
 ## Draft requirements
 
 ### TAGRENAME (REQ-11, parameters.md)
 
-`TAGRENAME='SOURCE -> TARGET'`, carried out at its line like `REMAP`
-(`_silParamScope` `action`, C M only, not in `sil.conf`).
+`TAGRENAME='SOURCE -> TARGET'`, alias `RENAMETAG` (Q6), carried out at its
+line like `REMAP` (`_silParamScope` `action`, C M only, not in `sil.conf`).
 
 * On a tag folder: exactly what `REMAP` does to the library now
   (`clearRemappedTag`): links to it, and to tags below it, are pointed at the
@@ -140,18 +140,20 @@ merged):
 * Order: Core library management, Tag management, General file recovery,
   Image recovery, Audio recovery, Image export, Image and video management,
   WebSIL configuration and building
-* `TAGRENAME` added to `Tag management`
+* `TAGRENAME`, `RENAMETAG` added to `Tag management` (in task 2, with the
+  code, so the README never lists a parameter SIL lacks)
 
 ## Tasks
 
 Each task ends with the checkpoint (notes here, commit, /clear prompt).
 
-1. **README regroup** (docs only). Check `test/help.bats` still passes (it
+1. **Done.** **README regroup** (docs only). Check `test/help.bats` still passes (it
    reads the README table). CHANGELOG entry under Changed
 2. **TAGRENAME in bash**: `renameTag` in `src/tags.sh` (reusing
    `clearRemappedTag`'s body, split so REMAP and TAGRENAME share it; the alias
    and see-also cases), wired in `sil.sh` and `src/manifest.sh` next to
-   REMAP; `src/params.sh`, `src/help.sh`, README row, `docs/parameters.md`.
+   REMAP; `src/params.sh` (with alias `RENAMETAG`), `src/help.sh`, README
+   row, `docs/parameters.md`.
    `templates/sil.conf` skips it (action scope). Custom see-also names kept
    by `repointTagLinks`. `LINK='SRC -> !TGT'` removal in `linkTag`. Tests in `test/tags.bats`
    and `test/manifest.bats` with spaces in every name; `make test`,
@@ -182,7 +184,8 @@ Asked 2026-12-20; answers recorded here.
   REFETCHPSNR stays in Image recovery
 * Q5 (default taken unless told otherwise) TAGRENAME of an alias may move it
   to any path, not only within its parent; refused if the new path exists
-* Q6 (default) No alias for TAGRENAME. `RENAMETAG` would be the obvious one
+* Q6 `RENAMETAG` is an alias for TAGRENAME (asked 2026-12-20): in
+  `_silParamAlias`, the README row and parameters.md
 * Q7 (default) `src/help.sh` keeps its own groups; only the README is
   regrouped
 * Q8 (default) WebSIL writes `REMAP=`, the canonical name, for MAP

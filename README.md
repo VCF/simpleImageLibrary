@@ -143,14 +143,9 @@ types are:
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
 | `LIBRARY` | Path | See above | G C M | The library to use. Created if needed |
-| `REMOVE` | Flag | Off | C M | Remove images from the library, with their tags and records |
 | `SHARED` | Flag | Off | G L C | Off, library files and folders can only be read by their owner (`600` and `700`). On, by everyone (`644` and `755`). Applies to what SIL creates from then on; `REBUILD` applies it to everything |
 | `CHECK` | Flag | Off | C | Report problems in the library, changing nothing. Exits with status 1 if any are found |
 | `REBUILD` | Flag | Off | C | Repair the library from its stored images, keeping tags. Runs before `CHECK` if both are given |
-| `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the images whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags, sources and names. `SOURCE ->` may be left out, for the library in use. Both must exist. A hash may be shortened to 6 or more characters. The block ends at the next line that isn't a hash or a `NAME`, which names the next copy. In the target they are added as new images, with its settings, and dated today. `SILCOPY` is a reserved tag |
-| `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each image from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
-| `STOPCOPY` | Flag | Off | M | End a `COPY` or `MOVE` block. Does nothing else; for legibility |
-| `STOPMOVE` | Flag | Off | M | As `STOPCOPY` |
 | `STOPSIL`, `SILSTOP` | Flag | Off | M | Stop reading the manifest at this line |
 
 ### Tag management
@@ -167,28 +162,50 @@ types are:
 | `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |
 | `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
 | `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only. `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
-| `ALBUMFOLDER`, `CDFOLDER` | Path | None | C M | Load the folder of one ripped CD: each track as a local file, given the folder's cover if it has no art, and marked as a CD (`TMED`/`MEDIA`), so filed under `Source/CD` and kept out of git. Disc folders (`CD1/`, `Disc 2/`) are loaded too. Refused as `NOTALBUM`, with guidance, unless it holds tracks and no image or one cover (`front`, `cover`, `folder`, `album`, `AlbumArt*` or the album's name, `.jpg` or `.png`). WAV and M4A tracks refuse it. Needs `mid3v2` (python3-mutagen), `metaflac` (flac), `vorbiscomment` (vorbis-tools) or `opustags` for the formats it holds |
-| `ALBUMART`, `COVERART` | Path | None | C M | The cover for the next `ALBUMFOLDER` only, in place of the folder's own images. A relative path is inside the album folder |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |
 | `SEEALSO` | `SOURCE -> TARGET` | None | C M | Put a "see also" link to tag `TARGET` in tag `SOURCE`'s folder, eg `SOURCE/See also - Sad`, pointing the way to a related tag. Not an alias: holds and counts no images. `SOURCE -> !TARGET` removes it |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
 | `CLEANTREE` | Flag | Off | G L C | Remove a parent tag from images that also have a tag below it: `Animal` and `Animal/Dog` leave `Animal/Dog`. Turning it on cleans the whole library; while on, each tagged image is cleaned |
 
+### General file recovery
+
+| Parameter | Value | Default | Where | Function |
+| --------- | ----- | ------- | ----- | -------- |
+| `TOR`, `USETOR` | Flag | Off | G L C M | Download through `torsocks`. Onion addresses always are |
+| `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
+| `REFETCH` | Flag | Off | G L C M | Download a URL even if it is already recorded as a source of a stored file. Given a hash, download the file again from its recorded sources and replace it, eg an image with a different `SHRINK` |
+| `REMOVE` | Flag | Off | C M | Remove files from the library, with their tags and records |
+| `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the files whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags, sources and names. `SOURCE ->` may be left out, for the library in use. Both must exist. A hash may be shortened to 6 or more characters. The block ends at the next line that isn't a hash or a `NAME`, which names the next copy. In the target they are added as new files, with its settings, and dated today. `SILCOPY` is a reserved tag |
+| `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each file from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
+| `STOPCOPY` | Flag | Off | M | End a `COPY` or `MOVE` block. Does nothing else; for legibility |
+| `STOPMOVE` | Flag | Off | M | As `STOPCOPY` |
+
 ### Image recovery
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
-| `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
-| `REFETCH` | Flag | Off | G L C M | Download a URL even if it is already recorded as a source of a stored image. Given a hash, download the image again from its recorded sources and replace it, eg with a different `SHRINK` |
 | `REFETCHPSNR` | Decibels | `18` | G L C M | With `REFETCH` of a hash, how closely the download must match the stored image (PSNR, see `SHRINKMINPSNR`) to replace it; otherwise `NOMATCH`. `0` accepts any |
 | `KEEPLARGER` | Flag | Off | G L C M | When a duplicate has more pixels than the stored image, replace the stored image, keeping its tags, sources and date. Logged in `ReplacedImages.tsv`, with the old file kept in `replacedWithHigherRes/` |
-| `TOR`, `USETOR` | Flag | Off | G L C M | Download through `torsocks`. Onion addresses always are |
-| `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
+
+### Audio recovery
+
+| Parameter | Value | Default | Where | Function |
+| --------- | ----- | ------- | ----- | -------- |
+| `ALBUMFOLDER`, `CDFOLDER` | Path | None | C M | Load the folder of one ripped CD: each track as a local file, given the folder's cover if it has no art, and marked as a CD (`TMED`/`MEDIA`), so filed under `Source/CD` and kept out of git. Disc folders (`CD1/`, `Disc 2/`) are loaded too. Refused as `NOTALBUM`, with guidance, unless it holds tracks and no image or one cover (`front`, `cover`, `folder`, `album`, `AlbumArt*` or the album's name, `.jpg` or `.png`). WAV and M4A tracks refuse it. Needs `mid3v2` (python3-mutagen), `metaflac` (flac), `vorbiscomment` (vorbis-tools) or `opustags` for the formats it holds |
+| `ALBUMART`, `COVERART` | Path | None | C M | The cover for the next `ALBUMFOLDER` only, in place of the folder's own images. A relative path is inside the album folder |
+
+### Image export
+
+| Parameter | Value | Default | Where | Function |
+| --------- | ----- | ------- | ----- | -------- |
+| `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`, named after the image's `NAME` if it has one, or its hash. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the size against the source, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
+| `GIFFOLDER` | Path | `gifexport` | G L C M | Where `MAKEGIF` writes. Relative paths are inside the library, and kept out of git by its `.gitignore` |
 
 ### Image and video management
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
+| `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
 | `SHRINK` | Size | `0` (off) | G L C M | Target size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images at least this many times `SHRINK` |
 | `SHRINKMINSAVE` | Percent | `25%` | G L C M | Keep the original unless shrinking saves at least this much. Also applies to `SHRINKVID` |
@@ -197,8 +214,6 @@ types are:
 | `SHRINKVID` | `HIGH`, `MEDIUM`, `LOW`, `OFF` | `OFF` | G L C M | Convert animated GIF and WebP images, and videos, to animated AVIF at this quality. Removes transparency and sound |
 | `SHRINKVIDPSNR` | Decibels | `18` | G L C M | As `SHRINKMINPSNR`, for `SHRINKVID`. Lower, as AV1 smooths away GIF dithering and grain, which looks clean but lowers the score |
 | `FLATTEN` | Flag | Off | G L C M | Allow `SHRINK` to shrink images with transparency, by placing them on white |
-| `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`, named after the image's `NAME` if it has one, or its hash. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the size against the source, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
-| `GIFFOLDER` | Path | `gifexport` | G L C M | Where `MAKEGIF` writes. Relative paths are inside the library, and kept out of git by its `.gitignore` |
 
 ### WebSIL configuration and building
 
