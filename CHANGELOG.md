@@ -20,7 +20,9 @@ See these documents for more detail:
   to fix a misspelling: its files move to `TARGET`, merged with any already
   there, as `REMAP` would move them, but nothing is remembered. It also
   renames a `LINK` alias, and gives a "see also" link a name of its own:
-  `TAGRENAME='Mood/See also - Sad -> Glum'`
+  `TAGRENAME='Mood/See also - Sad -> Glum'`. A rename of case alone, eg
+  `computer/cpu -> Computer/CPU`, moves nothing and changes how the tags are
+  shown
 * `LINK='SOURCE -> !TARGET'` removes the alias `SOURCE`, as `SEEALSO`'s `!`
   does
 

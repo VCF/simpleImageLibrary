@@ -1103,7 +1103,7 @@ EOF
   assert_output --partial "No see also link to rename"
 }
 
-@test "TAGRENAME refuses bad values, loops, case alone and reserved tags" {
+@test "TAGRENAME refuses bad values, loops and reserved tags" {
   tagImage "$hash" "Big Mose"
   local bad reason
   while IFS='|' read -r bad reason; do
@@ -1113,14 +1113,63 @@ EOF
   done <<'END'
 Big Mose|needs a source and target
 Big Mose -> |exactly one source and one target
-Big Mose -> Big  Mose/|can't be its source
-Big Mose -> Big Mose/Inner Part|can't be its source or inside it
-Big Mose -> big MOSE|only the case
+Big Mose -> Big Mose/Inner Part|can't be inside its source
 Big Mose -> Date/2026|reserved tag
 Untagged -> Big Moose|reserved tag
 Big Mose -> Sites/@DomainName|takes no fields
 END
   assert_link_exists "lib/tags/Big Mose/$hash.png"
+}
+
+@test "TAGRENAME of case alone changes the case of the path, moving nothing" {
+  storeImage "$PROJECT_ROOT/test/data/images/transparent.png" other
+  tagImage "$hash" "home computer/spare parts/main cpu"
+  tagImage "$other" "home computer/spare parts"
+  tagImage "$other" "home computer/other bits"
+  linkTag "Fast Chip -> home computer/spare parts/main cpu" 2> /dev/null
+  seeAlsoTag "Big Ideas -> home computer/spare parts/main cpu" 2> /dev/null
+  seeAlsoTag "home computer/other bits -> home computer/spare parts" 2> /dev/null
+  run renameTag "Home Computer/Spare Parts/Main CPU -> Home Computer/Spare Parts/Main CPU"
+  assert_success
+  assert_output --partial "SIL is case-insensitive, so no content will be moved"
+  assert_output --partial "Renamed: home computer/spare parts/main cpu -> Home Computer/Spare Parts/Main CPU"
+  refute_output --partial "Moved"
+  run find lib/tags -mindepth 1 -iname "home computer*"
+  assert_output "lib/tags/Home Computer"
+  assert_link_exists "lib/tags/Home Computer/Spare Parts/Main CPU/$hash.png"
+  assert_link_exists "lib/tags/Home Computer/Spare Parts/$other.png"
+  assert_link_exists "lib/tags/Home Computer/other bits/$other.png"
+  [[ -e "lib/tags/Home Computer/Spare Parts/Main CPU/$hash.png" ]]
+  ## Links into it are remade, and automatic see also names take the case
+  run readlink "lib/tags/Fast Chip"
+  assert_output "Home Computer/Spare Parts/Main CPU"
+  run readlink "lib/tags/Big Ideas/See also - Main CPU"
+  assert_output "../Home Computer/Spare Parts/Main CPU"
+  run readlink "lib/tags/Home Computer/other bits/See also - Spare Parts"
+  assert_output "../Spare Parts"
+  run find lib/tags -xtype l
+  assert_output ""
+  run renameTag "home computer/spare parts/main cpu -> Home Computer/Spare Parts/Main CPU"
+  assert_success
+  assert_output --partial "Already named: Home Computer/Spare Parts/Main CPU"
+}
+
+@test "TAGRENAME of case alone renames a LINK alias in place" {
+  tagImage "$hash" "Meme/Big Science"
+  linkTag "Fun Stuff/big meme -> Meme/Big Science" 2> /dev/null
+  run renameTag "fun stuff/big meme -> Fun Stuff/Big MEME"
+  assert_success
+  run readlink "lib/tags/Fun Stuff/Big MEME"
+  assert_output "../Meme/Big Science"
+  assert_not_exists "lib/tags/Fun Stuff/big meme"
+}
+
+@test "TAGRENAME to another path keeps the case of tags already there" {
+  tagImage "$hash" "home computer/spare parts/main cpu"
+  run renameTag "home computer/spare parts/main cpu -> Home Computer/New Parts/Main GPU"
+  assert_success
+  assert_link_exists "lib/tags/home computer/New Parts/Main GPU/$hash.png"
+  refute_output --partial "SIL is case-insensitive"
 }
 
 @test "TAGRENAME refuses a target inside the source through a LINK" {

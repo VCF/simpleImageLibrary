@@ -1435,30 +1435,70 @@ function loadRemaps {
 #   0 on success, 1 if a link can't be remade
 #######################################
 function repointTagLinks {
-    local from="$1" to="$2" root link dest dir home name rv=0
-    local -a links
-    root="$(realpath -- "$SIL_LIBRARY/tags")"
-    mapfile -t links < <(find "$root" -type l -xtype d ! -path "$root/$_silDateTag/*")
-    for link in "${links[@]}"; do
-        dest="$(realpath -- "$link")"
-        [[ "$dest" == "$from" || "$dest" == "$from"/* ]] || continue
-        dir="$(tagFolder "$to${dest#"$from"}")" || { rv=1; continue; }
-        rm -f -- "$link"
-        if [[ "${link##*/}" == "$_silSeeAlsoPrefix"* ]]; then
-            home="$(dirname -- "$link")"
-            if [[ "$home" == "$dir" ]] || folderLinkIn "$home" "$dir" > /dev/null; then
-                msgInfo "  Removed ${link#"$root"/}, as it now leads where its tag is or already links"
-                continue
-            fi
-            if seeAlsoAutomatic "${link##*/}" "$dest"; then
-                seeAlsoName "$home" "$dir" name
-                link="$home/$name"
-            fi
-        fi
-        ln -s -- "$(relativePath "$(dirname -- "$link")" "$dir")" "$link" || { rv=1; continue; }
-        msgInfo "  Link ${link#"$root"/} now points to $to${dest#"$from"}"
+    local from="$1" to="$2" pair rv=0
+    local -a pairs
+    mapfile -t pairs < <(tagLinksInto "$from")
+    for pair in "${pairs[@]}"; do
+        repointLink "${pair%%$'\t'*}" "${pair#*$'\t'}" "$from" "$to" || rv=1
     done
     return "$rv"
+}
+
+#######################################
+# List the folder links in the tag tree (LINK aliases and "see also"
+# links) that lead to a folder or to a folder below it. Date folders are
+# skipped.
+# Globals:
+#   SIL_LIBRARY, _silDateTag
+# Arguments:
+#   $1 - Folder (physical path)
+# Outputs:
+#   One 'LINK<tab>DEST' line per link to STDOUT: the link's physical path
+#   and the physical path it leads to
+#######################################
+function tagLinksInto {
+    local from="$1" root link dest
+    root="$(realpath -- "$SIL_LIBRARY/tags")"
+    while IFS= read -r link; do
+        dest="$(realpath -- "$link")"
+        [[ "$dest" == "$from" || "$dest" == "$from"/* ]] || continue
+        printf '%s\t%s\n' "$link" "$dest"
+    done < <(find "$root" -type l -xtype d ! -path "$root/$_silDateTag/*")
+}
+
+#######################################
+# Remake one folder link (tagLinksInto) for its folder's new place
+# (repointTagLinks): it leads to the same place under the new tag path.
+# Globals:
+#   SIL_LIBRARY, _silSeeAlsoPrefix
+# Arguments:
+#   $1 - The link (physical path)
+#   $2 - Where it led (physical path), at or below $3
+#   $3 - The folder it led into (physical path), as it was
+#   $4 - Tag path taking that folder's place
+# Outputs:
+#   The change, to STDERR
+# Returns:
+#   0 on success, 1 if the link can't be remade
+#######################################
+function repointLink {
+    local link="$1" dest="$2" from="$3" to="$4" root dir home name
+    root="$(realpath -- "$SIL_LIBRARY/tags")"
+    dir="$(tagFolder "$to${dest#"$from"}")" || return 1
+    rm -f -- "$link"
+    if [[ "${link##*/}" == "$_silSeeAlsoPrefix"* ]]; then
+        home="$(dirname -- "$link")"
+        if [[ "$home" == "$dir" ]] || folderLinkIn "$home" "$dir" > /dev/null; then
+            msgInfo "  Removed ${link#"$root"/}, as it now leads where its tag is or already links"
+            return 0
+        fi
+        if seeAlsoAutomatic "${link##*/}" "$dest"; then
+            seeAlsoName "$home" "$dir" name
+            link="$home/$name"
+        fi
+    fi
+    ln -s -- "$(relativePath "$(dirname -- "$link")" "$dir")" "$link" || return 1
+    msgInfo "  Link ${link#"$root"/} now points to $to${dest#"$from"}"
 }
 
 #######################################
@@ -1550,9 +1590,13 @@ function mergeTagFolder {
 #     given the target as its new name, after the prefix (eg 'Glum', for
 #     'Mood/See also - Glum'), in the same folder. A name other than the
 #     automatic one is kept when its target moves (repointTagLinks)
+#   * A target that differs from the source only in case changes the
+#     case of the folders and links on its path (recaseTag): tags match
+#     case-insensitively, so nothing moves. A target that differs otherwise
+#     keeps the case of the folders it shares with tags already there
 # A source that doesn't exist is noted, not an error. Refused: a target
-# that is the source or inside it, one already there (for a link), and
-# the reserved tags (parseTagPair).
+# inside the source, one already there (for a link), and the reserved
+# tags (parseTagPair).
 # Globals:
 #   SIL_LIBRARY, _silSeeAlsoPrefix
 # Arguments:
@@ -1575,12 +1619,8 @@ function renameTag {
     parseTagPair TAGRENAME "$value" src target || return 1
     syncRemaps || :
     target="$(remapTag "$target")" || :
-    if [[ "${target,,}" == "${src,,}" && "$target" != "$src" ]]; then
-        msgWarn "[!] TAGRENAME can't change only the case of a tag, as tags are matched whatever their case; rename it through another name: $value"
-        return 1
-    fi
-    if [[ "${target,,}" == "${src,,}" || "${target,,}" == "${src,,}"/* ]]; then
-        msgWarn "[!] TAGRENAME target can't be its source or inside it: $value"
+    if [[ "${target,,}" == "${src,,}"/* ]]; then
+        msgWarn "[!] TAGRENAME target can't be inside its source: $value"
         return 1
     fi
     if [[ "$src" == */* ]]; then
@@ -1592,6 +1632,10 @@ function renameTag {
         msgNote "[i] No tag to rename: $src"
         return 0
     fi
+    if [[ "${target,,}" == "${src,,}" ]]; then
+        recaseTag "$target"
+        return
+    fi
     if [[ -L "$entry" ]]; then
         renameAlias "$src" "$entry" "$target"
         return
@@ -1599,6 +1643,91 @@ function renameTag {
     tagPathOf "$(realpath -- "$entry")" src
     mergeTagFolder TAGRENAME "$src" "$(realpath -- "$entry")" "$target" || return 1
     msgInfo "  Renamed: $src -> $target"
+}
+
+#######################################
+# Change the case of a tag (TAGRENAME): each folder or LINK alias on the
+# tag's path is given the case of its level in the path given. Tags
+# match case-insensitively, so nothing moves; links into a folder whose
+# case changes are remade for it (recaseEntry).
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - Tag path in the case wanted, eg Computer/Parts/CPU for
+#        computer/parts/cpu. It must exist, in some case
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success or if the case is already so, 1 if an entry can't be
+#   renamed
+#######################################
+function recaseTag {
+    local LC_ALL=C.UTF-8
+    local target="$1" dir entry level old="" changed=0
+    local -a levels
+    dir="$(realpath -- "$SIL_LIBRARY/tags")"
+    IFS='/' read -r -a levels <<< "$target"
+    for level in "${levels[@]}"; do
+        entry="$(tagEntry "$dir" "$level")" || return 1
+        old="${old:+$old/}${entry##*/}"
+        if [[ "${entry##*/}" != "$level" ]]; then
+            if ! recaseEntry "$entry" "$level"; then
+                msgWarn "[!] TAGRENAME could not rename ${old} to $level"
+                return 1
+            fi
+            entry="${entry%/*}/$level"
+            changed=1
+        fi
+        dir="$entry"
+    done
+    if (( ! changed )); then
+        msgInfo "  Already named: $target"
+        return 0
+    fi
+    msgNote "[i] SIL is case-insensitive, so no content will be moved as a result of this rename. However, the displayed case for affected tags will be updated to reflect your new tag capitalization"
+    msgInfo "  Renamed: $old -> $target"
+}
+
+#######################################
+# Rename a tag folder or LINK alias to a name differing only in case
+# (recaseTag), through a temporary name, as a filesystem that ignores case
+# may refuse the rename directly. Links into a folder (tagLinksInto) are
+# remade for its new name (repointLink), as on a filesystem with case they
+# would break.
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - The entry (path, not resolved)
+#   $2 - Its new name
+# Outputs:
+#   Links changed, to STDERR
+# Returns:
+#   0 on success, 1 if it can't be renamed or a link can't be remade
+#######################################
+function recaseEntry {
+    local entry="$1" name="$2" dir tmp from="" to toTag pair link rv=0
+    local -a pairs=()
+    dir="$(dirname -- "$entry")"
+    if [[ ! -L "$entry" ]]; then
+        from="$(realpath -- "$entry")"
+        mapfile -t pairs < <(tagLinksInto "$from")
+    fi
+    tmp="$dir/.recase-$$"
+    mv -T -- "$entry" "$tmp" || return 1
+    if ! mv -T -- "$tmp" "$dir/$name"; then
+        mv -T -- "$tmp" "$entry"
+        return 1
+    fi
+    [[ -n "$from" ]] || return 0
+    to="$(realpath -- "$dir/$name")"
+    tagPathOf "$to" toTag
+    for pair in "${pairs[@]}"; do
+        link="${pair%%$'\t'*}"
+        ## A link inside the folder has moved with it
+        [[ "$link" == "$from"/* ]] && link="$to${link#"$from"}"
+        repointLink "$link" "${pair#*$'\t'}" "$from" "$toTag" || rv=1
+    done
+    return "$rv"
 }
 
 #######################################

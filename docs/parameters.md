@@ -436,15 +436,22 @@ misspelling: `TAGRENAME='Animal/Mose -> Animal/Moose'`
       link with the automatic name (the tag's last level, or its whole path
       joined by ` - `) is renamed with its tag
     * Renaming it back to the automatic name makes it automatic again
-* Refused, with a warning: a TARGET that is SOURCE or inside it (including
-  through a `LINK`), a SOURCE or TARGET in the reserved tags, and, for an alias
+* Refused, with a warning: a TARGET inside SOURCE (including through a `LINK`), a SOURCE or TARGET in the reserved tags, and, for an alias
   or a "see also" link, a TARGET already there (a tag, alias or link). A "see
   also" link can't be moved to another tag this way: remove it and add it there
   with `SEEALSO`
-* A change of case only, eg `TAGRENAME='Animal/moose -> Animal/Moose'`, is
-  refused for a tag or alias, as tags are matched case-insensitively and the
-  target is the source. It can be done in two steps, through another name. For a
-  "see also" link it is allowed
+* Case: tags are matched case-insensitively, and a tag folder keeps the case it
+  was first made with
+  * A TARGET that differs from SOURCE only in case, eg
+    `TAGRENAME='computer/parts/cpu -> Computer/Parts/CPU'`, moves nothing: the
+    folders and aliases on the path are given the case of TARGET, and links to
+    them are remade. A note says so. This changes how every tag below a renamed
+    level is shown, eg `computer/Monitor` becomes `Computer/Monitor`
+  * Any other TARGET keeps the case of the folders it shares with existing
+    tags, and makes the rest in the case given:
+    `TAGRENAME='computer/parts/cpu -> Computer/Parts/GPU'` gives
+    `computer/parts/GPU`. Rename its case afterwards if wanted
+  * For a "see also" link, the new name is used as given
 
 ### CLEANTREE
 

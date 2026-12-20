@@ -4,8 +4,9 @@ Working notes for v2.3.0. When the work is done, the requirements below are
 folded into `docs/requirements.md` (REQ-11, WEB-21, WEB-23, new WEB-40/41),
 `docs/parameters.md` and `README.md`, and this file is deleted.
 
-Status: **tasks 1-2 done (README regroup; TAGRENAME and LINK removal in
-bash); next is task 3 (tree menu UI)**.
+Status: **tasks 1-3 done (README regroup; TAGRENAME and LINK removal in
+bash; case-only TAGRENAME; tree menu UI, not yet queueing); next is task 4
+(tree queue entries)**.
 
 ## Draft requirements
 
@@ -38,6 +39,17 @@ line like `REMAP` (`_silParamScope` `action`, C M only, not in `sil.conf`).
     is renamed for the new target
   * Renaming it back to the automatic name makes it automatic again
 * Source doesn't exist: note (`msgNote`), nothing done, not an error
+* Case (user decision, 2026-12-20; replaces task 2's refusal): tags match
+  case-insensitively, so the case shown is that of the folder first made
+  * A TARGET that differs only in case moves nothing: each folder or alias on
+    the path is given TARGET's case (`recaseTag`), links into a renamed folder
+    are remade, and automatic see-also names follow. Note shown: "SIL is
+    case-insensitive, so no content will be moved as a result of this rename.
+    However, the displayed case for affected tags will be updated to reflect
+    your new tag capitalization"
+  * Any other TARGET: existing folders keep their case, missing ones are made
+    in the case given (as before)
+  * TARGET identical to SOURCE: "Already named", not an error
 * Not in `CHECK`, `REBUILD` or the error log (as `REMAP`)
 
 ### LINK removal (REQ-11, parameters.md)
@@ -78,7 +90,8 @@ note, nothing done. (Syntax chosen to match SEEALSO; Q9.)
   starts filled with the current path, text selected, as fixing a spelling
   is its use
 * The box refuses, with a reason, what SIL would refuse: the source itself,
-  for MAP and LINK a target inside the source, and reserved tags
+  for MAP and LINK a target inside the source, and reserved tags. A
+  TAGRENAME that changes only the case is taken, with the case note
 * Closing: as WEB-24 (Escape, outside click, scrolling the tree, resize)
 
 Info texts (tidied from the request: typos fixed, LINK's repeated clause
@@ -171,12 +184,38 @@ Each task ends with the checkpoint (notes here, commit, /clear prompt).
      starts filled with the path; another folder is refused. A case-only
      rename of a tag or alias is refused with its own message (tags match
      case-insensitively, so target = source); a see-also link's case can be
-     changed. Task 3's box should refuse a case-only tag rename too
-3. **Tree menu UI**: markup in `WebSIL.html`, `openTreeMenu` and friends in
+     changed. *Superseded*: the user wants case-only renames done (see Case
+     under TAGRENAME above), built at the start of task 3: `recaseTag` and
+     `recaseEntry` in `src/tags.sh`; `repointTagLinks` split into
+     `tagLinksInto` (list) and `repointLink` (remake one), as a recase lists
+     the links before the rename and remakes them after. It renames through
+     a temporary name, for filesystems that ignore case. Tests in
+     `test/tags.bats`; parameters.md, README row, CHANGELOG updated
+3. **Done.** **Tree menu UI**: markup in `WebSIL.html`, `openTreeMenu` and friends in
    `websil.js` (`contextmenu` on `#treeBody`, entries found by `button.tn`
    with `data-tag`/`data-see`; `buildTree` gains the alias/see data it needs
    on each button), CSS. Reuse `attachComplete`. No queueing yet: the ops box
    toasts what it would queue
+   * As built: `#treeMenu` (`#trHead`, `#trOps`, `#trBox` with `#trInfo`,
+     `#trInput`, `#trMsg`, `#trFoot`); `treeEntryOf` reads `data-path`,
+     `data-alias`, and for see-also `data-link`/`data-target`/`data-in`;
+     `treeOps`, `openTreeMenu`, `pickTreeOp`, `backOutTreeOp`,
+     `closeTreeMenu`; `treeCheck` (and `seeRenameCheck`) mirror SIL's
+     refusals; `treeLine` gives the manifest line (MAP as `REMAP=`);
+     `submitTree` toasts `Would queue: ...`, and Remove toasts at once. Task 4
+     replaces those two toasts (marked "Queued in task 4") with queueing.
+     Constants `RESERVED_TAGS`, `TREE_INFO`, `CASE_NOTE`. ⓘ tooltips use
+     `#tooltip.wide` beside the menu (`showTreeTip`)
+   * Decided while building (tell the user; change if they disagree):
+     `cleanTag(text, keepCase)` and a pick from the list that matches the
+     text in all but case keep the case typed, for case-only renames.
+     TAGRENAME's list offers the new name first (`attachComplete`
+     `newFirst`). A see-also rename box has no autocomplete (`off`), as its
+     name is not a tag. Info texts written for see-also TAGRENAME and both
+     Removes (not in the request). Clicking an operation again backs out, as
+     Escape does. Op labels are the parameter names; Remove is "Remove link"
+     or "Remove see also"
+   * Not yet: Unqueue (needs task 4's queue)
 4. **Tree queue entries**: queue, `savePending`/`loadPending` done detection,
    `manifestText` block, badge, tree marks, unqueue
 5. **Web tests** in `test/web/` (new `test_treemenu.py`): menu per entry

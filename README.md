@@ -165,7 +165,7 @@ types are:
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE`. `SOURCE -> !TARGET` removes the alias |
 | `SEEALSO` | `SOURCE -> TARGET` | None | C M | Put a "see also" link to tag `TARGET` in tag `SOURCE`'s folder, eg `SOURCE/See also - Sad`, pointing the way to a related tag. Not an alias: holds and counts no images. `SOURCE -> !TARGET` removes it |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
-| `TAGRENAME`, `RENAMETAG` | `SOURCE -> TARGET` | None | C M | Rename tag `SOURCE` to `TARGET` once, eg to fix a misspelling: its files move, merged with any already in `TARGET`. Unlike `REMAP`, not remembered. Also renames a `LINK` alias, or a "see also" link given by its path (`Mood/See also - Sad -> Glum`) |
+| `TAGRENAME`, `RENAMETAG` | `SOURCE -> TARGET` | None | C M | Rename tag `SOURCE` to `TARGET` once, eg to fix a misspelling: its files move, merged with any already in `TARGET`. Unlike `REMAP`, not remembered. Also renames a `LINK` alias, or a "see also" link given by its path (`Mood/See also - Sad -> Glum`). A change of case alone (`cpu -> CPU`) moves nothing and only changes how the tag is shown |
 | `CLEANTREE` | Flag | Off | G L C | Remove a parent tag from images that also have a tag below it: `Animal` and `Animal/Dog` leave `Animal/Dog`. Turning it on cleans the whole library; while on, each tagged image is cleaned |
 
 ### General file recovery

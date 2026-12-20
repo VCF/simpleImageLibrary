@@ -73,6 +73,44 @@
     SILREFETCH: { op: 'REFETCH', note: 'SIL: download again from source', verb: 'download {n} again from source' },
     SILMAKEGIF: { op: 'MAKEGIF', note: 'SIL: export as animated GIF', verb: 'export {n} as GIF' },
   };
+  /**
+   * Reserved top-level tags, as SIL's reservedTag has them: they get no
+   * tag tree menu (WEB-40), and SIL refuses them in tree operations.
+   */
+  const RESERVED_TAGS = ['Date', 'Untagged', ...Object.keys(OP_TAGS)];
+  /** The tag tree menu's info texts (WEB-40), by operation and entry kind. */
+  const TREE_INFO = {
+    MAP: 'Move all the content currently in this tag to a different tag, which will be created ' +
+      'if it does not already exist. After content is moved, this tag will be removed. SIL will ' +
+      'remember this mapping, and will automatically map future tags against the old tag to the ' +
+      'new one. Intended to harmonize similar terms, eg Mood/Joyous -> Mood/Happy',
+    LINK: 'Replace this tag with a symbolic link pointing to a different tag, which will be ' +
+      'created if it does not already exist. All content currently in the tag will be moved to ' +
+      'the new tag. The link will remain in the tag tree, and any future files assigned to it ' +
+      "will instead go to the link's target. The link will be 'recognized' by any parent tags, so " +
+      'viewing those tags will include files within the link. Intended to allow tags to \'be in ' +
+      "several places at once', eg Genre/SciFi/Star Wars -> Movie/Star Wars",
+    TAGRENAME: 'Rename this tag to a different one, which will be created if it does not already ' +
+      'exist. After content is moved, this tag will be removed. Unlike MAP, TAGRENAME is not ' +
+      'remembered for the future. Intended for one-off fixes, such as misspellings, eg ' +
+      'Artist/Vincent van Go -> Artist/Vincent van Gogh',
+    TAGRENAME_ALIAS: 'This is a symbolic link; this action will rename the link within its parent ' +
+      'tag. If you want to rename the target of the link, perform the same action on the target: ' +
+      'SIL will refresh the links to follow the rename.',
+    TAGRENAME_SEE: 'Rename this see also link. Only the name shown changes: the link stays in ' +
+      'this tag, pointing to the same tag, and keeps its name if that tag is later renamed.',
+    SEEALSO: 'Add a symbolic link within this tag to a related tag. This link is for navigation ' +
+      'purposes only, to allow jumping to a tag that is similar. Unlike LINK, any files within the ' +
+      "See Also target tag will NOT be collected under the link's parent tag. Intended to ease " +
+      'navigation within related tags, eg Reaction/Confused -> See Also: Reaction/Concerned',
+    REMOVE_ALIAS: 'Remove this symbolic link. No files move: they were always in the tag it ' +
+      'points to.',
+    REMOVE_SEE: 'Remove this see also link. Nothing else changes.',
+  };
+  /** Shown for a TAGRENAME that changes only the case (SIL's recaseTag). */
+  const CASE_NOTE = 'SIL is case-insensitive, so no content will be moved as a result of this ' +
+    'rename. However, the displayed case for affected tags will be updated to reflect your new ' +
+    'tag capitalization';
   /** Queue operations that are COPY or MOVE blocks, which need a target library. */
   const SEND_OPS = new Set(['COPY', 'MOVE']);
   /**
@@ -293,6 +331,16 @@
   let menuHashes = [];
   /** @type {?Img} The image right-clicked, which the menu can open in a new tab. */
   let menuImage = null;
+  /** @type {?TreeEntry} The tag tree entry the tree menu acts on (WEB-40). */
+  let treeEntry = null;
+  /** The tree menu's operation whose box is open, eg 'MAP'; '' for none. */
+  let treeOp = '';
+  /** The tree box's text as last typed, which a pick from its list clears. */
+  let treeTyped = '';
+  /** The text the tree box opened with, about which nothing is said. */
+  let treePrefill = '';
+  /** Where the tree menu was opened, to place it again as it grows. */
+  let treeAt = { x: 0, y: 0 };
   /** A left click closed the tag menu; the click it ends shouldn't act too. */
   let swallowClick = false;
   /** Last pointer position, where / opens the tag menu in the lightbox. Null until it moves. */
@@ -489,9 +537,11 @@
    * and an existing tag's spelling reused. A level starting like a SEEALSO
    * link's name makes the tag unusable, as SIL would ignore it.
    * @param {string} text
+   * @param {boolean} [keepCase=false] - Keep the case typed, not an
+   *     existing tag's, as for a TAGRENAME that changes only the case
    * @returns {string} The tag path, or '' if nothing usable remains
    */
-  function cleanTag(text) {
+  function cleanTag(text, keepCase = false) {
     const op = text.trim().toUpperCase();
     if (OP_TAGS[op]) return op;
     const levels = text.split(/[/:]/)
@@ -500,7 +550,7 @@
       .filter(Boolean);
     if (levels.some((l) => l.toLowerCase().startsWith(SEE_ALSO_PREFIX.toLowerCase()))) return '';
     const path = levels.join('/');
-    return tagSpelling.get(path.toLowerCase()) || path;
+    return (!keepCase && tagSpelling.get(path.toLowerCase())) || path;
   }
 
   /**
@@ -1286,6 +1336,10 @@
    *     with the chosen tag path, whether it was given with a leading '!',
    *     and with opts.filter, whether with a leading '=' (exact)
    * @param {boolean} opts.allowNew - Offer the typed text as a new tag
+   * @param {boolean} [opts.newFirst] - Offer it first, not last, as a new
+   *     name is what a rename box is for
+   * @param {function(): boolean} [opts.off] - Offer nothing while it gives
+   *     true, as for a name that isn't a tag
    * @param {boolean} [opts.filter] - A filter box: '=' may lead too, and
    *     text with '*' is offered as a pattern, with the images it matches
    * @param {function(): void} [opts.onBackspace] - Empty input and Backspace;
@@ -1335,6 +1389,7 @@
     }
 
     function open() {
+      if (opts.off && opts.off()) { close(); return; }
       const raw = input.value;
       const asFields = opts.fields && fieldItems(raw);
       if (asFields) { show(asFields); return; }
@@ -1379,7 +1434,8 @@
       // A REMAP source typed in full is already offered as the tag it becomes
       const known = (v) => [v.label, ...(v.via || [])].some((n) => n.toLowerCase() === typed.toLowerCase());
       if (opts.allowNew && typed && !choices().some(known)) {
-        items.push({ label: typed, target: typed, isNew: true, count: 0 });
+        const it = { label: typed, target: typed, isNew: true, count: 0 };
+        if (opts.newFirst) items.unshift(it); else items.push(it);
       }
       show(items);
     }
@@ -3107,6 +3163,7 @@
    * @returns {void}
    */
   function openTagMenu(im, hashes, x, y, toName = false) {
+    closeTreeMenu();
     menuImage = im;
     menuHashes = hashes;
     const menu = $('tagMenu');
@@ -3288,6 +3345,9 @@
    * Build the tag tree panel from the tags, aliases and SEEALSO links. A
    * tag's SEEALSO links come first among its entries, sorted by name, then
    * the tags below it; a click on one jumps to its target (jumpToTreeTag).
+   * Each entry's button carries what the tree menu (treeEntryOf) needs: a
+   * tag's path as the library spells it, an alias's target, and a SEEALSO
+   * link's path, target and the tag it is in.
    * @returns {void}
    */
   function buildTree() {
@@ -3321,6 +3381,9 @@
         name.type = 'button';
         name.className = 'tn see';
         name.dataset.see = s.target.toLowerCase();
+        name.dataset.target = s.target;
+        name.dataset.in = node.path || '';
+        name.dataset.link = (node.path ? node.path + '/' : '') + s.name;
         name.textContent = s.name;
         const n = document.createElement('span');
         n.className = 'alias';
@@ -3343,6 +3406,8 @@
         name.type = 'button';
         name.className = 'tn';
         name.dataset.tag = (k.alias || k.path).toLowerCase();
+        name.dataset.path = k.path;
+        if (k.alias) name.dataset.alias = k.alias;
         name.textContent = k.name;
         const n = document.createElement('span');
         if (k.alias) { n.className = 'alias'; n.textContent = '→ ' + k.alias; }
@@ -3419,6 +3484,398 @@
       b.classList.toggle('out', !!isOut);
       b.classList.toggle('exact', (isIn || isOut || '').startsWith('='));
     }
+  }
+
+  // --------------------------------------------------------- tag tree menu
+
+  /**
+   * A tag tree entry, as the tree menu acts on it (WEB-40).
+   * @typedef {Object} TreeEntry
+   * @property {('tag'|'alias'|'see')} kind - A tag, a LINK alias, or a
+   *     SEEALSO link
+   * @property {string} path - The tag or alias path, or the SEEALSO link's
+   *     path, eg 'Mood/Sad/See also - Glum', as the library spells it
+   * @property {string} [target] - The tag an alias or SEEALSO link points to
+   * @property {string} [name] - A SEEALSO link's name, eg 'See also - Glum'
+   * @property {string} [parent] - The tag a SEEALSO link is in
+   */
+
+  /**
+   * The reserved tag a tag path is in, as SIL's reservedTag finds it.
+   * @param {string} path - Tag path, any case
+   * @returns {string} The reserved tag, eg 'Date', or '' for none
+   */
+  function reservedTop(path) {
+    const top = path.split('/')[0].toLowerCase();
+    return RESERVED_TAGS.find((t) => t.toLowerCase() === top) || '';
+  }
+
+  /**
+   * The tree entry a tree button is for (buildTree).
+   * @param {HTMLElement} b - An entry's name button, button.tn
+   * @returns {?TreeEntry} null for a reserved tag, which gets no menu
+   */
+  function treeEntryOf(b) {
+    if (b.dataset.link !== undefined) {
+      if (reservedTop(b.dataset.in)) return null;
+      return { kind: 'see', path: b.dataset.link, name: b.textContent, target: b.dataset.target, parent: b.dataset.in };
+    }
+    const path = b.dataset.path;
+    if (!path || reservedTop(path)) return null;
+    return b.dataset.alias ? { kind: 'alias', path, target: b.dataset.alias } : { kind: 'tag', path };
+  }
+
+  /**
+   * The operations the tree menu offers for an entry, in order, each with
+   * its info text.
+   * @param {TreeEntry} entry
+   * @returns {{op: string, label: string, info: string}[]}
+   */
+  function treeOps(entry) {
+    if (entry.kind === 'tag') {
+      return ['MAP', 'LINK', 'TAGRENAME', 'SEEALSO'].map((op) => ({ op, label: op, info: TREE_INFO[op] }));
+    }
+    const alias = entry.kind === 'alias';
+    return [
+      {
+        op: 'TAGRENAME', label: 'TAGRENAME',
+        info: alias ? TREE_INFO.TAGRENAME + '\n\n' + TREE_INFO.TAGRENAME_ALIAS : TREE_INFO.TAGRENAME_SEE,
+      },
+      { op: 'REMOVE', label: alias ? 'Remove link' : 'Remove see also', info: alias ? TREE_INFO.REMOVE_ALIAS : TREE_INFO.REMOVE_SEE },
+    ];
+  }
+
+  /**
+   * Open the tree menu for an entry: a header naming it, then its
+   * operations (treeOps), each with an ⓘ giving its info text.
+   * @param {TreeEntry} entry
+   * @param {number} x - Pointer position, in CSS pixels from the window's left
+   * @param {number} y - Pointer position, from the window's top
+   * @returns {void}
+   */
+  function openTreeMenu(entry, x, y) {
+    closeTagMenu();
+    treeEntry = entry;
+    treeOp = '';
+    const line = (label, text) => {
+      const d = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = label;
+      d.append(b, text ? ' ' + text : '');
+      return d;
+    };
+    if (entry.kind === 'tag') $('trHead').replaceChildren(line('Tag:', entry.path));
+    else if (entry.kind === 'alias') {
+      $('trHead').replaceChildren(line('Symbolic link:'), line('From:', entry.path), line('To:', entry.target));
+    } else $('trHead').replaceChildren(line('See also:', entry.target), line('In:', entry.parent));
+    // Back from under the last operation picked, before those are replaced
+    $('trFoot').before($('trBox'));
+    $('trBox').hidden = true;
+    $('trOps').replaceChildren(...treeOps(entry).map(({ op, label, info }) => {
+      const row = document.createElement('div');
+      row.className = 'trop';
+      const i = document.createElement('button');
+      i.type = 'button';
+      i.className = 'trinfo';
+      i.textContent = 'ⓘ';
+      i.setAttribute('aria-label', info);
+      i.addEventListener('mouseenter', () => showTreeTip(i, info));
+      i.addEventListener('focus', () => showTreeTip(i, info));
+      i.addEventListener('mouseleave', hideTreeTip);
+      i.addEventListener('blur', hideTreeTip);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'trname';
+      b.textContent = label;
+      b.dataset.op = op;
+      b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('click', () => (treeOp === op ? backOutTreeOp() : pickTreeOp(op, row, info)));
+      row.append(i, b);
+      return row;
+    }));
+    $('treeMenu').hidden = false;
+    treeAt = { x, y };
+    placeTreeMenu();
+    $('trOps').querySelector('.trname').focus();
+  }
+
+  /**
+   * Place the tree menu at the pointer, moved as little as needed to fit
+   * in the window; again when its box opens or closes.
+   * @returns {void}
+   */
+  function placeTreeMenu() {
+    const menu = $('treeMenu');
+    const r = menu.getBoundingClientRect();
+    const m = 8;
+    const fit = (want, size, room) => Math.max(m, Math.min(want, room - size - m));
+    menu.style.left = fit(treeAt.x, r.width, window.innerWidth) + 'px';
+    menu.style.top = fit(treeAt.y, r.height, window.innerHeight) + 'px';
+  }
+
+  /**
+   * Close the tree menu, if open, dropping anything typed in its box.
+   * @returns {void}
+   */
+  function closeTreeMenu() {
+    if ($('treeMenu').hidden) return;
+    hideTreeTip();
+    $('treeMenu').hidden = true;
+    $('trInput').blur();
+    treeEntry = null;
+    treeOp = '';
+  }
+
+  /**
+   * Act on an operation picked in the tree menu. Remove is done at once;
+   * the others open their info text and tag box beneath it. TAGRENAME's
+   * box starts with the entry's path, selected, as fixing a spelling is
+   * its use.
+   * @param {string} op - eg 'MAP', 'REMOVE'
+   * @param {HTMLElement} row - The operation's row, which the box goes after
+   * @param {string} info - Its info text
+   * @returns {void}
+   */
+  function pickTreeOp(op, row, info) {
+    hideTreeTip();
+    if (op === 'REMOVE') {
+      const line = treeLine(op, treeEntry, '');
+      closeTreeMenu();
+      // Queued in task 4; until then, said
+      toast('Would queue: ' + line);
+      return;
+    }
+    treeOp = op;
+    for (const b of $('trOps').querySelectorAll('.trname')) b.setAttribute('aria-expanded', String(b.dataset.op === op));
+    row.after($('trBox'));
+    $('trInfo').textContent = info;
+    const input = $('trInput');
+    input.placeholder = op === 'TAGRENAME' ? 'New name' : 'Target tag';
+    input.value = treePrefill = treeTyped = op === 'TAGRENAME' ? treeEntry.path : '';
+    showTreeMsg('');
+    $('trBox').hidden = false;
+    placeTreeMenu();
+    input.focus();
+    input.select();
+  }
+
+  /**
+   * Close the tree menu's box, back to its operations.
+   * @returns {void}
+   */
+  function backOutTreeOp() {
+    const b = $('trOps').querySelector(`.trname[data-op="${treeOp}"]`);
+    treeOp = '';
+    $('trBox').hidden = true;
+    $('trInput').blur();
+    for (const o of $('trOps').querySelectorAll('.trname')) o.setAttribute('aria-expanded', 'false');
+    placeTreeMenu();
+    if (b) b.focus();
+  }
+
+  /**
+   * The lowercased paths of the library's SEEALSO links.
+   * @returns {Set<string>}
+   */
+  function seeLinkPaths() {
+    return new Set((data.seeAlso || []).map(([link]) => link.toLowerCase()));
+  }
+
+  /**
+   * Whether a tag path is already taken, by a tag, an alias or a SEEALSO link.
+   * @param {string} path - Any case
+   * @returns {boolean}
+   */
+  function treePathTaken(path) {
+    const l = path.toLowerCase();
+    return tagSpelling.has(l) || aliasTarget.has(l) || seeLinkPaths().has(l);
+  }
+
+  /**
+   * Check a tree box's text as SIL would check the parameter it queues, so
+   * the box refuses what SIL would refuse (WEB-40).
+   * @param {string} op - 'MAP', 'LINK', 'TAGRENAME' or 'SEEALSO'
+   * @param {TreeEntry} entry
+   * @param {string} raw - The text typed or picked
+   * @returns {{target: string, fault: string, note: string}} The target as
+   *     it would be queued; why SIL would refuse it ('' if not); and a note
+   *     to show with it, as for a change of case only
+   */
+  function treeCheck(op, entry, raw) {
+    if (op === 'TAGRENAME' && entry.kind === 'see') return seeRenameCheck(entry, raw);
+    // A rename keeps the case typed: changing it may be the point
+    const target = cleanTag(raw, op === 'TAGRENAME');
+    const out = (fault = '', note = '') => ({ target, fault, note });
+    if (!target) return out('Type a tag');
+    const top = reservedTop(target);
+    if (top) return out(`'${top}' is a reserved tag; SIL won't use it here`);
+    const lower = target.toLowerCase(), src = entry.path.toLowerCase();
+    const key = tagKey(target), srcKey = followAliases(entry.path);
+    const within = (a, b) => a === b || a.startsWith(b + '/');
+    if (op === 'TAGRENAME') {
+      if (target === entry.path) return out('That is its name already');
+      // SIL changes the case in place (recaseTag)
+      if (lower === src) return out('', CASE_NOTE);
+      if (entry.kind === 'alias') {
+        if (treePathTaken(target)) return out(`'${target}' already exists`);
+        const cut = target.lastIndexOf('/');
+        if (cut > 0 && within(followAliases(target.slice(0, cut)), followAliases(entry.target))) {
+          return out("It can't go inside the tag it links to: it would loop");
+        }
+        return out();
+      }
+      if (lower.startsWith(src + '/') || within(key, srcKey)) return out("The new name can't be inside this tag");
+      return out();
+    }
+    if (op === 'SEEALSO') {
+      if (key === srcKey) return out("A tag can't point to itself");
+      const here = (data.seeAlso || []).some(([link, t]) => {
+        const cut = link.lastIndexOf('/');
+        return cut > 0 && link.slice(0, cut).toLowerCase() === src && tagKey(t) === key;
+      });
+      return here ? out('This tag already has a see also link to it') : out();
+    }
+    if (lower === src || lower.startsWith(src + '/') || within(key, srcKey)) {
+      return out("The target can't be this tag or inside it");
+    }
+    const cut = entry.path.lastIndexOf('/');
+    if (op === 'LINK' && cut > 0 && within(followAliases(entry.path.slice(0, cut)), key)) {
+      return out('This tag is inside the target: the link would loop');
+    }
+    return out();
+  }
+
+  /**
+   * Check a SEEALSO link's new name (TAGRENAME), as SIL's renameSeeAlso
+   * does: given alone, with the prefix, or as the link's whole new path in
+   * the same tag.
+   * @param {TreeEntry} entry - A SEEALSO link
+   * @param {string} raw - The text typed
+   * @returns {{target: string, fault: string, note: string}} As treeCheck;
+   *     the target is the new name after the prefix, eg 'Glum'
+   */
+  function seeRenameCheck(entry, raw) {
+    let name = raw.normalize('NFC');
+    const out = (fault = '') => ({ target: name, fault, note: '' });
+    const cut = Math.max(name.lastIndexOf('/'), name.lastIndexOf(':'));
+    if (cut >= 0) {
+      if (cleanTag(name.slice(0, cut), true).toLowerCase() !== entry.parent.toLowerCase()) {
+        return out("A see also link can't be moved to another tag, only renamed");
+      }
+      name = name.slice(cut + 1);
+    }
+    name = name.replace(/\s+/g, ' ').trim();
+    const pre = SEE_ALSO_PREFIX.toLowerCase();
+    if (name.toLowerCase().startsWith(pre)) name = name.slice(SEE_ALSO_PREFIX.length).trim();
+    else if (name.toLowerCase() + ' ' === pre) name = '';
+    if (!name || !TAG_LEVEL_RE.test(name)) return out('It needs a name, of letters, digits, space, _ and -');
+    const full = SEE_ALSO_PREFIX + name;
+    if (full === entry.name) return out('That is its name already');
+    if (full.toLowerCase() !== entry.name.toLowerCase() && treePathTaken(entry.parent + '/' + full)) {
+      return out(`'${full}' is already there`);
+    }
+    return out();
+  }
+
+  /**
+   * The manifest line a tree operation queues.
+   * @param {string} op - A tree menu operation; MAP is written as REMAP
+   * @param {TreeEntry} entry
+   * @param {string} target - Its target, as treeCheck gives it
+   * @returns {string} eg "TAGRENAME='Animal/Mose -> Animal/Moose'"
+   */
+  function treeLine(op, entry, target) {
+    if (op === 'REMOVE') {
+      return entry.kind === 'alias'
+        ? `LINK='${entry.path} -> !${entry.target}'`
+        : `SEEALSO='${entry.parent} -> !${entry.target}'`;
+    }
+    return `${op === 'MAP' ? 'REMAP' : op}='${entry.path} -> ${target}'`;
+  }
+
+  /**
+   * Show what the tree box says of its text: why SIL would refuse it, or a
+   * note.
+   * @param {string} text - '' to show nothing
+   * @param {boolean} [fault=false] - A refusal, shown as a warning
+   * @returns {void}
+   */
+  function showTreeMsg(text, fault = false) {
+    const msg = $('trMsg');
+    msg.textContent = text;
+    msg.hidden = !text;
+    msg.classList.toggle('warn', fault);
+    placeTreeMenu();
+  }
+
+  /**
+   * Check the tree box's text as it is typed (treeCheck), saying nothing
+   * of the text it opened with, or of none.
+   * @returns {void}
+   */
+  function showTreeCheck() {
+    if (!treeOp || !treeTyped.trim() || treeTyped === treePrefill) { showTreeMsg(''); return; }
+    const c = treeCheck(treeOp, treeEntry, treeTyped);
+    showTreeMsg(c.fault || c.note, !!c.fault);
+  }
+
+  /**
+   * Take the tree box's target: check it (treeCheck), and if SIL would
+   * take it, close the menu and say what would be queued. If refused, the
+   * box stays open with the reason.
+   * @param {string} [picked] - A tag picked from the box's list; else its text
+   * @returns {void}
+   */
+  function submitTree(picked) {
+    let raw = treeTyped;
+    // A tag picked stands, but one matching the text in all but case keeps
+    // the case typed, for a TAGRENAME that changes only that
+    if (picked !== undefined && !(treeOp === 'TAGRENAME' && cleanTag(raw, true).toLowerCase() === picked.toLowerCase())) {
+      raw = picked;
+    }
+    const c = treeCheck(treeOp, treeEntry, raw);
+    if (c.fault) {
+      $('trInput').value = treeTyped = raw;
+      showTreeMsg(c.fault, true);
+      $('trInput').focus();
+      return;
+    }
+    const line = treeLine(treeOp, treeEntry, c.target);
+    closeTreeMenu();
+    // Queued in task 4; until then, said
+    toast('Would queue: ' + line + (c.note ? '. ' + c.note : ''), c.note ? 8000 : 3000);
+  }
+
+  /**
+   * Show an operation's info text beside the tree menu.
+   * @param {HTMLElement} el - Its ⓘ
+   * @param {string} text
+   * @returns {void}
+   */
+  function showTreeTip(el, text) {
+    const tip = $('tooltip');
+    // The statistics' histogram takes it into its dialog
+    if (tip.parentElement !== document.body) document.body.append(tip);
+    tip.textContent = text;
+    tip.classList.add('wide');
+    tip.hidden = false;
+    const menu = $('treeMenu').getBoundingClientRect();
+    const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    const m = 8;
+    const left = menu.right + m + t.width <= window.innerWidth - m ? menu.right + m : Math.max(m, menu.left - m - t.width);
+    tip.style.left = left + 'px';
+    tip.style.top = Math.max(m, Math.min(r.top - 4, window.innerHeight - t.height - m)) + 'px';
+  }
+
+  /**
+   * Hide the info text shown by showTreeTip.
+   * @returns {void}
+   */
+  function hideTreeTip() {
+    const tip = $('tooltip');
+    if (!tip.classList.contains('wide')) return;
+    tip.hidden = true;
+    tip.classList.remove('wide');
   }
 
   // ------------------------------------------------------- queued changes
@@ -4718,6 +5175,20 @@
       closeTagMenu();
       if (im) window.open(im.src, '_blank', 'noopener');
     });
+    attachComplete($('trInput'), {
+      onPick: (t) => submitTree(t),
+      allowNew: true,
+      get newFirst() { return treeOp === 'TAGRENAME'; },
+      off: () => treeEntry?.kind === 'see',
+    });
+    $('trInput').addEventListener('input', () => { treeTyped = $('trInput').value; showTreeCheck(); });
+    // Enter with no list open takes the text; with one, attachComplete
+    // takes the tag marked, and has prevented this
+    $('trInput').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.defaultPrevented) return;
+      e.preventDefault();
+      submitTree();
+    });
     guardNameBox($('tmName'));
     $('tmName').addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -4863,10 +5334,23 @@
       const im = view[Number(tile.dataset.i)];
       openTagMenu(im, selected.has(im.hash) ? [...selected] : [im.hash], e.clientX, e.clientY);
     });
-    // A click outside the menu closes it, without also acting on what it hit
+    // Right-click in the tag tree: the tree menu (WEB-40), for a tag, alias
+    // or SEEALSO link. Reserved tags and Shift leave the browser's own menu
+    $('treeBody').addEventListener('contextmenu', (e) => {
+      const b = e.target.closest('button.tn');
+      const entry = b && !e.shiftKey && treeEntryOf(b);
+      if (!entry) return;
+      e.preventDefault();
+      openTreeMenu(entry, e.clientX, e.clientY);
+    });
+    $('tree').addEventListener('scroll', closeTreeMenu);
+    window.addEventListener('resize', closeTreeMenu);
+    // A click outside a menu closes it, without also acting on what it hit
     document.addEventListener('pointerdown', (e) => {
-      if ($('tagMenu').hidden || $('tagMenu').contains(e.target) || $('complete').contains(e.target)) return;
+      const menu = [$('tagMenu'), $('treeMenu')].find((m) => !m.hidden);
+      if (!menu || menu.contains(e.target) || $('complete').contains(e.target)) return;
       closeTagMenu();
+      closeTreeMenu();
       swallowClick = e.button === 0;
     }, true);
     document.addEventListener('click', (e) => {
@@ -4948,6 +5432,12 @@
       if (document.querySelector('dialog[open]')) return;
       // The native player's own controls take theirs, eg Space
       if (e.target.tagName === 'AUDIO') return;
+      // The tree menu takes the keys too; Escape backs out of its box, then
+      // closes it
+      if (!$('treeMenu').hidden) {
+        if (e.key === 'Escape') { if (treeOp) backOutTreeOp(); else closeTreeMenu(); e.preventDefault(); }
+        return;
+      }
       // The menu takes the keys while open; its input closes the
       // autocomplete on Escape, which reaches here to close the menu
       if (!$('tagMenu').hidden) {
