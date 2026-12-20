@@ -3406,7 +3406,10 @@
         name.dataset.target = s.target;
         name.dataset.in = node.path || '';
         name.dataset.link = (node.path ? node.path + '/' : '') + s.name;
-        name.textContent = s.name;
+        // The prefix is drawn as ↪ by the stylesheet, to give the name room
+        name.dataset.name = s.name;
+        name.textContent = s.name.startsWith(SEE_ALSO_PREFIX) ? s.name.slice(SEE_ALSO_PREFIX.length) : s.name;
+        name.setAttribute('aria-label', s.name);
         const n = document.createElement('span');
         n.className = 'alias';
         n.textContent = '→ ' + s.target;
@@ -3559,8 +3562,10 @@
     const visit = (ul, under) => {
       let any = false;
       for (const li of ul.children) {
-        const at = li.querySelector(':scope > div > .tn').textContent.toLowerCase().indexOf(want);
-        const hit = under || at >= 0;
+        const tn = li.querySelector(':scope > div > .tn');
+        const at = tn.textContent.toLowerCase().indexOf(want);
+        // A SEEALSO link matches on its whole name too, prefix and all
+        const hit = under || at >= 0 || (tn.dataset.name || '').toLowerCase().includes(want);
         markFound(li, at, want.length);
         const sub = li.querySelector(':scope > ul');
         const below = sub ? visit(sub, hit && plus) : false;
@@ -3594,6 +3599,24 @@
     const mark = document.createElement('mark');
     mark.textContent = label.slice(at, at + length);
     name.replaceChildren(label.slice(0, at), mark, label.slice(at + length));
+  }
+
+  /**
+   * Show a tag tree row whole, over the grid, when it is cut short, as the
+   * mouse is over it; or hide it. The copy takes no clicks, so they reach
+   * the row under it.
+   * @param {?HTMLElement} row - The entry's row, li > div; null to hide
+   * @returns {void}
+   */
+  function popTreeRow(row) {
+    const pop = $('treePop');
+    const cut = row && [...row.querySelectorAll('.tn, .alias')].some((e) => e.scrollWidth > e.clientWidth + 1);
+    if (!cut) { pop.hidden = true; return; }
+    pop.replaceChildren(...[...row.children].slice(1).map((e) => e.cloneNode(true)));
+    const at = row.firstElementChild.getBoundingClientRect(), r = row.getBoundingClientRect();
+    pop.style.left = at.right + 'px';
+    pop.style.top = r.top - 1 + 'px';
+    pop.hidden = false;
   }
 
   /**
@@ -3651,7 +3674,7 @@
   function treeEntryOf(b) {
     if (b.dataset.link !== undefined) {
       if (reservedTop(b.dataset.in)) return null;
-      return { kind: 'see', path: b.dataset.link, name: b.textContent, target: b.dataset.target, parent: b.dataset.in };
+      return { kind: 'see', path: b.dataset.link, name: b.dataset.name, target: b.dataset.target, parent: b.dataset.in };
     }
     const path = b.dataset.path;
     if (!path || reservedTop(path)) return null;
@@ -5910,6 +5933,13 @@
       openTreeMenu(entry, e.clientX, e.clientY);
     });
     $('tree').addEventListener('scroll', closeTreeMenu);
+    // A cut row shown whole on hover; touch has no hover, so mouse only
+    $('treeBody').addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'mouse') popTreeRow(e.target.closest('#treeBody li > div'));
+    });
+    $('treeBody').addEventListener('pointerleave', () => popTreeRow(null));
+    for (const ev of ['pointerdown', 'contextmenu']) $('treeBody').addEventListener(ev, () => popTreeRow(null));
+    $('tree').addEventListener('scroll', () => popTreeRow(null));
     window.addEventListener('resize', closeTreeMenu);
     // A click outside a menu closes it, without also acting on what it hit
     document.addEventListener('pointerdown', (e) => {

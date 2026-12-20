@@ -2393,11 +2393,17 @@ The WEB requirements name the page's parts as follows
   alphabetically. A tag shows how many images have it or a tag below it; an
   alias shows `→ target` instead
 * A tag's `SEEALSO` links ([REQ-11](#req-11)) come first among its entries,
-  sorted alphabetically, in a color of their own, each showing `→ target`.
-  Clicking one jumps to its target: the branches above it open, and it is
+  sorted alphabetically, in a color of their own, each showing `→ target`. The
+  `See also - ` that starts a link's name is drawn as `↪`. Clicking one jumps to its target: the branches above it open, and it is
   scrolled into view, focused and briefly highlighted. Filters are unchanged
 * The top level starts open and the levels below closed. ▸ and ▾ open and close
   a branch
+* Each entry is one line, indented 10 pixels a level, in a pane 280 pixels
+  wide. ▸ and ▾ keep their column, and the count its place at the right; the
+  name and an alias's or link's target share what is left, cut with `…`, the
+  target giving way first but keeping a few characters. With the mouse over a
+  row cut short, the whole row is drawn over the grid, on one line, from just
+  right of its ▸; it takes no clicks, which reach the row under it
 * Pinned at the top of the pane are buttons to collapse every branch (leaving
   the top level) and expand every branch, the Find tag box
   ([WEB-42](#web-42)), and `?`. A click on `?` opens the tag tree help, under
@@ -3341,8 +3347,9 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
   `?`, with a magnifier inside it on the left ([WEB-21](#web-21))
 * Typing in it shows only the tree's entries whose own name holds the text,
   case ignored: `an` finds `Animal`, but not `Animal/Dog`, as `Dog` lacks it.
-  Tags, `LINK` aliases and `SEEALSO` links match by the name the tree shows,
-  not by their target
+  Tags, `LINK` aliases and `SEEALSO` links match by their name, not by their
+  target. A `SEEALSO` link's name keeps its `See also - `, so `see also` finds
+  every link
 * Ending the text with `+` also shows every entry below each one found, at any
   depth: `an+` shows `Animal` and all the tags below it
 * The tags above an entry found show too, greyed and open, as the way to it.

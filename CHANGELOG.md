@@ -21,12 +21,15 @@ See these documents for more detail:
 
 ### Changed
 
+* WebSIL: each tag tree entry is one line, cut with `…` when long and shown
+  whole on hover; names no longer slide left out of their level. Levels are
+  indented less, and `SEEALSO` links show `↪` for `See also - `
 * WebSIL: the tag tree's `?` opens its help on a click, rather than as a
   tooltip, and the help says how Find tag searches
 
 ### Internal
 
-* Tag tree tests for Find tag and the help (WEB-42)
+* Tag tree tests for Find tag and the help (WEB-42), and for its rows (WEB-21)
 
 ## 2.3.0 - 2026-12-20
 

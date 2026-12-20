@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1170 tests (870 BATS, 300 browser), 0 without a requirement tag. Requirements 76/76 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1175 tests (870 BATS, 305 browser), 0 without a requirement tag. Requirements 76/76 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -72,7 +72,7 @@ None.
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
 | WEB-19 | Tag filters | 11 | web 1, web/test_settings 1, web/test_websil 9 |
 | WEB-20 | Settings in the page's address | 13 | web/test_audio 2, web/test_settings 5, web/test_websil 6 |
-| WEB-21 | Tag tree | 7 | web/test_treefind 2, web/test_websil 5 |
+| WEB-21 | Tag tree | 12 | web/test_treefind 2, web/test_treerows 5, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 4 | web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
 | WEB-24 | Context menu | 8 | web/test_audio_page 5, web/test_menu 2, web/test_websil 1 |
@@ -93,7 +93,7 @@ None.
 | WEB-39 | Player keys | 14 | web/test_keys 13, web/test_view 1 |
 | WEB-40 | Tag tree menu | 39 | web/test_treemenu 39 |
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
-| WEB-42 | Find tag | 8 | web/test_treefind 8 |
+| WEB-42 | Find tag | 9 | web/test_treefind 8, web/test_treerows 1 |
 
 ## Parameters
 
@@ -117,8 +117,8 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 248 |  |
-| LINK | 58 |  |
+| LIBRARY | 249 |  |
+| LINK | 59 |  |
 | MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (8) |
 | MOVE | 19 | MV (1), SILMOVE (2) |
 | NAME | 60 | RENAME (5) |

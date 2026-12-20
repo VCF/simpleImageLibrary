@@ -509,7 +509,8 @@ def tree_rows(page, tag):
 
     Returns:
         list[list[str]]: Each entry's [name, class, note], eg
-        ['See also - Cat', 'tn see', '→ Animal/Cat'].
+        ['Cat', 'tn see', '→ Animal/Cat'], a SEEALSO link's name
+        drawn without its 'See also - ' prefix.
     """
     return page.driver.execute_script(
         f"const li = {TREE_TAG}.closest('li');"
@@ -525,9 +526,9 @@ def test_tag_tree_lists_see_also_links_first_and_colored(page):
     page.open("tree=open", library="seealso")
     page.wait_count("3")
     assert tree_rows(page, "meme") == [
-        ["See also - Cat", "tn see", "→ Animal/Cat"],
-        ["See also - Dog", "tn see", "→ Animal/Dog"]]
-    assert tree_rows(page, "animal/dog") == [["See also - Meme", "tn see", "→ Meme"]]
+        ["Cat", "tn see", "→ Animal/Cat"],
+        ["Dog", "tn see", "→ Animal/Dog"]]
+    assert tree_rows(page, "animal/dog") == [["Meme", "tn see", "→ Meme"]]
     color = ("return getComputedStyle(document.querySelector(arguments[0])).color")
     assert (page.driver.execute_script(color, "#treeBody .tn.see")
             != page.driver.execute_script(color, "#treeBody .tn[data-tag='animal']"))
