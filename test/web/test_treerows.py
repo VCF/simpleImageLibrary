@@ -80,7 +80,8 @@ def test_a_long_name_stays_on_one_line_in_its_level(page):
     assert is_cut(page, DOG)
     count = ROW.format("Animal/Dog") + " > .n"
     assert not is_cut(page, count)
-    assert box(page, count)[0] + box(page, count)[2] <= box(page, "#tree")[0] + box(page, "#tree")[2]
+    right = lambda css: box(page, css)[0] + box(page, css)[2]  # noqa: E731
+    assert right(count) <= right("#tree")
 
 
 def test_a_long_target_gives_way_before_the_name(page):

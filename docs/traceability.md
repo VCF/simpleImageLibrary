@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1175 tests (870 BATS, 305 browser), 0 without a requirement tag. Requirements 76/76 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1189 tests (870 BATS, 319 browser), 0 without a requirement tag. Requirements 76/76 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -70,10 +70,10 @@ None.
 | WEB-16 | Sort order | 6 | web/test_audio 1, web/test_settings 3, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
-| WEB-19 | Tag filters | 11 | web 1, web/test_settings 1, web/test_websil 9 |
-| WEB-20 | Settings in the page's address | 13 | web/test_audio 2, web/test_settings 5, web/test_websil 6 |
+| WEB-19 | Tag filters | 14 | web 1, web/test_gather 3, web/test_settings 1, web/test_websil 9 |
+| WEB-20 | Settings in the page's address | 15 | web/test_audio 2, web/test_gather 2, web/test_settings 5, web/test_websil 6 |
 | WEB-21 | Tag tree | 12 | web/test_treefind 2, web/test_treerows 5, web/test_websil 5 |
-| WEB-22 | Tag tree and tag filters | 4 | web/test_treefind 1, web/test_websil 3 |
+| WEB-22 | Tag tree and tag filters | 18 | web/test_gather 14, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
 | WEB-24 | Context menu | 8 | web/test_audio_page 5, web/test_menu 2, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 12 | web/test_audio_page 1, web/test_menu 10, web/test_selection 1 |
@@ -139,7 +139,7 @@ None.
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 178 | TAGS (8) |
+| TAG | 188 | TAGS (8) |
 | TAGRENAME | 36 | RENAMETAG (17) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |

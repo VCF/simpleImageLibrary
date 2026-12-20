@@ -264,8 +264,13 @@
   const DOT_MAX = 50;
   /** Where per-browser display settings are kept, for every library. */
   const PREFS_KEY = 'websil:prefs';
-  /** Per-browser display settings: fit (tiles), layout and theme. */
+  /** Per-browser display settings: fit (tiles), layout, gather and theme. */
   let prefs = {};
+  /**
+   * Gather tags (WEB-22): tag tree clicks add required tags, rather than
+   * replace them. From prefs, unless the page's address says otherwise.
+   */
+  let gather = false;
   /** Themes the theme button steps through, with its icon and name for each. */
   const THEMES = {
     auto: { icon: 'i-auto', name: 'System' },
@@ -1288,10 +1293,51 @@
   }
 
   /**
-   * Tag tree click: add a tag to the filter, or change or remove it. A
-   * plain click on a tag already in the filter removes it. Shift+click
-   * excludes, and Alt or Ctrl+click matches exactly; given on a tag already in the
-   * filter that way, they remove it, otherwise they switch it to that way.
+   * Tag tree click (WEB-22). Requiring a tag, with Gather tags off,
+   * replaces every required filter with it, or removes it if it was the
+   * only one, required that way; a toast offers Undo when more than one
+   * filter went. Otherwise the click toggles the filter, as toggleFilter.
+   * @param {string} tag - Tag path, any case
+   * @param {boolean} negate - Shift was held
+   * @param {boolean} exact - Alt, Ctrl or Cmd was held
+   * @returns {void}
+   */
+  function treeFilter(tag, negate, exact) {
+    if (negate || gather) { toggleFilter(tag, negate, exact); return; }
+    const path = tag.toLowerCase();
+    const term = (exact ? '=' : '') + path;
+    const before = { include: state.include, exclude: state.exclude };
+    const gone = state.include.filter((x) => termParts(x).path !== path);
+    state.exclude = state.exclude.filter((x) => termParts(x).path !== path);
+    state.include = state.include.length === 1 && state.include[0] === term ? [] : [term];
+    applyFilters();
+    if (gone.length > 1) {
+      toast('Replaced ' + gone.map(termLabel).join(', '), 8000, {
+        label: 'Undo',
+        run: () => { state.include = before.include; state.exclude = before.exclude; applyFilters(); },
+      });
+    }
+  }
+
+  /**
+   * Turn Gather tags on or off, marking the magnet. Doesn't save the
+   * choice: the caller does, if it was the user's.
+   * @param {boolean} on
+   * @returns {void}
+   */
+  function setGather(on) {
+    gather = !!on;
+    const b = $('gatherBtn');
+    b.setAttribute('aria-pressed', gather);
+    b.dataset.tip = `Gather tags (${gather ? 'on' : 'off'})\nClicking a tag in the tag tree replaces any ` +
+      'required tags. Turn on to add to them instead. Excluded tags (Shift+click, !) and typed tags are always added';
+  }
+
+  /**
+   * Toggle a tag filter: add it, or change or remove it. A plain click on
+   * a tag already in the filter removes it. Shift+click excludes, and Alt
+   * or Ctrl+click matches exactly; given on a tag already in the filter
+   * that way, they remove it, otherwise they switch it to that way.
    * @param {string} tag - Tag path, any case
    * @param {boolean} negate - Shift was held
    * @param {boolean} exact - Alt, Ctrl or Cmd was held
@@ -1321,6 +1367,7 @@
       ...state.exclude.map((t) => chip('!' + termLabel(t), 'not', () => {
         state.exclude = state.exclude.filter((x) => x !== t); applyFilters();
       })));
+    $('eraseBtn').hidden = !box.childElementCount;
   }
 
   /**
@@ -3450,7 +3497,7 @@
         }
         // Alt+click is often taken by the desktop to move the window (eg
         // MATE, Xfce), so Ctrl+click (Cmd+click on a Mac) is exact as well
-        name.addEventListener('click', (e) => toggleFilter(name.dataset.tag, e.shiftKey, e.altKey || e.ctrlKey || e.metaKey));
+        name.addEventListener('click', (e) => treeFilter(name.dataset.tag, e.shiftKey, e.altKey || e.ctrlKey || e.metaKey));
         ul.append(li);
       }
       return ul;
@@ -5416,6 +5463,8 @@
     // Fit is the default, but this browser may keep Fill instead
     const fill = document.body.classList.contains('fill');
     if (fill || prefs.fit === 'fill') add('tiles', fill ? 'fill' : 'fit');
+    // Off is the default, but this browser may keep it on
+    if (gather || prefs.gather) add('gather', gather ? 'on' : 'off');
     // Likewise Grid, which this browser may not keep
     const layout = $('layoutSeg').dataset.layout;
     if (layout === 'tags' || prefs.layout === 'tags') add('layout', layout);
@@ -5452,7 +5501,7 @@
   function readUrl(hash) {
     const bad = [];
     const inc = [], exc = [];
-    const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', fit: prefs.fit, layout: prefs.layout, tree: false };
+    const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', fit: prefs.fit, gather: prefs.gather, layout: prefs.layout, tree: false };
     const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' '));
     for (const part of hash.replace(/^#/, '').split('&')) {
       if (!part) continue;
@@ -5509,6 +5558,11 @@
           if (/^(fit|fill)$/i.test(value)) set.fit = value.toLowerCase();
           else no('tiles is fit or fill');
           break;
+        case 'gather':
+          if (/^(on|yes|1|)$/i.test(value)) set.gather = true;
+          else if (/^(off|no|0)$/i.test(value)) set.gather = false;
+          else no('gather is on or off');
+          break;
         case 'layout':
           if (/^(grid|tags)$/i.test(value)) set.layout = value.toLowerCase();
           else no('layout is grid or tags');
@@ -5534,6 +5588,7 @@
     if (set.sort === 'random') shuffle();
     syncFilterInputs();
     setFit(set.fit);
+    setGather(set.gather);
     setLayout(set.layout);
     setTree(set.tree);
     return bad;
@@ -5674,14 +5729,24 @@
    * window view it sits just above the info line, which can wrap.
    * @param {string} text
    * @param {number} [ms=2600] - How long to show it
+   * @param {?{label: string, run: function(): void}} [action] - A button
+   *     to show after the text, eg Undo; clicking it hides the toast
    * @returns {void}
    */
-  function toast(text, ms = 2600) {
+  function toast(text, ms = 2600, action = null) {
     const t = $('toast');
     const cap = $('lbCaption');
     const above = !$('lightbox').hidden && cap.offsetHeight ? cap.offsetHeight + 12 : 0;
     t.style.bottom = above ? above + 'px' : '';
     t.textContent = text;
+    t.classList.toggle('act', !!action);
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = action.label;
+      b.addEventListener('click', () => { t.hidden = true; action.run(); });
+      t.append(b);
+    }
     t.hidden = false;
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { t.hidden = true; }, ms);
@@ -5780,6 +5845,16 @@
         .map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
     });
     $('filterBox').addEventListener('click', () => $('filterInput').focus());
+    $('eraseBtn').addEventListener('click', () => {
+      state.include = []; state.exclude = [];
+      applyFilters();
+    });
+    setGather(prefs.gather);
+    $('gatherBtn').addEventListener('click', () => {
+      setGather(!gather);
+      prefs.gather = gather;
+      savePrefs();
+    });
     $('tagBox').addEventListener('click', () => $('tagInput').focus());
 
     wireDates();

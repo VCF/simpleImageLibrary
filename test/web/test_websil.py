@@ -171,13 +171,16 @@ def test_tag_tree_modifier_click_filters_exactly(page, held):
     page.wait_count("1 / 3")
     assert page.chips() == ["=Animal/Dog"]
     assert "exact" in dog.get_attribute("class")
-    # No image is tagged Animal itself
+    # No image is tagged Animal itself; with Gather tags off, it replaces
+    # the required filter
     modifier_click(animal, held)
     page.wait_count("0 / 3")
-    assert page.chips() == ["=Animal/Dog", "=Animal"]
+    assert page.chips() == ["=Animal"]
+    assert "exact" not in dog.get_attribute("class")
     # Again the same way removes it
     modifier_click(animal, held)
-    page.wait_count("1 / 3")
+    page.wait_count("3")
+    assert page.chips() == []
     # With Shift, it switches to excluding exactly
     modifier_click(dog, Keys.SHIFT, held)
     page.wait_count("2 / 3")

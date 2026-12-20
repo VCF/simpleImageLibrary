@@ -52,6 +52,7 @@
   <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m18 6-6 6 6 6M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6M13 6l6 6-6 6"/></symbol>
   <symbol id="i-notes" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.5 20 3.6 15.1a1.5 1.5 0 0 1 0-2.1l9.4-9.4a1.5 1.5 0 0 1 2.1 0l5.3 5.3a1.5 1.5 0 0 1 0 2.1L11 20Z"/><path d="M8.5 20H21M8 9l7 7"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M8 16.5V4.5l7-1.5"/><ellipse cx="5.6" cy="16.6" rx="2.5" ry="1.9"/><path d="M14 11.5v9l7-4.5Z"/></symbol>
   <!-- The player's (WEB-37), drawn filled: svg class "i f" -->
@@ -74,6 +75,8 @@
     <span class="brand" id="brand" data-tip="WebSIL"><svg class="i"><use href="#i-logo"/></svg></span>
     <div class="chipbox search" id="filterBox">
       <svg class="i sm"><use href="#i-search"/></svg>
+      <button type="button" id="eraseBtn" class="ib hb" data-tip="Clear tag filters" aria-label="Clear tag filters" hidden><svg class="i sm"><use href="#i-eraser"/></svg></button>
+      <button type="button" id="gatherBtn" class="ib hb" aria-pressed="false" aria-label="Gather tags">🧲</button>
       <span id="filterChips"></span>
       <input id="filterInput" autocomplete="off" spellcheck="false"
              placeholder="Filter by tag, ! to exclude">
@@ -136,7 +139,9 @@
       <tr><th>=Animal</th><td>Tagged Animal itself: tags below it don't count. Combines with !, as !=Animal</td></tr>
       <tr><th>*</th><td>Any characters, across levels: Animal/* is every tag below Animal</td></tr>
       <tr><th>Several</th><td>Every filter must match</td></tr>
-      <tr><th>Tag tree</th><td>Click to require, Shift+click to exclude, Alt or Ctrl+click to match exactly. Click again to remove</td></tr>
+      <tr><th>Tag tree</th><td>Click to require a tag in place of the required tags, Shift+click to exclude, Alt or Ctrl+click to match exactly. Click again to remove</td></tr>
+      <tr><th>🧲</th><td>Gather tags: a tag tree click adds to the required tags rather than replacing them. Excluded and typed tags are always added</td></tr>
+      <tr><th>Eraser icon</th><td>Remove every tag filter, leaving dates, size and type</td></tr>
       <tr><th>Bookmark icon</th><td>Put the filters, sort and view in the page's address (URL), to bookmark or share. Settings left at their defaults are left out</td></tr>
       <tr><th>/</th><td>Type a filter</td></tr>
       <tr><th>Backspace</th><td>In an empty filter box, remove the last filter</td></tr>
@@ -194,8 +199,8 @@
       <button type="button" id="treeHelpBtn" class="ib hb tipr" aria-expanded="false" aria-controls="treeHelp" data-tip="Tag tree help" aria-label="Tag tree help">?</button>
       <div id="treeHelp" class="keyhelp" role="dialog" aria-label="Tag tree help" hidden>
         <table>
-          <tr><th>Click</th><td>Require a tag</td></tr>
-          <tr><th>Shift+click</th><td>Exclude it</td></tr>
+          <tr><th>Click</th><td>Require a tag, in place of the required tags; with 🧲 Gather tags on (in the filter box), as well as them</td></tr>
+          <tr><th>Shift+click</th><td>Exclude it, keeping the other filters</td></tr>
           <tr><th>Alt or Ctrl+click</th><td>Match it exactly, not the tags below it</td></tr>
           <tr><th>Click again</th><td>Remove its filter</td></tr>
           <tr><th>Right-click</th><td>Rename, map, link or remove it</td></tr>
