@@ -25,6 +25,8 @@
   --op: #c792ea;
   /* Field tags (WEB-33), rules SIL fills in per file */
   --field: #ff9e64;
+  /* SEEALSO links in the tag tree (WEB-21) */
+  --see: #2dd4bf;
   --heat: #22a855;
   /* The statistics' kinds (WEB-10): clear of the accent's default blue.
      Video shares --field's orange, which never shows in the statistics */
@@ -40,7 +42,7 @@
     --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
     --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
     --accent: var(--accL); --accentInk: var(--accInkL);
-    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --heat: #16a34a;
+    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
     --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
     --glass: rgb(255 255 255 / 0.75);
     color-scheme: light;
@@ -50,7 +52,7 @@
   --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
   --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
   --accent: var(--accL); --accentInk: var(--accInkL);
-  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --heat: #16a34a;
+  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
   --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
   --glass: rgb(255 255 255 / 0.75);
   color-scheme: light;
@@ -353,6 +355,11 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tree .tn.exact { outline: 1px dashed currentColor; outline-offset: 1px; border-radius: 3px; }
 #tree .n { color: var(--ink2); margin-left: auto; font-variant-numeric: tabular-nums; }
 #tree .alias { color: var(--ink2); font-style: italic; }
+#tree .tn.see { color: var(--see); font-style: italic; }
+#tree .tn.see:hover { text-decoration: underline; }
+/* The tag a SEEALSO link jumped to */
+#tree .tn.jumped { animation: treeJump 1.6s ease-out; border-radius: 3px; }
+@keyframes treeJump { 0%, 40% { background: var(--see); color: var(--bg); } 100% { background: transparent; } }
 
 main { flex: 1; overflow: auto; padding: calc(var(--barH) + 18px) 12px 40px; }
 #grid {

@@ -101,6 +101,29 @@ function relinkBrokenTags {
 }
 
 #######################################
+# Remove "see also" links (SEEALSO) whose target tag is gone, eg one
+# deleted by hand, and then their folders if that leaves them empty
+# (pruneTagFolder).
+# Globals:
+#   SIL_LIBRARY, _silSeeAlsoPrefix
+# Outputs:
+#   How many links were removed, to STDERR
+#######################################
+function dropBrokenSeeAlso {
+    local link
+    local -a links
+    mapfile -t links < <(find "$SIL_LIBRARY/tags" -xtype l -name "$_silSeeAlsoPrefix*" 2> /dev/null | LC_ALL=C sort)
+    for link in "${links[@]}"; do
+        ## An earlier prune may have removed it already
+        [[ -L "$link" ]] || continue
+        rm -f -- "$link"
+        pruneTagFolder "$(realpath -- "$(dirname -- "$link")")"
+    done
+    (( ${#links[@]} )) && msgInfo "  Removed ${#links[@]} see also links to tags that are gone"
+    return 0
+}
+
+#######################################
 # Move stored images from an older layout (REQ-05) to the current one, and
 # relink their tags. Files are moved by name, so even unreadable ones are
 # moved; repairStoredImages then deals with their contents. If a file of
@@ -596,6 +619,7 @@ function libraryRebuild {
         rv=1
     fi
     repairDateTags || rv=1
+    dropBrokenSeeAlso
     repairUntagged || rv=1
     audioIgnoreRebuild || rv=1
     namesTidy || rv=1
@@ -680,7 +704,7 @@ function audioIgnoreCheck {
 # Check the library for problems (REQ-09), reporting each with a fix.
 # Changes nothing.
 # Globals:
-#   SIL_LIBRARY, _silStoredNameRe
+#   SIL_LIBRARY, _silStoredNameRe, _silSeeAlsoPrefix
 # Outputs:
 #   Problems and a summary to STDERR
 # Returns:
@@ -823,6 +847,7 @@ function libraryCheck {
 
     while IFS= read -r f; do
         fix="remove the link"
+        [[ "${f##*/}" == "$_silSeeAlsoPrefix"* ]] && fix="sil REBUILD removes it"
         name="$(readlink -- "$f")"
         name="${name##*/}"
         if [[ "$name" =~ $_silStoredNameRe && "${absent[${BASH_REMATCH[1]}]:-}" == "$name" ]]; then

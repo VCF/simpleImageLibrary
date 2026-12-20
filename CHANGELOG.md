@@ -14,6 +14,29 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.2.0 - 2026-12-20
+
+Not released: a version tag only.
+
+### Added
+
+* `SEEALSO='SOURCE -> TARGET'` puts a `See also - TARGET` link in tag
+  `SOURCE`, pointing the way to a related tag that isn't below it. Not an
+  alias: nothing counts or filters through it, and it keeps no folder from
+  being removed. `SOURCE -> !TARGET` removes it; `REBUILD` removes one whose
+  tag is gone
+* WebSIL: the tag tree lists a tag's `SEEALSO` links first, in a color of
+  their own; clicking one jumps to its tag, opening the branches above it
+
+### Changed
+
+* A tag starting with `See also - ` is ignored with a warning, as it would be
+  mistaken for a `SEEALSO` link. WebSIL doesn't offer such text as a new tag
+
+### Internal
+
+* Tests for `SEEALSO`, in the CLI and WebSIL; the page data gains `seeAlso`
+
 ## 2.1.0 - 2026-12-20
 
 Not released: a version tag only.

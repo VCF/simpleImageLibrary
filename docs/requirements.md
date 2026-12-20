@@ -798,8 +798,9 @@ accident
 # REQ-11 Changing and removing images
 
 Tags can be removed from images (`UNTAG`), images removed from the library
-(`REMOVE`), one tag made an alias of another (`LINK`), and one tag quietly
-replaced by another (`REMAP`). See [parameters.md](./parameters.md) for each
+(`REMOVE`), one tag made an alias of another (`LINK`), one tag pointed to a
+related one (`SEEALSO`), and one tag quietly replaced by another (`REMAP`). See
+[parameters.md](./parameters.md) for each
 
 * `REMOVE` and `UNTAG` act only on images already in the library. The URI must
   identify a stored image without downloading anything:
@@ -818,6 +819,12 @@ replaced by another (`REMAP`). See [parameters.md](./parameters.md) for each
 * A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents left
   empty, except a folder that a `LINK` points to. A date tag's day left empty is
   removed and the chain of days relinked around it
+* A `SEEALSO` link, `See also - <tag>` in a tag's folder, only points the way to
+  a related tag. It is not an alias: nothing counts or filters through it, and
+  it keeps no folder from being removed. A folder holding nothing but such links
+  counts as empty, and the links to a removed folder are removed with it. They
+  may form loops, and follow their target through a `REMAP`. `CHECK` reports
+  one whose target is gone, and `REBUILD` removes it
 * `LINK` asks before moving images out of a source tag. The question is asked at
   the terminal, even within a manifest, and SIL waits for the answer. With no
   terminal at all, SIL halts without changing anything. With `HEADLESS`, it
@@ -1123,6 +1130,9 @@ Every image can be found through `tags`, even one never given a tag
   any other character is
 * `|` likewise: it joins fields as fallbacks ([TAG-04](#tag-04)), and is
   refused as `BADTAGFIELD` anywhere else
+* No level of a tag may start with `See also - `, case ignored, as that starts
+  the names of `SEEALSO` links ([REQ-11](#req-11)). Such a tag is ignored with a
+  warning
 * Text is converted to Unicode NFC (composed form) before it is cleaned:
   tags, names ([REQ-16](#req-16)), field values ([TAG-04](#tag-04)) and literal
   text, whether typed, read from a file's metadata or taken from a file name. A
@@ -1835,7 +1845,7 @@ the WEB requirements use them
   `file://` URLs:
   * `web/imageData.js` - every stored file's hash (an audio file's ID),
     suffix, size, date added, tag numbers and link name ([REQ-16](#req-16), eg `Duck~2`) if named, plus the
-    tag folders, `LINK` aliases, `REMAP`s, and how many leading hash characters
+    tag folders, `LINK` aliases, `SEEALSO` links, `REMAP`s, and how many leading hash characters
     tell every image apart. Rebuilt only by `BUILDWEB`, as a large library takes
     a while
   * `web/silStamp.js` - when a run last changed the library, its command line,
@@ -2347,6 +2357,10 @@ The WEB requirements name the page's parts as follows
 * It lists every tag folder and `LINK` alias as a tree, each level sorted
   alphabetically. A tag shows how many images have it or a tag below it; an
   alias shows `→ target` instead
+* A tag's `SEEALSO` links ([REQ-11](#req-11)) come first among its entries,
+  sorted alphabetically, in a color of their own, each showing `→ target`.
+  Clicking one jumps to its target: the branches above it open, and it is
+  scrolled into view, focused and briefly highlighted. Filters are unchanged
 * The top level starts open and the levels below closed. ▸ and ▾ open and close
   a branch
 * Buttons pinned at the top of the pane collapse every branch (leaving the top
@@ -2561,7 +2575,8 @@ The WEB requirements name the page's parts as follows
   is kept on the tag picked
 * In the selection bar and the context menu, text matching no tag is offered as
   a new tag, marked `new tag`, with the characters tags can't hold removed
-  ([TAG-03](#tag-03))
+  ([TAG-03](#tag-03)). Text with a level starting `See also - ` is not offered
+* `SEEALSO` links are not entries
 * `LINK` aliases are offered as entries of their own, marked `→ target`
 * A `REMAP` source is not an entry: typing it finds the tag it becomes (and the
   tags below, by the source's levels), marked `← source` when the tag's own name

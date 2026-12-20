@@ -6,6 +6,7 @@
 # shellcheck disable=SC2030,SC2031,SC2034
 
 load test_helper
+bats_require_minimum_version 1.5.0
 
 setup() {
   setup_sandbox
@@ -538,6 +539,137 @@ linkAtTerminal() {
   assert_success
   assert_link_exists lib/tags/Politics
   assert_file_exists "lib/tags/Meme/Politics/$hash.png"
+}
+
+# --- SEEALSO ---------------------------------------------------------
+# bats file_tags=REQ-11
+
+@test "SEEALSO links two tags each way, by relative path, making them if needed" {
+  seeAlsoTag "GIF/Meme/Happy days -> GIF/Meme/Sad times"
+  seeAlsoTag "GIF/Meme/Sad times -> GIF/Meme/Happy days"
+  run readlink "lib/tags/GIF/Meme/Happy days/See also - Sad times"
+  assert_output "../Sad times"
+  run readlink "lib/tags/GIF/Meme/Sad times/See also - Happy days"
+  assert_output "../Happy days"
+}
+
+@test "SEEALSO works across depths and keeps the case of existing tags" {
+  tagImage "$hash" "Big Animal/Dog"
+  run seeAlsoTag "big animal/dog -> Pet care"
+  assert_success
+  assert_output --partial "Linked: Big Animal/Dog/See also - Pet care -> Pet care"
+  run readlink "lib/tags/Big Animal/Dog/See also - Pet care"
+  assert_output "../../Pet care"
+}
+
+@test "SEEALSO is repeatable, and names a second target of the same name by its path" {
+  seeAlsoTag "Pets -> Big Animal/Dog" 2> /dev/null
+  run seeAlsoTag "pets -> big animal/dog"
+  assert_success
+  assert_output --partial "Already linked"
+  seeAlsoTag "Pets -> Toy/Dog" 2> /dev/null
+  assert_link_exists "lib/tags/Pets/See also - Dog"
+  run readlink "lib/tags/Pets/See also - Toy - Dog"
+  assert_output "../Toy/Dog"
+}
+
+@test "SEEALSO refuses bad values, a tag pointing to itself, and reserved tags" {
+  local bad reason
+  while IFS='|' read -r bad reason; do
+    run seeAlsoTag "$bad"
+    assert_failure
+    assert_output --partial "$reason"
+  done <<'EOF'
+Happy days|needs a source and target
+Happy days -> |exactly one source and one target
+Happy days -> happy  days|can't point a tag to itself
+Date/2026 -> Happy days|reserved tag
+Happy days -> SILCOPY|reserved tag
+Happy days -> Sites/@DomainName|takes no fields
+EOF
+  assert_not_exists "lib/tags/Happy days"
+}
+
+@test "SEEALSO follows a remap on either side" {
+  remapAdd "Glad -> Happy days" 2> /dev/null
+  seeAlsoTag "Glad -> Sad times" 2> /dev/null
+  assert_link_exists "lib/tags/Happy days/See also - Sad times"
+  assert_not_exists lib/tags/Glad
+}
+
+@test "SEEALSO with '!' before the target removes the link, and its emptied tag" {
+  tagImage "$hash" "Sad times"
+  seeAlsoTag "Meme/Happy days -> Sad times" 2> /dev/null
+  run seeAlsoTag "meme/happy days -> ! sad times"
+  assert_success
+  assert_output --partial "Removed: Meme/Happy days/See also - Sad times"
+  assert_not_exists lib/tags/Meme
+  assert_dir_exists "lib/tags/Sad times"
+  run seeAlsoTag "Meme/Happy days -> !Sad times"
+  assert_success
+  assert_output --partial "No see also link to remove"
+}
+
+@test "SEEALSO's '!' removes only a see also link, not a LINK alias" {
+  linkTag "Fun/Politics -> Politics" 2> /dev/null
+  run seeAlsoTag "Fun -> !Politics"
+  assert_output --partial "No see also link to remove"
+  assert_link_exists lib/tags/Fun/Politics
+}
+
+@test "tags can't start like a see also link" {
+  run --separate-stderr parseTags "Meme/see also -  Happy, Fine"
+  assert_failure
+  assert_output Fine
+  [[ "$stderr" == *"starts the names of SEEALSO links"* ]]
+  run parseTags "See also, Seen also - X"
+  assert_success
+}
+
+@test "pruneTagFolder keeps no folder for a see also link, and removes links left dangling" {
+  tagImage "$hash" "Sad times"
+  tagImage "$hash" "Happy days/Party"
+  seeAlsoTag "Happy days -> Sad times" 2> /dev/null
+  seeAlsoTag "Grief -> Sad times" 2> /dev/null
+  seeAlsoTag "Sad times -> Happy days" 2> /dev/null
+  rm "lib/tags/Sad times/$hash.png"
+  pruneTagFolder "$(realpath "lib/tags/Sad times")"
+  assert_not_exists "lib/tags/Sad times"
+  ## Grief held only its link, so went too; Happy days has a tag below it
+  assert_not_exists lib/tags/Grief
+  assert_not_exists "lib/tags/Happy days/See also - Sad times"
+  assert_file_exists "lib/tags/Happy days/Party/$hash.png"
+}
+
+@test "REMAP of a see also target points the link at the new tag, renamed" {
+  tagImage "$hash" "Sad times"
+  seeAlsoTag "Happy days -> Sad times" 2> /dev/null
+  remapAdd "Sad times -> Mood/Glum" 2> /dev/null
+  assert_not_exists "lib/tags/Happy days/See also - Sad times"
+  run readlink "lib/tags/Happy days/See also - Glum"
+  assert_output "../Mood/Glum"
+}
+
+@test "REMAP of a see also source moves its links, dropping one to the new tag itself" {
+  tagImage "$hash" "Sad times"
+  seeAlsoTag "Happy days -> Sad times" 2> /dev/null
+  seeAlsoTag "Happy days -> Party" 2> /dev/null
+  remapAdd "Happy days -> Sad times" 2> /dev/null
+  assert_not_exists "lib/tags/Happy days"
+  assert_not_exists "lib/tags/Sad times/See also - Sad times"
+  run readlink "lib/tags/Sad times/See also - Party"
+  assert_output "../Party"
+}
+
+@test "LINK of a source holding only see also links asks nothing, and moves them" {
+  seeAlsoTag "Happy days -> Sad times" 2> /dev/null
+  # shellcheck disable=SC2317 # fails the test if asked
+  askYesNo() { return 1; }
+  run linkTag "Happy days -> Mood/Happy"
+  assert_success
+  assert_link_exists "lib/tags/Happy days"
+  run readlink "lib/tags/Mood/Happy/See also - Sad times"
+  assert_output "../../Sad times"
 }
 
 # --- REMAP -----------------------------------------------------------

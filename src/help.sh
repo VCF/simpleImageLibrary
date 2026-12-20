@@ -60,6 +60,9 @@ Tags and images:
   ALBUMART=FILE        The cover for the next ALBUMFOLDER, inside it unless
                        absolute (alias COVERART)
   LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST
+  SEEALSO='SRC -> DEST'
+                       Put a 'See also - DEST' link to related tag DEST in
+                       tag SRC; 'SRC -> !DEST' removes it
   REMAP='SRC -> DEST'  Quietly replace tag SRC with tag DEST, now and later
                        (alias MAPTAG, TAGMAP, MAP)
   CLEANTREE            Remove a parent tag from images with a tag below it,

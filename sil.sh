@@ -55,7 +55,7 @@ loadParams "$@"
 ## With no library yet, manifests may name one (REQ-06); anything else
 ## needs one now
 needLibrary=0
-if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
+if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
     needLibrary=1
 fi
 for arg in "${_silArgs[@]}"; do
@@ -102,7 +102,7 @@ fi
 ## Nothing else may change a library still in an older image layout, as
 ## REBUILD reported (or CHECK, run alone)
 if [[ -n "$maintainMode" && -n "${SIL_LIBRARY:-}" ]] && ! layoutProblem "$SIL_LIBRARY" > /dev/null; then
-    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
+    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
         msgWarn "[!] Nothing more was done, as the library's images are still in an older layout"
     fi
     exit 1
@@ -115,6 +115,10 @@ fi
 if [[ -n "${SIL_LINK:-}" ]]; then
     msgInfo "LINK $SIL_LINK"
     linkTag "$SIL_LINK" || status=1
+fi
+if [[ -n "${SIL_SEEALSO:-}" ]]; then
+    msgInfo "SEEALSO $SIL_SEEALSO"
+    seeAlsoTag "$SIL_SEEALSO" || status=1
 fi
 ## REMAP and LINK may have merged a parent tag with one below it
 if [[ -n "${SIL_REMAP:-}${SIL_LINK:-}" ]]; then
@@ -175,7 +179,7 @@ fi
 if (( ${#_silArgs[@]} == 0 )); then
     if flagIsSet BUILDWEB; then
         buildWeb || status=1
-    elif ! flagIsSet REBUILD && ! flagIsSet CHECK && [[ -z "${SIL_LINK:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}" ]]; then
+    elif ! flagIsSet REBUILD && ! flagIsSet CHECK && [[ -z "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}" ]]; then
         msgInfo "No images or manifests given, nothing more to do"
     fi
     exit "$status"

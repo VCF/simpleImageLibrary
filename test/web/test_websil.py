@@ -494,6 +494,69 @@ def test_tag_tree_tools_are_icons_pinned_at_the_top(page):
     assert page.driver.execute_script(top) == before
 
 
+# JavaScript for a tag's own entry in the tag tree, by lowercased path
+# (arguments[0]): not an alias of it, which has the same data-tag
+TREE_TAG = ("[...document.querySelectorAll('#treeBody button.tn[data-tag]')]"
+            ".find((b) => b.dataset.tag === arguments[0]"
+            " && !b.parentElement.querySelector('.alias'))")
+
+
+def tree_rows(page, tag):
+    """The entries a tag tree branch lists, in order.
+
+    Args:
+        page: The WebSIL fixture, with the tree open.
+        tag: Lowercased path of the tag whose branch to read, eg 'meme'.
+
+    Returns:
+        list[list[str]]: Each entry's [name, class, note], eg
+        ['See also - Cat', 'tn see', '→ Animal/Cat'].
+    """
+    return page.driver.execute_script(
+        f"const li = {TREE_TAG}.closest('li');"
+        "return [...li.querySelectorAll(':scope > ul > li > div')]"
+        ".map((d) => [d.children[1].textContent, d.children[1].className,"
+        " d.children[2].textContent])",
+        tag)
+
+
+@pytest.mark.req("WEB-21")
+def test_tag_tree_lists_see_also_links_first_and_colored(page):
+    # See SEEALSO in conftest.py
+    page.open("tree=open", library="seealso")
+    page.wait_count("3")
+    assert tree_rows(page, "meme") == [
+        ["See also - Cat", "tn see", "→ Animal/Cat"],
+        ["See also - Dog", "tn see", "→ Animal/Dog"]]
+    assert tree_rows(page, "animal/dog") == [["See also - Meme", "tn see", "→ Meme"]]
+    color = ("return getComputedStyle(document.querySelector(arguments[0])).color")
+    assert (page.driver.execute_script(color, "#treeBody .tn.see")
+            != page.driver.execute_script(color, "#treeBody .tn[data-tag='animal']"))
+    # Counts don't go through them: Meme has its own 2 images, no more
+    counts = page.driver.execute_script(
+        "return [...document.querySelectorAll('#treeBody .tn[data-tag]')]"
+        ".map((n) => [n.textContent, n.nextElementSibling.textContent])")
+    assert ["Meme", "2"] in counts
+    assert not page.errors()
+
+
+@pytest.mark.req("WEB-21", "WEB-22")
+def test_see_also_click_jumps_to_its_tag_without_filtering(page):
+    page.open("tree=open", library="seealso")
+    page.wait_count("3")
+    page.el("#collapseBtn").click()
+    meme = page.driver.execute_script(f"return {TREE_TAG}", "meme")
+    meme.find_element("xpath", "preceding-sibling::*[1]").click()
+    page.el("#treeBody .tn.see[data-see='animal/cat']").click()
+    cat = page.driver.execute_script(f"return {TREE_TAG}", "animal/cat")
+    assert cat.is_displayed()
+    assert "jumped" in cat.get_attribute("class")
+    assert page.driver.execute_script("return document.activeElement") == cat
+    assert page.chips() == []
+    page.wait_count("3")
+    assert not page.errors()
+
+
 def section_headers(page):
     """The By Tag section headers' text, in order.
 

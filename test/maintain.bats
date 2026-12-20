@@ -91,6 +91,22 @@ teardown() {
   assert_output --partial "Broken tag link: tags/Animal/missing.jpg"
 }
 
+@test "CHECK finds a see also link to a tag that is gone; REBUILD removes it" {
+  mkdir -p "lib/tags/Happy days" "lib/tags/Party time/Cake"
+  ln -s "../Sad times" "lib/tags/Happy days/See also - Sad times"
+  ln -s "../../Sad times" "lib/tags/Party time/Cake/See also - Sad times"
+  ln -s "../Happy days" "lib/tags/Party time/See also - Happy days"
+  run libraryCheck
+  assert_failure
+  assert_output --partial "Broken tag link: tags/Happy days/See also - Sad times -> ../Sad times
+    Fix: sil REBUILD removes it"
+  run libraryRebuild
+  assert_output --partial "Removed 2 see also links to tags that are gone"
+  ## Each emptied tag went, and the links to it in turn
+  assert_not_exists "lib/tags/Happy days"
+  assert_not_exists "lib/tags/Party time"
+}
+
 @test "REBUILD regenerates a damaged index, matching the original" {
   cp lib/images/fingerprints.txt original.txt
   echo "garbage" > lib/images/fingerprints.txt

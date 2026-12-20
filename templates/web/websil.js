@@ -24,6 +24,11 @@
   /** Characters SIL allows in a tag level (TAG-03): ASCII and Latin-1 letters. */
   const TAG_LEVEL_RE = /^[A-Za-z0-9 _\-À-ÖØ-öø-ÿ]+$/;
   /**
+   * Start of a SEEALSO link's name (TAG-03), which no tag level may start
+   * with. Keep in step with _silSeeAlsoPrefix in src/tags.sh.
+   */
+  const SEE_ALSO_PREFIX = 'See also - ';
+  /**
    * Characters SIL doesn't allow in an image name (REQ-16): it allows tag
    * letters, digits, space and _ - . , + = @ % ^. Keep in step with
    * cleanName in src/names.sh.
@@ -481,7 +486,8 @@
   /**
    * Clean a typed tag to what SIL would accept: levels split on / or :,
    * whitespace squeezed to single spaces, unsupported characters dropped,
-   * and an existing tag's spelling reused.
+   * and an existing tag's spelling reused. A level starting like a SEEALSO
+   * link's name makes the tag unusable, as SIL would ignore it.
    * @param {string} text
    * @returns {string} The tag path, or '' if nothing usable remains
    */
@@ -492,6 +498,7 @@
       .map((l) => [...l.replace(/\s+/g, ' ')].filter((c) => TAG_LEVEL_RE.test(c))
         .join('').replace(/ {2,}/g, ' ').trim())
       .filter(Boolean);
+    if (levels.some((l) => l.toLowerCase().startsWith(SEE_ALSO_PREFIX.toLowerCase()))) return '';
     const path = levels.join('/');
     return tagSpelling.get(path.toLowerCase()) || path;
   }
@@ -3278,25 +3285,51 @@
   // -------------------------------------------------------------- tag tree
 
   /**
-   * Build the tag tree panel from the tags and aliases.
+   * Build the tag tree panel from the tags, aliases and SEEALSO links. A
+   * tag's SEEALSO links come first among its entries, sorted by name, then
+   * the tags below it; a click on one jumps to its target (jumpToTreeTag).
    * @returns {void}
    */
   function buildTree() {
-    const root = { kids: new Map() };
-    const place = (path, alias) => {
+    const root = { kids: new Map(), see: [] };
+    const place = (path) => {
       let node = root, sofar = [];
       for (const part of path.split('/')) {
         sofar.push(part);
-        if (!node.kids.has(part)) node.kids.set(part, { name: part, path: sofar.join('/'), kids: new Map() });
+        if (!node.kids.has(part)) node.kids.set(part, { name: part, path: sofar.join('/'), kids: new Map(), see: [] });
         node = node.kids.get(part);
       }
-      if (alias) node.alias = alias;
+      return node;
     };
     data.tags.forEach((t) => place(t));
-    data.aliases.forEach(([a, target]) => place(a, target));
+    data.aliases.forEach(([a, target]) => { place(a).alias = target; });
+    // Data built before SEEALSO has none
+    for (const [link, target] of data.seeAlso || []) {
+      const cut = link.lastIndexOf('/');
+      (cut < 0 ? root : place(link.slice(0, cut))).see.push({ name: link.slice(cut + 1), target });
+    }
 
     const list = (node, depth) => {
       const ul = document.createElement('ul');
+      const sees = [...node.see].sort((a, b) => a.name.localeCompare(b.name));
+      for (const s of sees) {
+        const li = document.createElement('li');
+        const row = document.createElement('div');
+        const tw = document.createElement('span');
+        tw.className = 'tw';
+        const name = document.createElement('button');
+        name.type = 'button';
+        name.className = 'tn see';
+        name.dataset.see = s.target.toLowerCase();
+        name.textContent = s.name;
+        const n = document.createElement('span');
+        n.className = 'alias';
+        n.textContent = '→ ' + s.target;
+        row.append(tw, name, n);
+        li.append(row);
+        name.addEventListener('click', () => jumpToTreeTag(name.dataset.see));
+        ul.append(li);
+      }
       const kids = [...node.kids.values()].sort((a, b) => a.name.localeCompare(b.name));
       for (const k of kids) {
         const li = document.createElement('li');
@@ -3304,7 +3337,8 @@
         const tw = document.createElement('button');
         tw.type = 'button';
         tw.className = 'tw';
-        tw.textContent = k.kids.size ? (depth < 1 ? '▾' : '▸') : '';
+        const branch = k.kids.size || k.see.length;
+        tw.textContent = branch ? (depth < 1 ? '▾' : '▸') : '';
         const name = document.createElement('button');
         name.type = 'button';
         name.className = 'tn';
@@ -3315,7 +3349,7 @@
         else { n.className = 'n'; n.textContent = (tagCount.get(k.path.toLowerCase()) || 0).toLocaleString(); }
         row.append(tw, name, n);
         li.append(row);
-        if (k.kids.size) {
+        if (branch) {
           const sub = list(k, depth + 1);
           sub.hidden = depth >= 1;
           li.append(sub);
@@ -3332,6 +3366,31 @@
       return ul;
     };
     $('treeBody').replaceChildren(list(root, 0));
+  }
+
+  /**
+   * Show a tag in the tag tree, for a SEEALSO link to it: open the
+   * branches above it, scroll it into view, and highlight it briefly.
+   * Filters are left as they are.
+   * @param {string} key - Lowercased tag path
+   * @returns {void}
+   */
+  function jumpToTreeTag(key) {
+    const name = [...document.querySelectorAll('#treeBody button.tn[data-tag]')]
+      .find((b) => b.dataset.tag === key && !b.parentElement.querySelector('.alias'));
+    if (!name) return;
+    for (let ul = name.closest('ul'); ul && ul.id !== 'treeBody'; ul = ul.parentElement.closest('ul')) {
+      if (!ul.hidden) continue;
+      ul.hidden = false;
+      const tw = ul.parentElement.querySelector(':scope > div > .tw');
+      if (tw) tw.textContent = '▾';
+    }
+    name.scrollIntoView({ block: 'center' });
+    name.focus({ preventScroll: true });
+    name.classList.remove('jumped');
+    // Restart the animation when jumping to the same tag again
+    void name.offsetWidth;
+    name.classList.add('jumped');
   }
 
   /**
@@ -3354,7 +3413,7 @@
    * @returns {void}
    */
   function renderTreeMarks() {
-    for (const b of document.querySelectorAll('#tree .tn')) {
+    for (const b of document.querySelectorAll('#tree .tn[data-tag]')) {
       const isIn = termFor(state.include, b.dataset.tag), isOut = termFor(state.exclude, b.dataset.tag);
       b.classList.toggle('in', !!isIn);
       b.classList.toggle('out', !!isOut);

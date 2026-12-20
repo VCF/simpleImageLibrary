@@ -575,6 +575,24 @@ EOF2
 }
 
 # bats test_tags=REQ-11
+@test "SEEALSO runs at its line in a manifest, any number of times, and isn't logged for retry" {
+  cat > work/m.txt <<'EOF2'
+SEEALSO=GIF/Meme/Happy days -> GIF/Meme/Sad times
+SEEALSO=GIF/Meme/Sad times -> GIF/Meme/Happy days
+TAG=GIF/Meme/Happy days
+plasma.png
+missing.png
+EOF2
+  run parseManifest work/m.txt
+  assert_failure
+  assert_link_exists "lib/tags/GIF/Meme/Happy days/See also - Sad times"
+  assert_link_exists "lib/tags/GIF/Meme/Sad times/See also - Happy days"
+  run cat work/m.txt.err
+  refute_output --partial "SEEALSO"
+  assert_output --partial "# NOFILE"
+}
+
+# bats test_tags=REQ-11
 @test "REMAP runs at its line in a manifest, and isn't logged for retry" {
   cp "$PROJECT_ROOT/test/data/images/transparent.png" work/
   cat > work/m.txt <<'EOF2'

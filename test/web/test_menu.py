@@ -164,6 +164,17 @@ def test_menu_tag_box_queues_a_new_tag_and_closes(page):
     assert lines[lines.index("TAG=Fresh paint") + 1] == h
 
 
+@pytest.mark.req("WEB-25", "TAG-03")
+def test_menu_offers_no_new_tag_starting_like_a_see_also_link(page):
+    opened(page)
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    page.el("#tmInput").send_keys("Fun/see also -")
+    assert page.visible("#complete")
+    # A space after the dash makes it the start of a SEEALSO link's name
+    page.el("#tmInput").send_keys(" Cats")
+    assert not page.visible("#complete")
+
+
 @pytest.mark.req("WEB-24", "WEB-25")
 def test_menu_on_a_selection_tags_every_selected_image(page):
     opened(page)

@@ -22,8 +22,8 @@ of standard open source tools, and aims to stay simple.
   larger copy can optionally replace the stored image (`KEEPLARGER`)
 * **Copy or move images between libraries** from a manifest, with their tags,
   sources and names (`COPY`, `MOVE`)
-* **Tags** as nested folders you can browse, with aliases (`LINK`) and
-  controlled vocabularies (`REMAP`)
+* **Tags** as nested folders you can browse, with aliases (`LINK`), "see
+  also" links to related tags (`SEEALSO`) and controlled vocabularies (`REMAP`)
 * **Automatic date tags**, linked from day to day, and an `Untagged` tag, so
   every image can be found
 * **Shrinking** to save disk space: still images are converted to JPEG at a
@@ -122,7 +122,7 @@ The two differ in these ways:
 | Lasts for | The whole run | The URIs after it, up to the end of the manifest. Settings are then restored |
 | Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
-| `LINK`, `REMAP`, `MAKEGIF`, `ALBUMFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
+| `LINK`, `SEEALSO`, `REMAP`, `MAKEGIF`, `ALBUMFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
 | Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun |
 
@@ -170,6 +170,7 @@ types are:
 | `ALBUMFOLDER`, `CDFOLDER` | Path | None | C M | Load the folder of one ripped CD: each track as a local file, given the folder's cover if it has no art, and marked as a CD (`TMED`/`MEDIA`), so filed under `Source/CD` and kept out of git. Disc folders (`CD1/`, `Disc 2/`) are loaded too. Refused as `NOTALBUM`, with guidance, unless it holds tracks and no image or one cover (`front`, `cover`, `folder`, `album`, `AlbumArt*` or the album's name, `.jpg` or `.png`). WAV and M4A tracks refuse it. Needs `mid3v2` (python3-mutagen), `metaflac` (flac), `vorbiscomment` (vorbis-tools) or `opustags` for the formats it holds |
 | `ALBUMART`, `COVERART` | Path | None | C M | The cover for the next `ALBUMFOLDER` only, in place of the folder's own images. A relative path is inside the album folder |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE` |
+| `SEEALSO` | `SOURCE -> TARGET` | None | C M | Put a "see also" link to tag `TARGET` in tag `SOURCE`'s folder, eg `SOURCE/See also - Sad`, pointing the way to a related tag. Not an alias: holds and counts no images. `SOURCE -> !TARGET` removes it |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
 | `CLEANTREE` | Flag | Off | G L C | Remove a parent tag from images that also have a tag below it: `Animal` and `Animal/Dog` leave `Animal/Dog`. Turning it on cleans the whole library; while on, each tagged image is cleaned |
 
@@ -240,7 +241,9 @@ not even a network connection.
   dragging. `I` cycles the info line between minimal, extended and hidden, `R`
   resets the view, `/` opens the tag menu as a right-click would (see below),
   and `H` or `?` lists every key
-* **Filter** by tags, typed with autocomplete or picked from the tag tree. All
+* **Filter** by tags, typed with autocomplete or picked from the tag tree. A
+  tag's `SEEALSO` links come first in the tree, in a color of their own, and
+  clicking one jumps to the tag it points to, without filtering. All
   tags given must match, and `!` excludes a tag, eg `SciFi` and `!Fantasy`. A
   tag also matches the tags below it: `Animal` includes `Animal/Dog`, and with
   `LINK=Pet/Dog -> Animal/Dog`, `Pet` includes `Animal/Dog` too. `=`

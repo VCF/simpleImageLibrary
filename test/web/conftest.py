@@ -96,6 +96,13 @@ window.SIL_DATA.aliases.push(['Big Pet/Good Dog', 'Animal/Dog'], ['Animal/Dog/Ki
   ['Animal/Cat/Back', 'Big Pet']);
 """
 
+# SEEALSO links added to lib's data: two in Meme, given out of order, and one
+# back from Animal/Dog, so they loop
+SEEALSO = """\
+window.SIL_DATA.seeAlso.push(['Meme/See also - Dog', 'Animal/Dog'],
+  ['Meme/See also - Cat', 'Animal/Cat'], ['Animal/Dog/See also - Meme', 'Meme']);
+"""
+
 # Tags added to lib's data, with images that have no files, for the
 # autocomplete's order (WEB-28): SciFi/Spaceship has 4 images, Space 2 (one
 # its own, one in Space/Galaxy)
@@ -172,8 +179,9 @@ def site(tmp_path_factory):
         WEB-10), `audio missing`
         (audio without zed.ogg's file) and `audio twice` (audio with Zed
         also tagged Animal/Dog, so By Tag shows it twice), `linked` (lib
-        with LINK aliases that chain and loop, see LINKED) and `popular`
-        (lib with Space tags added, see POPULAR).
+        with LINK aliases that chain and loop, see LINKED), `seealso` (lib
+        with SEEALSO links, see SEEALSO) and `popular` (lib with Space tags
+        added, see POPULAR).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -244,6 +252,7 @@ def site(tmp_path_factory):
         for day, n in BUSY.items())
     variant(root, "busy", (r"\Z", "\n" + rows))
     variant(root, "linked", (r"\Z", "\n" + LINKED))
+    variant(root, "seealso", (r"\Z", "\n" + SEEALSO))
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
     return root
 

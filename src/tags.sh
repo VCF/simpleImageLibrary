@@ -32,8 +32,9 @@ declare -g _silTagsApplied=0
 declare -g _silTagsAdded=0 _silTagsRemoved=0
 
 ## Start of the name of a "see also" link to a tag folder, eg
-## 'See also - Dog' (SEEALSO, to come). Unlike a LINK alias, such a link
-## is a pointer, not the same tag: filters don't follow it
+## 'See also - Dog' (SEEALSO). Unlike a LINK alias, such a link is a
+## pointer, not the same tag: filters don't follow it, and it keeps no
+## folder from being pruned. Tag levels may not start with it (parseTags)
 declare -g _silSeeAlsoPrefix="See also - "
 
 ## Marker in a library's .tmp folder that its tag tree has been cleaned
@@ -59,12 +60,13 @@ declare -g _silRemapsLibrary=""
 # space, '_' and '-'; a tag changed by this, beyond its whitespace, is
 # warned about. A tag with a level
 # left empty (eg '.', '..' or '!!') is left out, so a tag can never
-# reach outside the tags folder.
+# reach outside the tags folder, as is one with a level starting like a
+# "see also" link (_silSeeAlsoPrefix), which it could be mistaken for.
 #   'Humor , Animal:Mammal/ Dog' -> 'Humor' and 'Animal/Mammal/Dog'
 #   'Big  red  thing' -> 'Big red thing'
 #   'Fun!' -> 'Fun', with a warning
 # Globals:
-#   _silTagLatin1
+#   _silTagLatin1, _silSeeAlsoPrefix
 # Arguments:
 #   $1 - TAG value
 # Outputs:
@@ -91,6 +93,11 @@ function parseTags {
             squeezeSpaces "${level//[^a-zA-Z0-9 _${_silTagLatin1}-]/}" clean
             if [[ -z "$clean" ]]; then
                 msgWarn "[!] Tag '$(trim "$tag")' ignored: '$level' has no characters allowed in tags (letters, digits, space, _ and -)"
+                rv=1
+                continue 2
+            fi
+            if [[ "${clean,,}" == "${_silSeeAlsoPrefix,,}"* ]]; then
+                msgWarn "[!] Tag '$(trim "$tag")' ignored: '${_silSeeAlsoPrefix% }' starts the names of SEEALSO links, so can't start a tag"
                 rv=1
                 continue 2
             fi
@@ -665,20 +672,24 @@ function isDayFolder {
 #######################################
 # Remove a tag folder left empty (eg by UNTAG or REMOVE), then any
 # parents left empty, up to the tags folder. A folder that a LINK points
-# to is kept, so the link isn't broken. A day folder of the date tag
-# counts as empty when only its next/previous links remain; the chain
-# of days is then relinked around it.
+# to is kept, so the link isn't broken. "See also" links (SEEALSO) count
+# for neither: a folder holding only them is empty, and is removed with
+# them, and links to a removed folder are removed too, which may leave
+# their own folders empty in turn. A day folder of the date tag counts
+# as empty when only its next/previous links remain; the chain of days
+# is then relinked around it.
 # Globals:
-#   SIL_LIBRARY, _silDateTag
+#   SIL_LIBRARY, _silDateTag, _silSeeAlsoPrefix
 # Arguments:
 #   $1 - Tag folder (physical path)
 #######################################
 function pruneTagFolder {
-    local dir="$1" root targets relink=0
+    local dir="$1" root targets link relink=0 removed=0
+    local -a dangling
     root="$(realpath -- "$SIL_LIBRARY/tags")"
     ## Links between days (TAG-02) don't count: only LINK aliases
     targets="$(find "$root" -type l -xtype d ! -path "$root/$_silDateTag/*" \
-        -exec realpath -- {} + 2> /dev/null)"
+        ! -name "$_silSeeAlsoPrefix*" -exec realpath -- {} + 2> /dev/null)"
     while [[ "$dir" == "$root"/* && -d "$dir" ]]; do
         grep -qxF -- "$dir" <<< "$targets" && break
         if isDayFolder "$dir"; then
@@ -686,11 +697,21 @@ function pruneTagFolder {
                 ! -name 'next-*' ! -name 'previous-*')" ]] || break
             find "$dir" -mindepth 1 -maxdepth 1 -type l -delete
             relink=1
+        elif [[ -z "$(find "$dir" -mindepth 1 -maxdepth 1 \
+            ! \( -type l -name "$_silSeeAlsoPrefix*" \) -print -quit)" ]]; then
+            find "$dir" -mindepth 1 -maxdepth 1 -type l -name "$_silSeeAlsoPrefix*" -delete
         fi
         rmdir -- "$dir" 2> /dev/null || break
+        removed=1
         dir="$(dirname -- "$dir")"
     done
     (( relink )) && relinkDays
+    (( removed )) || return 0
+    mapfile -t dangling < <(find "$root" -xtype l -name "$_silSeeAlsoPrefix*" ! -path "$root/$_silDateTag/*")
+    for link in "${dangling[@]}"; do
+        rm -f -- "$link"
+        pruneTagFolder "$(dirname -- "$link")"
+    done
     return 0
 }
 
@@ -957,10 +978,34 @@ $1"
 }
 
 #######################################
+# Find a link in one folder to another folder, eg a "see also" link
+# (SEEALSO), whatever the link is named.
+# Arguments:
+#   $1 - Folder to look in (physical path)
+#   $2 - Folder linked to (physical path)
+#   $3 - Optional start of the link's name, eg _silSeeAlsoPrefix
+# Outputs:
+#   The link path to STDOUT, if found
+# Returns:
+#   0 if found, 1 otherwise
+#######################################
+function folderLinkIn {
+    local link
+    for link in "$1/${3:-}"*; do
+        if [[ -L "$link" && -d "$link" && "$(realpath -- "$link")" == "$2" ]]; then
+            printf '%s\n' "$link"
+            return 0
+        fi
+    done
+    return 1
+}
+
+#######################################
 # Move the contents of a tag folder into another, keeping subfolders
 # (matched case-insensitively, as tags are). Links to images and folders
 # are made again, to point correctly from their new place; other files
-# are moved.
+# are moved. A link to a folder (eg SEEALSO) is dropped if the folder
+# it lands in is its target, or already links there.
 # Arguments:
 #   $1 - Folder to empty (physical path)
 #   $2 - Tag path to move into, eg Meme/Politics
@@ -978,7 +1023,13 @@ function moveTagContents {
         else
             dest="$(tagFolder "$to")" || { rv=1; continue; }
         fi
-        if [[ -L "$item" ]] && image="$(realpath -e -- "$item" 2> /dev/null)"; then
+        if [[ -L "$item" && -d "$item" ]]; then
+            image="$(realpath -- "$item")"
+            if [[ "$image" != "$dest" ]] && ! folderLinkIn "$dest" "$image" > /dev/null; then
+                ln -s -- "$(relativePath "$dest" "$image")" "$dest/${item##*/}" || { rv=1; continue; }
+            fi
+            rm -f -- "$item"
+        elif [[ -L "$item" ]] && image="$(realpath -e -- "$item" 2> /dev/null)"; then
             imageLinkIn "$dest" "$image" > /dev/null \
                 || ln -s -- "$(relativePath "$dest" "$image")" "$dest/${item##*/}" \
                 || { rv=1; continue; }
@@ -1095,7 +1146,7 @@ function linkTag {
             pruneTagFolder "$targetDir"
             return 1
         else
-            count="$(find "$entry" -mindepth 1 ! -type d | wc -l)"
+            count="$(find "$entry" -mindepth 1 ! -type d ! \( -type l -name "$_silSeeAlsoPrefix*" \) | wc -l)"
             if (( count )); then
                 answer=0
                 askYesNo "Source tag '$src' has $count images present - move images to '$target' and replace with symlink?" \
@@ -1111,6 +1162,12 @@ function linkTag {
                 fi
                 msgInfo "  Moved $count images from $src to $target"
             fi
+            ## "See also" links (SEEALSO) go with the tag, to its target
+            if [[ -n "$(find "$entry" -mindepth 1 ! -type d -print -quit)" ]] \
+                && ! moveTagContents "$entryDir" "$target"; then
+                msgWarn "[!] Some of $src could not be moved to $target; left in place, not linked"
+                return 1
+            fi
             find "$entry" -depth -type d -empty -delete
             if [[ -e "$entry" ]]; then
                 msgWarn "[!] Could not remove the $src folder, not linked"
@@ -1121,6 +1178,90 @@ function linkTag {
 
     ln -s -- "$(relativePath "$parentDir" "$targetDir")" "$parentDir/$name" || return 1
     msgInfo "  Linked: ${parent:+$parent/}$name -> $target"
+}
+
+#######################################
+# The name for a new "see also" link (SEEALSO) in a folder: the prefix
+# and the target's last level, eg 'See also - Sad'. If a link of that
+# name already points elsewhere, the target's whole tag path is used,
+# levels joined by ' - ', eg 'See also - GIF - Meme - Sad'.
+# Globals:
+#   SIL_LIBRARY, _silSeeAlsoPrefix
+# Arguments:
+#   $1 - Folder the link goes in (physical path)
+#   $2 - Target tag folder (physical path)
+#   $3 - Variable to set to the link name
+#######################################
+function seeAlsoName {
+    local _path
+    tagPathOf "$2" _path
+    printf -v "$3" '%s%s' "$_silSeeAlsoPrefix" "${2##*/}"
+    [[ -L "$1/${!3}" || -e "$1/${!3}" ]] || return 0
+    printf -v "$3" '%s%s' "$_silSeeAlsoPrefix" "${_path//\// - }"
+}
+
+#######################################
+# Add or remove a "see also" link from one tag to another (SEEALSO): a
+# link in the source tag's folder to the target's, named by seeAlsoName.
+# It only points the way to a related tag: it isn't an alias (LINK), so
+# isn't followed by filters, counted, or kept from pruning
+# (pruneTagFolder). Links may form loops. Both tags are created if
+# needed, and remaps (REMAP) followed; reserved tags (reservedTag) can't
+# be used. A '!' before the target removes the link instead, eg
+# 'GIF/Meme/Happy -> !GIF/Meme/Sad', and then the source folder if left
+# empty.
+# Globals:
+#   SIL_LIBRARY, _silSeeAlsoPrefix
+# Arguments:
+#   $1 - SEEALSO value: 'SOURCE -> TARGET' or 'SOURCE -> !TARGET'
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success (including nothing to do), 1 if the value is invalid or
+#   the link can't be made
+#######################################
+function seeAlsoTag {
+    local value="$1" src target srcDir targetDir link name remove=0
+    if [[ "$value" == *"->"* ]]; then
+        target="$(trim "${value#*->}")"
+        if [[ "$target" == '!'* ]]; then
+            remove=1
+            value="${value%%->*}-> ${target#!}"
+        fi
+    fi
+    parseTagPair SEEALSO "$value" src target || return 1
+    syncRemaps || :
+    src="$(remapTag "$src")" || :
+    target="$(remapTag "$target")" || :
+
+    if (( remove )); then
+        if srcDir="$(tagFolder "$src" find)" && targetDir="$(tagFolder "$target" find)" \
+            && link="$(folderLinkIn "$srcDir" "$targetDir" "$_silSeeAlsoPrefix")"; then
+            rm -f -- "$link"
+            msgInfo "  Removed: ${link#"$(realpath -- "$SIL_LIBRARY/tags")"/} -> $target"
+            pruneTagFolder "$srcDir"
+        else
+            msgNote "[i] No see also link to remove: $src -> $target"
+        fi
+        return 0
+    fi
+
+    srcDir="$(tagFolder "$src")" || return 1
+    targetDir="$(tagFolder "$target")" || return 1
+    if [[ "$srcDir" == "$targetDir" ]]; then
+        msgWarn "[!] SEEALSO can't point a tag to itself: $1"
+        pruneTagFolder "$srcDir"
+        return 1
+    fi
+    if link="$(folderLinkIn "$srcDir" "$targetDir")"; then
+        msgInfo "  Already linked: ${link#"$(realpath -- "$SIL_LIBRARY/tags")"/} -> $target"
+        return 0
+    fi
+    seeAlsoName "$srcDir" "$targetDir" name
+    ln -s -- "$(relativePath "$srcDir" "$targetDir")" "$srcDir/$name" || return 1
+    tagPathOf "$srcDir" src
+    tagPathOf "$targetDir" target
+    msgInfo "  Linked: $src/$name -> $target"
 }
 
 #######################################
@@ -1212,9 +1353,12 @@ function loadRemaps {
 
 #######################################
 # Point every LINK alias of a folder, or of a folder below it, at the same
-# place under a tag, so the folder can go.
+# place under a tag, so the folder can go. "See also" links (SEEALSO) are
+# pointed there too, and renamed for their new target (seeAlsoName);
+# one left pointing at its own folder, or at a folder already linked
+# from there, is removed.
 # Globals:
-#   SIL_LIBRARY, _silDateTag
+#   SIL_LIBRARY, _silDateTag, _silSeeAlsoPrefix
 # Arguments:
 #   $1 - Folder (physical path)
 #   $2 - Tag path taking its place
@@ -1224,7 +1368,7 @@ function loadRemaps {
 #   0 on success, 1 if a link can't be remade
 #######################################
 function repointTagLinks {
-    local from="$1" to="$2" root link dest dir rv=0
+    local from="$1" to="$2" root link dest dir home name rv=0
     local -a links
     root="$(realpath -- "$SIL_LIBRARY/tags")"
     mapfile -t links < <(find "$root" -type l -xtype d ! -path "$root/$_silDateTag/*")
@@ -1233,6 +1377,15 @@ function repointTagLinks {
         [[ "$dest" == "$from" || "$dest" == "$from"/* ]] || continue
         dir="$(tagFolder "$to${dest#"$from"}")" || { rv=1; continue; }
         rm -f -- "$link"
+        if [[ "${link##*/}" == "$_silSeeAlsoPrefix"* ]]; then
+            home="$(dirname -- "$link")"
+            if [[ "$home" == "$dir" ]] || folderLinkIn "$home" "$dir" > /dev/null; then
+                msgInfo "  Removed ${link#"$root"/}, as it now leads where its tag is or already links"
+                continue
+            fi
+            seeAlsoName "$home" "$dir" name
+            link="$home/$name"
+        fi
         ln -s -- "$(relativePath "$(dirname -- "$link")" "$dir")" "$link" || { rv=1; continue; }
         msgInfo "  Link ${link#"$root"/} now points to $to${dest#"$from"}"
     done

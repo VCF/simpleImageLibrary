@@ -168,13 +168,15 @@ function imageRow {
 }
 
 # bats test_tags=WEB-01,WEB-19
-@test "buildWeb records a link named 'See also - ...' as no alias" {
+@test "buildWeb records SEEALSO links apart from LINK aliases" {
   linkTag 'Big Pet/Good Dog -> Animal/Dog' 2> /dev/null
-  mkdir -p "$SIL_LIBRARY/tags/Big Pet"
-  ln -s ../Meme "$SIL_LIBRARY/tags/Big Pet/See also - Meme"
+  seeAlsoTag 'Big Pet -> Meme' 2> /dev/null
+  seeAlsoTag 'Meme -> Big Pet' 2> /dev/null
   buildWeb 2> /dev/null
   run grep '^"aliases":' "$SIL_LIBRARY/web/imageData.js"
   assert_output '"aliases":[["Big Pet/Good Dog","Animal/Dog"]],'
+  run grep '^"seeAlso":' "$SIL_LIBRARY/web/imageData.js"
+  assert_output '"seeAlso":[["Big Pet/See also - Meme","Meme"],["Meme/See also - Big Pet","Big Pet"]],'
 }
 
 # bats test_tags=WEB-01

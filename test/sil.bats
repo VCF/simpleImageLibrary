@@ -256,6 +256,15 @@ f 644"
 }
 
 # bats test_tags=REQ-11
+@test "sil SEEALSO links tags without any URIs" {
+  run "$PROJECT_ROOT/sil" LIBRARY=lib 'SEEALSO=Happy days -> Sad times'
+  assert_success
+  assert_output --partial "Linked: Happy days/See also - Sad times -> Sad times"
+  refute_output --partial "nothing more to do"
+  assert_link_exists "lib/tags/Happy days/See also - Sad times"
+}
+
+# bats test_tags=REQ-11
 @test "sil REMAP works without any URIs, and applies before URIs given with it" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" .
   run "$PROJECT_ROOT/sil" LIBRARY=lib 'REMAP=Dog -> Animal/Canine'

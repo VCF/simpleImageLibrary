@@ -51,8 +51,8 @@ precedence). Blank lines and lines starting with `#` are ignored.
 Configuration files hold settings that apply broadly. Some parameters can't be
 set in them; SIL warns and ignores those lines:
 
-* `TAG`, `UNTAG`, `REMOVE`, `LINK`, `REMAP`, `STOPSIL`, `COPY`, `MOVE`,
-  `STOPCOPY` and `STOPMOVE` - in neither file. They apply to individual images
+* `TAG`, `UNTAG`, `REMOVE`, `LINK`, `SEEALSO`, `REMAP`, `STOPSIL`, `COPY`,
+  `MOVE`, `STOPCOPY` and `STOPMOVE` - in neither file. They apply to individual images
   or are one-time actions; use the command line or a manifest
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
 
@@ -301,6 +301,41 @@ effectively allow "alias tags" that will share a common folder of image symlinks
   tags
 * A remapped TARGET (`REMAP`) is followed. A remapped SOURCE is refused, as the
   next run would remove the link
+* "See also" links (`SEEALSO`) in SOURCE move with it to TARGET, without asking
+
+### SEEALSO
+
+Puts a "see also" link in one tag's folder, pointing to another tag: a way to
+find a related tag that isn't below it. Where `LINK` makes two names for one
+tag, `SEEALSO` only points the way, so the tags stay apart
+
+* Can't be set in configuration files, and carried out once, as for `LINK`.
+  Only one `SEEALSO` can be given on a command line; a manifest may have several
+* The format of the value is `SOURCE -> TARGET`, as for `LINK`
+  * `SEEALSO=GIF/Meme/Happy -> GIF/Meme/Sad` creates the symlink
+    `tags/GIF/Meme/Happy/See also - Sad`, pointing to `../Sad`
+  * It is one way: `SEEALSO=GIF/Meme/Sad -> GIF/Meme/Happy` adds the link back.
+    Links may form loops
+  * Both tags are created if needed, and `REMAP`s followed on either side
+  * If SOURCE already has a link of that name to another tag, the link is named
+    by TARGET's whole path, eg `See also - Toy - Dog`
+  * Giving it again changes nothing
+* `!` before TARGET removes the link: `SEEALSO=GIF/Meme/Happy -> !GIF/Meme/Sad`.
+  SOURCE is then removed if that leaves it empty
+* A "see also" link isn't a tag and holds no images:
+  * Images aren't counted through it, and WebSIL filters don't follow it
+    (`WEB-19`). WebSIL's tag tree shows it, first among its tag's entries
+    (`WEB-21`)
+  * It keeps no folder from being removed. A tag folder holding only "see also"
+    links is empty, so is removed with them when it would be (eg by `UNTAG`).
+    When a tag folder is removed, the links to it go too
+  * When `REMAP` moves TARGET, the link follows it, renamed for its new name
+* Refused, with a warning: SOURCE and TARGET the same tag, and a SOURCE or
+  TARGET in the reserved tags (`Date`, `Untagged` and the operation tags)
+* As tags must not be mistaken for these links, no tag name may start with
+  `See also - `
+* `CHECK` reports a link to a tag that is gone (eg removed by hand), and
+  `REBUILD` removes it
 
 ### REMAP
 
