@@ -106,11 +106,18 @@
     REMOVE_ALIAS: 'Remove this symbolic link. No files move: they were always in the tag it ' +
       'points to.',
     REMOVE_SEE: 'Remove this see also link. Nothing else changes.',
+    UNQUEUE: 'Take the change queued for this entry off the queue. Nothing else queued is ' +
+      'affected.',
   };
   /** Shown for a TAGRENAME that changes only the case (SIL's recaseTag). */
   const CASE_NOTE = 'SIL is case-insensitive, so no content will be moved as a result of this ' +
     'rename. However, the displayed case for affected tags will be updated to reflect your new ' +
     'tag capitalization';
+  /**
+   * Queue operations that are tag tree changes (WEB-41), named as the
+   * parameter they write. A removal is LINK or SEEALSO with a '!' target.
+   */
+  const TREE_OPS = new Set(['REMAP', 'LINK', 'TAGRENAME', 'SEEALSO']);
   /** Queue operations that are COPY or MOVE blocks, which need a target library. */
   const SEND_OPS = new Set(['COPY', 'MOVE']);
   /**
@@ -287,8 +294,10 @@
    * when they were queued (epoch seconds), to compare with the data's
    * build. REFETCH may give a SHRINK for its images, in KB ('' for the
    * library's own). NAME names one image (REQ-16), '' removing its name.
-   * @type {{op: ('TAG'|'UNTAG'|'NAME'|'COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF'),
-   *     tags: string[], hashes: string[], at: ?number, shrink: ?string, name: ?string}[]}
+   * Tag tree changes (TREE_OPS, WEB-41) have no tags or hashes: see
+   * TreeChange.
+   * @type {({op: ('TAG'|'UNTAG'|'NAME'|'COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF'),
+   *     tags: string[], hashes: string[], at: ?number, shrink: ?string, name: ?string}|TreeChange)[]}
    */
   let pending = [];
   let pendingHashes = new Set();
@@ -2072,7 +2081,7 @@
     b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', () => {
       for (const p of pending) if (p.op === 'REMOVE') p.hashes = p.hashes.filter((h) => h !== im.hash);
-      pending = pending.filter((p) => p.hashes.length);
+      pending = pending.filter(hasWork);
       savePending();
       refreshTiles();
       showLightbox();
@@ -2120,7 +2129,7 @@
       const rest = p.tags.filter((x) => keyFor(im, x) !== t);
       if (rest.length) pending.splice(pending.indexOf(p) + 1, 0, { op, tags: rest, hashes: [hash], at: p.at });
     }
-    pending = pending.filter((p) => p.hashes.length);
+    pending = pending.filter(hasWork);
   }
 
   /**
@@ -3527,22 +3536,23 @@
 
   /**
    * The operations the tree menu offers for an entry, in order, each with
-   * its info text.
+   * its info text. Unqueue comes last, for an entry with a queued change.
    * @param {TreeEntry} entry
    * @returns {{op: string, label: string, info: string}[]}
    */
   function treeOps(entry) {
-    if (entry.kind === 'tag') {
-      return ['MAP', 'LINK', 'TAGRENAME', 'SEEALSO'].map((op) => ({ op, label: op, info: TREE_INFO[op] }));
-    }
     const alias = entry.kind === 'alias';
-    return [
-      {
-        op: 'TAGRENAME', label: 'TAGRENAME',
-        info: alias ? TREE_INFO.TAGRENAME + '\n\n' + TREE_INFO.TAGRENAME_ALIAS : TREE_INFO.TAGRENAME_SEE,
-      },
-      { op: 'REMOVE', label: alias ? 'Remove link' : 'Remove see also', info: alias ? TREE_INFO.REMOVE_ALIAS : TREE_INFO.REMOVE_SEE },
-    ];
+    const ops = entry.kind === 'tag'
+      ? ['MAP', 'LINK', 'TAGRENAME', 'SEEALSO'].map((op) => ({ op, label: op, info: TREE_INFO[op] }))
+      : [
+        {
+          op: 'TAGRENAME', label: 'TAGRENAME',
+          info: alias ? TREE_INFO.TAGRENAME + '\n\n' + TREE_INFO.TAGRENAME_ALIAS : TREE_INFO.TAGRENAME_SEE,
+        },
+        { op: 'REMOVE', label: alias ? 'Remove link' : 'Remove see also', info: alias ? TREE_INFO.REMOVE_ALIAS : TREE_INFO.REMOVE_SEE },
+      ];
+    if (treeChangesFor(entry).length) ops.push({ op: 'UNQUEUE', label: 'Unqueue', info: TREE_INFO.UNQUEUE });
+    return ops;
   }
 
   /**
@@ -3627,22 +3637,22 @@
   }
 
   /**
-   * Act on an operation picked in the tree menu. Remove is done at once;
-   * the others open their info text and tag box beneath it. TAGRENAME's
+   * Act on an operation picked in the tree menu. Remove and Unqueue are
+   * done at once; the others open their info text and tag box beneath it. TAGRENAME's
    * box starts with the entry's path, selected, as fixing a spelling is
    * its use.
-   * @param {string} op - eg 'MAP', 'REMOVE'
+   * @param {string} op - eg 'MAP', 'REMOVE', 'UNQUEUE'
    * @param {HTMLElement} row - The operation's row, which the box goes after
    * @param {string} info - Its info text
    * @returns {void}
    */
   function pickTreeOp(op, row, info) {
     hideTreeTip();
-    if (op === 'REMOVE') {
-      const line = treeLine(op, treeEntry, '');
+    if (op === 'REMOVE' || op === 'UNQUEUE') {
+      const entry = treeEntry;
       closeTreeMenu();
-      // Queued in task 4; until then, said
-      toast('Would queue: ' + line);
+      if (op === 'REMOVE') queueTree(treeChange(op, entry, ''));
+      else unqueueTree(entry);
       return;
     }
     treeOp = op;
@@ -3778,19 +3788,182 @@
   }
 
   /**
-   * The manifest line a tree operation queues.
-   * @param {string} op - A tree menu operation; MAP is written as REMAP
+   * A queued tag tree change (WEB-41): the parameter it writes, as
+   * `${op}='${src} -> ${target}'`.
+   * @typedef {Object} TreeChange
+   * @property {('REMAP'|'LINK'|'TAGRENAME'|'SEEALSO')} op
+   * @property {string} src - The path the parameter acts on: a tag, alias
+   *     or SEEALSO link's path; for a SEEALSO removal, the tag it is in
+   * @property {string} target - The target as treeCheck gives it; for a
+   *     see also rename, the new name after the prefix; '!' and the link's
+   *     target for a removal
+   * @property {('tag'|'alias'|'see')} kind - The tree entry's kind
+   */
+
+  /**
+   * The queue entry a tree operation makes.
+   * @param {string} op - A tree menu operation; MAP is queued as REMAP, and
+   *     REMOVE as a LINK or SEEALSO removal
    * @param {TreeEntry} entry
-   * @param {string} target - Its target, as treeCheck gives it
+   * @param {string} target - Its target, as treeCheck gives it; unused for
+   *     REMOVE
+   * @returns {TreeChange}
+   */
+  function treeChange(op, entry, target) {
+    const kind = entry.kind;
+    if (op === 'REMOVE') {
+      return kind === 'alias'
+        ? { op: 'LINK', src: entry.path, target: '!' + entry.target, kind }
+        : { op: 'SEEALSO', src: entry.parent, target: '!' + entry.target, kind };
+    }
+    return { op: op === 'MAP' ? 'REMAP' : op, src: entry.path, target, kind };
+  }
+
+  /**
+   * The manifest line of a tree change.
+   * @param {TreeChange} p
    * @returns {string} eg "TAGRENAME='Animal/Mose -> Animal/Moose'"
    */
-  function treeLine(op, entry, target) {
-    if (op === 'REMOVE') {
-      return entry.kind === 'alias'
-        ? `LINK='${entry.path} -> !${entry.target}'`
-        : `SEEALSO='${entry.parent} -> !${entry.target}'`;
+  function treeLine(p) {
+    return `${p.op}='${p.src} -> ${p.target}'`;
+  }
+
+  /**
+   * Whether a queue entry is a tag tree change.
+   * @param {Object} p - A queue entry
+   * @returns {boolean}
+   */
+  function isTreeChange(p) {
+    return TREE_OPS.has(p.op);
+  }
+
+  /**
+   * Whether a tree change acts on a tree entry, so marks it (WEB-41).
+   * @param {TreeChange} p
+   * @param {TreeEntry} entry
+   * @returns {boolean}
+   */
+  function treeChangeIs(p, entry) {
+    if (p.kind !== entry.kind) return false;
+    const l = (s) => s.toLowerCase();
+    if (entry.kind === 'see' && p.op === 'SEEALSO') {
+      return l(p.src) === l(entry.parent) && l(p.target) === '!' + l(entry.target);
     }
-    return `${op === 'MAP' ? 'REMAP' : op}='${entry.path} -> ${target}'`;
+    return l(p.src) === l(entry.path);
+  }
+
+  /**
+   * The tree changes queued for a tree entry, in queue order.
+   * @param {TreeEntry} entry
+   * @returns {TreeChange[]}
+   */
+  function treeChangesFor(entry) {
+    return pending.filter((p) => isTreeChange(p) && treeChangeIs(p, entry));
+  }
+
+  /**
+   * Queue a tree change and say so. It replaces a change of the same
+   * operation queued for the same entry, as the latest is the one meant,
+   * except that SEEALSO links to different tags are each kept.
+   * @param {TreeChange} change
+   * @param {string} [note] - Shown with it, eg CASE_NOTE
+   * @returns {void}
+   */
+  function queueTree(change, note = '') {
+    const l = (s) => s.toLowerCase();
+    const adds = (p) => p.op === 'SEEALSO' && !p.target.startsWith('!');
+    pending = pending.filter((p) => !(isTreeChange(p) && p.op === change.op &&
+      p.kind === change.kind && l(p.src) === l(change.src) &&
+      (!adds(change) || l(p.target) === l(change.target))));
+    pending.push(change);
+    savePending();
+    toast('Queued: ' + treeLine(change) + (note ? '. ' + note : ''), note ? 8000 : undefined);
+  }
+
+  /**
+   * Take a tree entry's queued changes off the queue.
+   * @param {TreeEntry} entry
+   * @returns {void}
+   */
+  function unqueueTree(entry) {
+    const gone = treeChangesFor(entry);
+    pending = pending.filter((p) => !gone.includes(p));
+    savePending();
+    toast('Unqueued: ' + gone.map(treeLine).join(', '));
+  }
+
+  /**
+   * Whether the library data shows a tree change done, ie the manifest was
+   * run and BUILDWEB since (WEB-41). REMAP: data.remaps has the source.
+   * LINK: data.aliases has the alias (or, removing, lacks it). SEEALSO: the
+   * tag has a link to the target (or, removing, has none). TAGRENAME: the
+   * source is gone from the tags, aliases and SEEALSO links, at any depth;
+   * a change of case only, once the new spelling is there.
+   * @param {TreeChange} p
+   * @returns {boolean}
+   */
+  function treeChangeDone(p) {
+    const l = (s) => s.toLowerCase();
+    const src = l(p.src), drop = p.target.startsWith('!');
+    const seeAlso = data.seeAlso || [];
+    if (p.op === 'REMAP') return (data.remaps || []).some(([s]) => l(s) === src);
+    if (p.op === 'LINK') return aliasTarget.has(src) !== drop;
+    if (p.op === 'SEEALSO') {
+      const key = tagKey(drop ? p.target.slice(1) : p.target);
+      const has = seeAlso.some(([link, t]) => {
+        const cut = link.lastIndexOf('/');
+        return cut > 0 && l(link.slice(0, cut)) === src && tagKey(t) === key;
+      });
+      return has !== drop;
+    }
+    const paths = [...data.tags, ...data.aliases.map(([a]) => a), ...seeAlso.map(([link]) => link)];
+    const to = p.kind === 'see' ? p.src.slice(0, p.src.lastIndexOf('/') + 1) + SEE_ALSO_PREFIX + p.target : p.target;
+    const under = (path, top) => path === top || path.startsWith(top + '/');
+    if (l(to) === src) return paths.some((x) => under(x, to));
+    return !paths.some((x) => under(l(x), src));
+  }
+
+  /**
+   * The comment saying what a tree change does, for the manifest.
+   * @param {TreeChange} p
+   * @returns {string} eg '# Rename Animal/Mose to Animal/Moose: ...'
+   */
+  function treeComment(p) {
+    const target = p.target.replace(/^!/, '');
+    if (p.op === 'REMAP') {
+      return `# Move everything in ${p.src} to ${target}, and remove ${p.src}. SIL remembers this, applying ${target} whenever ${p.src} is given`;
+    }
+    if (p.op === 'LINK') {
+      return p.target.startsWith('!')
+        ? `# Remove the link ${p.src} (to ${target}). No files move`
+        : `# Move everything in ${p.src} to ${target}, leaving ${p.src} as a link to it. If ${p.src} holds files, SIL asks at the terminal before moving them`;
+    }
+    if (p.op === 'SEEALSO') {
+      return p.target.startsWith('!')
+        ? `# Remove the see also link in ${p.src} to ${target}`
+        : `# Add a see also link in ${p.src} to ${target}, for navigation only`;
+    }
+    if (p.kind === 'see') return `# Rename the see also link ${p.src} to '${SEE_ALSO_PREFIX}${target}'. Nothing else changes`;
+    if (p.src.toLowerCase() === target.toLowerCase()) {
+      return `# Spell ${p.src} as ${target}. Tags match in any case, so nothing moves`;
+    }
+    if (p.kind === 'alias') return `# Rename the link ${p.src} to ${target}, pointing where it did. No files move`;
+    return `# Rename ${p.src} to ${target}, moving its contents there (merged if it exists). Not remembered, unlike REMAP`;
+  }
+
+  /**
+   * Mark the tree entries with a queued change (WEB-41): the queued color,
+   * and the change as a tooltip.
+   * @returns {void}
+   */
+  function renderTreeQueued() {
+    for (const b of document.querySelectorAll('#treeBody button.tn')) {
+      const entry = treeEntryOf(b);
+      const queued = entry ? treeChangesFor(entry) : [];
+      b.classList.toggle('queued', queued.length > 0);
+      if (queued.length) b.title = 'Queued: ' + queued.map(treeLine).join('\n');
+      else b.removeAttribute('title');
+    }
   }
 
   /**
@@ -3821,8 +3994,8 @@
 
   /**
    * Take the tree box's target: check it (treeCheck), and if SIL would
-   * take it, close the menu and say what would be queued. If refused, the
-   * box stays open with the reason.
+   * take it, close the menu and queue it (queueTree). If refused, the box
+   * stays open with the reason.
    * @param {string} [picked] - A tag picked from the box's list; else its text
    * @returns {void}
    */
@@ -3840,10 +4013,9 @@
       $('trInput').focus();
       return;
     }
-    const line = treeLine(treeOp, treeEntry, c.target);
+    const change = treeChange(treeOp, treeEntry, c.target);
     closeTreeMenu();
-    // Queued in task 4; until then, said
-    toast('Would queue: ' + line + (c.note ? '. ' + c.note : ''), c.note ? 8000 : 3000);
+    queueTree(change, c.note);
   }
 
   /**
@@ -3882,16 +4054,19 @@
 
   /**
    * Save queued changes in the browser, so a reload doesn't lose them,
-   * and offer the tags they add in autocomplete.
+   * offer the tags they add in autocomplete, and mark the tree entries
+   * with a queued change.
    * @returns {void}
    */
   function savePending() {
-    pendingHashes = new Set(pending.flatMap((p) => p.hashes));
-    const n = pending.reduce((sum, p) => sum + p.hashes.length, 0);
+    pendingHashes = new Set(pending.flatMap((p) => p.hashes || []));
+    // A tree change counts as one (WEB-41)
+    const n = pending.reduce((sum, p) => sum + (isTreeChange(p) ? 1 : p.hashes.length), 0);
     $('pendingCount').textContent = n.toLocaleString();
     $('pendingCount').classList.toggle('on', n > 0);
     $('pendingBtn').dataset.tip = n ? `Queued changes (${n.toLocaleString()})` : 'Queued changes';
     refreshVocab();
+    renderTreeQueued();
     try { localStorage.setItem(storeKey, JSON.stringify({ pending })); } catch (e) { /* private mode */ }
   }
 
@@ -3905,18 +4080,21 @@
    * A field tag (WEB-33) is done for a file once it has the tag its
    * preview gives (a removal, once it hasn't), or for all once the data
    * is rebuilt after it was queued, as the page can't be sure of its
-   * preview.
+   * preview. Tree changes are done as treeChangeDone finds, and are kept
+   * after the rest, in their order.
    * @returns {void}
    */
   function loadPending() {
     let saved;
     try { saved = JSON.parse(localStorage.getItem(storeKey) || '{}').pending || []; } catch (e) { saved = []; }
+    const tree = saved.filter((p) => isTreeChange(p) && !treeChangeDone(p));
+    saved = saved.filter((p) => !isTreeChange(p));
     pending = [];
     for (const p of saved) {
       if (p.op === 'TAG' || p.op === 'UNTAG') cancelOpposite(p.op, p.hashes, p.tags);
       pending.push(p);
     }
-    pending = pending.filter((p) => p.hashes.length);
+    pending = pending.filter(hasWork);
     // A copy or GIF export leaves no mark in the data, so is taken as done
     // once the data is rebuilt after it was queued, as running the manifest
     // does. So is a refetch: one that replaced its image has no hash left
@@ -3938,7 +4116,18 @@
           : p.tags.some((t) => fileHasTag(im, t) !== false);
       }),
     })).filter((p) => p.hashes.length);
+    pending.push(...tree);
     savePending();
+  }
+
+  /**
+   * Whether a queue entry still has something to do: a tree change, or
+   * an entry with images left.
+   * @param {Object} p - A queue entry
+   * @returns {boolean}
+   */
+  function hasWork(p) {
+    return isTreeChange(p) || p.hashes.length > 0;
   }
 
   /**
@@ -4107,7 +4296,7 @@
   /**
    * The queued changes as a SIL manifest. LIBRARY is given, so it works
    * from any folder, eg Downloads. Names follow every tag change, which
-   * then ends, then operations, so that images are tagged and named before
+   * then ends, then tag tree changes (WEB-41), then operations, so that images are tagged and named before
    * they are sent or exported, and nothing is tagged twice: GIF exports, copies and moves, then refetches (which give
    * images new hashes, so must follow anything naming the old ones), then
    * removals.
@@ -4146,6 +4335,13 @@
         '# NAME removes it. Each NAME is for the file on the line after it.');
       for (const p of names) lines.push('NAME=' + p.name, p.hashes[0]);
     }
+    const tree = pending.filter(isTreeChange);
+    if (tree.length) {
+      lines.push('', '# Tag tree changes, in the order queued. They follow the tag changes, so',
+        '# a tag queued under an old name moves with its rename, and come before',
+        '# operations, so copies carry the new tags.');
+      for (const p of tree) lines.push(treeComment(p), treeLine(p));
+    }
     for (const op of OP_ORDER) {
       for (const p of pending.filter((x) => x.op === op)) {
         lines.push('', ...(SEND_OPS.has(op) ? sendBlock(p) : opBlock(p)));
@@ -4177,7 +4373,8 @@
     if (!pending.length) {
       body.innerHTML = '<p class="muted">Nothing queued. Select images, type tags in the bar that appears, and use Add tags or Remove tags. ' +
         'To have SIL copy, move, remove, refetch or export them as GIF, add the tag SILCOPY, SILMOVE, SILREMOVE, SILREFETCH or SILMAKEGIF. ' +
-        'To name an image, use the box at the top of its right-click menu, or click its name in the full window view (its hash, with I for the extended info line), or press \' there.</p>';
+        'To name an image, use the box at the top of its right-click menu, or click its name in the full window view (its hash, with I for the extended info line), or press \' there. ' +
+        'To rename, map, link or remove a tag, right-click it in the tag tree.</p>';
       $('pendingDlg').showModal();
       return;
     }

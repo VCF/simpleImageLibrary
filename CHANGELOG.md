@@ -25,6 +25,11 @@ See these documents for more detail:
   shown
 * `LINK='SOURCE -> !TARGET'` removes the alias `SOURCE`, as `SEEALSO`'s `!`
   does
+* WebSIL: right-click a tag, alias or "see also" link in the tag tree to
+  queue `REMAP`, `LINK`, `TAGRENAME` or `SEEALSO` on it, or remove a link.
+  Queued tree changes are marked in the tree, can be unqueued from the same
+  menu, and are written to the manifest after tag changes and names, each
+  with a comment saying what it does
 
 ### Changed
 

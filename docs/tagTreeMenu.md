@@ -4,9 +4,9 @@ Working notes for v2.3.0. When the work is done, the requirements below are
 folded into `docs/requirements.md` (REQ-11, WEB-21, WEB-23, new WEB-40/41),
 `docs/parameters.md` and `README.md`, and this file is deleted.
 
-Status: **tasks 1-3 done (README regroup; TAGRENAME and LINK removal in
-bash; case-only TAGRENAME; tree menu UI, not yet queueing); next is task 4
-(tree queue entries)**.
+Status: **tasks 1-4 done (README regroup; TAGRENAME and LINK removal in
+bash; case-only TAGRENAME; tree menu UI; tree queue entries); next is task 5
+(web tests)**.
 
 ## Draft requirements
 
@@ -215,9 +215,42 @@ Each task ends with the checkpoint (notes here, commit, /clear prompt).
      Removes (not in the request). Clicking an operation again backs out, as
      Escape does. Op labels are the parameter names; Remove is "Remove link"
      or "Remove see also"
-   * Not yet: Unqueue (needs task 4's queue)
-4. **Tree queue entries**: queue, `savePending`/`loadPending` done detection,
+   * Unqueue was added in task 4
+4. **Done.** **Tree queue entries**: queue, `savePending`/`loadPending` done detection,
    `manifestText` block, badge, tree marks, unqueue
+   * As built: entries are `{op, src, target, kind}` (`TreeChange`), `op`
+     one of `TREE_OPS` (REMAP, LINK, TAGRENAME, SEEALSO), so none clashes
+     with the image `REMOVE`; a removal is LINK or SEEALSO with a `!`
+     target, a see-also rename's target the name after the prefix. `kind`
+     (tag/alias/see) is kept for the marks and comments. `treeChange`
+     makes one, `treeLine` its line, `treeChangeIs`/`treeChangesFor` find an
+     entry's changes, `queueTree`, `unqueueTree`, `treeChangeDone`,
+     `treeComment`, `renderTreeQueued` (called by `savePending`; class
+     `queued`, `--pending` color, dotted underline, `title` listing the
+     lines). `hasWork` replaces the `p.hashes.length` filters. `loadPending`
+     keeps undone tree changes after the rest, in their order. Unqueue is
+     the last op, shown only when the entry has a change (`TREE_INFO.UNQUEUE`).
+     The empty-queue text mentions the tree. CHANGELOG entry under Added
+   * Done detection as WEB-41; TAGRENAME's "source gone" counts paths below
+     it (a tree node with no tag of its own, eg `Animal`, is still there
+     while `Animal/Dog` is); a case-only rename is done once a path is
+     spelled as the target (a see-also rename's target made into the full
+     link path first)
+   * Decided while building (tell the user; change if they disagree): a
+     new change replaces one of the same op queued for the same entry (the
+     latest is meant), except SEEALSO adds to different tags, which are all
+     kept. Different ops on one entry are all kept, in queue order. Unqueue
+     takes off all of an entry's changes
+   * Checked by hand (throwaway test, then deleted): queue, marks, Unqueue,
+     badge, manifest block and comments, done detection for each op incl.
+     case-only; a WebSIL manifest of TAGRENAME, SEEALSO, case-only
+     TAGRENAME and LINK removal run by `sil ... BUILDWEB` (quotes are
+     stripped by `setParamToken`). Seen then: a case-only rename recases
+     every tag on the path (`Animal/Dog -> animal/DOG` gives `animal`),
+     as the Case rule says; and a queued Remove of an alias whose target is
+     renamed earlier in the same manifest gets "No alias to remove", as the
+     alias then points to the new name. Not handled; for the user to decide
+   * `make webtest`: 348 passed
 5. **Web tests** in `test/web/` (new `test_treemenu.py`): menu per entry
    kind, header text, ops shown, info tooltips, refusals, manifest lines,
    done detection after a rebuild; `make webtest`, `make webcoverage`

@@ -388,6 +388,8 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tree .alias { color: var(--ink2); font-style: italic; }
 #tree .tn.see { color: var(--see); font-style: italic; }
 #tree .tn.see:hover { text-decoration: underline; }
+/* An entry with a queued tree change (WEB-41) */
+#tree .tn.queued { color: var(--pending); text-decoration: underline dotted; }
 /* The tag a SEEALSO link jumped to */
 #tree .tn.jumped { animation: treeJump 1.6s ease-out; border-radius: 3px; }
 @keyframes treeJump { 0%, 40% { background: var(--see); color: var(--bg); } 100% { background: transparent; } }
