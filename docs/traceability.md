@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1123 tests (870 BATS, 253 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1154 tests (870 BATS, 284 browser), 0 without a requirement tag. Requirements 75/75 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -34,7 +34,7 @@ None.
 | REQ-08 | Handling issues and problems during image processing | 86 | audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 29, replace 18, sil 2 |
 | REQ-09 | Library maintenance | 51 | audioLoad 2, maintain 49 |
 | REQ-10 | Git-friendly libraries | 33 | audio 6, audioLoad 6, copy 1, gif 2, library 3, maintain 1, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 106 | copy 1, ingest 9, manifest 8, replace 1, sil 7, tags 79, utils 1 |
+| REQ-11 | Changing and removing images | 107 | copy 1, ingest 9, manifest 8, replace 1, sil 7, tags 79, utils 1, web/test_treemenu 1 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 36 | copy 34, fields 1, tags 1 |
@@ -91,6 +91,8 @@ None.
 | WEB-37 | The player | 25 | web/test_keys 1, web/test_player 24 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
 | WEB-39 | Player keys | 14 | web/test_keys 13, web/test_view 1 |
+| WEB-40 | Tag tree menu | 31 | web/test_treemenu 31 |
+| WEB-41 | Queued tag tree changes | 17 | web/test_treemenu 17 |
 
 ## Parameters
 
@@ -102,8 +104,8 @@ None.
 | AUDIOAUTOTITLE | 6 |  |
 | AUTOTAG | 10 |  |
 | AUTOTITLE | 9 |  |
-| BUILDWEB | 59 |  |
-| CHECK | 36 |  |
+| BUILDWEB | 60 |  |
+| CHECK | 37 |  |
 | CLEANTREE | 11 |  |
 | CLEANUNDERSCORE | 5 |  |
 | COPY | 34 | CP (2), SILCOPY (5) |
@@ -114,17 +116,17 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 237 |  |
-| LINK | 42 |  |
+| LIBRARY | 246 |  |
+| LINK | 52 |  |
 | MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (8) |
-| MOVE | 16 | MV (1), SILMOVE (2) |
-| NAME | 59 | RENAME (3) |
+| MOVE | 19 | MV (1), SILMOVE (2) |
+| NAME | 60 | RENAME (5) |
 | REBUILD | 45 |  |
 | REFETCH | 22 |  |
 | REFETCHPSNR | 3 |  |
-| REMAP | 23 | MAP (1), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 23 |  |
-| SEEALSO | 11 |  |
+| REMAP | 26 | MAP (6), MAPTAG (1), TAGMAP (1) |
+| REMOVE | 33 |  |
+| SEEALSO | 20 |  |
 | SHARED | 11 |  |
 | SHRINK | 49 |  |
 | SHRINKMINPSNR | 9 |  |
@@ -136,8 +138,8 @@ None.
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 174 | TAGS (7) |
-| TAGRENAME | 16 | RENAMETAG (17) |
+| TAG | 177 | TAGS (8) |
+| TAGRENAME | 35 | RENAMETAG (17) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
 | UNTAG | 28 | UNTAGS (1) |

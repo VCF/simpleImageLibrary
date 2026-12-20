@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.3.0 - 2026-12-20
+
+Not released: a version tag only.
+
 ### Added
 
 * `TAGRENAME='SOURCE -> TARGET'` (alias `RENAMETAG`) renames a tag once, eg
@@ -38,11 +42,12 @@ See these documents for more detail:
 
 * A "see also" link given its own name keeps it when the tag it points to is
   renamed or remapped; one with the automatic name is still renamed with it
-
 * README: the parameter tables are regrouped, with new General file
   recovery, Audio recovery and Image export sections; `THRESHOLD` moves to
   Image and video management, and `REMOVE`, `COPY`, `MOVE` and `REFETCH`
-  now say they apply to all files
+  now say they apply to all files, and WebSIL's tag tree menu is described
+* Requirements: `TAGRENAME` and `LINK` removal in REQ-11; WebSIL's tag tree
+  menu (WEB-40) and queued tag tree changes (WEB-41)
 
 ## 2.2.0 - 2026-12-20
 

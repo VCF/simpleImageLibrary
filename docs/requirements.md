@@ -799,8 +799,9 @@ accident
 
 Tags can be removed from images (`UNTAG`), images removed from the library
 (`REMOVE`), one tag made an alias of another (`LINK`), one tag pointed to a
-related one (`SEEALSO`), and one tag quietly replaced by another (`REMAP`). See
-[parameters.md](./parameters.md) for each
+related one (`SEEALSO`), one tag quietly replaced by another (`REMAP`), and
+one tag renamed once (`TAGRENAME`). See [parameters.md](./parameters.md) for
+each
 
 * `REMOVE` and `UNTAG` act only on images already in the library. The URI must
   identify a stored image without downloading anything:
@@ -833,6 +834,40 @@ related one (`SEEALSO`), and one tag quietly replaced by another (`REMAP`). See
 * `REMAP` moves files out of a source tag without asking, as removing that tag
   is its purpose. Remaps are kept in `RemappedTags.txt` in the library, which
   can be edited directly. Every run reads it and acts on any changes
+* `TAGRENAME` (alias `RENAMETAG`) renames a tag once, eg to fix a misspelling.
+  It is carried out at its line, as `REMAP` is, and can't be set in `sil.conf`
+  * On a tag folder it does to the library what `REMAP` does: links to it, and
+    to tags below it, are pointed at the target; its contents, subfolders
+    included, move into the target, created if needed and merged if it exists;
+    and the source folder is removed. Unlike `REMAP`, nothing is written to
+    `RemappedTags.txt`, so the source can be used as a tag again afterwards
+  * Refused as `REMAP` is: a target that is the source or inside it, reserved
+    tags, `@` and `|`. A remapped target is followed, as `LINK` follows it
+  * On a `LINK` alias, the link is renamed: it moves to the target's path,
+    pointing to the same tag folder, and nothing else moves. Refused if the
+    target already exists, as a tag, alias or see-also link
+  * On a `SEEALSO` link, given by its path, the target is its new name, after
+    the prefix: `Reaction/Confused/See also - Concerned -> Worried` gives
+    `Reaction/Confused/See also - Worried`. The link stays in its folder,
+    pointing where it did; refused if that name is taken
+    * A link given its own name keeps it when its target is renamed or
+      remapped. Only one with the automatic name for its old target (the last
+      level, or the whole path joined by ` - `) is renamed for the new one
+    * Renaming it back to the automatic name makes it automatic again
+  * Tags match case-insensitively, so a tag shows the case of the folder first
+    made. A target that differs from the source only in case moves nothing:
+    each folder or alias on the path is given the target's case, links into a
+    renamed folder are remade, automatic see-also names follow, and a note
+    says so. Any other target keeps the case of existing folders, and makes
+    missing ones in the case given
+  * A source that doesn't exist, or a target identical to it, gets a note and
+    nothing is done; neither is an error
+  * As with `REMAP`, `CHECK` doesn't report it and a manifest's error log
+    doesn't list it
+* `LINK='SOURCE -> !TARGET'` removes the alias `SOURCE` if it is a link to
+  `TARGET`, as `SEEALSO`'s `!` does. Nothing moves, as the files were always in
+  `TARGET`, and a parent folder left empty is removed. If `SOURCE` isn't an
+  alias of `TARGET`, a note says so and nothing is done
 * A local file identifies a stored audio file if it has the same ID
   ([AUD-02](#aud-02)), even if retagged. Removing audio removes the same
   things as an image, apart from the fingerprint index line it doesn't have,
@@ -2368,6 +2403,9 @@ The WEB requirements name the page's parts as follows
 * The counts are of the whole library, whatever the filters
 * Whether it is open is kept only in the page's address, as `tree=open`
   ([WEB-20](#web-20))
+* Right-clicking an entry opens the tree menu, to rename, map, link or remove
+  it ([WEB-40](#web-40)). An entry with a queued change is marked
+  ([WEB-41](#web-41))
 
 <a id="web-22"></a>
 # WEB-22 Tag tree and tag filters
@@ -2416,6 +2454,8 @@ The WEB requirements name the page's parts as follows
 * Names ([WEB-29](#web-29)) and operations ([WEB-27](#web-27)) say when they are
   done
 * A change to an image the data no longer has is dropped
+* Tag tree changes ([WEB-41](#web-41)) are queue entries of their own, naming
+  tags, not images, with their own done detection
 
 ## The manifest
 
@@ -2429,7 +2469,10 @@ The WEB requirements name the page's parts as follows
      ended (`TAG=`, `UNTAG=`) before a block switches between them, and both are
      ended after the last, so no operation tags an image again
   2. Names ([WEB-29](#web-29))
-  3. Operations ([WEB-27](#web-27)): GIF exports, copies and moves, refetches
+  3. Tag tree changes ([WEB-41](#web-41)), after tag changes so a tag queued
+     under an old name is carried along by its rename, and before operations
+     so copies carry the new tags
+  4. Operations ([WEB-27](#web-27)): GIF exports, copies and moves, refetches
      (which give images new hashes, so follow anything naming the old ones), and
      removals. Each is a block preceded by comments saying what it does, which
      turns its setting off where it ends, so it never reaches the lines after it
@@ -2671,10 +2714,11 @@ The WEB requirements name the page's parts as follows
 
 * The Queued changes button opens the dialog. Its badge, and tooltip, give how
   many image changes are queued, counting an image once in each queue entry
-  naming it
+  naming it, and each tag tree change as one ([WEB-41](#web-41))
 * With nothing queued, the dialog says how to queue changes: tags with the
-  selection bar, operations with the operation tags, and names from the context
-  menu or the info line
+  selection bar, operations with the operation tags, names from the context
+  menu or the info line, and tag tree changes from the tree menu
+  ([WEB-40](#web-40))
 * Otherwise it explains that the page can't change the library, and offers:
   * Download manifest, as `WebSIL_Manifest_<YYYY-MM-DD>_<HHMM>.txt`
   * Copy to clipboard, which says above the button whether it worked, and if
@@ -3143,3 +3187,123 @@ grid's filter help (`?`) those of the grid
     it does ([WEB-38](#web-38)); with a single file they do nothing
 * The keyboard's media keys, through Media Session ([WEB-37](#web-37)), work
   even when the page isn't focused
+
+<a id="web-40"></a>
+# WEB-40 Tag tree menu
+
+* Right-clicking an entry in the tag tree ([WEB-21](#web-21)), a tag, a `LINK`
+  alias or a `SEEALSO` link, opens the tree menu. Shift+right-click leaves the
+  browser's own menu, and the menu ends with a note saying so, as the context
+  menu does ([WEB-24](#web-24)). Reserved tags (`Untagged`) get no menu
+* It starts with a header naming what it acts on:
+  * A tag: `Tag: Animal/Mammal/Moose`
+  * An alias: `Symbolic link:`, then `From: Science/Meme` and
+    `To: Meme/Science`
+  * A see-also link: `See also: Meme/Funny`, and where it is, `In: Meme/Silly`
+* Then the operations that apply, labelled with the parameter each queues,
+  each with an ⓘ to its left whose tooltip is the operation's info text:
+
+  | Operation | Tag | Alias | See also | Queues |
+  | --------- | --- | ----- | -------- | ------ |
+  | MAP       | ✓   |       |          | `REMAP='SRC -> TGT'` |
+  | LINK      | ✓   |       |          | `LINK='SRC -> TGT'` |
+  | TAGRENAME | ✓   | ✓     | ✓        | `TAGRENAME='SRC -> TGT'` |
+  | SEEALSO   | ✓   |       |          | `SEEALSO='SRC -> TGT'` |
+  | Remove    |     | ✓     | ✓        | `LINK='SRC -> !TGT'` or `SEEALSO='SRC -> !TGT'` |
+  | Unqueue   | ✓   | ✓     | ✓        | Takes the entry's queued tree changes off the queue |
+
+  * MAP is written as `REMAP=`, its canonical name. Remove is `Remove link` or
+    `Remove see also`, and queues at once, with no box. Unqueue is last, and
+    shown only on an entry with a queued tree change ([WEB-41](#web-41))
+* Picking an operation opens, beneath it, its info text and a tag box with
+  autocomplete ([WEB-28](#web-28)) that takes an existing tag or a new one.
+  Enter queues it and closes the menu. Escape, or picking the operation again,
+  backs out to the list
+  * For TAGRENAME the box starts filled with the current path, its text
+    selected, as fixing a spelling is its use, and its list offers the text
+    typed first. A see-also link's box takes its new name, so has no
+    autocomplete
+  * A pick from the list that matches the text typed in all but case keeps
+    the case typed, so a case-only rename can be queued
+* The box refuses, with a reason, what SIL would refuse ([REQ-11](#req-11)):
+  the source itself, for MAP and LINK a target inside the source, and reserved
+  tags. A TAGRENAME that changes only the case is taken, with SIL's note on
+  case
+* It closes as the context menu does: Escape, a click outside it, scrolling the
+  tree and resizing the window
+* Info texts:
+  * **MAP**: Move all the content currently in this tag to a different tag,
+    which will be created if it does not already exist. After content is
+    moved, this tag will be removed. SIL will remember this mapping, and will
+    automatically map future tags against the old tag to the new one. Intended
+    to harmonize similar terms, eg Mood/Joyous -> Mood/Happy
+  * **LINK**: Replace this tag with a symbolic link pointing to a different
+    tag, which will be created if it does not already exist. All content
+    currently in the tag will be moved to the new tag. The link will remain in
+    the tag tree, and any future files assigned to it will instead go to the
+    link's target. The link will be 'recognized' by any parent tags, so viewing
+    those tags will include files within the link. Intended to allow tags to
+    'be in several places at once', eg Genre/SciFi/Star Wars -> Movie/Star Wars
+  * **TAGRENAME**: Rename this tag to a different one, which will be created if
+    it does not already exist. After content is moved, this tag will be
+    removed. Unlike MAP, TAGRENAME is not remembered for the future. Intended
+    for one-off fixes, such as misspellings, eg Artist/Vincent van Go ->
+    Artist/Vincent van Gogh
+    * For an alias, added: This is a symbolic link; this action will rename
+      the link within its parent tag. If you want to rename the target of the
+      link, perform the same action on the target: SIL will refresh the links
+      to follow the rename.
+    * A see-also link's rename, and both Removes, have texts of their own
+  * **SEEALSO**: Add a symbolic link within this tag to a related tag. This
+    link is for navigation purposes only, to allow jumping to a tag that is
+    similar. Unlike LINK, any files within the See Also target tag will NOT be
+    collected under the link's parent tag. Intended to ease navigation within
+    related tags, eg Reaction/Confused -> See Also: Reaction/Concerned
+
+<a id="web-41"></a>
+# WEB-41 Queued tag tree changes
+
+Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
+([WEB-32](#web-32)) to the tree menu's changes ([WEB-40](#web-40))
+
+* Each is a queue entry of its own, naming tags and no images: the operation,
+  source and target. A removal is `LINK` or `SEEALSO` with a `!` target, and a
+  see-also rename's target the name after the prefix
+* A new change replaces one of the same operation queued for the same entry,
+  as the latest is meant, except that `SEEALSO`s to different tags are all
+  kept. Different operations on one entry are all kept, in queue order.
+  Unqueue takes off all of an entry's changes
+* Done detection on reload, from the data:
+  * `REMAP` once the data's remaps have the source; `LINK` once its aliases
+    have it
+  * `TAGRENAME` once the source is gone from the tags, aliases and see-also
+    links, tags below it included (a branch with no tag of its own, eg
+    `Animal`, is still there while `Animal/Dog` is). A case-only rename is done
+    once a path is spelled as the target
+  * `SEEALSO` once the data's see-also links have the link, or for `!` lack it
+  * A change that a later move in the block carries along is done once that
+    move is, eg a `SEEALSO` added in `Animal/Dog`, then `Animal/Dog` renamed
+* Undone tree changes are kept on reload, after the rest of the queue, in
+  their order
+* In the manifest they form one block, after names and before operations
+  ([WEB-23](#web-23)), each line preceded by a comment saying what it does. A
+  `LINK` that moves images still asks at the terminal ([REQ-11](#req-11)), and
+  its comment says to expect it
+* Each names the tree as WebSIL showed it, so the block is put in an order that
+  keeps those names valid:
+  1. Link removals (`LINK` or `SEEALSO` with `!`), as a link names its target:
+     `LINK='Funny -> !Meme'` comes before `TAGRENAME='Meme -> Joke'`, which
+     would first repoint `Funny` to `Joke`
+  2. Changes to links only: `SEEALSO` additions, and alias and see-also
+     renames. A later move carries them along, repointed or moved with their
+     folder
+  3. Moves of tags (`REMAP`, `LINK`, a tag's `TAGRENAME`, case-only included).
+     A move comes before one that moves its source or its target:
+     `Animal/Dgo -> Animal/Dog` before `Animal -> Fauna`, else `Animal/Dgo` is
+     gone, and `A -> B` before `B -> C`, so `C` gets `A`'s files too, as tag
+     changes are carried by a rename
+  * Otherwise, and in a loop (`A -> B`, `B -> A`), queue order
+* The badge counts each tree change as one ([WEB-32](#web-32))
+* The tree marks an entry with a queued change, in the queued color with a
+  dotted underline and the manifest lines as its tooltip; its menu offers
+  Unqueue ([WEB-40](#web-40))

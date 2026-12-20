@@ -303,6 +303,12 @@ not even a network connection.
   pointer. Right-clicking a selected image in the grid tags every selected
   image. Shift+right-click gives the browser's own menu. In the full window
   view, `/` opens the menu at the pointer too
+* **Reorganize tags**: right-click a tag, alias or "see also" link in the tag
+  tree to queue `REMAP`, `LINK`, `TAGRENAME` or `SEEALSO` on it, or to remove
+  a link; hover an operation's ⓘ for what it does. Queued tree changes are
+  marked in the tree, can be unqueued from the same menu, and go in the
+  manifest after the tag changes and names, in an order that keeps the tag
+  names the page showed valid
 * **Copy or move** images to another library: select them, and Add the tag
   `SILCOPY` or `SILMOVE`. These are queued as `COPY` or `MOVE` blocks at the end
   of the manifest, after the tag changes. Edit the manifest to give the target
