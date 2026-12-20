@@ -14,7 +14,7 @@ See these documents for more detail:
 
 ## Unreleased
 
-## 2.0.2 - 2026-12-20
+## 2.1.0 - 2026-12-20
 
 Not released: a version tag only.
 

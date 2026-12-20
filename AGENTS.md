@@ -42,6 +42,9 @@ You are assisting a human programmer with a goal to:
 
 ## Versions
 
+* A version follows the SemVer rule in `docs/conventions.md` (Changelog, "At
+  release"): new features are a minor version at least. If the user names a
+  version that breaks it, say so before using it
 * When the user names a version for the current work, set the first line of
   `VERSION` to it in that work's commits. `sil --version` and WebSIL's
   library statistics read it, so it must match the code being run, including

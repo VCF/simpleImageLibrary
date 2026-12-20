@@ -237,6 +237,10 @@ At release:
 * Drop Internal, or reduce it to a line or two of what matters to
   contributors
 * Pick the version from what remains: Removed or an incompatible Changed
-  entry is a major bump, Added a minor one, otherwise a patch
+  entry is a major bump, Added a minor one, otherwise a patch. This applies
+  to every version, released or only tagged: new features are never a patch
+  version. When a version is named for some work (eg 2.0.2 for work adding
+  features), check it against this rule and point out a mismatch before
+  using it
 * Rename `## Unreleased` to `## x.y.z - YYYY-MM-DD`, set `VERSION` to match,
   and start a new, empty `## Unreleased`
