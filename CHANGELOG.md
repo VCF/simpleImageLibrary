@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.4.0 - 2026-12-20
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: Find tag box in the tag tree, to show only the tags whose names hold
