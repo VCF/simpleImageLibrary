@@ -31,6 +31,11 @@ declare -g _silTagsApplied=0
 ## run summary. Tags an image already had, or didn't have, aren't counted
 declare -g _silTagsAdded=0 _silTagsRemoved=0
 
+## Start of the name of a "see also" link to a tag folder, eg
+## 'See also - Dog' (SEEALSO, to come). Unlike a LINK alias, such a link
+## is a pointer, not the same tag: filters don't follow it
+declare -g _silSeeAlsoPrefix="See also - "
+
 ## Marker in a library's .tmp folder that its tag tree has been cleaned
 ## (CLEANTREE) and kept clean since; see syncCleanTree
 declare -g _silCleanTreeFile="cleantree"
@@ -161,16 +166,37 @@ function tagFolder {
 # Tag a stored image: link to it from the tag's folder (TAG-01). The link
 # is named after the image file and points to it by relative path.
 # Existing links are left as they are.
+# Globals:
+#   SIL_LIBRARY
 # Arguments:
 #   $1 - Image hash
 #   $2 - Tag path, eg Animal/Dog
+#   $3 - Optional: variable to set to the tag the link is in, as the
+#        library has it (tagPathOf), eg Animal/Dog for animal/puppy with
+#        LINK 'Animal/Puppy -> Animal/Dog'
 # Returns:
 #   0 on success, 1 if the image isn't stored or the link can't be made
 #######################################
 function tagImage {
-    local dir
-    dir="$(tagFolder "$2")" || return 1
-    linkImageInto "$1" "$dir"
+    local _dir
+    _dir="$(tagFolder "$2")" || return 1
+    [[ -n "${3:-}" ]] && tagPathOf "$_dir" "$3"
+    linkImageInto "$1" "$_dir"
+}
+
+#######################################
+# The tag a tag folder holds: its path below the tags folder, with the
+# case of the folders on disk.
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - Tag folder's physical path (tagFolder)
+#   $2 - Variable to set to the tag path, eg Animal/Dog
+#######################################
+function tagPathOf {
+    local _root
+    _root="$(realpath -- "$SIL_LIBRARY/tags")"
+    printf -v "$2" '%s' "${1#"$_root"/}"
 }
 
 #######################################
@@ -509,13 +535,15 @@ function parseUserTags {
 #   $1 - Image hash
 #   $2 - 'new' if the image has just been stored, for automatic tags
 # Outputs:
-#   Applied tags, marking any the image already had '(existed)', and
-#   problems, to STDERR
+#   Applied tags, as the library has them (after REMAP, LINK and the
+#   case of existing folders), marking any the image already had
+#   '(existed)', and problems, to STDERR
 # Returns:
 #   0 on success, 1 if any tag could not be applied
 #######################################
 function applyTags {
-    local tags tag link existed rv=0 applied="" given="" auto="" param var
+    local tags tag link existed shown rv=0 applied="" given="" auto="" param var
+    local -A seen=()
     _silTagsApplied=0
     if [[ "${2:-}" == new ]] && fieldsFor "$1" \
         && param="$(autoFieldParam "$_silFieldFileKind" TAG)"; then
@@ -532,8 +560,11 @@ function applyTags {
         [[ -n "$tag" ]] || continue
         existed=""
         link="$(tagLinkPath "$1" "$tag")" && [[ -L "$link" ]] && existed=" (existed)"
-        if tagImage "$1" "$tag"; then
-            applied="${applied:+$applied, }$tag$existed"
+        if tagImage "$1" "$tag" shown; then
+            ## Two tags given may be one folder, eg an alias and its target
+            [[ -n "${seen[$shown]:-}" ]] && continue
+            seen[$shown]=1
+            applied="${applied:+$applied, }$shown$existed"
             _silTagsApplied=$(( _silTagsApplied + 1 ))
             [[ -z "$existed" ]] && _silTagsAdded=$(( _silTagsAdded + 1 ))
         else
@@ -687,17 +718,22 @@ function tagLinkPath {
 # Remove a tag from a stored image: its link in the tag's folder. Tags
 # below it (eg Animal/Dog for Animal) are not affected. A folder left
 # empty is removed (pruneTagFolder).
+# Globals:
+#   SIL_LIBRARY
 # Arguments:
 #   $1 - Image hash
 #   $2 - Tag path, eg Animal/Dog
+#   $3 - Optional: variable to set to the tag removed, as the library has
+#        it (tagPathOf)
 # Returns:
 #   0 if removed, 1 if the image didn't have the tag
 #######################################
 function untagImage {
-    local link
-    link="$(tagLinkPath "$1" "$2")" && [[ -L "$link" ]] || return 1
-    rm -f -- "$link"
-    pruneTagFolder "$(dirname -- "$link")"
+    local _link
+    _link="$(tagLinkPath "$1" "$2")" && [[ -L "$_link" ]] || return 1
+    rm -f -- "$_link"
+    [[ -n "${3:-}" ]] && tagPathOf "$(dirname -- "$_link")" "$3"
+    pruneTagFolder "$(dirname -- "$_link")"
 }
 
 #######################################
@@ -709,12 +745,13 @@ function untagImage {
 # Arguments:
 #   $1 - Image hash
 # Outputs:
-#   Removed tags, tags the image didn't have, and problems, to STDERR
+#   Removed tags, as the library has them (tagPathOf), tags the image
+#   didn't have, and problems, to STDERR
 # Returns:
 #   0 on success, 1 if any tag could not be used
 #######################################
 function applyUntags {
-    local tags tag link root rv=0 removed="" absent="" given
+    local tags tag link root shown rv=0 removed="" absent="" given
     [[ -n "${SIL_UNTAG:-}" ]] || return 0
     if [[ ",$SIL_UNTAG," =~ ,[[:space:]]*\*[[:space:]]*, ]]; then
         root="$(realpath -- "$SIL_LIBRARY/tags")"
@@ -740,8 +777,8 @@ function applyUntags {
     tags="$(parseUserTags "$given" UNTAG)" || rv=1
     while IFS= read -r tag; do
         [[ -n "$tag" ]] || continue
-        if untagImage "$1" "$tag"; then
-            removed="${removed:+$removed, }$tag"
+        if untagImage "$1" "$tag" shown; then
+            removed="${removed:+$removed, }$shown"
             _silTagsRemoved=$(( _silTagsRemoved + 1 ))
         else
             absent="${absent:+$absent, }$tag"

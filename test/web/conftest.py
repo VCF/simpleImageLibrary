@@ -86,6 +86,28 @@ TAG=Animal/Dog
 {images}/plasma.png
 """
 
+# LINK aliases added to lib's data, as BUILDWEB would list them: Big Pet
+# holds an alias of Animal/Dog, which holds one of Animal/Cat, which holds
+# one back to Big Pet. A filter on Big Pet so finds plasma.png and
+# transparent.png, but not animated.gif (Meme only)
+LINKED = """\
+window.SIL_DATA.tags.push('Big Pet');
+window.SIL_DATA.aliases.push(['Big Pet/Good Dog', 'Animal/Dog'], ['Animal/Dog/Kitty', 'Animal/Cat'],
+  ['Animal/Cat/Back', 'Big Pet']);
+"""
+
+# Tags added to lib's data, with images that have no files, for the
+# autocomplete's order (WEB-28): SciFi/Spaceship has 4 images, Space 2 (one
+# its own, one in Space/Galaxy)
+POPULAR = """\
+{
+  const d = window.SIL_DATA, n = d.tags.length;
+  d.tags.push('SciFi', 'SciFi/Spaceship', 'Space', 'Space/Galaxy');
+  [n + 1, n + 1, n + 1, n + 1, n + 2, n + 3].forEach((t, i) => d.images.push(
+    ['abc' + String(i).padStart(37, '0'), 'gif', 1000, '2021-01-01', [t]]));
+}
+"""
+
 # Driver commands to look for, in order: the kind of browser each drives,
 # and the browser command to start, or None for the driver's own choice
 DRIVERS = [
@@ -149,7 +171,9 @@ def site(tmp_path_factory):
         clip, WEB-39), `audio big` (audio with alpha.flac given as 40 MB,
         WEB-10), `audio missing`
         (audio without zed.ogg's file) and `audio twice` (audio with Zed
-        also tagged Animal/Dog, so By Tag shows it twice).
+        also tagged Animal/Dog, so By Tag shows it twice), `linked` (lib
+        with LINK aliases that chain and loop, see LINKED) and `popular`
+        (lib with Space tags added, see POPULAR).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -219,6 +243,8 @@ def site(tmp_path_factory):
         f"['{day.replace('-', '')}' + String(i).padStart(32, '0'), 'gif', 1000, '{day}', []]);\n"
         for day, n in BUSY.items())
     variant(root, "busy", (r"\Z", "\n" + rows))
+    variant(root, "linked", (r"\Z", "\n" + LINKED))
+    variant(root, "popular", (r"\Z", "\n" + POPULAR))
     return root
 
 

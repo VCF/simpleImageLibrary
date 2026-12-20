@@ -47,6 +47,37 @@ def test_exact_filter_leaves_out_tags_below(page):
     assert "No files match" in page.el("#empty").text
 
 
+@pytest.mark.parametrize("settings, count", [
+    ("tag=Big%20Pet", "2 / 3"),
+    ("tag=big%20pet/good%20dog", "2 / 3"),
+    ("tag=Animal/Dog", "2 / 3"),
+    ("tag=Animal/Cat", "2 / 3"),
+    ("tag=%3DBig%20Pet", "0 / 3"),
+    ("tag=Big%20Pet/*", "0 / 3"),
+])
+@pytest.mark.req("WEB-19")
+def test_filters_follow_link_aliases_below_a_tag(page, settings, count):
+    # See LINKED in conftest.py: Big Pet/Good Dog -> Animal/Dog, whose
+    # Kitty -> Animal/Cat, whose Back -> Big Pet. Exact filters and
+    # patterns follow no aliases
+    page.open(settings, library="linked")
+    page.wait_count(count)
+    assert not page.errors()
+
+
+@pytest.mark.req("WEB-19", "WEB-21", "WEB-28")
+def test_counts_follow_link_aliases_below_a_tag(page):
+    page.open("tree=open", library="linked")
+    page.wait_count("3")
+    assert complete_rows(page, "#filterInput", "big pet")[0] == ["Big Pet", "2"]
+    counts = page.driver.execute_script(
+        "return [...document.querySelectorAll('#treeBody .tn')]"
+        ".filter((n) => n.nextElementSibling.className === 'n')"
+        ".map((n) => [n.textContent, n.nextElementSibling.textContent])")
+    assert ["Big Pet", "2"] in counts
+    assert ["Animal", "2"] in counts
+
+
 @pytest.mark.req("WEB-20")
 def test_unusable_address_settings_are_listed(page):
     page.open("colour=red&sort=sideways&tag=Meme")
@@ -398,6 +429,20 @@ def test_autocomplete_offers_remap_target_once(page, typed):
     tags = [t for t, _ in complete_rows(page, "#filterInput", typed)]
     assert tags.count("Animal/Dog") == 1
     assert "Doge" not in tags
+
+
+@pytest.mark.req("WEB-28")
+@pytest.mark.parametrize("typed, tags", [
+    ("space", ["Space", "SciFi/Spaceship", "Space/Galaxy"]),
+    ("SPAC", ["SciFi/Spaceship", "Space", "Space/Galaxy"]),
+    ("space/galaxy", ["Space/Galaxy"]),
+])
+def test_autocomplete_lists_the_whole_tag_typed_then_by_images(page, typed, tags):
+    # See POPULAR in conftest.py: SciFi/Spaceship 4 images, Space 2,
+    # Space/Galaxy 1. Only a tag typed in full jumps the count
+    page.open(library="popular")
+    page.wait_count("9")
+    assert [t for t, _ in complete_rows(page, "#filterInput", typed)] == tags
 
 
 @pytest.mark.req("WEB-28")

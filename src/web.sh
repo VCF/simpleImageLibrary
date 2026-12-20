@@ -164,7 +164,9 @@ function stampChangedLibraries {
 # List the facts the page needs, as tab separated records in the order
 # webDataJs reads them:
 #   D <tag path>                  - every tag folder, except the date tag
-#   A <alias path> <target path>  - LINK aliases
+#   A <alias path> <target path>  - LINK aliases: links to tag folders,
+#                                   except "see also" links
+#                                   (_silSeeAlsoPrefix)
 #   R <source tag> <target tag>   - REMAPs, each to its final target
 #                                   (remapTag), so the page can tell a
 #                                   queued tag is done under its new name
@@ -177,7 +179,8 @@ function stampChangedLibraries {
 # nor '\' in them, but folders made by hand or by older versions, and a
 # names file edited by hand, may have them.
 # Globals:
-#   SIL_LIBRARY, _silDateTag, _silRemapSource, _silNameStems
+#   SIL_LIBRARY, _silDateTag, _silSeeAlsoPrefix, _silRemapSource,
+#   _silNameStems
 # Outputs:
 #   Records to STDOUT
 #######################################
@@ -187,7 +190,8 @@ function webFacts {
         cd -- "$tags" || exit 1
         find . -mindepth 1 -type d ! -path "./$_silDateTag" ! -path "./$_silDateTag/*" \
             -printf 'D\t%P\n' | LC_ALL=C sort
-        find . -type l -xtype d ! -path "./$_silDateTag/*" -printf '%P\n' | LC_ALL=C sort \
+        find . -type l -xtype d ! -path "./$_silDateTag/*" ! -name "$_silSeeAlsoPrefix*" -printf '%P\n' \
+            | LC_ALL=C sort \
             | while IFS= read -r alias; do
                 target="$(realpath --relative-to=. -- "$alias" 2> /dev/null)" || continue
                 printf 'A\t%s\t%s\n' "$alias" "$target"

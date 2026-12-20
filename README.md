@@ -242,7 +242,8 @@ not even a network connection.
   and `H` or `?` lists every key
 * **Filter** by tags, typed with autocomplete or picked from the tag tree. All
   tags given must match, and `!` excludes a tag, eg `SciFi` and `!Fantasy`. A
-  tag also matches the tags below it: `Animal` includes `Animal/Dog`. `=`
+  tag also matches the tags below it: `Animal` includes `Animal/Dog`, and with
+  `LINK=Pet/Dog -> Animal/Dog`, `Pet` includes `Animal/Dog` too. `=`
   matches only the tag itself (`=Animal`; Alt or Ctrl+click in the tree), and `*` any
   characters, across levels: `Animal` with `!Animal/*` finds animals not yet
   given a more specific tag. The `?` button in the filter box explains it all,

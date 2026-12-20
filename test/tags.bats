@@ -223,6 +223,27 @@ storeOn() {
   assert_not_exists lib/tags/untagged
 }
 
+# bats test_tags=REQ-11
+@test "TAG and UNTAG report each tag as the library has it, after REMAP, LINK and case" {
+  mkdir -p "lib/tags/Big  Animal/Good Dog"
+  linkTag "Pet/Good Puppy -> big animal/good dog" 2> /dev/null
+  remapAdd "Canine -> PET/good puppy" 2> /dev/null
+  SIL_TAG="pet/GOOD PUPPY/Small One, big animal/good dog, canine, Other Tag"
+  run applyTags "$hash"
+  assert_success
+  assert_output --partial "Tagged: Big  Animal/Good Dog/Small One, Big  Animal/Good Dog, Other Tag"
+  refute_output --partial "puppy"
+  refute_output --partial "PUPPY"
+  SIL_TAG="canine"
+  run applyTags "$hash"
+  assert_output --partial "Tagged: Big  Animal/Good Dog (existed)"
+  SIL_TAG=""
+  SIL_UNTAG="pet/good puppy/small one, CANINE, missing tag"
+  run applyUntags "$hash"
+  assert_output --partial "Untagged: Big  Animal/Good Dog/Small One, Big  Animal/Good Dog"
+  assert_output --partial "Did not have tag: missing tag"
+}
+
 # bats test_tags=REQ-14,WEB-27
 @test "SILCOPY and SILMOVE are reserved, but fine below another tag" {
   SIL_TAG="silcopy, SILMOVE/Sub, Misc/SilCopy"
@@ -288,7 +309,7 @@ storeOn() {
   SIL_UNTAG="animal/dog, Untagged"
   run applyUntags "$hash"
   assert_failure
-  assert_output --partial "Untagged: animal/dog"
+  assert_output --partial "Untagged: Animal/Dog"
   assert_output --partial "'Untagged' is added and removed automatically - ignored"
   assert_link_exists "lib/tags/Untagged/$hash.png"
   assert_not_exists lib/tags/Animal
@@ -953,6 +974,19 @@ LINKS
   applyTags "$hash" 2> /dev/null
   assert_not_exists "lib/tags/Animal/$hash.png"
   assert_link_exists "lib/tags/Animal/Dog/$hash.png"
+}
+
+@test "with CLEANTREE, a parent holding a LINK alias is kept, the target's parent cleared" {
+  SIL_CLEANTREE=1
+  linkTag "Pet/Dog -> Big Animal/Dog" 2> /dev/null
+  SIL_TAG="Pet, Big Animal, Big Animal/Dog"
+  run applyTags "$hash"
+  assert_success
+  assert_output --partial "Removed parent tag (CLEANTREE): Big Animal"
+  refute_output --partial "CLEANTREE): Pet"
+  assert_link_exists "lib/tags/Pet/$hash.png"
+  assert_not_exists "lib/tags/Big Animal/$hash.png"
+  assert_link_exists "lib/tags/Big Animal/Dog/$hash.png"
 }
 
 @test "without CLEANTREE, a parent and child tag are both kept" {

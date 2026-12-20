@@ -14,6 +14,24 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Changed
+
+* `TAG` and `UNTAG` report each tag as the library has it, after `REMAP`,
+  `LINK` and the case of existing folders: `TAG=animal/puppy` given
+  `LINK=Animal/Puppy -> Animal/Dog` is reported as `Tagged: Animal/Dog`
+* WebSIL: a tag filter follows `LINK` aliases below the tag, at any depth: with
+  `LINK=Pet/Dog -> Animal/Dog`, `Pet` finds `Animal/Dog` images. Tag counts in
+  the tree and autocomplete include them. Exact (`=`) filters and `*` patterns
+  follow no aliases
+* WebSIL: tag autocomplete lists a tag typed in full first, then the rest by how
+  many images have them, rather than favoring tags that start with the text
+
+### Internal
+
+* Links named `See also - ...` are not `LINK` aliases, ready for `SEEALSO`
+* Tests for the above, and for `CLEANTREE` keeping a parent tag that holds a
+  `LINK` alias
+
 ## 2.0.0 - 2026-12-19
 
 Audio arrives: SIL loads, tags and stores music as it does images, and

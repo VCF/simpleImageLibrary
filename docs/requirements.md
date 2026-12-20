@@ -2284,12 +2284,17 @@ The WEB requirements name the page's parts as follows
   ([WEB-22](#web-22)), as can the page's address ([WEB-20](#web-20))
 * Tag filters match a tag and every tag below it. All required tags must match,
   and no excluded one
+  * Below it includes the tags reached through `LINK` aliases: with
+    `LINK=Pet/Dog -> Animal/Dog`, `Pet` matches images tagged `Animal/Dog` and
+    below. Followed at any depth, so the target's own aliases are followed too,
+    each tag once, so aliases that loop back end there. Links made by `SEEALSO`
+    (named `See also - ...`) are not aliases, and are not followed
   * `!` before a tag excludes it. Its chip shows the `!`, in red
   * `=` before a tag matches only images with that tag itself, not the tags
-    below it. It combines with `!`, as `!=Animal`
+    below it, and follows no aliases. It combines with `!`, as `!=Animal`
   * `*` matches any characters, `/` included, so `Animal/*` is every tag below
     `Animal`. Typed in the filter box, a pattern is offered with the number of
-    images it matches
+    images it matches. A pattern follows no aliases
 * The filter box offers only the library's tags and patterns, never a new tag
 * A filter for a tag already filtered replaces it, so a tag can be switched
   between required and excluded, or recursive and exact
@@ -2532,11 +2537,14 @@ The WEB requirements name the page's parts as follows
 # WEB-28 Tag autocomplete
 
 * Typing in the filter box, the selection bar's tag box or the context menu's
-  tag box lists up to 12 matching tags under it. Tags match where their path is
-  the text typed, starts with it, has a level starting with it, or contains it,
-  listed in that order, then by how many images have them, then alphabetically
-* Each shows how many images have it or a tag below it; for an exact (`=`)
-  filter, how many have the tag itself
+  tag box lists up to 12 matching tags under it. Tags match where their path
+  contains the text typed. A tag whose whole path is the text typed comes first,
+  so a little-used tag can always be reached by typing it in full; the rest are
+  listed by how many images have them, then alphabetically. Eg `space` lists
+  `Space`, then `SciFi/Spaceship` (106 images), then `Space/Galaxy` (14)
+* Each shows how many images have it or a tag below it, as a filter on it would
+  match ([WEB-19](#web-19)); for an exact (`=`) filter, how many have the tag
+  itself
 * Tags new in queued changes are offered too, marked `queued`
 * Up and Down move through the list, wrapping, and Enter, Tab or a click picks.
   Escape closes it and leaves the box. A leading `!`, and in the filter box `=`,

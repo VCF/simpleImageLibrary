@@ -285,7 +285,7 @@ f 644"
   "$PROJECT_ROOT/sil" LIBRARY=lib TAG=A,B plasma.png 2> /dev/null
   run "$PROJECT_ROOT/sil" LIBRARY=lib UNTAG=a plasma.png
   assert_success
-  assert_output --partial "Untagged: a"
+  assert_output --partial "Untagged: A"
   assert_not_exists lib/tags/A
   run "$PROJECT_ROOT/sil" LIBRARY=lib REMOVE plasma.png
   assert_success

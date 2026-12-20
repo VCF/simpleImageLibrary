@@ -177,7 +177,10 @@
   let libraryVocab = [];
   /** Vocabulary for autocomplete: libraryVocab, then new tags in queued changes. */
   let vocab = [];
-  /** Lowercased tag path -> images having it or a tag below it. */
+  /**
+   * Lowercased tag path -> images having it or a tag below it, LINK
+   * aliases below it followed (filterKeys).
+   */
   const tagCount = new Map();
   /** Lowercased tag path -> images having that tag itself. */
   const ownCount = new Map();
@@ -189,6 +192,8 @@
   const remapTarget = new Map();
   /** Lowercased tag path as typed -> tagKey's answer, as it is asked often. */
   const tagKeys = new Map();
+  /** Lowercased tag path -> filterKeys' answer. */
+  const filterKeySets = new Map();
 
   const state = {
     include: [], exclude: [], dateFrom: '', dateTo: '',
@@ -363,12 +368,30 @@
       };
     });
     images.forEach((im) => imageByHash.set(im.hash, im));
+    countLinked();
     shuffle();
     libraryVocab = names.map((t) => ({ label: t, target: t, count: tagCount.get(t.toLowerCase()) || 0 }));
     for (const [alias, target] of data.aliases) {
       libraryVocab.push({ label: alias, target, alias: true, count: tagCount.get(target.toLowerCase()) || 0 });
     }
     addRemapSources();
+  }
+
+  /**
+   * Recount the tags that hold LINK aliases at any depth, as a filter on
+   * them matches the aliases' targets too (filterKeys).
+   * @returns {void}
+   */
+  function countLinked() {
+    const holders = new Set();
+    for (const a of aliasTarget.keys()) {
+      const parts = a.split('/');
+      for (let i = 1; i < parts.length; i++) holders.add(parts.slice(0, i).join('/'));
+    }
+    for (const key of holders) {
+      const match = termMatcher(key);
+      tagCount.set(key, images.reduce((c, im) => c + (match(im) ? 1 : 0), 0));
+    }
   }
 
   /**
@@ -496,13 +519,50 @@
       if (!n) break;
       path = [remapTarget.get(levels.slice(0, n).join('/').toLowerCase()), ...levels.slice(n)].join('/');
     }
+    const out = followAliases(path);
+    tagKeys.set(typed, out);
+    return out;
+  }
+
+  /**
+   * The tag folder a tag path reaches, LINK aliases followed level by
+   * level, as SIL finds tag folders. Remaps are not applied.
+   *   'Politics/Local', with LINK 'Politics -> Meme/Politics',
+   *   -> 'meme/politics/local'
+   * @param {string} tag - Tag path, eg 'Politics/Local'
+   * @returns {string} Lowercased folder path
+   */
+  function followAliases(tag) {
     let out = '';
-    for (const level of path.split('/')) {
+    for (const level of tag.split('/')) {
       out = out ? `${out}/${level}` : level;
       out = aliasTarget.get(out.toLowerCase()) || out;
     }
-    tagKeys.set(typed, out.toLowerCase());
     return out.toLowerCase();
+  }
+
+  /**
+   * The tag folders a recursive filter on a tag matches images below: the
+   * tag's own (followAliases), and the target of every LINK alias below
+   * it, at any depth, and those targets' aliases in turn. With LINK
+   * 'Pet/Dog -> Animal/Dog', a filter on Pet matches Animal/Dog. Each
+   * folder is visited once, so aliases that loop back end there.
+   * @param {string} tag - Tag path, any case
+   * @returns {string[]} Lowercased folder paths, the tag's own first
+   */
+  function filterKeys(tag) {
+    const typed = tag.toLowerCase();
+    if (filterKeySets.has(typed)) return filterKeySets.get(typed);
+    const keys = new Set();
+    const visit = (key) => {
+      if (keys.has(key)) return;
+      keys.add(key);
+      for (const [a, target] of aliasTarget) if (a.startsWith(key + '/')) visit(followAliases(target));
+    };
+    visit(followAliases(typed));
+    const out = [...keys];
+    filterKeySets.set(typed, out);
+    return out;
   }
 
   /**
@@ -1091,16 +1151,22 @@
 
   /**
    * Compile a filter term into a test of an image. A plain path matches
-   * the tag or any tag below it; an exact one only the tag itself. Each
-   * '*' matches any characters, '/' included, so 'animal/*' is every tag
-   * below Animal, at any depth.
+   * the tag or any tag below it, LINK aliases below it followed
+   * (filterKeys); an exact one only the tag itself. Each '*' matches any
+   * characters, '/' included, so 'animal/*' is every tag below Animal, at
+   * any depth; a pattern follows no aliases.
    * @param {string} term - See termParts
    * @returns {function(Img): boolean} True if the image matches
    */
   function termMatcher(term) {
     const { exact, path } = termParts(term);
     const tagsOf = (im) => (exact ? im.own : im.anc);
-    if (!path.includes('*')) return (im) => tagsOf(im).has(path);
+    if (!path.includes('*')) {
+      if (exact) return (im) => im.own.has(path);
+      const keys = filterKeys(path);
+      if (keys.length === 1) return (im) => im.anc.has(keys[0]);
+      return (im) => keys.some((k) => im.anc.has(k));
+    }
     const re = new RegExp('^' + path.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
     return (im) => {
       for (const t of tagsOf(im)) if (re.test(t)) return true;
@@ -1275,10 +1341,12 @@
         const note = `pattern, ${n.toLocaleString()} image${n === 1 ? '' : 's'}`;
         items = [{ label: typedText, target: q, note, count: n, negate, exact }];
       } else {
-        // Lower is better, -1 no match
+        // 0 the whole tag path as typed, 1 any other match, -1 none. Only
+        // the whole path comes first, so a little-used tag can always be
+        // reached by typing it in full; the rest go by images
         const score = (name) => {
           const l = name.toLowerCase();
-          return l === q ? 0 : l.startsWith(q) ? 1 : l.includes('/' + q) ? 2 : l.includes(q) ? 3 : -1;
+          return l === q ? 0 : l.includes(q) ? 1 : -1;
         };
         const scored = [];
         for (const v of choices()) {

@@ -109,6 +109,10 @@ The tag parameter defines one or more tags within the library
     regardless of case. `Bird`, `bird`, `BiRD` etc - all are considered matches
   * If found, that folder will be used for further operations
   * If not, a new folder will be created using the case provided
+* Each tag applied is reported as the library has it, after `REMAP`, `LINK` and
+  the case of existing folders: with `LINK=Animal/Puppy -> Animal/Dog`,
+  `TAG=animal/puppy` is reported as `Tagged: Animal/Dog`. Two tags given that
+  end up as one are reported once. `UNTAG` reports the tags removed the same way
 * Tags can be organized in subfolder hierarchies
   * These hierarchies are separated by either `/` or `:`
   * `Animal:Mammal:Dog` would then be found in `tags/Animal/Mammal/Dog`
@@ -276,6 +280,9 @@ effectively allow "alias tags" that will share a common folder of image symlinks
   * `LINK=Politics -> Meme/Politics` will create symlink at `tags/Politics` that
     points to `tags/Meme/Politics`
   * The target is created if needed
+* A WebSIL filter on a tag holding an alias matches the alias's target too
+  (`WEB-19`): with `LINK=Pet/Dog -> Animal/Dog`, a filter on `Pet` finds the
+  images tagged `Animal/Dog`
 * If a folder already exists at SOURCE:
   * If no files are in the folder, the folder is removed and the symlink is created
   * If files exist, the user is warned "Source tag '$SOURCE' has images present
@@ -377,7 +384,8 @@ below a tag
 * Turning it off changes nothing. Removing a child tag later (`UNTAG`) doesn't
   bring the parent back; tag the image with it again if wanted
 * The date and `Untagged` tags are never touched. `LINK` aliases aren't
-  followed: a tag is judged at its real folder
+  followed: a tag is judged at its real folder. With `LINK=Pet/Dog -> Animal/Dog`,
+  an image may keep `Pet` beside `Animal/Dog`, but loses `Animal`
 * Whether the tree has been cleaned is kept in `<LIBRARY>/.tmp/cleantree`,
   removed by any run with `CLEANTREE` off. If it is lost, the tree is just
   checked again
