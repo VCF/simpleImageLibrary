@@ -2992,8 +2992,8 @@ both. About 430 pixels wide
   pixels tall beside the player (above it, or below near the top of the
   window, never over its controls), with the level as a number at its top:
   top is full, bottom mutes. The wheel and dragging change it; it closes a
-  moment after the pointer leaves. A volume key (Up / Down in the full window
-  view, [WEB-39](#web-39)) shows it for a moment
+  moment after the pointer leaves. A volume key (Up / Down,
+  [WEB-39](#web-39)) shows it for a moment
   * The slider follows loudness as heard: the element's volume is the
     slider's position squared, so half way is a quarter of full power rather
     than barely quieter. The number shown is the slider's position
@@ -3090,9 +3090,10 @@ grid's filter help (`?`) those of the grid
 * **`S`:** starts or pauses the slideshow in the full window view, whether or
   not the player is open. In the grid, as the Slideshow button.
   Shift-insensitive ([WEB-07](#web-07))
-* **Up and Down:** in the full window view, while the player is open, volume,
-  5 points a press, showing the slider for a moment. Otherwise they step, as
-  Left and Right do ([WEB-04](#web-04))
+* **Up and Down:** while the player is open, in the grid and the full window
+  view, volume, 5 points a press, showing the slider for a moment; not when a
+  control has used them, such as the calendar. Otherwise, in the full window
+  view, they step, as Left and Right do ([WEB-04](#web-04))
 * **`,` / `<` and `.` / `>`:** in the full window view, the slideshow's delay
   ([WEB-07](#web-07))
 * While the player is open, in the grid and the full window view:

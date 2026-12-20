@@ -400,11 +400,11 @@ function webCacheUpdate {
 #   The JSON array to STDOUT
 #######################################
 function webFieldsJs {
-    local ctx field sources key kind out="" kinds srcs src
+    local ctx field key kind out="" kinds srcs src
     local -A seen=()
     local -a keys=() list
     fieldsLoad
-    while IFS=$'\t' read -r ctx field sources || [[ -n "$ctx" ]]; do
+    while IFS=$'\t' read -r ctx field _ || [[ -n "$ctx" ]]; do
         [[ -z "$ctx" || "$ctx" == \#* ]] && continue
         key="${field// /}"
         key="${key,,}"

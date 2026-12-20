@@ -164,7 +164,8 @@ def view_parts(page):
         " by = b.querySelector('.lbtitle .a');"
         "return {art: img && img.getAttribute('src'), notes: !!b.querySelector('.lbaudio .notes'),"
         " title: b.querySelector('.lbtitle .t').textContent, by: by && by.textContent,"
-        " playing: !!b.querySelector('audio, video') || !!document.getElementById('pAudio').getAttribute('src')};")
+        " playing: !!b.querySelector('audio, video')"
+        " || !!document.getElementById('pAudio').getAttribute('src')};")
 
 
 @pytest.mark.req("WEB-36", "WEB-04", "WEB-05")
@@ -279,5 +280,6 @@ def test_the_test_server_answers_ranges(page):
     got = page.driver.execute_async_script(
         "const done = arguments[0], src = document.querySelector('#grid .tile.audio img').src;"
         "fetch(src, {headers: {Range: 'bytes=1-4'}}).then(async (r) => done("
-        " [r.status, r.headers.get('Content-Range').split('/')[0], (await r.arrayBuffer()).byteLength]));")
+        " [r.status, r.headers.get('Content-Range').split('/')[0],"
+        " (await r.arrayBuffer()).byteLength]));")
     assert got == [206, "bytes 1-4", 4]

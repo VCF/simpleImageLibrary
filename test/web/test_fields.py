@@ -183,7 +183,7 @@ def test_an_at_after_a_letter_lists_no_fields_and_is_refused(page):
     ("Café@Artist", "'Café@Artist': '@' is a reserved character for extracted tags"),
     # Cleaning would bring the fields together, which SIL refuses
     ("@Disc.@Track x", "'@Disc.@Track x': cleaned, it would be '@Disc@Track x', where a field "
-                     "follows a letter or digit; put a space before the field"),
+                       "follows a letter or digit; put a space before the field"),
     ("@Title(@Album)", "'@Title(@Album)': cleaned, it would be '@Title@Album', where a field "
                        "follows a letter or digit; put a space before the field"),
 ])
@@ -246,12 +246,14 @@ def test_the_selection_bar_shows_a_field_tag_chip_with_its_previews(page):
     page.wait(lambda d: rows(page) and rows(page)[0] == ("Audio/@Artist", "→ 2 values", False))
     box.send_keys(Keys.ENTER)
     chips = page.driver.execute_script(
-        "return [...document.querySelectorAll('#tagChips .chip')].map((c) => [c.firstChild.textContent, c.className])")
+        "return [...document.querySelectorAll('#tagChips .chip')]"
+        ".map((c) => [c.firstChild.textContent, c.className])")
     assert chips == [["Audio/@Artist", "chip field"]]
     chip = page.el("#tagChips .chip")
     page.driver.execute_script("arguments[0].dispatchEvent(new MouseEvent('mouseenter'))", chip)
     assert chip.get_attribute("title") == (
-        "Audio/@Artist, filled in by SIL from each file:\nAudio/Solo  (Zed)\nAudio/The Band  (Alpha)")
+        "Audio/@Artist, filled in by SIL from each file:\n"
+        "Audio/Solo  (Zed)\nAudio/The Band  (Alpha)")
     page.el("#addTagsBtn").click()
     toast_says(page, "Queued: add Audio/@Artist for 2 file(s)")
     entry = queued(page)[0]
@@ -307,7 +309,8 @@ def test_a_field_tag_is_done_once_the_data_is_rebuilt_after_it(page):
     page.driver.execute_script(
         "localStorage.setItem('websil:' + window.SIL_DATA.library, JSON.stringify({pending: ["
         " {op: 'TAG', tags: ['Audio/@BaseName', 'Kept'], hashes: [arguments[0]], at: 1},"
-        " {op: 'UNTAG', tags: ['Audio/@Artist'], hashes: [arguments[0]], at: window.SIL_DATA.built + 60}]}))",
+        " {op: 'UNTAG', tags: ['Audio/@Artist'], hashes: [arguments[0]],"
+        " at: window.SIL_DATA.built + 60}]}))",
         alpha)
     open_audio(page)
     # The removal is of a tag Alpha doesn't have: done
@@ -318,7 +321,8 @@ def test_a_queued_removal_strikes_through_the_tag_it_previews(page):
     open_audio(page)
     page.driver.execute_script(
         "localStorage.setItem('websil:' + window.SIL_DATA.library, JSON.stringify({pending: ["
-        " {op: 'UNTAG', tags: ['@Genre|Music'], hashes: [arguments[0]], at: window.SIL_DATA.built + 60}]}))",
+        " {op: 'UNTAG', tags: ['@Genre|Music'], hashes: [arguments[0]],"
+        " at: window.SIL_DATA.built + 60}]}))",
         file_id(page, "flac"))
     open_audio(page)
     tile(page, "Alpha").click()
@@ -381,19 +385,22 @@ def test_sil_makes_the_tags_the_page_previews(page, site):
         page.wait(lambda d: page.el("#lbMedia .lbtitle .t").text == title)
         previews[title] = [t for t, cls, _ in info_tags(page) if "field" in cls]
         key(page, Keys.ARROW_RIGHT)
-    assert previews["Alpha"] == ["People/Ann OBrienSmith", "1-01 Alpha", "Year/None", "Who/The Band"]
+    assert previews["Alpha"] == ["People/Ann OBrienSmith", "1-01 Alpha", "Year/None",
+                                 "Who/The Band"]
     assert previews["Blue Song"][1:3] == ["Unknown Disc-02 Blue Song", "Year/1999"]
     key(page, Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#lightbox"))
     ids = {title: file_id(page, ext) for title, ext in zip(titles, ("ogg", "flac", "mp3"))}
     manifest = site / f"{name}.txt"
-    manifest.write_text(re.sub(r"(?m)^LIBRARY=.*$", f"LIBRARY={lib}", "\n".join(pending_manifest(page))))
+    queued = "\n".join(pending_manifest(page))
+    manifest.write_text(re.sub(r"(?m)^LIBRARY=.*$", f"LIBRARY={lib}", queued))
     env = dict(os.environ, HOME=str(site / "home"))
     subprocess.run([PROJECT_ROOT / "sil", f"LIBRARY={lib}", "BUILDWEB", manifest],
                    cwd=site, env=env, check=True, capture_output=True)
     built = (lib / "web" / "imageData.js").read_text()
     tags = json.loads(re.search(r'"tags":(\[[^]]*\])', built)[1])
     for title, want in previews.items():
-        row = re.search(rf'\["{ids[title]}","[a-z0-9]+",[0-9]+,(?:"[0-9-]+"|null),\[([0-9,]*)\]', built)
+        row = re.search(rf'\["{ids[title]}","[a-z0-9]+",[0-9]+,(?:"[0-9-]+"|null),\[([0-9,]*)\]',
+                        built)
         have = {tags[int(n)] for n in row[1].split(",")}
         assert set(want) <= have, f"{title}: SIL made {sorted(have)}"

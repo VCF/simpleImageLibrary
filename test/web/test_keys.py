@@ -11,15 +11,17 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
 from test_audio import open_audio, tile
-from test_player import library, player, press, wait_playing  # noqa: F401 (library is a fixture)
+from test_player import player, press, wait_playing
 from test_selection import modifier_click, toast_says
+from test_settings import drawer
 from test_view import caption, key
 
 pytestmark = pytest.mark.req("WEB-39")
 
 # Every player key that types a character, and those that don't
 TYPED = " mMsS,<.>[]"
-MOVES = [Keys.SHIFT + Keys.ARROW_LEFT, Keys.SHIFT + Keys.ARROW_RIGHT, Keys.ARROW_UP, Keys.ARROW_DOWN]
+MOVES = [Keys.SHIFT + Keys.ARROW_LEFT, Keys.SHIFT + Keys.ARROW_RIGHT,
+         Keys.ARROW_UP, Keys.ARROW_DOWN]
 
 
 def sound(page):
@@ -54,7 +56,8 @@ def watch_seeks(page):
         "const a = document.getElementById('pAudio');"
         "const p = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');"
         "a.loop = true; window.seeks = 0;"
-        "Object.defineProperty(a, 'currentTime', {configurable: true, get() { return p.get.call(this); },"
+        "Object.defineProperty(a, 'currentTime', {configurable: true,"
+        " get() { return p.get.call(this); },"
         " set(v) { window.seeks++; p.set.call(this, v); }});")
 
 
@@ -162,7 +165,8 @@ def test_keys_while_an_input_method_composes_go_to_it(page):
     before = sound(page)
     page.driver.execute_script(
         "for (const key of [' ', 'm', ']', 's'])"
-        " document.body.dispatchEvent(new KeyboardEvent('keydown', {key, isComposing: true, bubbles: true}))")
+        " document.body.dispatchEvent("
+        "new KeyboardEvent('keydown', {key, isComposing: true, bubbles: true}))")
     assert sound(page) == before and not page.visible("#lightbox")
 
 
@@ -205,6 +209,7 @@ def test_space_in_the_grid_does_nothing_and_doesnt_scroll(page):
     page.open("layout=tags", library="busy")
     page.wait(lambda d: len(page.all("#grid .tile")) > 0)
     page.el("#grid > .section").click()
+
     def top():
         return page.driver.execute_script("return document.querySelector('main').scrollTop")
 
@@ -233,11 +238,13 @@ def test_s_is_the_slideshow_button_in_the_grid_and_runs_beside_music(page, s):
 
 
 @pytest.mark.req("WEB-39", "WEB-04", "WEB-37")
-def test_up_and_down_set_the_volume_in_the_view_while_the_player_is_open(page):
+def test_up_and_down_set_the_volume_while_the_player_is_open(page):
     play_alpha(page)
-    # In the grid they don't
+    # In the grid too
     key(page, Keys.ARROW_DOWN)
-    assert player(page)["volume"] == 1
+    page.wait(lambda d: sound(page)["slider"] and page.el("#pVolPct").text == "95")
+    key(page, Keys.ARROW_UP)
+    page.wait(lambda d: player(page)["volume"] == 1)
     tile(page, "").click()
     wait_view(page)
     shown = page.el("#lbMedia img").get_attribute("src")
@@ -259,6 +266,16 @@ def test_up_and_down_set_the_volume_in_the_view_while_the_player_is_open(page):
     page.wait(lambda d: page.all("#lbMedia .lbaudio"))
 
 
+@pytest.mark.req("WEB-39", "WEB-13")
+def test_the_calendars_arrows_leave_the_volume_alone(page):
+    play_alpha(page)
+    drawer(page)
+    page.el("#calFrom").click()
+    page.el("#calendar [data-day][tabindex='0']").send_keys(Keys.ARROW_DOWN, Keys.ARROW_UP)
+    assert page.driver.switch_to.active_element.get_attribute("data-day")
+    assert player(page)["volume"] == 1 and not sound(page)["slider"]
+
+
 def test_m_mutes_and_restores_the_level(page, library):
     play_alpha(page, library=library)
     tile(page, "").click()
@@ -277,7 +294,8 @@ def test_m_mutes_and_restores_the_level(page, library):
     key(page, "m")
     page.wait(lambda d: sound(page)["muted"])
     page.driver.execute_script(
-        "document.getElementById('pVolBtn').dispatchEvent(new WheelEvent('wheel', {deltaY: -1, bubbles: true, cancelable: true}))")
+        "document.getElementById('pVolBtn').dispatchEvent("
+        "new WheelEvent('wheel', {deltaY: -1, bubbles: true, cancelable: true}))")
     page.wait(lambda d: not sound(page)["muted"])
     assert player(page)["volume"] == pytest.approx(0.05 ** 2)
 
@@ -293,7 +311,8 @@ def test_shift_left_and_right_seek_within_the_file(page):
     times = []
     for k in [Keys.ARROW_RIGHT] * 3 + [Keys.ARROW_LEFT] * 3:
         key(page, Keys.SHIFT + k)
-        page.wait(lambda d: not page.driver.execute_script("return document.getElementById('pAudio').seeking"))
+        page.wait(lambda d: not page.driver.execute_script(
+            "return document.getElementById('pAudio').seeking"))
         times.append(round(player(page)["time"], 1))
     assert times == [2, 4, 5, 3, 1, 0]
     # In the view as in the grid; unshifted, the view still steps
@@ -352,7 +371,7 @@ def test_the_key_help_lists_the_player_keys(page):
     wait_view(page)
     key(page, "h")
     help_ = page.el("#lbHelp").text
-    for text in ("While the player is open", "Volume up / down", "Mute", "Seek back", "Previous / next file",
-                 "Slideshow faster / slower"):
+    for text in ("While the player is open", "Volume up / down", "Mute", "Seek back",
+                 "Previous / next file", "Slideshow faster / slower"):
         assert text in help_
     assert page.el("#lbHelp").find_elements(By.XPATH, ".//th[text()='↑ ↓']")

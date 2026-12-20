@@ -19,16 +19,6 @@ from test_view import key
 pytestmark = pytest.mark.req("WEB-37")
 
 
-@pytest.fixture(params=["audio", "audio native"])
-def library(request):
-    """The audio library, with the player in each of its modes.
-
-    Returns:
-        str: 'audio' (custom controls) or 'audio native'.
-    """
-    return request.param
-
-
 def player(page):
     """What the player shows, and its audio element's state.
 
@@ -44,7 +34,8 @@ def player(page):
     """
     return page.driver.execute_script(
         "const $ = (id) => document.getElementById(id), a = $('pAudio'), list = !$('pNx').hidden;"
-        "return {open: !$('player').hidden, title: $('pTitle').textContent, src: a.getAttribute('src'),"
+        "return {open: !$('player').hidden, title: $('pTitle').textContent,"
+        " src: a.getAttribute('src'),"
         " paused: a.paused, ended: a.ended, time: a.currentTime, volume: a.volume,"
         " cur: $('pCur').textContent, dur: $('pDur').textContent,"
         " next: list ? $('pNxText').textContent : null, pos: list ? $('pPos').textContent : null,"
@@ -133,10 +124,12 @@ def test_a_tile_button_plays_and_pauses_without_opening_the_view(page, library):
 def test_the_button_shows_on_hover_and_on_the_file_held(page):
     def opacity(title):
         return page.driver.execute_script(
-            "return getComputedStyle(arguments[0].querySelector('.playb')).opacity", tile(page, title))
+            "return getComputedStyle(arguments[0].querySelector('.playb')).opacity",
+            tile(page, title))
 
     open_audio(page)
-    hidden = "0" if page.driver.execute_script("return matchMedia('(hover: hover)').matches") else "1"
+    can_hover = page.driver.execute_script("return matchMedia('(hover: hover)').matches")
+    hidden = "0" if can_hover else "1"
     hover(page, page.el("#count"))
     assert opacity("Zed") == hidden
     hover(page, tile(page, "Zed"))
@@ -150,7 +143,8 @@ def test_the_button_shows_on_hover_and_on_the_file_held(page):
         "const t = arguments[0], probe = document.createElement('span');"
         "probe.style.color = 'var(--accent)'; document.body.append(probe);"
         "const accent = getComputedStyle(probe).color; probe.remove();"
-        "return getComputedStyle(t).outlineStyle === 'solid' && getComputedStyle(t).outlineColor === accent;",
+        "return getComputedStyle(t).outlineStyle === 'solid'"
+        " && getComputedStyle(t).outlineColor === accent;",
         tile(page, "Alpha"))
 
 
@@ -248,7 +242,8 @@ def test_play_pause_and_the_track(page):
     page.wait(lambda d: player(page)["paused"] and player(page)["play"] == "Play")
     # Three quarters along the track: offsets are from its centre
     track = page.el("#pTrack")
-    ActionChains(page.driver).move_to_element_with_offset(track, track.size["width"] // 4, 0).click().perform()
+    ActionChains(page.driver).move_to_element_with_offset(
+        track, track.size["width"] // 4, 0).click().perform()
     page.wait(lambda d: 3.4 < player(page)["time"] < 4.1 and player(page)["cur"] == "0:03")
     page.el("#pPlay").click()
     wait_playing(page, "Alpha")
@@ -264,7 +259,8 @@ def test_the_volume_follows_loudness_and_starts_full(page):
     assert page.el("#pVolPct").text == "100"
     # A quarter of the way up the slider: offsets are from its centre
     slider = page.el("#pVTrack")
-    ActionChains(page.driver).move_to_element_with_offset(slider, 0, slider.size["height"] // 4).click().perform()
+    ActionChains(page.driver).move_to_element_with_offset(
+        slider, 0, slider.size["height"] // 4).click().perform()
     page.wait(lambda d: abs(player(page)["volume"] - 0.0625) < 0.02)
     assert 23 <= int(page.el("#pVolPct").text) <= 27
     assert page.el("#pVolUse").get_attribute("href") == "#i-vol1"
@@ -276,7 +272,8 @@ def test_the_volume_follows_loudness_and_starts_full(page):
 def test_the_info_shows_only_what_the_file_has(page):
     def info():
         return page.driver.execute_script(
-            "return [...document.querySelectorAll('#pInfo > div')].map((d) => [d.textContent, d.className])")
+            "return [...document.querySelectorAll('#pInfo > div')]"
+            ".map((d) => [d.textContent, d.className])")
 
     open_audio(page)
     press(page, "Alpha")
@@ -284,7 +281,8 @@ def test_the_info_shows_only_what_the_file_has(page):
     hover(page, page.el("#pInfoBtn"))
     page.wait(lambda d: page.visible("#pInfo"))
     lines = info()
-    assert lines[:4] == [["Alpha", "t"], ["The Band", ""], ["First Album", ""], ["Disc 1 - Track 1", "ind"]]
+    assert lines[:4] == [["Alpha", "t"], ["The Band", ""], ["First Album", ""],
+                         ["Disc 1 - Track 1", "ind"]]
     assert lines[4][0].endswith(" · 0:05 · flac") and len(lines) == 5
     hover(page, page.el("#pTitle"))
     page.wait(lambda d: not page.visible("#pInfo"))
@@ -324,7 +322,8 @@ def test_the_player_is_dragged_and_keeps_to_its_corner(page):
             "return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round)")
 
     def drag(dx, dy):
-        ActionChains(page.driver).click_and_hold(page.el("#pTitle")).move_by_offset(dx, dy).release().perform()
+        ActionChains(page.driver).click_and_hold(page.el("#pTitle")) \
+            .move_by_offset(dx, dy).release().perform()
 
     open_audio(page)
     press(page, "Alpha")
@@ -381,7 +380,8 @@ def test_media_session_has_the_title_and_no_art(page):
     def session():
         return page.driver.execute_script(
             "const m = navigator.mediaSession.metadata;"
-            "return m && [m.title, m.artist, m.album, m.artwork.length, navigator.mediaSession.playbackState]")
+            "return m && [m.title, m.artist, m.album, m.artwork.length,"
+            " navigator.mediaSession.playbackState]")
 
     open_audio(page)
     press(page, "Blue Song")
@@ -396,7 +396,8 @@ def test_native_mode_swaps_in_the_browsers_controls(page, library):
     press(page, "Alpha")
     wait_playing(page, "Alpha")
     shown = page.driver.execute_script(
-        "return ['pPlay', 'pTrack', 'pVolBtn', 'pAudio', 'pPrev', 'pNext', 'pInfoBtn', 'pClose', 'pTitle']"
+        "return ['pPlay', 'pTrack', 'pVolBtn', 'pAudio', 'pPrev', 'pNext', 'pInfoBtn', 'pClose',"
+        " 'pTitle']"
         ".map((id) => document.getElementById(id).getClientRects().length > 0)")
     native = library == "audio native"
     assert shown == [not native] * 3 + [native] + [True] * 5
@@ -408,14 +409,16 @@ def test_native_mode_swaps_in_the_browsers_controls(page, library):
 def test_the_play_audio_button_plays_the_audio_shown_and_wraps(page, library):
     open_audio(page, library=library)
     b = page.el("#playBtn")
-    assert b.is_enabled() and b.get_attribute("data-tip") == "Play 3 audio files in the current view"
+    assert b.is_enabled()
+    assert b.get_attribute("data-tip") == "Play 3 audio files in the current view"
     b.click()
     s = wait_playing(page, "Zed")
     assert (s["next"], s["pos"]) == ("Next: Alpha", "1 / 3")
     # The next starts when one ends: Zed is a second long
     page.wait(lambda d: player(page)["pos"] == "2 / 3", timeout=6)
     wait_playing(page, "Alpha")
-    assert page.el("#pPrev").get_attribute("title") == "Back to the start; within 3 s, the previous file"
+    assert page.el("#pPrev").get_attribute("title") == \
+        "Back to the start; within 3 s, the previous file"
     assert page.el("#pNext").get_attribute("title") == "Next file"
     page.el("#pNext").click()
     page.wait(lambda d: player(page)["pos"] == "3 / 3")
@@ -428,7 +431,8 @@ def test_the_play_audio_button_plays_the_audio_shown_and_wraps(page, library):
     page.el("#pPrev").click()
     page.wait(lambda d: player(page)["pos"] == "2 / 3")
     # Past 3 seconds, back to the start of the same file
-    page.driver.execute_script("const a = document.getElementById('pAudio'); a.pause(); a.currentTime = 4;")
+    page.driver.execute_script(
+        "const a = document.getElementById('pAudio'); a.pause(); a.currentTime = 4;")
     page.wait(lambda d: player(page)["time"] >= 4)
     page.el("#pPrev").click()
     page.wait(lambda d: player(page)["time"] == 0)
@@ -439,7 +443,8 @@ def test_the_play_audio_button_plays_the_audio_shown_and_wraps(page, library):
 def test_with_no_audio_shown_the_button_is_disabled(page):
     open_audio(page, "type=png")
     b = page.el("#playBtn")
-    assert not b.is_enabled() and b.get_attribute("data-tip") == "No audio files in the current view"
+    assert not b.is_enabled()
+    assert b.get_attribute("data-tip") == "No audio files in the current view"
 
 
 @pytest.mark.req("WEB-38", "WEB-03")
@@ -452,7 +457,8 @@ def test_the_buttons_tooltip_is_drawn_over_the_tiles(page):
     # The tooltip lets the pointer through; for the hit test, it mustn't
     got = page.driver.execute_script(
         "const s = document.createElement('style');"
-        "s.textContent = '#playBtn::after { pointer-events: auto !important; }'; document.head.append(s);"
+        "s.textContent = '#playBtn::after { pointer-events: auto !important; }';"
+        " document.head.append(s);"
         "const b = document.getElementById('playBtn'), r = b.getBoundingClientRect(),"
         " x = r.left + r.width / 2, y = r.bottom + 20;"
         "return [getComputedStyle(b, '::after').content,"

@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1073 tests (833 BATS, 240 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
+1074 tests (833 BATS, 241 browser), 0 without a requirement tag. Requirements 73/73 tagged, parameters and aliases 63/63 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -64,7 +64,7 @@ None.
 | WEB-10 | Library statistics | 10 | web 2, web/test_audio_page 5, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
 | WEB-12 | Settings drawer | 8 | web/test_settings 8 |
-| WEB-13 | Date filter | 14 | web/test_settings 14 |
+| WEB-13 | Date filter | 15 | web/test_keys 1, web/test_settings 14 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
 | WEB-16 | Sort order | 6 | web/test_audio 1, web/test_settings 3, web/test_websil 2 |
@@ -90,7 +90,7 @@ None.
 | WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
 | WEB-37 | The player | 23 | web/test_keys 1, web/test_player 22 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
-| WEB-39 | Player keys | 13 | web/test_keys 12, web/test_view 1 |
+| WEB-39 | Player keys | 14 | web/test_keys 13, web/test_view 1 |
 
 ## Parameters
 

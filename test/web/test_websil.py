@@ -54,7 +54,8 @@ def test_unusable_address_settings_are_listed(page):
     assert page.visible("#urlNote")
     rows = [r.text for r in page.all("#urlNoteBody tr")]
     assert rows == ["colour=red unknown setting",
-                    "sort=sideways sort is one of newest, oldest, name, album, largest, smallest, random"]
+                    "sort=sideways sort is one of newest, oldest, name, album, largest, "
+                    "smallest, random"]
     page.el("#urlNote").click()
     assert not page.visible("#urlNote")
 

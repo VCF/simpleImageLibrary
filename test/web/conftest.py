@@ -202,14 +202,17 @@ def site(tmp_path_factory):
     variant(root, "audio seek", (r"const SEEK_STEP = 10;", "const SEEK_STEP = 2;"),
             source="audio", file="websil.js")
     # alpha.flac given as 40 MB, past the 16 MB the histogram once ended at
-    variant(root, "audio big", (r'(\["[0-9a-f]+","flac",)[0-9]+,', r"\g<1>41943040,"), source="audio")
+    variant(root, "audio big", (r'(\["[0-9a-f]+","flac",)[0-9]+,', r"\g<1>41943040,"),
+            source="audio")
     shutil.copytree(root / "audio", root / "audio missing")
     oggs = list((root / "audio missing" / "images").glob("*/*.ogg"))
     assert len(oggs) == 1, "zed.ogg not found in the audio library"
     oggs[0].unlink()
-    tags = json.loads(re.search(r'"tags":(\[[^]]*\])', (root / "audio" / "web" / "imageData.js").read_text())[1])
+    built = (root / "audio" / "web" / "imageData.js").read_text()
+    tags = json.loads(re.search(r'"tags":(\[[^]]*\])', built)[1])
     variant(root, "audio twice",
-            (r'(\["[0-9a-f]+","ogg",[0-9]+,"[0-9-]+",\[[0-9,]*)\]', rf"\1,{tags.index('Animal/Dog')}]"),
+            (r'(\["[0-9a-f]+","ogg",[0-9]+,"[0-9-]+",\[[0-9,]*)\]',
+             rf"\1,{tags.index('Animal/Dog')}]"),
             source="audio")
     rows = "".join(
         f"for (let i = 0; i < {n}; i++) window.SIL_DATA.images.push("
@@ -255,6 +258,7 @@ def audio_clips(folder):
         Path: The folder.
     """
     folder.mkdir()
+
     def tone(seconds, out, *opts):
         subprocess.run(
             ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi",
@@ -315,8 +319,10 @@ def server(site):
     """
 
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
-        """Serves files quietly, and their parts for HTTP Range requests,
-        without which Chromium can't seek audio and misreads Ogg lengths."""
+        """Serves files quietly, and their parts for HTTP Range requests.
+
+        Without them, Chromium can't seek audio and misreads Ogg lengths.
+        """
 
         def log_message(self, *args):
             pass
@@ -590,6 +596,16 @@ class WebSIL:
             list[str]
         """
         return self.driver.execute_script("return window.SIL_ERRORS || []")
+
+
+@pytest.fixture(params=["audio", "audio native"])
+def library(request):
+    """The audio library, with the player in each of its modes.
+
+    Returns:
+        str: 'audio' (custom controls) or 'audio native'.
+    """
+    return request.param
 
 
 @pytest.fixture

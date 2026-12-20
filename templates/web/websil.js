@@ -2700,13 +2700,12 @@
 
   /**
    * The player's keys, in the grid and the full window view alike, while
-   * it is open (WEB-39): Space, `M`, Shift+Left / Right, `[` `]`, and in
-   * the view Up / Down for the volume.
+   * it is open (WEB-39): Space, `M`, Shift+Left / Right, `[` `]`, and Up /
+   * Down for the volume, unless a control has used them, eg the calendar.
    * @param {KeyboardEvent} e
-   * @param {boolean} inView - The full window view is open
    * @returns {boolean} Whether the key was the player's
    */
-  function playerKey(e, inView) {
+  function playerKey(e) {
     if (!playerFile()) return false;
     const k = e.key;
     const seek = { ArrowLeft: -SEEK_STEP, ArrowRight: SEEK_STEP };
@@ -2715,7 +2714,7 @@
     else if (k === 'm' || k === 'M') toggleMute();
     else if (e.shiftKey && k in seek) seekBy(seek[k]);
     else if (k === '[' || k === ']') { if (player.isList) playlistStep(k === '[' ? -1 : 1); }
-    else if (inView && k in vol) {
+    else if (k in vol && !e.defaultPrevented) {
       setVolume(volumePosition() + vol[k] * VOLUME_STEP / 100);
       flashVolume();
     }
@@ -4745,7 +4744,7 @@
         // Claim every character key, or Firefox's find as you type takes
         // the ones the lightbox doesn't use, and X and I with them
         if (e.key.length === 1) e.preventDefault();
-        if (playerKey(e, true)) { e.preventDefault(); return; }
+        if (playerKey(e)) { e.preventDefault(); return; }
         const keys = {
           ArrowRight: 1, ArrowDown: 1, PageDown: 1,
           ArrowLeft: -1, ArrowUp: -1, PageUp: -1,
@@ -4808,7 +4807,7 @@
         return;
       }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (playerKey(e, false)) { e.preventDefault(); return; }
+      if (playerKey(e)) { e.preventDefault(); return; }
       // Space does nothing in the grid, not even scroll (WEB-39)
       if (e.key === ' ') e.preventDefault();
       else if (e.key === 's' || e.key === 'S') { $('slideBtn').click(); e.preventDefault(); }

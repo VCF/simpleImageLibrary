@@ -308,8 +308,8 @@ not even a network connection.
   album, disc and track. The Play audio button, beside Slideshow, plays the
   audio shown, in the order shown, as a playlist that wraps. The player opens
   at the bottom right, and the keyboard's media keys work through it
-  * Keys, while it is open: Space plays or pauses, Up and Down set the volume
-    in the full window view, `M` mutes, Shift+Left and Shift+Right seek 10
+  * Keys, while it is open: Space plays or pauses, Up and Down set the volume,
+    `M` mutes, Shift+Left and Shift+Right seek 10
     seconds, and `[` and `]` go to the previous or next file. Keys typed into
     a text box always go to the text
 * **Field tags**: a tag can hold `@` fields that SIL fills in from each file's
