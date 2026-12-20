@@ -645,7 +645,8 @@ def test_done_queues_a_child_link_that_marks_its_tag(page):
     queue_tree(page, tree_button(page, "Animal/Cat"), "LINK", "Pets/Cat")
     assert len(tree_queue(page)) == 2
     lines = pending_manifest(page)
-    assert tree_block(lines) == ["LINK='Animal/Cat/Cat Memes -> Meme'", "LINK='Animal/Cat -> Pets/Cat'"]
+    assert tree_block(lines) == ["LINK='Animal/Cat/Cat Memes -> Meme'",
+                                 "LINK='Animal/Cat -> Pets/Cat'"]
     assert "# Add the link Cat Memes in Animal/Cat, pointing to Meme. No files move" in lines
     page.open("tree=open")
     open_tree_menu(page, tree_button(page, "Animal/Cat"))
@@ -655,13 +656,16 @@ def test_done_queues_a_child_link_that_marks_its_tag(page):
 
 
 @pytest.mark.parametrize("tag,target,name,reason", [
-    ("Meme", "Animal", "", "Enter a Link Name, or uncheck 'Add link as child of selected tag'"),
+    ("Meme", "Animal", "",
+     "Enter a Link Name, or uncheck 'Add link as child of selected tag'"),
     ("Meme", "Animal", "%%", "It needs a name, of letters, digits, space, _ and -"),
-    ("Meme", "Animal", "Cute/Dog", "The link is made in this tag, so its name can't hold '/' or ':'"),
+    ("Meme", "Animal", "Cute/Dog",
+     "The link is made in this tag, so its name can't hold '/' or ':'"),
     ("Meme", "Animal", "See also - Pets", "A tag can't start with 'See also - '"),
     ("Animal", "Meme", "Dog", "'Animal/Dog' already exists"),
     ("Animal/Dog", "Animal", "Up", "This tag is the target or inside it: the link would loop"),
-    ("Animal/Dog", "Animal/Dog", "Self", "This tag is the target or inside it: the link would loop"),
+    ("Animal/Dog", "Animal/Dog", "Self",
+     "This tag is the target or inside it: the link would loop"),
     ("Animal/Dog", "Doge", "Self", "This tag is the target or inside it: the link would loop"),
     ("Meme", "Date/2021", "Old", "'Date' is a reserved tag; SIL won't use it here"),
     ("Meme", "Meme/Pics/Cats", "Pics", "The target can't be the link or inside it"),

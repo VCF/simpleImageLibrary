@@ -186,9 +186,30 @@
     <div class="treetools">
       <button type="button" id="collapseBtn" class="ib" data-tip="Collapse all" aria-label="Collapse all"><svg class="i sm"><use href="#i-collapse"/></svg></button>
       <button type="button" id="expandBtn" class="ib" data-tip="Expand all" aria-label="Expand all"><svg class="i sm"><use href="#i-expand"/></svg></button>
-      <button type="button" id="treeHelpBtn" class="ib hb" data-tip="Click a tag to require it, Shift+click to exclude it, Alt or Ctrl+click to match it exactly (not tags below). Click it again to remove it." aria-label="Tag tree help">?</button>
+      <label class="treefind">
+        <svg class="i sm"><use href="#i-search"/></svg>
+        <input id="treeFind" autocomplete="off" spellcheck="false" placeholder="Find tag"
+               aria-label="Find tag in the tree; end with + to show the tags below it too">
+      </label>
+      <button type="button" id="treeHelpBtn" class="ib hb tipr" aria-expanded="false" aria-controls="treeHelp" data-tip="Tag tree help" aria-label="Tag tree help">?</button>
+      <div id="treeHelp" class="keyhelp" role="dialog" aria-label="Tag tree help" hidden>
+        <table>
+          <tr><th>Click</th><td>Require a tag</td></tr>
+          <tr><th>Shift+click</th><td>Exclude it</td></tr>
+          <tr><th>Alt or Ctrl+click</th><td>Match it exactly, not the tags below it</td></tr>
+          <tr><th>Click again</th><td>Remove its filter</td></tr>
+          <tr><th>Right-click</th><td>Rename, map, link or remove it</td></tr>
+        </table>
+        <h3>Find tag</h3>
+        <table class="examples">
+          <tr><th>an</th><td>Tags whose own name holds "an", in any case: Animal, but not Dog below it</td></tr>
+          <tr><th>an+</th><td>Those tags, and every tag below them</td></tr>
+          <tr><th>Esc</th><td>Clear the search</td></tr>
+        </table>
+      </div>
     </div>
     <div id="treeBody"></div>
+    <div id="treeNone" hidden>No tag matches</div>
   </aside>
   <main>
     <div id="grid"></div>

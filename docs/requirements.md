@@ -2398,8 +2398,11 @@ The WEB requirements name the page's parts as follows
   scrolled into view, focused and briefly highlighted. Filters are unchanged
 * The top level starts open and the levels below closed. ▸ and ▾ open and close
   a branch
-* Buttons pinned at the top of the pane collapse every branch (leaving the top
-  level), expand every branch, and show the clicks it takes ([WEB-22](#web-22))
+* Pinned at the top of the pane are buttons to collapse every branch (leaving
+  the top level) and expand every branch, the Find tag box
+  ([WEB-42](#web-42)), and `?`. A click on `?` opens the tag tree help, under
+  them: the clicks the tree takes ([WEB-22](#web-22)) and how Find tag
+  searches. Clicking `?` again, Escape or a click elsewhere closes it
 * The counts are of the whole library, whatever the filters
 * Whether it is open is kept only in the page's address, as `tree=open`
   ([WEB-20](#web-20))
@@ -3330,3 +3333,25 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
 * The tree marks an entry with a queued change, in the queued color with a
   dotted underline and the manifest lines as its tooltip; its menu offers
   Unqueue ([WEB-40](#web-40))
+
+<a id="web-42"></a>
+# WEB-42 Find tag
+
+* The Find tag box sits in the tag tree's pinned tools, between Expand all and
+  `?`, with a magnifier inside it on the left ([WEB-21](#web-21))
+* Typing in it shows only the tree's entries whose own name holds the text,
+  case ignored: `an` finds `Animal`, but not `Animal/Dog`, as `Dog` lacks it.
+  Tags, `LINK` aliases and `SEEALSO` links match by the name the tree shows,
+  not by their target
+* Ending the text with `+` also shows every entry below each one found, at any
+  depth: `an+` shows `Animal` and all the tags below it
+* The tags above an entry found show too, greyed and open, as the way to it.
+  Without `+`, a tag found keeps the entries below it, closed, unless one of
+  them was found too
+* Where the text is in a name is highlighted. When nothing is found, the tree
+  says "No tag matches"
+* Escape in the box clears it, and a second Escape leaves it. Clearing the
+  search puts the branches back as they were open or closed before it began;
+  Collapse all and Expand all during a search set what is put back
+* A search changes no filter, and is not kept in the page's address. Clicking a
+  `SEEALSO` link whose target the search hides clears the search first

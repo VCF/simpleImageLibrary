@@ -259,7 +259,9 @@ not even a network connection.
   and `H` or `?` lists every key
 * **Filter** by tags, typed with autocomplete or picked from the tag tree. A
   tag's `SEEALSO` links come first in the tree, in a color of their own, and
-  clicking one jumps to the tag it points to, without filtering. All
+  clicking one jumps to the tag it points to, without filtering. The tree's
+  Find tag box shows only the tags whose names hold some text, and with a `+`
+  after it, the tags below them as well; its `?` lists the clicks. All
   tags given must match, and `!` excludes a tag, eg `SciFi` and `!Fantasy`. A
   tag also matches the tags below it: `Animal` includes `Animal/Dog`, and with
   `LINK=Pet/Dog -> Animal/Dog`, `Pet` includes `Animal/Dog` too. `=`

@@ -3466,6 +3466,8 @@
     const name = [...document.querySelectorAll('#treeBody button.tn[data-tag]')]
       .find((b) => b.dataset.tag === key && !b.parentElement.querySelector('.alias'));
     if (!name) return;
+    // A search may have hidden it
+    if (name.closest('li[hidden]')) setTreeFind('');
     for (let ul = name.closest('ul'); ul && ul.id !== 'treeBody'; ul = ul.parentElement.closest('ul')) {
       if (!ul.hidden) continue;
       ul.hidden = false;
@@ -3487,12 +3489,121 @@
    * @returns {void}
    */
   function setTreeOpen(open) {
-    for (const li of document.querySelectorAll('#treeBody li')) {
-      const sub = li.querySelector(':scope > ul');
-      if (!sub) continue;
-      sub.hidden = !open;
-      li.querySelector('.tw').textContent = open ? '▾' : '▸';
+    for (const li of document.querySelectorAll('#treeBody li')) setBranch(li, open);
+    // Kept when a search is cleared
+    if (treeOpenBefore) treeOpenBefore = treeOpenBefore.map(([li]) => [li, open]);
+  }
+
+  /**
+   * Open or close one branch of the tag tree.
+   * @param {HTMLLIElement} li - The branch's entry; one with nothing below
+   *     it is left as it is
+   * @param {boolean} open
+   * @returns {void}
+   */
+  function setBranch(li, open) {
+    const sub = li.querySelector(':scope > ul');
+    if (!sub) return;
+    sub.hidden = !open;
+    li.querySelector(':scope > div > .tw').textContent = open ? '▾' : '▸';
+  }
+
+  /**
+   * The tag tree's branches, as open or closed, from before a search
+   * began, to put back when it is cleared; null while there is no search.
+   * @type {?Array<Array<(HTMLLIElement|boolean)>>}
+   */
+  let treeOpenBefore = null;
+
+  /**
+   * Set the Find tag box, and search the tag tree for it.
+   * @param {string} text
+   * @returns {void}
+   */
+  function setTreeFind(text) {
+    $('treeFind').value = text;
+    findInTree(text);
+  }
+
+  /**
+   * Find tags in the tag tree by name (WEB-42). Only entries whose own name
+   * holds the text, case ignored, are shown, with the tags above them, open
+   * and greyed, as the way to them. A trailing '+' shows every entry below
+   * each one found as well. Without it, a tag found keeps what is below it,
+   * closed, unless something below was found too. Clearing the search puts
+   * the branches back as they were before it.
+   * @param {string} text - The search, as typed
+   * @returns {void}
+   */
+  function findInTree(text) {
+    const plus = /\+\s*$/.test(text);
+    const want = text.replace(/\+\s*$/, '').trim().toLowerCase();
+    const top = $('treeBody').firstElementChild;
+    if (!top) return;
+    const all = top.querySelectorAll('li');
+    if (!want) {
+      for (const li of all) {
+        li.hidden = false;
+        li.classList.remove('way');
+        markFound(li, -1, 0);
+      }
+      if (treeOpenBefore) for (const [li, open] of treeOpenBefore) setBranch(li, open);
+      treeOpenBefore = null;
+      $('treeNone').hidden = true;
+      return;
     }
+    if (!treeOpenBefore) {
+      treeOpenBefore = [...all].filter((li) => li.querySelector(':scope > ul'))
+        .map((li) => [li, !li.querySelector(':scope > ul').hidden]);
+    }
+    const visit = (ul, under) => {
+      let any = false;
+      for (const li of ul.children) {
+        const at = li.querySelector(':scope > div > .tn').textContent.toLowerCase().indexOf(want);
+        const hit = under || at >= 0;
+        markFound(li, at, want.length);
+        const sub = li.querySelector(':scope > ul');
+        const below = sub ? visit(sub, hit && plus) : false;
+        if (hit && sub && !below) {
+          for (const d of sub.querySelectorAll('li')) { d.hidden = false; d.classList.remove('way'); }
+        }
+        li.hidden = !hit && !below;
+        li.classList.toggle('way', !hit && below);
+        setBranch(li, below);
+        any = any || hit || below;
+      }
+      return any;
+    };
+    $('treeNone').hidden = visit(top, false);
+  }
+
+  /**
+   * Mark where a search was found in a tag tree entry's name, or unmark it.
+   * @param {HTMLLIElement} li - The entry
+   * @param {number} at - Where in its name the search starts; -1 for nowhere
+   * @param {number} length - The search's length
+   * @returns {void}
+   */
+  function markFound(li, at, length) {
+    const name = li.querySelector(':scope > div > .tn');
+    const label = name.textContent;
+    if (at < 0) {
+      if (name.firstElementChild) name.textContent = label;
+      return;
+    }
+    const mark = document.createElement('mark');
+    mark.textContent = label.slice(at, at + length);
+    name.replaceChildren(label.slice(0, at), mark, label.slice(at + length));
+  }
+
+  /**
+   * Show or hide the tag tree help.
+   * @param {boolean} open
+   * @returns {void}
+   */
+  function setTreeHelp(open) {
+    $('treeHelp').hidden = !open;
+    $('treeHelpBtn').setAttribute('aria-expanded', open);
   }
 
   /**
@@ -5736,6 +5847,20 @@
     $('onlySelBtn').addEventListener('click', () => showOnlySelected(!state.onlySelected));
     $('expandBtn').addEventListener('click', () => setTreeOpen(true));
     $('collapseBtn').addEventListener('click', () => setTreeOpen(false));
+    $('treeFind').addEventListener('input', () => findInTree($('treeFind').value));
+    // Escape clears the search, then leaves the box
+    $('treeFind').addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if ($('treeFind').value) setTreeFind(''); else $('treeFind').blur();
+      e.stopPropagation();
+    });
+    $('treeHelpBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      setTreeHelp($('treeHelp').hidden);
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!$('treeHelp').hidden && !$('treeHelp').contains(e.target) && !$('treeHelpBtn').contains(e.target)) setTreeHelp(false);
+    });
     $('addTagsBtn').addEventListener('click', () => queueChange('TAG'));
     $('untagBtn').addEventListener('click', () => queueChange('UNTAG'));
     $('pendingBtn').addEventListener('click', showPending);
@@ -5942,6 +6067,7 @@
       }
       // Escape in the filter box closes its help as well as its list
       if (e.key === 'Escape' && !$('filterHelp').hidden) { setFilterHelp(false); return; }
+      if (e.key === 'Escape' && !$('treeHelp').hidden) { setTreeHelp(false); $('treeHelpBtn').focus(); return; }
       // Escape closes the calendar first, then the drawer it is in
       if (e.key === 'Escape' && !$('calendar').hidden) {
         closeCalendar();

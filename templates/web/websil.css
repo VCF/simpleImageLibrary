@@ -366,18 +366,33 @@ svg.i.f { fill: currentColor; stroke: none; }
 /* Pinned at the top while the tree scrolls, covering the pane up to the
    window's top so no tag shows beside the bar. A sticky box keeps within
    the pane's padding, so it is pulled up out of it, as far as by its
-   margin. Its buttons' tips hang from the whole toolbar, wrapping to the
-   pane's width, so none is cut off */
+   margin. The tag tree help hangs from it */
 .treetools {
   position: sticky; top: calc(-18px - var(--barH)); z-index: 5; display: flex; align-items: center; gap: 4px;
   margin: calc(-18px - var(--barH)) -10px 6px; padding: calc(var(--barH) + 10px) 10px 6px;
   background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.treetools .ib { position: static; width: 28px; height: 28px; }
+.treetools .ib { width: 28px; height: 28px; flex: none; }
 .treetools .hb { font-weight: 700; font-size: 14px; }
+/* Tips start at their button's edge, as a centred one would be cut off by
+   the pane's edge */
 .treetools [data-tip]:hover::after, .treetools [data-tip]:focus-visible::after {
-  top: calc(100% + 4px); left: 10px; right: 10px; transform: none; white-space: normal;
+  top: calc(100% + 4px); left: 0; transform: none;
 }
+.treetools .tipr[data-tip]:hover::after, .treetools .tipr[data-tip]:focus-visible::after { left: auto; right: 0; }
+/* Find tag (WEB-42): a lens inside the box, at its left */
+.treefind { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; }
+.treefind svg.i { position: absolute; left: 7px; color: var(--ink2); pointer-events: none; }
+#treeFind { width: 100%; height: 28px; padding: 2px 6px 2px 27px; font-size: 13px; }
+#treeFind:focus-visible { outline: none; border-color: var(--accent); }
+#treeHelp {
+  position: absolute; z-index: 6; top: calc(100% + 4px); left: 8px; right: 8px;
+  font-size: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
+}
+#treeHelp th { white-space: normal; width: 7em; }
+/* No tip over the help it has opened */
+.treetools [aria-expanded="true"][data-tip]::after { display: none; }
+#treeHelp h3:first-child { margin-top: 2px; }
 #tree ul { list-style: none; margin: 0; padding-left: 14px; }
 #treeBody > ul { padding-left: 0; }
 #tree li > div { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
@@ -395,6 +410,11 @@ svg.i.f { fill: currentColor; stroke: none; }
 /* An entry with a queued tree change (WEB-41) */
 #tree .tn.queued { color: var(--pending); text-decoration: underline dotted; }
 /* The tag a SEEALSO link jumped to */
+/* Find tag (WEB-42): a tag shown only as the way to one found, and what
+   was found in a name */
+#tree li.way > div .tn:not(.in):not(.out) { color: var(--ink2); }
+#tree .tn mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 2px; }
+#treeNone { color: var(--ink2); font-style: italic; padding: 4px 2px; }
 #tree .tn.jumped { animation: treeJump 1.6s ease-out; border-radius: 3px; }
 @keyframes treeJump { 0%, 40% { background: var(--see); color: var(--bg); } 100% { background: transparent; } }
 

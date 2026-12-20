@@ -14,6 +14,20 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: Find tag box in the tag tree, to show only the tags whose names hold
+  some text; end it with `+` to show the tags below them too
+
+### Changed
+
+* WebSIL: the tag tree's `?` opens its help on a click, rather than as a
+  tooltip, and the help says how Find tag searches
+
+### Internal
+
+* Tag tree tests for Find tag and the help (WEB-42)
+
 ## 2.3.0 - 2026-12-20
 
 Not released: a version tag only.
