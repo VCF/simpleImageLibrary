@@ -390,8 +390,8 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
      may rename it, eg to `simpleImageLibrary` as below:
 
      ```bash
-     tar xzf simpleImageLibrary-1.0.0.tar.gz
-     mv simpleImageLibrary-1.0.0 simpleImageLibrary
+     tar xzf simpleImageLibrary-2.0.0.tar.gz
+     mv simpleImageLibrary-2.0.0 simpleImageLibrary
      ```
 
    * **git clone**, to follow development, run the tests, or contribute. This

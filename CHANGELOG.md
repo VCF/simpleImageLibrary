@@ -14,6 +14,15 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.0.0 - 2026-12-19
+
+Audio arrives: SIL loads, tags and stores music as it does images, and
+WebSIL shows and plays it. Tags can now be filled in from a file's own
+fields (`TAG=Audio/@Artist/@Album`). This is a major version because some
+behavior changes incompatibly: `@` and `|` in a typed tag are refused rather
+than removed, runs of spaces in tags merge, a WebSIL address with `from` but
+no `to` shows one day, and `perl` is now required.
+
 ### Added
 
 * `SHRINKMINPSNR` (default `30`) and `SHRINKVIDPSNR` (default `18`): how close
@@ -25,7 +34,6 @@ See these documents for more detail:
 * WebSIL: the date filter has its own calendar, with a dot behind each day
   that grows with the images added then that pass the other filters. `←` and
   `→` move the dates a day at a time, and `Clear date filter` clears them
-
 * `@Field` in `TAG` and `UNTAG` fills a tag from the image:
   `TAG=Sites/@DomainName` files a download by its site, and `@BaseName` takes
   the file's name. `@BaseName|Unnamed` falls back to the next with a value. An
@@ -116,7 +124,6 @@ See these documents for more detail:
   This is checked before shrinking, so another picture is `NOMATCH` without
   being shrunk first; the shrink is then held to `SHRINKMINPSNR` as usual.
   `REFETCHED` reports the PSNR
-
 * Tags tidy whitespace as names do: any whitespace becomes a space and runs
   of spaces become one, so `Big  red  thing` and `Big red thing` are one
   tag. A tag folder made earlier with a run of spaces is reused
@@ -124,7 +131,6 @@ See these documents for more detail:
   also clearing the selection
 * WebSIL: Backspace in the selection bar's empty tag box no longer removes
   the last tag picked, which was easy to do by accident; a tag's × removes it
-
 * `@` and `|` in a typed tag are refused (`BADTAGFIELD`) instead of quietly
   removed, as they now mark fields. The image is still stored, with its
   other tags. `LINK` and `REMAP` refuse them too
@@ -134,9 +140,6 @@ See these documents for more detail:
 * A manifest stopped part way writes the whole reason into its error log
 
 ### Fixed
-
-* A manifest's error log no longer starts with an empty "To reload failed
-  images" heading when two or more failures name no setting to change
 
 * WebSIL: the settings drawer no longer opens partly off the left edge of a
   narrow window
@@ -150,39 +153,9 @@ See these documents for more detail:
 
 ### Internal
 
-* `src/webcache.sh` and `test/webcache.bats`: the page's audio data and its
-  cache (WEB-34). `audioProbe` reads a file's tags, length and cover in one
-  ffprobe call; `audioTags` uses it
-* `srcLib` keeps its variables local, so a library that loads others is
-  marked as loaded, and isn't sourced again (resetting its globals) on every
-  later `srcLib`
-* `src/album.sh`, tested in `test/album.bats` (AUD-04); `logRow` and
-  `logFailure` (src/report.sh) log what isn't one URI, such as an album folder
-
-* `imagePsnr` (src/image.sh) measures PSNR between two images, one frame
-  each, on white, at the smaller size; shared by the shrink and `REFETCH`
-  checks. A new `decibels` parameter type. Tests include regressions for a
-  flat background that flips ~90 fingerprint bits under any re-encoding
-* `make test`, `test-spaces` and `webtest` run tests in parallel, sized to
-  the cores (GNU parallel, pytest-xdist; `JOBS=N` overrides): `make test`
-  drops from ~17.5 to ~3.6 minutes
-* `make coverage` reports the functions and commands in `sil.sh` and `src/`
-  that no BATS test runs
-* `make webcoverage` reports the functions, lines and branches in
-  `websil.js` that no browser test runs
-* Tests added for paths the coverage reports showed untested, in bash and
-  WebSIL, including videos in the grid and full window view
-* Requirements: WEB-01 split into WEB-01..WEB-32, one per WebSIL feature;
-  TECH-02 sets out the test tooling; every test now tags a requirement
-* Removed `setTilda`, which nothing in SIL called
-* Changelog upkeep set out in `docs/conventions.md`
-* Requirements TAG-04 (extracted tags), TAG-06 (source fields), TAG-07
-  (automatic tags) and REQ-17 (automatic names), with tests in
-  `test/fields.bats`; the field lists are `src/tagFields.tsv` and
-  `src/tagFieldsIgnored.tsv`, checked by a test. A test checks the README's
-  package list against what SIL asks for
-* `test/copy.bats` no longer shadows `storedHash` with its own helper, which
-  had stopped every COPY and MOVE test since audio IDs came in
+* `make test`, `test-spaces` and `webtest` run in parallel, sized to the
+  cores; `make coverage` and `make webcoverage` report what no test runs.
+  Every test tags a requirement, and WEB-01 is split into WEB-01..WEB-39
 
 ## 1.0.0 - 2026-12-05
 
