@@ -26,6 +26,22 @@ See these documents for more detail:
 
 * WebSIL: Open image (audio) in new tab is now an icon in the menu bar, and the
   name box takes the rest of its line (WEB-24, WEB-27)
+* WebSIL: the gear menu gives the operations friendly names with tooltips,
+  marks those already queued with an arrow that cancels them, and closes alone
+  when one is picked (WEB-43)
+* WebSIL: every queued operation has a chip in the full window view, not only
+  `SILREMOVE`, and an operation is queued for a file at most once (WEB-27)
+* WebSIL: `SILREFETCH` no longer asks for `SHRINK`; the manifest lists the
+  library's import settings, commented out, before the block, and marks what to
+  edit with `TODO`. The queued changes dialog says which operations need or may
+  want changes (WEB-27, WEB-32)
+* WebSIL: the name box's hint is "Optional name", and it widens while focused
+  (WEB-26)
+
+### Fixed
+
+* WebSIL: Select in the context menu of the full window view no longer closes
+  the menu on its first click; the gear menu marks one entry at a time
 
 ## 2.5.0 - 2026-12-20
 

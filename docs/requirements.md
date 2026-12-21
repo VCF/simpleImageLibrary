@@ -2575,7 +2575,10 @@ The WEB requirements name the page's parts as follows
 
 * The name box names the image clicked ([WEB-29](#web-29)), even when the menu
   targets a selection, as its tooltip then says. It holds the image's name (or
-  the queued one) without its number, with the hint "Provide optional name"
+  the queued one) without its number, with the hint "Optional name"
+* The menu bar leaves it little room, so while it has the focus it widens to
+  about three times that, over the menu's right edge if need be (kept in the
+  window), and goes back when the focus leaves
 * Enter queues the name and closes the menu; a name refused leaves it open
 * A name typed there is queued however the menu closes, except by Escape, which
   discards it
@@ -2589,8 +2592,16 @@ The WEB requirements name the page's parts as follows
   tag box ([WEB-25](#web-25)), not the filter box. The context menu's gear menu
   ([WEB-43](#web-43)) offers them too, for the file clicked only
 * The autocomplete and chips show them in purple, described as `SIL:` operations
-* Only one can be added at a time, and none removed, but for `SILREMOVE` in the
-  full window view (below)
+* Only one can be added at a time
+* A file is queued for an operation at most once: queueing it again for a file
+  already queued for it changes nothing for that file, and the toast says so
+  (eg `Already queued: SILCOPY`) when every file was. So the manifest names each
+  operation and file pair once, wherever the queue entries came from
+* The full window view's info line shows each operation queued for its file as
+  a chip before its tags, purple as in autocomplete (or as a color later given
+  to that operation), but `SILREMOVE`, red with yellow text to alarm. Its `×`
+  (eg "Don't copy to another library") takes the file out of that queued
+  operation, leaving any other files in it
 * They apply to audio files as to images, but for `SILMAKEGIF`
   ([REQ-15](#req-15) refuses audio): it isn't offered in the context menu of an
   audio file or a selection of audio only, and typed there, or in the selection
@@ -2613,33 +2624,66 @@ The WEB requirements name the page's parts as follows
 ## SILCOPY and SILMOVE
 
 * Queue a `COPY` or `MOVE` block ([REQ-14](#req-14)). Each block is preceded by
-  comments saying what it does and how to give the target, which is written as
+  comments saying what it does and, on a line starting `# TODO:`, how to give the
+  target, which is written as
   `update/this/path/to/your/desired/destination/library`, a placeholder SIL
   refuses until it is replaced. It ends with `STOPCOPY` or `STOPMOVE`. A `MOVE`
-  block's comments stress that it deletes the images from this library
+  block's comments stress that it deletes the images from this library. Eg:
+
+  ```
+  # Copy 1 image(s) from this library to another one.
+  # TODO: Before running this file, replace the path after "->" below with the
+  # folder of the library to send them to. It must already be a SIL library;
+  # SIL refuses the placeholder. They keep their tags and sources there.
+  COPY /path/of/this/library -> update/this/path/to/your/desired/destination/library
+  a334a2fde71246f6dbee457a3d696da43bca2e34
+  STOPCOPY
+  ```
 * A queued move is done once the data no longer has its images; a queued copy,
   once the data is rebuilt after it was queued
 
 ## SILREFETCH
 
-* First asks "Refetching ... optionally change SHRINK to [ ] KB". Empty keeps
-  the library's own `SHRINK`, and `0` keeps downloads as they are; anything but
-  a number of KB is refused. Cancelling queues nothing
+* Queues at once, asking nothing: the settings are changed, if wanted, in the
+  manifest, as the queued changes dialog says ([WEB-32](#web-32))
 * Queues a `REFETCH` block (`REFETCH` of a hash, see
-  [parameters.md](./parameters.md)): `REFETCH`, the hashes, `REFETCH=off`. A
-  `SHRINK` given is set before the block, and `SHRINK=` after it restores the
-  library's own ([REQ-06](#req-06)). Refetches with different `SHRINK` values
-  are separate blocks
+  [parameters.md](./parameters.md)): `REFETCH`, the hashes, `REFETCH=off`.
+  Before it, after the comments saying what it does, a `# TODO:` comment says
+  that the settings below are the library's import settings, which may be
+  uncommented and changed, then each of them, commented out, with its value:
+  `SHRINK`, `SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL`, `SHRINKMINPSNR`,
+  `FLATTEN`, `SHRINKVID`, `SHRINKVIDPSNR` and `REFETCHPSNR`. After the block, a
+  comment says that a setting uncommented stays set for the rest of the file,
+  where only removals follow. Eg:
+
+  ```
+  # Download 1 image(s) again from the web addresses they came from. ...
+  # TODO: The settings below are the library's import settings. You may wish
+  # to uncomment and change some of them, eg SHRINK
+  # SHRINK=400kb
+  # SHRINKMINPSNR=30
+  # SHRINKMINQUAL=40
+  # ...
+  REFETCH
+  a334a2fde71246f6dbee457a3d696da43bca2e34
+  REFETCH=off
+  ```
+
+* The values are those of the configuration files and defaults when the data
+  was built ([REQ-02](#req-02)), which `BUILDWEB` records for the page; a
+  setting given only on that run's command line is not one of them. Data built
+  before they were recorded gives the names without values
+* A refetch queued with a `SHRINK` by an earlier version keeps it: `SHRINK` is
+  set before its block and `SHRINK=` after it restores the library's own
+  ([REQ-06](#req-06))
 * Done once the data is rebuilt after it was queued
 
 ## SILREMOVE
 
 * Queues a `REMOVE` block: `REMOVE`, the hashes, `REMOVE=off`
 * Done once the data no longer has its images
-* The full window view's info line shows a file queued for removal with a
-  `SILREMOVE` chip before its tags, red with yellow text to alarm. Its `×`
-  ("Don't remove from the library") takes the file out of the queued removal,
-  leaving any other files in it. Other operations have no chip
+* Its chip in the full window view (above) is red with yellow text; its `×`
+  says "Don't remove from the library"
 
 <a id="web-28"></a>
 # WEB-28 Tag autocomplete
@@ -2767,8 +2811,17 @@ The WEB requirements name the page's parts as follows
   * Discard all changes, after asking to confirm
   * The command to run it, `sil LIBRARY=<library> BUILDWEB ~/Downloads/<file>`,
     to adjust if the browser saves elsewhere, and what to do with copied text
-  * With copies or moves queued, a note to replace the target placeholder first
-    ([WEB-27](#web-27))
+  * With operations queued that need or may want changes before the manifest
+    is run, a `SIL Utility functions:` note saying that some operations queued
+    in the manifest require (or, when none need a change, can optionally have)
+    customization, and are marked TODO in it. Then a bullet for each such
+    operation queued ([WEB-27](#web-27)), with `Required` in red or `Optional`
+    in blue:
+    * `SILMOVE` and `SILCOPY`: Required - enter the path of the destination
+      library, now the placeholder
+      `update/this/path/to/your/desired/destination/library`
+    * `SILREFETCH`: Optional - the files will be fetched again from their
+      original source; you may want to change import settings such as `SHRINK`
   * The manifest itself, read only
 * Single changes are undone where they were made, eg the info line's ×
   ([WEB-05](#web-05)), not in the dialog
@@ -3412,26 +3465,47 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
 
 * Tooltip `SIL utility actions`. Clicking it opens the gear menu under it;
   clicking it again, or Escape, closes the gear menu only
-* The gear menu starts with a heading, `SIL utility actions: this image`
-  (`this audio file`). When the context menu targets a selection, it adds `only`
-  (`this image only`), as the tag box acts on the whole selection
-* Then the operations ([WEB-27](#web-27)), each with its description, in
-  purple as in autocomplete: `SILMAKEGIF` (left out for an audio file),
-  `SILCOPY`, `SILMOVE` and `SILREFETCH`. Then, after a line, `SILREMOVE` in
-  red. Then, after a line, `Copy ID`
+* The gear menu starts with a heading, `Add SIL utility actions to manifest:`
+* Then the operations ([WEB-27](#web-27)), by friendly names, purple as in
+  autocomplete; then, after a line, the removal in red; then, after a line,
+  `Copy ID`. Each has a tooltip saying what it does, its text wrapped:
+
+  | Entry | For | Tooltip |
+  | --- | --- | --- |
+  | `Export Image` (`Export Video`) | `SILMAKEGIF`, left out for audio | Queues a SILMAKEGIF manifest operation to export this image (video) as a GIF file |
+  | `Copy to Other Library` | `SILCOPY` | Queues a SILCOPY manifest operation to copy this file and its tags into a different SIL library. See the Move operation below if you would also like the file to be removed from this library. The manifest text will include guidance to configure the copy. |
+  | `Move to Other Library` | `SILMOVE` | Queues a SILMOVE manifest operation to move this file and its tags into a different SIL library, and then remove the file from this library. See the above Copy operation if you want the image to remain here. The manifest text will include guidance to configure the move. |
+  | `Refetch From Source` | `SILREFETCH` | Queues a SILREFETCH manifest operation to freshly import this file from its original source. Generally used if you wish to change settings that modify the file on import, such as SHRINK |
+  | `Delete From Library` | `SILREMOVE` | Queues a SILREMOVE manifest operation to delete this file from the library. |
+  | `Copy ID` | | Copy SIL's internal hexadecimal ID to the clipboard |
+
+  * Later: with `SILEXPORT`, `Export Image` (`Video`, `Audio`, then offered for
+    audio too) says: Queues a SILEXPORT manifest operation to export this image
+    (video, audio) file to another format. The manifest text will include
+    guidance to configure the export
 * Picking an operation does what adding it in the tag box does, for the file
-  clicked only: `SILREFETCH` first asks for `SHRINK`, and a toast says what was
-  queued. It closes the context menu
+  clicked only, and a toast says what was queued. It closes the gear menu,
+  leaving the context menu open
+* An operation already queued for the file has a ↶ arrow (an inline SVG, as the
+  icons) before its name. Clicking the arrow takes the file out of that queued
+  operation, as the info line's `×` does; its tooltip says eg `Cancel the
+  currently-queued SILCOPY request`. Clicking the entry itself queues nothing
+  more ([WEB-27](#web-27))
 * `Copy ID` copies the file's ID (an image's hash, or an audio file's ID) to the
-  clipboard, and a toast says whether it worked. It closes the context menu
-* Up and Down move through the gear menu, and Enter picks
+  clipboard, and a toast says whether it worked. It closes the gear menu,
+  leaving the context menu open
+* The entry under the pointer, or the one Up and Down move to, is the one
+  marked: only one is marked at a time. Enter picks the one marked
 
 ## Open in new tab
 
 * The usual square with an arrow leaving its upper right corner. Tooltip `Open
   image in new tab` (`Open audio in new tab`)
 * Opens the file clicked in a new tab: an audio file plays in the browser's own
-  player. A page from `file://` can't read its images' pixels, so can't copy
+  player. It is a link (`target="_blank"`), so the browser's own settings
+  decide whether the tab opens in the background: a middle-click or Ctrl+click
+  opens it there in every browser. A page can't open a background tab itself,
+  and most browsers bring a plain click's tab to the front. A page from `file://` can't read its images' pixels, so can't copy
   them; the browser's own menu can
 * Leaves the context menu open
 
