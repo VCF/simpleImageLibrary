@@ -314,6 +314,11 @@ not even a network connection.
   pointer. Right-clicking a selected image in the grid tags every selected
   image. Shift+right-click gives the browser's own menu. In the full window
   view, `/` opens the menu at the pointer too
+* **Tag from the tree**: in the full window view, the tag tree icon (or `T`)
+  opens the tag tree beside the image. Its tags are colored by the file
+  shown, blue if it has them and green if queued, and a click toggles one.
+  A branch of `LINK` aliases, eg `Tag Collections/Lab work`, then works as a
+  set of tags often used together
 * **Reorganize tags**: right-click a tag, alias or "see also" link in the tag
   tree to queue `REMAP`, `LINK`, `TAGRENAME` or `SEEALSO` on it, or to remove
   a link; hover an operation's ⓘ for what it does. Queued tree changes are

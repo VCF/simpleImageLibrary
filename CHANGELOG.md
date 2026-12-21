@@ -14,6 +14,20 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: the full window view has a tag tree icon, and `T`, to open the tag
+  tree beside it. A click in it toggles a tag on the file shown, and its tags
+  are colored by the file: blue if assigned, green if queued, struck through
+  if queued for removal. A tree of `LINK` aliases can then serve as a
+  collection of tags often used together. The browser keeps whether it is
+  open ([WEB-46], [WEB-04], [WEB-21])
+
+### Internal
+
+* WebSIL tests for the full window view's tag tree in
+  `test/web/test_viewtree.py`
+
 ## 2.8.0 - 2026-12-21
 
 ### Added
@@ -472,6 +486,7 @@ The initial release.
 [REQ-11]: docs/requirements.md#req-11
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
+[WEB-04]: docs/requirements.md#web-04
 [WEB-19]: docs/requirements.md#web-19
 [WEB-20]: docs/requirements.md#web-20
 [WEB-21]: docs/requirements.md#web-21
@@ -488,3 +503,4 @@ The initial release.
 [WEB-43]: docs/requirements.md#web-43
 [WEB-44]: docs/requirements.md#web-44
 [WEB-45]: docs/requirements.md#web-45
+[WEB-46]: docs/requirements.md#web-46

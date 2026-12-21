@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1246 tests (873 BATS, 373 browser), 0 without a requirement tag. Requirements 79/79 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1278 tests (873 BATS, 405 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -97,6 +97,7 @@ None.
 | WEB-43 | Context menu: menu bar | 20 | web/test_menu 1, web/test_menubar 19 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
+| WEB-46 | Tag tree in the full window view | 32 | web/test_viewtree 32 |
 
 ## Parameters
 
@@ -120,8 +121,8 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 254 |  |
-| LINK | 59 |  |
+| LIBRARY | 257 |  |
+| LINK | 60 |  |
 | MAKEGIF | 24 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MOVE | 21 | MV (1), SILMOVE (7) |
 | NAME | 60 | RENAME (5) |
@@ -142,11 +143,11 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 194 | TAGS (8) |
+| TAG | 201 | TAGS (8) |
 | TAGRENAME | 36 | RENAMETAG (17) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
-| UNTAG | 28 | UNTAGS (1) |
+| UNTAG | 31 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
 

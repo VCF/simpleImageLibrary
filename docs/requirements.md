@@ -2034,6 +2034,7 @@ The WEB requirements name the page's parts as follows
 * Videos play, muted and looping, with their controls. The next image is loaded
   ahead. Audio files are shown as [WEB-36](#web-36) says
 * `X` selects or unselects the image ([WEB-31](#web-31))
+* `T` opens or closes the tag tree beside the view ([WEB-46](#web-46))
 * `H` or `?` shows or hides the key help, which lists the view's keys and what a
   click does
 * Escape closes the key help, if open, else leaves the view, as does the ✕ at
@@ -2431,6 +2432,8 @@ The WEB requirements name the page's parts as follows
 * Right-clicking an entry opens the tree menu, to rename, map, link or remove
   it ([WEB-40](#web-40)). An entry with a queued change is marked
   ([WEB-41](#web-41))
+* The full window view can show it too, to tag the file shown
+  ([WEB-46](#web-46))
 
 <a id="web-22"></a>
 # WEB-22 Tag tree and tag filters
@@ -3646,6 +3649,8 @@ Science/Chemistry`, `PPE -> OSHA/PPE` and so on, for tags often used together
   * Only the tag itself: a tag above an assigned one is colored only when the
     file has it too, eg `Animal` is plain for a file tagged `Animal/Dog`
   * A queued tree change keeps its dotted underline ([WEB-41](#web-41))
+  * Branches aren't opened to show the file's tags: the tree stays as it was
+    left as the view moves between files
 * The info line's tags and the tree are one state: a change in either, or by
   the context menu, shows at once in both
 * Clicks in the tree don't move the keyboard's focus, so the view's keys still
