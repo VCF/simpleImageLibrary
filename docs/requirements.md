@@ -3603,3 +3603,54 @@ long run of files.
 * A file that isn't shown (removed from the library, or no longer matching the
   filters) is listed in the note of settings that couldn't be used: `not among
   the files shown`. A `section` the file isn't in is ignored
+
+<a id="web-46"></a>
+# WEB-46 Tag tree in the full window view
+
+The tag tree ([WEB-21](#web-21)) opened beside the full window view
+([WEB-04](#web-04)): to explore the hierarchy, tag the file shown and change
+the tree without leaving the view. It lets a tree of `LINK` aliases work as a
+tag collection, eg `Tag Collections/Lab work` holding `Chemistry ->
+Science/Chemistry`, `PPE -> OSHA/PPE` and so on, for tags often used together
+
+* The tag tree icon, the same one as the gallery's, sits at the top left of the
+  view, tooltip `Tag tree (T)`. Clicking it, or `T`, opens or closes the tree
+* Open, the tree is a pane at the left of the window, the gallery pane's width
+  and the window's full height, with the same tools: Collapse all, Expand all,
+  Find tag ([WEB-42](#web-42)) and `?`. Long rows, ▸ and ▾ and the tree menu
+  ([WEB-40](#web-40), [WEB-41](#web-41)) work as in the gallery
+* The rest of the view moves right to make room: the image, video or audio art
+  is fitted to the space left, at the same zoom level, re-centred
+  ([WEB-06](#web-06)), and the info line, ✕ and the tree icon go with it
+* Whether it is open is the full window view's own setting, apart from the
+  gallery's `tree=open`: the browser keeps it, and the view opens with the tree
+  as it was last left. Branches and the Find tag text are the gallery tree's
+  own, shared between the two
+* Clicks in it change no filter ([WEB-22](#web-22)). A click on an entry, with
+  or without Shift, Alt or Ctrl, toggles a tag on the file shown, as the info
+  line's tags do ([WEB-05](#web-05)):
+  * A tag toggles itself
+  * A `LINK` alias queues its own name, as the context menu would
+    ([WEB-25](#web-25)), so it toggles the tag it stands for
+  * A `SEEALSO` link toggles its target
+  * Not assigned: queues adding it. Queued to be added: unqueues it for this
+    file. Assigned: queues removing it. Removal queued: unqueues that, keeping
+    the tag
+  * Reserved tags (`Untagged`) do nothing
+  * It acts on the file shown only, whatever is selected
+* Entries are colored by the file shown, and again as it changes:
+  * Assigned: blue background (`#2563eb`), white text
+  * Queued to be added: green background (`#1f8a50`), white text
+  * Assigned with its removal queued: blue, struck through
+  * A `LINK` alias or `SEEALSO` link is colored as the tag it points to
+  * Only the tag itself: a tag above an assigned one is colored only when the
+    file has it too, eg `Animal` is plain for a file tagged `Animal/Dog`
+  * A queued tree change keeps its dotted underline ([WEB-41](#web-41))
+* The info line's tags and the tree are one state: a change in either, or by
+  the context menu, shows at once in both
+* Clicks in the tree don't move the keyboard's focus, so the view's keys still
+  work; typing in Find tag takes the keys as a name box does
+  ([WEB-04](#web-04)). Escape in Find tag acts as in [WEB-42](#web-42); only
+  with no box focused does it leave the view
+* The tree's `?` help lists its full window clicks. The view's key help lists
+  `T`
