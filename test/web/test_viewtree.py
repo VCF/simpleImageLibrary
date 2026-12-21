@@ -6,10 +6,13 @@ The test library (see conftest.py) shows animated.gif (Meme), plasma.png
 """
 
 import pytest
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
 from test_audio import open_audio
+from test_menu import info_tag_button, info_tags, menu_add, open_menu, queued
 from test_selection import modifier_click, opened, toast_says, type_tags
+from test_treemenu import tree_button
 from test_view import key, open_on, placed, shown_hash, wait_placed, zoom_sizes
 from test_video import lightbox_video
 from test_websil import image_hash
@@ -90,6 +93,18 @@ def test_the_icon_opens_a_full_height_pane_and_moves_the_view_right(page):
     page.el("#lbTreeBtn").click()
     page.wait(lambda d: view_tree(page)["view_left"] == 0)
     assert not view_tree(page)["on_top"]
+
+
+def test_the_tree_s_buttons_leave_the_focus_where_it_is(page):
+    open_on(page, "Animal/Dog")
+    key(page, "t")
+    page.wait(lambda d: is_open(page))
+    for b in ("#expandBtn", "#collapseBtn", "#treeHelpBtn", "#treeHelpBtn"):
+        page.el(b).click()
+        assert focused_body(page), b
+    # Find tag takes it, as a name box does
+    page.el("#treeFind").click()
+    assert page.driver.execute_script("return document.activeElement.id") == "treeFind"
 
 
 def test_t_opens_and_closes_it_without_moving_the_focus(page):
@@ -415,3 +430,155 @@ def test_filter_marks_are_hidden_in_the_view_and_back_after(page):
     key(page, Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#lightbox"))
     assert sorted(filters()) == ["Animal/Dog", "Funny", "Meme"]
+
+
+def queue_of(page):
+    """The saved queue, as (op, tags, hashes) for comparing.
+
+    Args:
+        page: The WebSIL fixture, opened.
+
+    Returns:
+        list[tuple[str, list[str], list[str]]]
+    """
+    return [(p["op"], p["tags"], p["hashes"]) for p in queued(page)]
+
+
+def focused_body(page):
+    """Whether the keyboard's focus is on the page itself.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Returns:
+        bool
+    """
+    return page.driver.execute_script("return document.activeElement === document.body")
+
+
+def test_a_click_cycles_a_tag_through_its_four_states(page):
+    h = open_tree(page, "Animal/Dog")
+    hash_before = page.driver.execute_script("return location.hash")
+    # Not assigned: queued to be added, and unqueued again
+    tree_button(page, "Meme").click()
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "has", "Meme": "add", "Funny": "add"})
+    assert queue_of(page) == [("TAG", ["Meme"], [h])]
+    assert ("Meme", "lbtag adding", "×") in info_tags(page)
+    tree_button(page, "Meme").click()
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "has"})
+    assert queue_of(page) == []
+    # Assigned: removal queued, and unqueued, keeping it
+    tree_button(page, "Animal/Dog").click()
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "gone"})
+    assert queue_of(page) == [("UNTAG", ["Animal/Dog"], [h])]
+    assert info_tags(page) == [("Animal/Dog", "lbtag gone", "↺")]
+    tree_button(page, "Animal/Dog").click()
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "has"})
+    assert queue_of(page) == []
+    # No filter changed, and the view's keys still work
+    assert page.driver.execute_script("return location.hash") == hash_before
+    assert focused_body(page)
+    ActionChains(page.driver).send_keys(Keys.ARROW_RIGHT).perform()
+    page.wait(lambda d: shown_hash(page) != h)
+
+
+@pytest.mark.parametrize("mod", [Keys.SHIFT, Keys.ALT, Keys.CONTROL])
+def test_shift_alt_and_ctrl_clicks_toggle_too(page, mod):
+    h = open_tree(page, "Animal/Dog")
+    hash_before = page.driver.execute_script("return location.hash")
+    modifier_click(page, tree_button(page, "Animal/Cat"), mod)
+    page.wait(lambda d: queue_of(page) == [("TAG", ["Animal/Cat"], [h])])
+    assert page.driver.execute_script("return location.hash") == hash_before
+    assert marks(page)["Animal/Cat"] == "add"
+
+
+def test_an_alias_queues_its_own_name_and_toggles_its_target(page):
+    h = open_tree(page, "Animal/Dog")
+    tree_button(page, "Funny").click()
+    page.wait(lambda d: queue_of(page) == [("TAG", ["Funny"], [h])])
+    assert marks(page) == {"Animal/Dog": "has", "Meme": "add", "Funny": "add"}
+    # Its target unqueues it: one tag
+    tree_button(page, "Meme").click()
+    page.wait(lambda d: queue_of(page) == [])
+
+
+def test_an_alias_queues_removing_the_tag_the_file_has(page):
+    h = open_tree(page, "Animal/Cat")
+    tree_button(page, "Funny").click()
+    page.wait(lambda d: queue_of(page) == [("UNTAG", ["Meme"], [h])])
+    assert marks(page) == {"Animal/Cat": "has", "Meme": "gone", "Funny": "gone"}
+
+
+def test_a_see_also_link_toggles_its_target(page):
+    h = open_tree(page, "Animal/Dog", library="seealso")
+    tree_button(page, link="Meme/See also - Dog").click()
+    page.wait(lambda d: queue_of(page) == [("UNTAG", ["Animal/Dog"], [h])])
+    tree_button(page, link="Animal/Dog/See also - Meme").click()
+    page.wait(lambda d: marks(page).get("Meme") == "add")
+    assert queue_of(page) == [("UNTAG", ["Animal/Dog"], [h]), ("TAG", ["Meme"], [h])]
+    # Toggled, not jumped to: the focus stays put
+    assert focused_body(page)
+
+
+def test_a_reserved_tag_does_nothing(page):
+    open_tree(page, "Animal/Dog")
+    # No reserved tag is in the test tree: make Meme's entry claim to be one
+    b = tree_button(page, "Meme")
+    page.driver.execute_script("arguments[0].dataset.path = 'Untagged'", b)
+    b.click()
+    b = tree_button(page, "Animal/Cat")
+    page.driver.execute_script("arguments[0].dataset.path = 'Untagged/Cat'", b)
+    b.click()
+    assert queue_of(page) == []
+
+
+def test_it_acts_on_the_file_shown_only(page):
+    dog = open_tree(page, "Animal/Dog")
+    # Select the cat, then go back to the dog, unselected
+    key(page, Keys.ARROW_RIGHT)
+    page.wait(lambda d: shown_hash(page) != dog)
+    key(page, "x", Keys.ARROW_LEFT)
+    wait_placed(page, dog)
+    tree_button(page, "Meme").click()
+    page.wait(lambda d: queue_of(page) == [("TAG", ["Meme"], [dog])])
+
+
+def test_the_info_line_and_context_menu_show_in_the_tree_and_back(page):
+    h = open_tree(page, "Animal/Dog")
+    open_menu(page, page.el("#lbMedia img"))
+    menu_add(page, "Animal/Cat")
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "has", "Animal/Cat": "add"})
+    # The tree undoes what the menu queued, and the info line shows it
+    tree_button(page, "Animal/Cat").click()
+    page.wait(lambda d: [t[0] for t in info_tags(page)] == ["Animal/Dog"])
+    tree_button(page, "Animal/Dog").click()
+    page.wait(lambda d: info_tags(page) == [("Animal/Dog", "lbtag gone", "↺")])
+    info_tag_button(page, "Animal/Dog")
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "has"})
+    assert queue_of(page) == []
+
+
+def test_the_tree_menu_still_works_in_the_view(page):
+    open_tree(page, "Animal/Dog")
+    ActionChains(page.driver).context_click(tree_button(page, "Meme")).perform()
+    page.wait(lambda d: page.visible("#treeMenu"))
+    assert queue_of(page) == []
+
+
+def test_the_tree_help_lists_the_view_s_clicks(page):
+    open_tree(page, "Animal/Dog")
+    page.el("#treeHelpBtn").click()
+    page.wait(lambda d: page.visible("#treeHelp"))
+    assert page.el("#treeHelp .tvview").is_displayed()
+    assert not page.el("#treeHelp .tvgal").is_displayed()
+    assert "Add the tag to the file shown" in page.el("#treeHelp .tvview").text
+    key(page, Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#treeHelp"))
+    key(page, Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#lightbox"))
+    # The gallery's own clicks there
+    page.el("#treeBtn").click()
+    page.el("#treeHelpBtn").click()
+    page.wait(lambda d: page.visible("#treeHelp"))
+    assert page.el("#treeHelp .tvgal").is_displayed()
+    assert not page.el("#treeHelp .tvview").is_displayed()

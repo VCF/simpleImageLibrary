@@ -3867,6 +3867,8 @@
    * Build the tag tree panel from the tags, aliases and SEEALSO links. A
    * tag's SEEALSO links come first among its entries, sorted by name, then
    * the tags below it; a click on one jumps to its target (jumpToTreeTag).
+   * In the full window view, a click on any entry toggles it on the file
+   * shown instead (viewTreeToggle).
    * Each entry's button carries what the tree menu (treeEntryOf) needs: a
    * tag's path as the library spells it, an alias's target, and a SEEALSO
    * link's path, target and the tag it is in.
@@ -3917,7 +3919,10 @@
         const arrow = glyph('seearr', '↪');
         row.append(tw, arrow, name, n);
         li.append(row);
-        name.addEventListener('click', () => jumpToTreeTag(name.dataset.see));
+        name.addEventListener('click', () => {
+          if (document.body.classList.contains('fvtree')) viewTreeToggle(name);
+          else jumpToTreeTag(name.dataset.see);
+        });
         arrow.addEventListener('click', () => name.click());
         ul.append(li);
       }
@@ -3953,7 +3958,10 @@
         }
         // Alt+click is often taken by the desktop to move the window (eg
         // MATE, Xfce), so Ctrl+click (Cmd+click on a Mac) is exact as well
-        name.addEventListener('click', (e) => treeFilter(name.dataset.tag, e.shiftKey, e.altKey || e.ctrlKey || e.metaKey));
+        name.addEventListener('click', (e) => {
+          if (document.body.classList.contains('fvtree')) viewTreeToggle(name);
+          else treeFilter(name.dataset.tag, e.shiftKey, e.altKey || e.ctrlKey || e.metaKey);
+        });
         ul.append(li);
       }
       return ul;
@@ -4172,6 +4180,33 @@
       b.classList.toggle('vadd', add.has(k) && !has.has(k));
       b.classList.toggle('vgone', gone.has(k));
     }
+  }
+
+  /**
+   * Toggle a tag tree entry's tag on the file shown in the full window view
+   * (WEB-46), as the info line's chips do: queue adding it, unqueue that,
+   * queue removing it, or unqueue that, keeping it. A tag toggles itself, a
+   * LINK alias queues its own name (as the context menu would), a SEEALSO
+   * link toggles its target. A reserved tag does nothing.
+   * @param {HTMLElement} b - The entry's name button, button.tn
+   * @returns {void}
+   */
+  function viewTreeToggle(b) {
+    const im = view[lbIndex];
+    const tag = b.dataset.link !== undefined ? b.dataset.target : b.dataset.path;
+    if (!im || !tag || reservedTop(tag) || reservedTop(tagKey(tag))) return;
+    const k = keyFor(im, tag);
+    // Remove by the file's own spelling, as the info line's × does
+    const own = im.tags.find((t) => tagKey(t) === k);
+    if (own) {
+      if (untagEntry(im.hash, own)) unqueueTag('UNTAG', im.hash, own);
+      else queueTag('UNTAG', [im.hash], own);
+    } else if (queuedTags(im).some((t) => keyFor(im, t) === k)) unqueueTag('TAG', im.hash, tag);
+    else {
+      queueTag('TAG', [im.hash], tag);
+      noteRecent([tag]);
+    }
+    queueShown();
   }
 
   // --------------------------------------------------------- tag tree menu
@@ -6757,6 +6792,11 @@
       openTreeMenu(entry, e.clientX, e.clientY);
     });
     $('tree').addEventListener('scroll', closeTreeMenu);
+    // In the full window view, clicks on the tree's buttons leave the focus
+    // where it is, so the view's keys still work (WEB-46); Find tag takes it
+    $('tree').addEventListener('mousedown', (e) => {
+      if (document.body.classList.contains('fvtree') && e.target.closest('button')) e.preventDefault();
+    });
     // A cut row shown whole on hover; touch has no hover, so mouse only
     $('treeBody').addEventListener('pointerover', (e) => {
       if (e.pointerType === 'mouse') popTreeRow(e.target.closest('#treeBody li > div'));

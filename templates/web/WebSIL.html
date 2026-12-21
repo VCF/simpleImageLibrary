@@ -203,11 +203,18 @@
       </label>
       <button type="button" id="treeHelpBtn" class="ib hb tipr" aria-expanded="false" aria-controls="treeHelp" data-tip="Tag tree help" aria-label="Tag tree help">?</button>
       <div id="treeHelp" class="keyhelp" role="dialog" aria-label="Tag tree help" hidden>
-        <table>
+        <table class="tvgal">
           <tr><th>Click</th><td>Require a tag, in place of the required tags; with 🧲 Gather tags on (in the filter box), as well as them</td></tr>
           <tr><th>Shift+click</th><td>Exclude it, keeping the other filters</td></tr>
           <tr><th>Alt or Ctrl+click</th><td>Match it exactly, not the tags below it</td></tr>
           <tr><th>Click again</th><td>Remove its filter</td></tr>
+          <tr><th>Right-click</th><td>Rename, map, link or remove it</td></tr>
+        </table>
+        <table class="tvview">
+          <tr><th>Click</th><td>Add the tag to the file shown, or remove it; click again to undo. Changes no filter</td></tr>
+          <tr><th>Alias (→)</th><td>Adds or removes the tag it stands for</td></tr>
+          <tr><th>See also (↪)</th><td>Adds or removes its target</td></tr>
+          <tr><th>Colors</th><td><span class="vhas">Blue</span>: the file has it; <span class="vadd">green</span>: queued to be added; <span class="vhas vgone">struck through</span>: removal queued</td></tr>
           <tr><th>Right-click</th><td>Rename, map, link or remove it</td></tr>
         </table>
         <h3>Find tag</h3>

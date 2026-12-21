@@ -66,8 +66,17 @@ docs/tagTreeMenu.md was.
   `body.fvtree :is(#tree, #treePop)`; the Find `li.way` rule skips
   `.vhas/.vadd`. Tests: 8 more in test/web/test_viewtree.py (22);
   queue_add, open_tree, marks and look helpers there for Task 3
-* Next: Task 3, click toggle. buildTree's two click handlers (tag/alias:
-  treeFilter; SEEALSO: jumpToTreeTag) branch on `fvtree`. Toggle by
-  fileHasTag / untagEntry / queuedTags as lightboxTag's button does (see
-  its click handler near renderCaption), then savePending and the same
-  refresh the info line chips use; mousedown preventDefault on `.tn`
+* Task 3 done. viewTreeToggle(b) in websil.js (before the tree menu
+  section): target is data-target for a SEEALSO link, else data-path (an
+  alias queues its own name); reservedTop on it or its tagKey does nothing.
+  Assigned (by the file's own spelling): UNTAG / unqueue UNTAG; else
+  unqueue TAG if queuedTags has it, else queueTag TAG + noteRecent; then
+  queueShown. buildTree's two click handlers branch on `fvtree`; a
+  mousedown preventDefault on `#tree` buttons in the view (tools too, so
+  Space can't re-press Expand all); Find tag still takes focus. Tree help:
+  `.tvgal` (gallery) and `.tvview` (view) tables, swapped by CSS on
+  `body.fvtree`. Tests: 13 more in test/web/test_viewtree.py (35); full
+  `make webtest` 530 passed
+* Next: Task 4, close (CHANGELOG Unreleased, fold this file into
+  requirements.md WEB-46 and delete it, `make trace`, `make webtest`);
+  version close and tag v2.9.0 only when the user approves
