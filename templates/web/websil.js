@@ -1915,6 +1915,8 @@
   const PULSE = { ring: 11, scale: 1.28, flash: 50, ms: 800 };
   /** The ring round a bookmarked file's tile (WEB-45): each pulse's ms, how many, how far out it spreads. */
   const FILE_PULSE = { ms: 830, times: 3, spread: 6 };
+  /** The crosshair's bars (WEB-45): thickness with their white edges, and the gap kept round the tile, in px. */
+  const CROSSHAIR = { width: 10, gap: 16 };
 
   /**
    * Whether the system asks for reduced motion: feedback then only flashes
@@ -1957,13 +1959,67 @@
     const c = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const ring = (color, offset) => ({ outlineStyle: 'solid', outlineWidth: '4px', outlineColor: color, outlineOffset: offset + 'px' });
     for (const a of tile.getAnimations()) a.cancel();
-    if (calmMotion()) {
-      tile.animate([ring(c, -4), ring(c, -4), ring('transparent', -4)], { duration: FILE_PULSE.ms * FILE_PULSE.times });
-    } else {
-      tile.animate([ring(c, -4), ring('transparent', FILE_PULSE.spread)],
-        { duration: FILE_PULSE.ms, iterations: FILE_PULSE.times, easing: 'ease-out' });
-    }
+    const calm = calmMotion();
+    const fade = calm
+      ? { duration: FILE_PULSE.ms * FILE_PULSE.times }
+      : { duration: FILE_PULSE.ms, iterations: FILE_PULSE.times, easing: 'ease-out' };
+    if (calm) tile.animate([ring(c, -4), ring(c, -4), ring('transparent', -4)], fade);
+    else tile.animate([ring(c, -4), ring('transparent', FILE_PULSE.spread)], fade);
+    crosshair(tile, calm ? [{ opacity: 1 }, { opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], fade);
   }
+
+  /**
+   * Draw a crosshair on a tile (WEB-45): bars across the grid's width and
+   * the window's height, through the tile's middle, stopping short of it,
+   * fading as the ring does and then removed. They are placed again each
+   * frame, so they follow the tile through scrolling and the rows drawn
+   * late round it; and are clipped to the grid on screen. A new crosshair
+   * replaces the last.
+   * @param {HTMLElement} tile
+   * @param {Keyframe[]} frames - Their fade, matching the ring's
+   * @param {KeyframeAnimationOptions} timing - The ring's
+   * @returns {void}
+   */
+  function crosshair(tile, frames, timing) {
+    stopCrosshair();
+    const bars = ['left', 'right', 'up', 'down'].map((side) => {
+      const b = document.createElement('div');
+      b.className = 'xhair ' + side;
+      document.body.append(b);
+      return b;
+    });
+    const w = CROSSHAIR.width, g = CROSSHAIR.gap;
+    const place = (b, left, top, width, height) => {
+      b.hidden = width <= 0 || height <= 0;
+      Object.assign(b.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });
+    };
+    let live = true;
+    const stop = () => {
+      live = false;
+      for (const b of bars) b.remove();
+      if (stopCrosshair === stop) stopCrosshair = () => {};
+    };
+    stopCrosshair = stop;
+    const follow = () => {
+      if (!live) return;
+      if (!tile.isConnected) { stop(); return; }
+      const t = tile.getBoundingClientRect(), gr = $('grid').getBoundingClientRect();
+      const m = document.querySelector('main').getBoundingClientRect();
+      const top = Math.max(m.top, gr.top), bottom = Math.min(m.bottom, gr.bottom);
+      const x = t.left + t.width / 2 - w / 2, y = t.top + t.height / 2 - w / 2;
+      place(bars[0], gr.left, y, t.left - g - gr.left, w);
+      place(bars[1], t.right + g, y, gr.right - t.right - g, w);
+      place(bars[2], x, top, w, t.top - g - top);
+      place(bars[3], x, t.bottom + g, w, bottom - t.bottom - g);
+      requestAnimationFrame(follow);
+    };
+    follow();
+    const fades = bars.map((b) => b.animate(frames, timing));
+    fades[0].finished.then(stop, () => {});
+  }
+
+  /** Removes the crosshair drawn last, if it is still up; each new one sets its own. */
+  let stopCrosshair = () => {};
 
   /**
    * Feedback for a tile click in selection mode (WEB-44): a dot flies in an

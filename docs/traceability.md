@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1243 tests (873 BATS, 370 browser), 0 without a requirement tag. Requirements 79/79 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1246 tests (873 BATS, 373 browser), 0 without a requirement tag. Requirements 79/79 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -96,7 +96,7 @@ None.
 | WEB-42 | Find tag | 9 | web/test_treefind 8, web/test_treerows 1 |
 | WEB-43 | Context menu: menu bar | 20 | web/test_menu 1, web/test_menubar 19 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
-| WEB-45 | Bookmark a file | 12 | web/test_bookmark 11, web/test_menubar 1 |
+| WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
 
 ## Parameters
 
@@ -120,7 +120,7 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 253 |  |
+| LIBRARY | 254 |  |
 | LINK | 59 |  |
 | MAKEGIF | 24 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MOVE | 21 | MV (1), SILMOVE (7) |
@@ -164,7 +164,7 @@ None.
 | COPIED | success | 10 |
 | MOVED | success | 18 |
 | UNREACHABLE | failure | 3 |
-| TIMEOUT | failure | 8 |
+| TIMEOUT | failure | 9 |
 | NOTFOUND | failure | 6 |
 | RATELIMIT | failure | 1 |
 | HTTPERROR | failure | 1 |

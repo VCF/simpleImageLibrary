@@ -3591,6 +3591,10 @@ long run of files.
   * Otherwise the grid scrolls the file's tile to the middle of the window, and
     a ring in the accent color pulses around it three times, over about 2.5
     seconds. With reduced motion the ring stays still and fades
+  * With the ring, a crosshair points at the tile: bars in the accent color,
+    edged in white, through the tile's middle, across the grid's width and the
+    window's height. They stop short of the tile and its ring, follow it as
+    the grid scrolls, and pulse and fade with the ring, then go
   * In the By Tag layout, it goes to the file in `section`, or its first
     section if that one is gone
 * Only the tiles up to the file are drawn, and the grid jumps there without

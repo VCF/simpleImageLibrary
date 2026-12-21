@@ -178,6 +178,96 @@ def test_reduced_motion_holds_the_ring_still(page):
         driver.execute_cdp_cmd("Emulation.setEmulatedMedia", {"features": []})
 
 
+def crosshair(page, h):
+    """The crosshair's bars and the tile they cross, as screen rectangles.
+
+    Args:
+        page: The WebSIL fixture, with a crosshair up.
+        h: The hash of the file its tile shows.
+
+    Returns:
+        dict: 'tile', 'grid' and 'main' rectangles, and 'bars', side
+            ('left', 'right', 'up', 'down') to rectangle, or None if hidden.
+    """
+    return page.driver.execute_script(
+        "const box = (e) => { const r = e.getBoundingClientRect();"
+        " return {l: r.left, r: r.right, t: r.top, b: r.bottom}; };"
+        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
+        "const bars = {};"
+        "for (const b of document.querySelectorAll('.xhair'))"
+        " bars[b.classList[1]] = b.hidden ? null : box(b);"
+        "return {tile: box(t), grid: box(document.getElementById('grid')),"
+        " main: box(document.querySelector('main')), bars}", h)
+
+
+@pytest.mark.req("WEB-45")
+def test_a_crosshair_points_at_the_ringed_tile(page):
+    target = MANY - 100
+    h = many_hash(target)
+    page.open(f"file={h}", library="many")
+    page.wait(lambda d: ringed(page))
+    js = (
+        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
+        "const r = t.getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect();"
+        "return Math.abs(r.top + r.height / 2 - m.top - m.height / 2) < 2")
+    page.wait(lambda d: d.execute_script(js, h))
+    page.driver.execute_script("return new Promise(requestAnimationFrame)")
+    x = crosshair(page, h)
+    t, g, m, bars = x["tile"], x["grid"], x["main"], x["bars"]
+    assert set(bars) == {"left", "right", "up", "down"}
+    mid_x, mid_y = (t["l"] + t["r"]) / 2, (t["t"] + t["b"]) / 2
+    # Through the tile's middle, stopping short of it and its ring; a
+    # tile at the grid's edge has no bar on that side
+    room = {"left": t["l"] - g["l"], "right": g["r"] - t["r"]}
+    assert any(room[side] > 20 for side in room)
+    for side in ("left", "right"):
+        b = bars[side]
+        assert (b is None) == (room[side] <= 16)
+        if b:
+            assert abs((b["t"] + b["b"]) / 2 - mid_y) < 1
+    for side in ("up", "down"):
+        b = bars[side]
+        assert b and abs((b["l"] + b["r"]) / 2 - mid_x) < 1
+    if bars["left"]:
+        assert t["l"] - bars["left"]["r"] >= 12 and abs(bars["left"]["l"] - g["l"]) < 1
+    if bars["right"]:
+        assert bars["right"]["l"] - t["r"] >= 12 and abs(bars["right"]["r"] - g["r"]) < 1
+    # Across the window's height
+    assert t["t"] - bars["up"]["b"] >= 12 and bars["down"]["t"] - t["b"] >= 12
+    assert abs(bars["up"]["t"] - m["t"]) < 1 and abs(bars["down"]["b"] - m["b"]) < 1
+    # Fading in time with the ring, and gone after it
+    timing = page.driver.execute_script(
+        "return document.querySelector('.xhair').getAnimations()[0].effect.getComputedTiming()")
+    assert timing["iterations"] == 3
+    page.wait(lambda d: not ringed(page), timeout=6)
+    page.wait(lambda d: not d.execute_script("return document.querySelectorAll('.xhair').length"))
+
+
+@pytest.mark.req("WEB-45")
+def test_the_crosshair_stops_at_the_grid_ends(page):
+    h = image_hash(page.open(), "Animal/Dog")
+    page.open(f"file={h}")
+    page.wait(lambda d: ringed(page))
+    x = crosshair(page, h)
+    # A short grid: the bars below and to the sides end with its tiles,
+    # and a bar with no room is hidden
+    down = x["bars"]["down"]
+    assert down is None or down["b"] <= x["grid"]["b"] + 1
+    left = x["bars"]["left"]
+    assert left is None or left["l"] >= x["grid"]["l"] - 1
+
+
+@pytest.mark.req("WEB-45")
+def test_a_new_crosshair_replaces_the_last(page):
+    opened(page)
+    for name in ("Meme", "Animal/Dog"):
+        h = image_hash(page, name)
+        page.driver.execute_script("location.hash = arguments[0]", f"file={h}")
+        page.wait(lambda d: ringed(page) and page.el(
+            f"#grid .tile[data-i='{ringed(page)[0]}'] img").get_attribute("src").find(h) >= 0)
+    assert page.driver.execute_script("return document.querySelectorAll('.xhair').length") == 4
+
+
 @pytest.mark.req("WEB-45")
 def test_full_on_opens_the_full_window_view(page):
     h = image_hash(page.open(), "Meme")

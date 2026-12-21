@@ -18,7 +18,8 @@ See these documents for more detail:
 
 * WebSIL: a Bookmark icon in the image menu, right of Select, bookmarks the
   page's settings and the file clicked. Opening it scrolls to the file and
-  rings it, or opens it full window if bookmarked there ([WEB-45], [WEB-20])
+  rings it, with a crosshair across the grid pointing at it; or opens it full
+  window if bookmarked there ([WEB-45], [WEB-20])
 
 ### Changed
 

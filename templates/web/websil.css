@@ -563,6 +563,12 @@ body.selecting .tile { cursor: pointer; }
 .playb:hover { background: var(--accent); color: var(--accentInk); transform: scale(1.08); border-color: transparent; }
 .playb svg.i { width: 16px; height: 16px; }
 @media (hover: hover) { .tile:not(:hover):not(.playing) .playb { opacity: 0; } }
+/* The crosshair on a bookmarked file's tile (WEB-45), placed by script */
+.xhair {
+  position: fixed; z-index: 9; pointer-events: none; box-sizing: border-box;
+  background: var(--accent); border: 2px solid #fff; border-radius: 3px;
+}
+.xhair[hidden] { display: none; }
 .tile.playing { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tile.playing.sel { outline-color: var(--select); }
 .tile.playing .playb { background: var(--accent); color: var(--accentInk); }
