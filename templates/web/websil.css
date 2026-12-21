@@ -476,7 +476,7 @@ svg.i.f { fill: currentColor; stroke: none; }
 /* The tag a SEEALSO link jumped to */
 /* Find tag (WEB-42): a tag shown only as the way to one found, and what
    was found in a name */
-#tree li.way > div .tn:not(.in):not(.out) { color: var(--ink2); }
+#tree li.way > div .tn:not(.in):not(.out):not(.vhas):not(.vadd) { color: var(--ink2); }
 #tree .tn mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 2px; }
 #treeNone { color: var(--ink2); font-style: italic; padding: 4px 2px; }
 #tree .tn.jumped { animation: treeJump 1.6s ease-out; border-radius: 3px; }
@@ -659,6 +659,14 @@ body.fvtree #tree { position: relative; z-index: 32; --barH: 0px; }
 body.fvtree #tree[hidden] { display: block !important; position: fixed; top: 0; bottom: 0; left: 0; }
 body.fvtree #treePop { z-index: 33; }
 body.fvtree #lightbox { left: 280px; }
+/* Entries colored by the file shown (renderViewTreeMarks), the same in both
+   themes: it has the tag, the tag is queued to be added, or its removal is
+   queued. A queued tree change keeps its dotted underline */
+body.fvtree :is(#tree, #treePop) .tn:is(.vhas, .vadd) { color: #fff; border-radius: 3px; }
+body.fvtree :is(#tree, #treePop) .tn.vhas { background: #2563eb; }
+body.fvtree :is(#tree, #treePop) .tn.vadd { background: #1f8a50; }
+body.fvtree :is(#tree, #treePop) .tn.vgone { text-decoration: line-through; }
+body.fvtree :is(#tree, #treePop) .tn.vgone.queued { text-decoration-line: underline line-through; }
 /* Key and syntax help: the full window view's, and the filter box's */
 .keyhelp {
   background: rgb(20 21 24 / 0.92); color: #eee; border: 1px solid #444;

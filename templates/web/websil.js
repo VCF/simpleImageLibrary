@@ -2116,6 +2116,8 @@
     const open = !!prefs.viewTree && !$('lightbox').hidden;
     document.body.classList.toggle('fvtree', open);
     $('lbTreeBtn').setAttribute('aria-expanded', open);
+    renderTreeMarks();
+    renderViewTreeMarks(open && lbIndex >= 0 ? view[lbIndex] : null);
     placeImage();
   }
 
@@ -2231,6 +2233,8 @@
     if (selected.has(im.hash)) add('selected', 'sel');
     if (slideTimer) add(`▶ every ${SLIDE_DELAYS[slideDelay]}s`, 'sel slide');
     add('h - key help', 'muted help');
+    // The info line re-renders on each image and queue change; so does the tree
+    if (document.body.classList.contains('fvtree')) renderViewTreeMarks(im);
   }
 
   /**
@@ -2688,6 +2692,8 @@
     $('lbHelp').hidden = true;
     $('lightbox').hidden = true;
     document.body.classList.remove('lb', 'fvtree');
+    renderTreeMarks();
+    renderViewTreeMarks(null);
     $('lbMedia').replaceChildren();
     delete $('lbMedia').dataset.hash;
     lbPlace = null;
@@ -4131,11 +4137,40 @@
    * @returns {void}
    */
   function renderTreeMarks() {
+    // Tree clicks in the full window view change no filter, so it shows none
+    const inView = document.body.classList.contains('fvtree');
     for (const b of document.querySelectorAll('#tree .tn[data-tag]')) {
-      const isIn = termFor(state.include, b.dataset.tag), isOut = termFor(state.exclude, b.dataset.tag);
+      const isIn = !inView && termFor(state.include, b.dataset.tag), isOut = !inView && termFor(state.exclude, b.dataset.tag);
       b.classList.toggle('in', !!isIn);
       b.classList.toggle('out', !!isOut);
       b.classList.toggle('exact', (isIn || isOut || '').startsWith('='));
+    }
+  }
+
+  /**
+   * Color the tree entries by the file shown in the full window view
+   * (WEB-46): `vhas` for a tag it has, `vadd` for one queued to be added,
+   * `vgone` as well for one it has with its removal queued. An alias or
+   * SEEALSO link is colored as its target; a tag above an assigned one is
+   * not. Without a file, clears them.
+   * @param {?Img} im - The file shown, or null when the view is closed
+   * @returns {void}
+   */
+  function renderViewTreeMarks(im) {
+    const has = new Set(), add = new Set(), gone = new Set();
+    if (im) {
+      for (const t of im.tags) {
+        const k = tagKey(t);
+        has.add(k);
+        if (untagEntry(im.hash, t)) gone.add(k);
+      }
+      for (const t of queuedTags(im)) add.add(keyFor(im, t));
+    }
+    for (const b of document.querySelectorAll('#treeBody button.tn')) {
+      const k = im ? tagKey(b.dataset.link !== undefined ? b.dataset.target : b.dataset.path) : '';
+      b.classList.toggle('vhas', has.has(k));
+      b.classList.toggle('vadd', add.has(k) && !has.has(k));
+      b.classList.toggle('vgone', gone.has(k));
     }
   }
 

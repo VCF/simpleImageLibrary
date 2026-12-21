@@ -56,6 +56,18 @@ docs/tagTreeMenu.md was.
   first in the view. Audio art uses cq units (lbMedia `container-type:
   size`); the old vw rule also fitted (flex shrink), so it's for clarity.
   Tests: test/web/test_viewtree.py (14)
-* Next: Task 2, colors. Hooks: renderCaption (re-runs on every queue
-  change) is the natural place to call renderViewTreeMarks; buildTree
-  marks `.tn` with data-path / data-link; filter marks are `.in/.out/.exact`
+* Task 2 done. renderViewTreeMarks(im) in websil.js (by renderTreeMarks)
+  sets `vhas` / `vadd` / `vgone` on `#treeBody button.tn`, keyed by tagKey
+  of data-path, or data-target for a SEEALSO link (an alias's own path
+  follows to its target). Called from renderCaption when `fvtree` is set
+  (every image and queue change), and from showViewTree / closeLightbox
+  (null clears). renderTreeMarks shows no `.in/.out/.exact` while `fvtree`
+  is set; showViewTree and closeLightbox re-run it. CSS under
+  `body.fvtree :is(#tree, #treePop)`; the Find `li.way` rule skips
+  `.vhas/.vadd`. Tests: 8 more in test/web/test_viewtree.py (22);
+  queue_add, open_tree, marks and look helpers there for Task 3
+* Next: Task 3, click toggle. buildTree's two click handlers (tag/alias:
+  treeFilter; SEEALSO: jumpToTreeTag) branch on `fvtree`. Toggle by
+  fileHasTag / untagEntry / queuedTags as lightboxTag's button does (see
+  its click handler near renderCaption), then savePending and the same
+  refresh the info line chips use; mousedown preventDefault on `.tn`

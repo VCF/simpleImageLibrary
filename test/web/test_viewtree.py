@@ -1,7 +1,7 @@
 """WebSIL tests: the tag tree beside the full window view (WEB-46).
 
-The test library (see conftest.py) shows animated.gif, plasma.png (320 x
-240, Animal/Dog) and transparent.png in that order, in a 1280 x 900 window
+The test library (see conftest.py) shows animated.gif (Meme), plasma.png
+(320 x 240, Animal/Dog) and transparent.png (Animal/Cat, Meme) in that order, in a 1280 x 900 window
 (less in its page area: see inner()). The tree pane is 280 pixels wide.
 """
 
@@ -9,6 +9,7 @@ import pytest
 from selenium.webdriver.common.keys import Keys
 
 from test_audio import open_audio
+from test_selection import modifier_click, opened, toast_says, type_tags
 from test_view import key, open_on, placed, shown_hash, wait_placed, zoom_sizes
 from test_video import lightbox_video
 from test_websil import image_hash
@@ -258,3 +259,159 @@ def test_audio_art_fits_the_room_left(page):
             "return r.left >= arguments[0] && r.right <= innerWidth + 0.5 && r.width > 400;", PANE))
     finally:
         page.driver.set_window_size(1280, 900)
+
+
+ASSIGNED = "rgb(37, 99, 235)"
+QUEUED = "rgb(31, 138, 80)"
+
+
+def queue_add(page, tag, file_tag, library="lib"):
+    """Queue adding a tag to one file, from the gallery's selection bar.
+
+    Args:
+        page: The WebSIL fixture.
+        tag: The tag to add, eg 'Meme'.
+        file_tag: A tag of the file, as image_hash takes it.
+        library: Folder under the site.
+
+    Returns:
+        None
+    """
+    page.open(library=library)
+    page.wait(lambda d: len(page.all("#grid .tile")) > 0)
+    h = image_hash(page, file_tag)
+    modifier_click(page, page.el(f"#grid .tile img[src*='{h}']"), Keys.CONTROL)
+    type_tags(page, typed=tag)
+    page.el("#addTagsBtn").click()
+    toast_says(page, "for 1 image(s)")
+
+
+def open_tree(page, tag, library="lib", settings=""):
+    """Open the full window view on a file, with its tag tree, all branches
+    open.
+
+    Args:
+        page: The WebSIL fixture.
+        tag: A tag of the file, as image_hash takes it.
+        library: Folder under the site.
+        settings: Address fragment without '#'.
+
+    Returns:
+        str: The file's hash.
+    """
+    page.open(settings, library=library)
+    page.wait(lambda d: len(page.all("#grid .tile")) > 0)
+    h = image_hash(page, tag)
+    page.el(f"#grid .tile img[src*='{h}']").click()
+    wait_placed(page, h)
+    key(page, "t")
+    page.wait(lambda d: is_open(page))
+    page.el("#expandBtn").click()
+    return h
+
+
+def marks(page):
+    """The tree entries' colors for the file shown, by path.
+
+    Args:
+        page: The WebSIL fixture, in the full window view.
+
+    Returns:
+        dict[str, str]: For each entry colored, by its path (a SEEALSO
+        link's own), 'has', 'add' or 'gone' (assigned, removal queued).
+    """
+    return page.driver.execute_script(
+        "const out = {};"
+        "for (const b of document.querySelectorAll('#treeBody button.tn')) {"
+        "  const c = b.classList, k = b.dataset.link ?? b.dataset.path;"
+        "  const m = c.contains('vgone') ? 'gone' : c.contains('vhas') ? 'has' : c.contains('vadd') ? 'add' : '';"
+        "  if (m) out[k] = m;"
+        "}"
+        "return out;")
+
+
+def look(page, path):
+    """How a tree entry is drawn.
+
+    Args:
+        page: The WebSIL fixture.
+        path: The entry's data-path.
+
+    Returns:
+        dict: background, color and line (text-decoration-line).
+    """
+    return page.driver.execute_script(
+        "const s = getComputedStyle(document.querySelector(`#treeBody .tn[data-path=\"${arguments[0]}\"]`));"
+        "return {background: s.backgroundColor, color: s.color, line: s.textDecorationLine};", path)
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_file_s_tags_are_blue_and_only_the_tags_themselves(page, theme):
+    open_tree(page, "Animal/Dog")
+    page.driver.execute_script("document.documentElement.dataset.theme = arguments[0]", theme)
+    # The alias Funny -> Meme isn't one of plasma.png's
+    assert marks(page) == {"Animal/Dog": "has"}
+    assert look(page, "Animal/Dog") == {"background": ASSIGNED, "color": "rgb(255, 255, 255)", "line": "none"}
+    assert look(page, "Animal")["background"] == "rgba(0, 0, 0, 0)"
+
+
+def test_a_queued_tag_and_its_alias_are_green(page):
+    queue_add(page, "Meme", "Animal/Dog")
+    open_tree(page, "Animal/Dog")
+    assert marks(page) == {"Animal/Dog": "has", "Meme": "add", "Funny": "add"}
+    assert look(page, "Meme")["background"] == QUEUED
+    assert look(page, "Funny")["color"] == "rgb(255, 255, 255)"
+
+
+def test_a_removal_queued_in_the_info_line_strikes_the_tag_at_once(page):
+    open_tree(page, "Animal/Dog")
+    page.el("#lbCaption .lbtag button").click()
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "gone"})
+    s = look(page, "Animal/Dog")
+    assert s["background"] == ASSIGNED and s["line"] == "line-through"
+    page.el("#lbCaption .lbtag button").click()
+    page.wait(lambda d: marks(page) == {"Animal/Dog": "has"})
+    assert look(page, "Animal/Dog")["line"] == "none"
+
+
+def test_the_colors_follow_the_file_shown(page):
+    open_tree(page, "Animal/Dog")
+    assert marks(page) == {"Animal/Dog": "has"}
+    key(page, Keys.ARROW_RIGHT)
+    page.wait(lambda d: marks(page) == {"Animal/Cat": "has", "Meme": "has", "Funny": "has"})
+    key(page, Keys.ARROW_LEFT, Keys.ARROW_LEFT)
+    page.wait(lambda d: marks(page) == {"Meme": "has", "Funny": "has"})
+
+
+def test_see_also_links_are_colored_as_their_targets(page):
+    queue_add(page, "Meme", "Animal/Dog", library="seealso")
+    open_tree(page, "Animal/Dog", library="seealso")
+    assert marks(page) == {
+        "Animal/Dog": "has", "Meme/See also - Dog": "has",
+        "Meme": "add", "Funny": "add", "Animal/Dog/See also - Meme": "add",
+    }
+
+
+def test_closing_the_tree_or_the_view_clears_the_colors(page):
+    open_tree(page, "Animal/Dog")
+    key(page, "t")
+    page.wait(lambda d: not marks(page))
+    key(page, "t")
+    page.wait(lambda d: marks(page))
+    key(page, Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#lightbox"))
+    assert not marks(page)
+
+
+def test_filter_marks_are_hidden_in_the_view_and_back_after(page):
+    open_tree(page, "Animal/Dog", settings="tag==Animal/Dog%0A!Meme")
+
+    def filters():
+        return page.driver.execute_script(
+            "return [...document.querySelectorAll('#treeBody .tn')]"
+            ".filter((b) => b.matches('.in, .out, .exact')).map((b) => b.dataset.path)")
+
+    assert filters() == []
+    key(page, Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#lightbox"))
+    assert sorted(filters()) == ["Animal/Dog", "Funny", "Meme"]
