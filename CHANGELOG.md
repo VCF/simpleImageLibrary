@@ -14,36 +14,38 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.6.0 - 2026-12-21
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: a menu bar of icons at the top of the context menu. The gear (SIL
   utility actions) queues an operation (`SILMAKEGIF`, `SILCOPY`, `SILMOVE`,
   `SILREFETCH`, `SILREMOVE`) on the file clicked only, or copies its ID; Select
   selects or unselects it
-* Requirements: the context menu's menu bar (WEB-43)
+* Requirements: the context menu's menu bar ([WEB-43])
 
 ### Changed
 
 * WebSIL: Open image (audio) in new tab is now an icon in the menu bar, and the
-  name box takes the rest of its line (WEB-24, WEB-27)
+  name box takes the rest of its line ([WEB-24], [WEB-27])
 * WebSIL: the gear menu gives the operations friendly names with tooltips,
   marks those already queued with an arrow that cancels them, and closes alone
-  when one is picked (WEB-43)
+  when one is picked ([WEB-43])
 * WebSIL: every queued operation has a chip in the full window view, not only
-  `SILREMOVE`, and an operation is queued for a file at most once (WEB-27)
+  `SILREMOVE`, and an operation is queued for a file at most once ([WEB-27])
 * WebSIL: `SILREFETCH` no longer asks for `SHRINK`; the manifest lists the
   library's import settings, commented out, before the block, and marks what to
   edit with `TODO`. The queued changes dialog says which operations need or may
-  want changes (WEB-27, WEB-32)
+  want changes ([WEB-27], [WEB-32])
 * WebSIL: the name box's hint is "Optional name", and it widens while focused
-  (WEB-26)
-* WebSIL: refetches come last in the manifest, after removals (WEB-23)
-* BUILDWEB records the library's import settings for the page (WEB-27)
+  ([WEB-26])
+* WebSIL: refetches come last in the manifest, after removals ([WEB-23])
+* BUILDWEB records the library's import settings for the page ([WEB-27])
 
 ### Fixed
 
-* WebSIL: Select in the context menu of the full window view no longer closes
-  the menu on its first click; the gear menu marks one entry at a time
 * WebSIL: a file queued both to be refetched and removed is removed: the
   refetch, which gave it a new hash, used to come first
 
@@ -63,8 +65,8 @@ Not released: a version tag only.
 * WebSIL: with the magnet off (the default), a tag tree click replaces the
   required tags with the one clicked, with an Undo toast when it replaced
   several. Excluded tags (Shift+click) are still added
-* Requirements: Gather tags, the eraser and the new click rules (WEB-19,
-  WEB-20, WEB-22)
+* Requirements: Gather tags, the eraser and the new click rules ([WEB-19],
+  [WEB-20], [WEB-22])
 
 ## 2.4.0 - 2026-12-20
 
@@ -85,7 +87,8 @@ Not released: a version tag only.
 
 ### Internal
 
-* Tag tree tests for Find tag and the help (WEB-42), and for its rows (WEB-21)
+* Tag tree tests for Find tag and the help ([WEB-42]), and for its
+  rows ([WEB-21])
 
 ## 2.3.0 - 2026-12-20
 
@@ -123,8 +126,8 @@ Not released: a version tag only.
   recovery, Audio recovery and Image export sections; `THRESHOLD` moves to
   Image and video management, and `REMOVE`, `COPY`, `MOVE` and `REFETCH`
   now say they apply to all files, and WebSIL's tag tree menu is described
-* Requirements: `TAGRENAME` and `LINK` removal in REQ-11; WebSIL's tag tree
-  menu (WEB-40) and queued tag tree changes (WEB-41)
+* Requirements: `TAGRENAME` and `LINK` removal in [REQ-11]; WebSIL's tag tree
+  menu ([WEB-40]) and queued tag tree changes ([WEB-41])
 
 ## 2.2.0 - 2026-12-20
 
@@ -323,7 +326,7 @@ no `to` shows one day, and `perl` is now required.
 
 * `make test`, `test-spaces` and `webtest` run in parallel, sized to the
   cores; `make coverage` and `make webcoverage` report what no test runs.
-  Every test tags a requirement, and WEB-01 is split into WEB-01..WEB-39
+  Every test tags a requirement, and [WEB-01] is split into [WEB-01]..[WEB-39]
 
 ## 1.0.0 - 2026-12-05
 
@@ -395,3 +398,22 @@ The initial release.
   works across machines on NFS
 * Git-friendly libraries, set up so that images added by different people
   merge cleanly
+
+<!-- Requirement links -->
+
+[REQ-11]: docs/requirements.md#req-11
+[WEB-01]: docs/requirements.md#web-01
+[WEB-19]: docs/requirements.md#web-19
+[WEB-20]: docs/requirements.md#web-20
+[WEB-21]: docs/requirements.md#web-21
+[WEB-22]: docs/requirements.md#web-22
+[WEB-23]: docs/requirements.md#web-23
+[WEB-24]: docs/requirements.md#web-24
+[WEB-26]: docs/requirements.md#web-26
+[WEB-27]: docs/requirements.md#web-27
+[WEB-32]: docs/requirements.md#web-32
+[WEB-39]: docs/requirements.md#web-39
+[WEB-40]: docs/requirements.md#web-40
+[WEB-41]: docs/requirements.md#web-41
+[WEB-42]: docs/requirements.md#web-42
+[WEB-43]: docs/requirements.md#web-43
