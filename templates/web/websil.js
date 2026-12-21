@@ -5417,6 +5417,94 @@
     document.head.append(sc);
   }
 
+  // ------------------------------------------------------------ hover tips
+
+  // The element whose data-tip #hovertip shows, and the observer that
+  // follows its changes. Drawn by script, not by CSS ::after, as Tor
+  // Browser shows no generated content on file:// pages
+  let tipEl = null;
+  const tipWatch = new MutationObserver(() => placeHoverTip());
+
+  /**
+   * Show an element's data-tip, the name of an icon button, at once
+   * (unlike a title). Below the element, centred, or from its left edge
+   * for a long one (.tipwrap, #gatherBtn) and its right edge for .tipr,
+   * then kept in the window. None for a button whose menu or help is open.
+   * @param {HTMLElement} el - An element with a data-tip
+   * @returns {void}
+   */
+  function showHoverTip(el) {
+    if (tipEl !== el) {
+      tipWatch.disconnect();
+      tipEl = el;
+      tipWatch.observe(el, { attributes: true, attributeFilter: ['data-tip', 'aria-expanded'] });
+    }
+    placeHoverTip();
+  }
+
+  /**
+   * Draw #hovertip for tipEl, as it is now, or hide it if tipEl has no tip.
+   * @returns {void}
+   */
+  function placeHoverTip() {
+    const tip = $('hovertip'), el = tipEl;
+    const text = el && el.isConnected ? el.dataset.tip : '';
+    if (!text || el.getAttribute('aria-expanded') === 'true') { tip.hidden = true; return; }
+    // A modal dialog is in the top layer, which no z-index reaches
+    const home = el.closest('dialog[open]') || document.body;
+    if (tip.parentElement !== home) home.append(tip);
+    tip.textContent = text;
+    tip.classList.toggle('wrap', el.matches('.tipwrap, #gatherBtn'));
+    // Measured at the window's left, where its width isn't squeezed
+    tip.style.left = tip.style.top = '0px';
+    tip.hidden = false;
+    const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    const m = 4, gap = el.closest('.treetools') ? 4 : 8;
+    let left = r.left + (r.width - t.width) / 2;
+    if (tip.classList.contains('wrap')) left = r.left;
+    else if (el.classList.contains('tipr')) left = r.right - t.width;
+    left = Math.max(m, Math.min(left, window.innerWidth - m - t.width));
+    // Above, if there is no room below
+    let top = r.bottom + gap;
+    if (top + t.height > window.innerHeight - m) top = Math.max(m, r.top - gap - t.height);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  /**
+   * Hide #hovertip, and stop following its element.
+   * @returns {void}
+   */
+  function hideHoverTip() {
+    tipWatch.disconnect();
+    tipEl = null;
+    $('hovertip').hidden = true;
+  }
+
+  /**
+   * Show data-tip names on hover, and on keyboard focus. Pointer events,
+   * not mouse events, as Firefox sends no mouse events to a disabled
+   * button, eg #playBtn with no audio.
+   * @returns {void}
+   */
+  function wireHoverTips() {
+    document.addEventListener('pointerover', (e) => {
+      const el = e.target.closest('[data-tip]');
+      if (el) showHoverTip(el); else if (tipEl) hideHoverTip();
+    });
+    document.addEventListener('pointerout', (e) => {
+      if (tipEl && !tipEl.contains(e.relatedTarget)) hideHoverTip();
+    });
+    document.addEventListener('focusin', (e) => {
+      if (e.target.matches('[data-tip]:focus-visible')) showHoverTip(e.target);
+    });
+    document.addEventListener('focusout', (e) => {
+      if (e.target === tipEl) hideHoverTip();
+    });
+    // A tip would stay where its element was
+    document.addEventListener('scroll', () => { if (tipEl) hideHoverTip(); }, true);
+  }
+
   // ---------------------------------------------------------------- wiring
 
   /**
@@ -6135,6 +6223,7 @@
    * @returns {void}
    */
   function wire() {
+    wireHoverTips();
     attachComplete($('filterInput'), {
       onPick: addFilter,
       allowNew: false,

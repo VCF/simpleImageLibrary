@@ -122,16 +122,19 @@ svg.i.f { fill: currentColor; stroke: none; }
 }
 .sep { width: 1px; align-self: stretch; margin: 6px 2px; background: var(--line); flex: none; }
 
-/* Hover names for icon buttons, shown at once, unlike a title */
+/* Once the anchor of a CSS tip; kept, as children may be placed from it */
 [data-tip] { position: relative; }
-[data-tip]:hover::after, [data-tip]:focus-visible::after {
-  content: attr(data-tip); position: absolute; z-index: 20;
-  top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+/* Hover names for icon buttons, from their data-tip, shown at once, unlike
+   a title. Placed by script (showHoverTip): no ::after, as Tor Browser
+   shows no generated content on file:// pages */
+#hovertip {
+  position: fixed; z-index: 60; max-width: calc(100vw - 8px);
   background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 500; line-height: 1.4;
   padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
 }
-.tipr[data-tip]:hover::after, .tipr[data-tip]:focus-visible::after { left: auto; right: 0; transform: none; }
+/* A long one, wrapped, eg .tipwrap and #gatherBtn */
+#hovertip.wrap { max-width: 320px; white-space: pre-line; }
 
 /* Two or more buttons as one control, eg Fit / Fill */
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--raise); border: 1px solid var(--line); }
@@ -241,10 +244,6 @@ svg.i.f { fill: currentColor; stroke: none; }
 .selbar .n { font-weight: 600; color: var(--select); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
   padding: 2px 8px; margin-left: -6px; border-radius: 10px; }
 #selNum { font-variant-numeric: tabular-nums; }
-/* A long tooltip, wrapped, from its element's left edge */
-.tipwrap[data-tip]:hover::after, .tipwrap[data-tip]:focus-visible::after {
-  left: 0; transform: none; width: max-content; max-width: 320px; white-space: normal; font-weight: 500;
-}
 /* Selection mode on: the Select button matches the bar it opened (WEB-44) */
 .ib#selectBtn[aria-pressed="true"] { background: color-mix(in srgb, var(--select) 20%, transparent); color: var(--select); }
 /* The dot flown between a tile and the selection count (WEB-44) */
@@ -325,9 +324,6 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tmBar { display: flex; gap: 2px; flex: none; }
 #tmBar .ib { width: 30px; height: auto; min-height: 30px; color: var(--ink); }
 #tmBar .ib:hover { background: var(--raise2); }
-/* Tooltips start at the button, so the menu's edge doesn't cut them */
-#tmBar [data-tip]:hover::after, #tmBar [data-tip]:focus-visible::after { left: 0; transform: none; }
-#tmBar [aria-expanded="true"][data-tip]::after { display: none; }
 #tmSelect .tick { display: none; }
 /* Selected: filled, as the calendar's days chosen (WEB-13) */
 #tmBar #tmSelect[aria-pressed="true"] { background: var(--accent); color: var(--accentInk); }
@@ -360,7 +356,6 @@ svg.i.f { fill: currentColor; stroke: none; }
   background: none; border: 0; border-radius: 4px; color: var(--ink);
 }
 #tmGearMenu button.undo:hover { background: var(--raise2); }
-#tmGearMenu button.undo[data-tip]:hover::after { left: 0; transform: none; }
 #tmHead { color: var(--ink2); font-size: 12px; padding: 0 2px; }
 #tmFoot {
   color: var(--ink2); font-size: 11px; padding: 4px 2px 0;
@@ -429,12 +424,6 @@ svg.i.f { fill: currentColor; stroke: none; }
 }
 .treetools .ib { width: 28px; height: 28px; flex: none; }
 .treetools .hb { font-weight: 700; font-size: 14px; }
-/* Tips start at their button's edge, as a centred one would be cut off by
-   the pane's edge */
-.treetools [data-tip]:hover::after, .treetools [data-tip]:focus-visible::after {
-  top: calc(100% + 4px); left: 0; transform: none;
-}
-.treetools .tipr[data-tip]:hover::after, .treetools .tipr[data-tip]:focus-visible::after { left: auto; right: 0; }
 /* Find tag (WEB-42): a lens inside the box, at its left */
 .treefind { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; }
 .treefind svg.i { position: absolute; left: 7px; color: var(--ink2); pointer-events: none; }
@@ -445,8 +434,6 @@ svg.i.f { fill: currentColor; stroke: none; }
   font-size: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
 }
 #treeHelp th { white-space: normal; width: 7em; }
-/* No tip over the help it has opened */
-.treetools [aria-expanded="true"][data-tip]::after { display: none; }
 #treeHelp h3:first-child { margin-top: 2px; }
 #tree ul { list-style: none; margin: 0; padding-left: 10px; }
 #treeBody > ul { padding-left: 0; }
@@ -676,10 +663,6 @@ body.selecting .tile { cursor: pointer; }
 #gatherBtn { font-size: 13px; font-weight: 400; }
 #gatherBtn[aria-pressed="false"] { filter: grayscale(1); opacity: 0.55; }
 #gatherBtn[aria-pressed="false"]:hover { opacity: 0.85; }
-/* Its tooltip explains it, so wraps, and starts at the box's left */
-#gatherBtn[data-tip]:hover::after, #gatherBtn[data-tip]:focus-visible::after {
-  left: 0; transform: none; width: 320px; white-space: pre-line;
-}
 /* Settings from the page's address that couldn't be used; a click closes it */
 #urlNote {
   position: fixed; z-index: 31; top: calc(var(--barH) + 4px); left: 50%; transform: translateX(-50%);

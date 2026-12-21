@@ -14,6 +14,17 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Fixed
+
+* WebSIL: button names shown on hover or keyboard focus now appear in Tor
+  Browser on a page opened as a file. They stay inside the window, and show
+  above a button with no room below it ([WEB-03])
+
+### Internal
+
+* WebSIL draws hover names with script (`#hovertip`), not CSS `::after`;
+  tests for it in `test/web/test_hovertip.py`
+
 ## 2.7.0 - 2026-12-21
 
 Not released: a version tag only.
@@ -425,6 +436,7 @@ The initial release.
 
 [REQ-11]: docs/requirements.md#req-11
 [WEB-01]: docs/requirements.md#web-01
+[WEB-03]: docs/requirements.md#web-03
 [WEB-19]: docs/requirements.md#web-19
 [WEB-20]: docs/requirements.md#web-20
 [WEB-21]: docs/requirements.md#web-21

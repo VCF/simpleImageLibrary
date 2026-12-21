@@ -489,15 +489,14 @@ def test_the_buttons_tooltip_is_drawn_over_the_tiles(page):
     hover(page, page.el("#playBtn"))
     # The tooltip lets the pointer through; for the hit test, it mustn't
     got = page.driver.execute_script(
-        "const s = document.createElement('style');"
-        "s.textContent = '#playBtn::after { pointer-events: auto !important; }';"
-        " document.head.append(s);"
+        "const t = document.getElementById('hovertip');"
+        "t.style.pointerEvents = 'auto';"
         "const b = document.getElementById('playBtn'), r = b.getBoundingClientRect(),"
         " x = r.left + r.width / 2, y = r.bottom + 20;"
-        "return [getComputedStyle(b, '::after').content,"
+        "return [t.hidden ? null : t.textContent,"
         " document.elementsFromPoint(x, y).some((e) => e.closest('.tile')),"
-        " document.elementFromPoint(x, y) === b];")
-    assert got == ['"No audio files in the current view"', True, True]
+        " document.elementFromPoint(x, y) === t];")
+    assert got == ["No audio files in the current view", True, True]
 
 
 @pytest.mark.req("WEB-38")
