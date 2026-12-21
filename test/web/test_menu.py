@@ -9,7 +9,7 @@ import pytest
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
-from test_selection import modifier_click, opened, toast_says
+from test_selection import hashes, modifier_click, open_with_queue, opened, toast_says
 from test_view import open_on
 from test_websil import image_hash, pending_manifest
 
@@ -346,49 +346,79 @@ def test_tag_added_from_the_menu_in_the_view_shows_at_once(page):
     assert page.visible("#lightbox")
 
 
-def rf_open(page):
-    """Whether the refetch dialog is open.
-
-    Args:
-        page: The WebSIL fixture.
-
-    Returns:
-        bool
-    """
-    return page.el("#refetchDlg").get_attribute("open") is not None
+# The commented import settings a refetch lists, from the test library's
+# defaults (its sil.conf sets none, and HOME is the sandbox's)
+IMPORT_LINES = [
+    "# SHRINK=0", "# SHRINKTRIGGER=2", "# SHRINKMINSAVE=25", "# SHRINKMINQUAL=40",
+    "# SHRINKMINPSNR=30", "# FLATTEN=off", "# SHRINKVID=OFF", "# SHRINKVIDPSNR=18",
+    "# REFETCHPSNR=18"]
 
 
 @pytest.mark.req("WEB-27", "WEB-23")
-def test_refetch_asks_for_shrink_refuses_other_text_and_can_be_cancelled(page):
+def test_refetch_queues_at_once_listing_the_import_settings_to_edit(page):
     opened(page)
     h = image_hash(page, "Animal/Dog")
     open_menu(page, tile(page, h))
     menu_add(page, "SILREFETCH")
-    page.wait(lambda d: rf_open(page))
-    assert page.el("#rfHead").text == "Refetching this image"
-    page.el("#rfShrink").send_keys("lots")
-    page.el("#rfForm button[value=ok]").click()
-    assert page.visible("#rfError") and rf_open(page)
-    page.el("#rfForm button[value=cancel]").click()
-    page.wait(lambda d: not rf_open(page))
-    assert queued(page) == []
-    for shrink in ("300", ""):
-        open_menu(page, tile(page, h))
-        menu_add(page, "SILREFETCH")
-        page.wait(lambda d: rf_open(page))
-        assert not page.visible("#rfError")
-        page.el("#rfShrink").send_keys(shrink)
-        page.el("#rfForm button[value=ok]").click()
-        page.wait(lambda d: not rf_open(page))
-    # A different SHRINK is a separate entry
-    assert [(p["op"], p["hashes"], p["shrink"]) for p in queued(page)] == [
-        ("REFETCH", [h], "300"), ("REFETCH", [h], "")]
+    toast_says(page, "Queued: download this image again from source")
+    assert not page.all("#refetchDlg")
+    assert [(p["op"], p["hashes"]) for p in queued(page)] == [("REFETCH", [h])]
     lines = pending_manifest(page)
-    first = lines.index("SHRINK=300kb")
-    assert lines[first:first + 6] == [
-        "SHRINK=300kb", "REFETCH", h, "REFETCH=off", "# Back to the library's own SHRINK:",
-        "SHRINK="]
-    assert lines.count("REFETCH") == 2
+    todo = lines.index("# TODO: The settings below are the library's import settings. You may wish")
+    assert lines[todo + 1] == "# to uncomment and change some of them, eg SHRINK"
+    assert lines[todo + 2:todo + 11] == IMPORT_LINES
+    assert lines[todo + 11:todo + 14] == ["REFETCH", h, "REFETCH=off"]
+    assert lines[todo + 14].startswith("# A setting uncommented above stays set to the end")
+    # Nothing sets SHRINK, and the block ends the file
+    assert "SHRINK=" not in lines
+    assert lines[-2:] == ["# A setting uncommented above stays set to the end of this file, where",
+                          "# only refetches follow."]
+
+
+@pytest.mark.req("WEB-27", "WEB-23")
+def test_refetches_come_after_every_other_operation(page):
+    opened(page)
+    dog, meme = image_hash(page, "Animal/Dog"), image_hash(page, "Meme")
+    for h, op in ((dog, "SILREFETCH"), (meme, "SILREMOVE"), (dog, "SILCOPY"), (meme, "SILMAKEGIF")):
+        open_menu(page, tile(page, h))
+        menu_add(page, op)
+        toast_says(page, "Queued")
+    lines = pending_manifest(page)
+    starts = [lines.index(w) for w in ("MAKEGIF=" + meme, "STOPCOPY", "REMOVE", "REFETCH")]
+    assert starts == sorted(starts)
+
+
+@pytest.mark.req("WEB-27")
+def test_data_without_import_settings_lists_their_names(page):
+    opened(page)
+    h = image_hash(page, "Animal/Dog")
+    page.driver.execute_script("delete window.SIL_DATA.importSettings")
+    open_menu(page, tile(page, h))
+    menu_add(page, "SILREFETCH")
+    toast_says(page, "Queued")
+    lines = pending_manifest(page)
+    at = lines.index("# SHRINK=")
+    assert lines[at:at + 9] == [ln.split("=")[0] + "=" for ln in IMPORT_LINES]
+
+
+@pytest.mark.req("WEB-27")
+@pytest.mark.parametrize("shrink, says", [
+    ("300", "# Shrunk to about 300 KB, for these images only:"),
+    ("0", "# Not shrunk, for these images only:")])
+def test_a_refetch_queued_with_shrink_by_an_earlier_version_keeps_it(page, shrink, says):
+    # Queued after the data was built, as a rebuild takes a refetch as done
+    open_with_queue(page, lambda h: [
+        {"op": "REFETCH", "tags": [], "hashes": [h[0]], "at": 9e9, "shrink": shrink},
+        {"op": "REFETCH", "tags": [], "hashes": [h[1]], "at": 9e9, "shrink": ""}])
+    hs = hashes(page)
+    lines = pending_manifest(page)
+    at = lines.index(f"SHRINK={shrink}kb")
+    assert lines[at - 1] == says
+    assert lines[at + 1:at + 6] == ["REFETCH", hs[0], "REFETCH=off",
+                                    "# Back to the library's own SHRINK:", "SHRINK="]
+    # The refetch without SHRINK is a block of its own, last
+    assert lines.index("# SHRINK=0") > at
+    assert lines[-5:-2] == ["REFETCH", hs[1], "REFETCH=off"]
 
 
 @pytest.mark.req("WEB-24", "WEB-43")
@@ -441,20 +471,7 @@ def test_copy_and_move_blocks_say_what_they_do(page, op):
     assert block[stop - 1] == h
     assert block[stop - 2].startswith(f"{op} ")
     assert block[stop - 2].endswith(" -> update/this/path/to/your/desired/destination/library")
+    assert block[1] == ('# TODO: Before running this file, replace the path after "->" below '
+                        'with the')
     warned = any("MOVE DELETES THEM" in ln for ln in block[:stop])
     assert warned == (op == "MOVE")
-
-
-@pytest.mark.req("WEB-27")
-def test_refetch_with_shrink_0_keeps_downloads_as_they_are(page):
-    opened(page)
-    h = image_hash(page, "Animal/Dog")
-    open_menu(page, tile(page, h))
-    menu_add(page, "SILREFETCH")
-    page.wait(lambda d: rf_open(page))
-    page.el("#rfShrink").send_keys("0")
-    page.el("#rfForm button[value=ok]").click()
-    page.wait(lambda d: not rf_open(page))
-    lines = pending_manifest(page)
-    at = lines.index("SHRINK=0kb")
-    assert lines[at - 1] == "# Not shrunk, for these images only:"

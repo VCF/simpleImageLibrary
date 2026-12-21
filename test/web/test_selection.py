@@ -446,14 +446,53 @@ def test_dialog_offers_the_manifest_and_command(page):
     box = page.el("#manifestText")
     assert box.get_attribute("readonly") is not None
     assert "TAG=Foo" in box.get_attribute("value").splitlines()
-    assert not page.visible("#sendNote")
+    assert not page.visible("#utilNote")
+
+
+def util_note(page):
+    """The queued changes dialog's note on operations to edit.
+
+    Args:
+        page: The WebSIL fixture, with the dialog open.
+
+    Returns:
+        tuple[str, list[tuple[str, str]]]: Its first line, and each bullet's
+        text with the color of its Required or Optional.
+    """
+    return page.driver.execute_script(
+        "const n = document.getElementById('utilNote');"
+        "return [n.querySelector('p').textContent, [...n.querySelectorAll('li')].map((li) =>"
+        " [li.textContent, getComputedStyle(li.querySelector('.req, .opt')).color])]")
 
 
 @pytest.mark.req("WEB-32", "WEB-27")
-def test_dialog_notes_the_placeholder_for_copies(page):
-    open_with_queue(page, lambda h: [{"op": "COPY", "tags": [], "hashes": [h[1]]}])
-    assert page.visible("#sendNote")
-    assert "replace" in page.el("#sendNote").text
+def test_dialog_says_copies_and_moves_require_their_target(page):
+    open_with_queue(page, lambda h: [
+        {"op": "COPY", "tags": [], "hashes": [h[1]]}, {"op": "MOVE", "tags": [], "hashes": [h[0]]},
+        {"op": "REFETCH", "tags": [], "hashes": [h[2]], "at": 9e9}])
+    assert page.visible("#utilNote")
+    head, items = util_note(page)
+    assert head == ("SIL Utility functions: some operations queued in the manifest require "
+                    "customization, and are marked TODO in it.")
+    assert [t for t, _ in items] == [
+        "SILMOVE and SILCOPY: Required - enter the path of the destination library, now the "
+        "placeholder update/this/path/to/your/desired/destination/library",
+        "SILREFETCH: Optional - the files will be fetched again from their original source; "
+        "you may want to change import settings such as SHRINK"]
+    # Required in red, Optional in blue
+    red, blue = [c for _, c in items]
+    r, g, b = (int(x) for x in re.findall(r"\d+", red)[:3])
+    assert r > g and r > b
+    r, g, b = (int(x) for x in re.findall(r"\d+", blue)[:3])
+    assert b > r and b > g
+
+
+@pytest.mark.req("WEB-32", "WEB-27")
+def test_dialog_says_a_refetch_alone_can_optionally_be_customized(page):
+    open_with_queue(page, lambda h: [{"op": "REFETCH", "tags": [], "hashes": [h[2]], "at": 9e9}])
+    head, items = util_note(page)
+    assert "can optionally have customization" in head
+    assert [t.split(":")[0] for t, _ in items] == ["SILREFETCH"]
 
 
 @pytest.mark.req("WEB-32")

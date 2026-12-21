@@ -79,6 +79,40 @@ function imageRow {
   grep -q '"pixelRatio":1.25,' "$SIL_LIBRARY/web/imageData.js"
 }
 
+# bats test_tags=WEB-27
+@test "buildWeb records the import settings of the defaults and conf files" {
+  local want
+  printf 'SHRINK=1.5mb\n' > "$HOME/.sil.conf"
+  printf 'FLATTEN\nSHRINKMINQUAL=55\nSHRINKVID=low\n' > "$SIL_LIBRARY/sil.conf"
+  buildWeb 2> /dev/null
+  want='"importSettings":{"SHRINK":"1536kb","SHRINKTRIGGER":"2","SHRINKMINSAVE":"25",'
+  want+='"SHRINKMINQUAL":"55","SHRINKMINPSNR":"30","FLATTEN":"on","SHRINKVID":"LOW",'
+  want+='"SHRINKVIDPSNR":"18","REFETCHPSNR":"18"},'
+  grep -qF "$want" "$SIL_LIBRARY/web/imageData.js"
+}
+
+# bats test_tags=WEB-27
+@test "buildWeb leaves the run's own settings out of the import settings, and keeps them" {
+  printf 'SHRINK=400kb\n' > "$SIL_LIBRARY/sil.conf"
+  SIL_SHRINK=1000
+  SIL_FLATTEN=1
+  buildWeb 2> /dev/null
+  grep -qF '"importSettings":{"SHRINK":"400kb",' "$SIL_LIBRARY/web/imageData.js"
+  grep -qF '"FLATTEN":"off",' "$SIL_LIBRARY/web/imageData.js"
+  [[ "$SIL_SHRINK" == 1000 && "$SIL_FLATTEN" == 1 ]]
+}
+
+# bats test_tags=WEB-27
+@test "webImportSettings writes sizes as SIL reads them" {
+  local size want
+  for size in 0:0 2m:2mb 300kb:300kb 1000b:1000b; do
+    printf 'SHRINK=%s\n' "${size%%:*}" > "$SIL_LIBRARY/sil.conf"
+    want="{\"SHRINK\":\"${size#*:}\","
+    run webImportSettings
+    assert_output --partial "$want"
+  done
+}
+
 # bats test_tags=WEB-10
 @test "buildWeb records the version of SIL that built it" {
   buildWeb 2> /dev/null

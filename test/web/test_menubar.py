@@ -6,15 +6,23 @@ and transparent.png (Animal/Cat, Meme); see MANIFEST in conftest.py.
 """
 
 import pytest
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
 from test_audio import open_audio
 from test_audio import tile as audio_tile
 from test_audio_page import file_id
-from test_menu import open_menu, queued, tile
-from test_selection import modifier_click, opened, selected_hashes, toast_says
+from test_menu import info_tag_button, info_tags, open_menu, queued, tile
+from test_selection import modifier_click, opened, selected_hashes, toast_says, type_tags
+from test_video import open_video
 from test_view import open_on
-from test_websil import image_hash
+from test_websil import image_hash, pending_manifest
+
+# The gear menu's names, by entry (WEB-43)
+NAMES = {
+    "SILMAKEGIF": "Export Image", "SILCOPY": "Copy to Other Library",
+    "SILMOVE": "Move to Other Library", "SILREFETCH": "Refetch From Source",
+    "SILREMOVE": "Delete From Library", "Copy ID": "Copy ID"}
 
 
 def gear_items(page):
@@ -27,7 +35,7 @@ def gear_items(page):
         list[str]: Each entry's label ('SILCOPY', 'Copy ID'), or '---'.
     """
     return page.driver.execute_script(
-        "return [...document.querySelectorAll('#tmGearMenu > button, #tmGearMenu > hr')]"
+        "return [...document.querySelectorAll('#tmGearMenu > .gi > button.e, #tmGearMenu > hr')]"
         ".map((e) => e.tagName === 'HR' ? '---' : e.dataset.tag)")
 
 
@@ -54,7 +62,7 @@ def gear_pick(page, label):
     Returns:
         None
     """
-    page.el(f"#tmGearMenu button[data-tag='{label}']").click()
+    page.el(f"#tmGearMenu button.e[data-tag='{label}']").click()
 
 
 def active_id(page):
@@ -94,7 +102,7 @@ def test_the_bar_holds_three_icons_of_one_size_by_the_name_box(page):
     open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
     sizes = page.driver.execute_script(
         "const r = (e) => e.getBoundingClientRect();"
-        "const bs = [...document.querySelectorAll('#tmBar button')];"
+        "const bs = [...document.querySelectorAll('#tmBar .ib')];"
         "return {ids: bs.map((b) => b.id),"
         " svgs: bs.map((b) => [r(b.querySelector('svg')).width, r(b.querySelector('svg')).height]),"
         " lefts: bs.map((b) => r(b).left), heights: bs.map((b) => r(b).height),"
@@ -112,23 +120,130 @@ def test_the_bar_holds_three_icons_of_one_size_by_the_name_box(page):
     assert active_id(page) == "tmInput"
 
 
+def gear_tip(page, label):
+    """Hover over a gear menu entry, and read the tooltip shown beside it.
+
+    Args:
+        page: The WebSIL fixture, with the gear menu open.
+        label: eg 'SILCOPY'.
+
+    Returns:
+        dict: 'text', 'wide' (whether it wraps, as the tree menu's info
+        texts), and 'beside' (whether it clears the gear menu sideways).
+    """
+    ActionChains(page.driver).move_to_element(
+        page.el(f"#tmGearMenu button.e[data-tag='{label}']")).perform()
+    page.wait(lambda d: page.visible("#tooltip"))
+    return page.driver.execute_script(
+        "const t = document.getElementById('tooltip'), r = t.getBoundingClientRect(),"
+        " g = document.getElementById('tmGearMenu').getBoundingClientRect();"
+        "return {text: t.textContent, wide: t.classList.contains('wide')"
+        " && getComputedStyle(t).whiteSpace !== 'nowrap',"
+        " beside: r.left >= g.right || r.right <= g.left}")
+
+
 @pytest.mark.req("WEB-43", "WEB-27")
-def test_the_gear_lists_the_operations_then_remove_then_copy_id(page):
+def test_the_gear_lists_the_operations_by_name_then_remove_then_copy_id(page):
     opened(page)
     open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
     open_gear(page)
     assert page.el("#tmGear").get_attribute("aria-expanded") == "true"
-    assert page.el("#tmGearMenu .gh").text == "SIL utility actions: this image"
+    assert page.el("#tmGearMenu .gh").text == "Add SIL utility actions to manifest:"
     assert gear_items(page) == [
         "SILMAKEGIF", "SILCOPY", "SILMOVE", "SILREFETCH", "---", "SILREMOVE", "---", "Copy ID"]
-    notes = [b.find_element("css selector", ".n").text
-             for b in page.all("#tmGearMenu button")]
-    assert notes[1] == "SIL: copy to another library"
+    assert [b.text for b in page.all("#tmGearMenu button.e")] == [
+        NAMES[t] for t in gear_items(page) if t != "---"]
     color = lambda t: page.driver.execute_script(  # noqa: E731
         "return getComputedStyle(document.querySelector("
-        "`#tmGearMenu button[data-tag='${arguments[0]}'] .t`)).color", t)
+        "`#tmGearMenu button.e[data-tag='${arguments[0]}']`)).color", t)
     assert color("SILCOPY") == color("SILMOVE") != color("SILREMOVE")
     assert color("SILREMOVE") != color("Copy ID")
+    # Nothing is queued, so no arrows
+    assert not page.all("#tmGearMenu button.undo")
+
+
+@pytest.mark.req("WEB-43")
+@pytest.mark.parametrize("label, starts", [
+    ("SILMAKEGIF", "Queues a SILMAKEGIF manifest operation to export this image as a GIF file"),
+    ("SILCOPY", "Queues a SILCOPY manifest operation to copy this file and its tags into a"),
+    ("SILMOVE", "Queues a SILMOVE manifest operation to move this file and its tags"),
+    ("SILREFETCH", "Queues a SILREFETCH manifest operation to freshly import this file"),
+    ("SILREMOVE", "Queues a SILREMOVE manifest operation to delete this file from the library."),
+    ("Copy ID", "Copy SIL's internal hexadecimal ID to the clipboard")])
+def test_each_gear_entry_has_a_wrapped_tooltip_beside_the_menu(page, label, starts):
+    opened(page)
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    open_gear(page)
+    tip = gear_tip(page, label)
+    assert tip["text"].startswith(starts)
+    assert tip["wide"] and tip["beside"]
+    # It goes with the gear menu
+    page.el("#tmGear").click()
+    page.wait(lambda d: not page.visible("#tooltip"))
+
+
+@pytest.mark.req("WEB-43")
+def test_the_pointer_and_the_keys_mark_one_gear_entry_at_a_time(page):
+    opened(page)
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    open_gear(page)
+    marked = lambda: page.driver.execute_script(  # noqa: E731
+        "const bg = (e) => getComputedStyle(e).backgroundColor,"
+        " plain = bg(document.getElementById('tmGearMenu'));"
+        "return [...document.querySelectorAll('#tmGearMenu .gi')]"
+        ".filter((g) => bg(g) !== plain && bg(g) !== 'rgba(0, 0, 0, 0)')"
+        ".map((g) => g.querySelector('button.e').dataset.tag)")
+    # The first takes the focus as the menu opens
+    assert marked() == ["SILMAKEGIF"]
+    ActionChains(page.driver).move_to_element(
+        page.el("#tmGearMenu button.e[data-tag='SILMOVE']")).perform()
+    page.wait(lambda d: marked() == ["SILMOVE"])
+    assert active_id(page) == "SILMOVE"
+    page.driver.switch_to.active_element.send_keys(Keys.ARROW_DOWN)
+    assert marked() == ["SILREFETCH"]
+
+
+@pytest.mark.req("WEB-43")
+def test_the_gear_says_export_video_for_a_video(page):
+    open_video(page)
+    open_menu(page, page.el("#grid .tile"))
+    open_gear(page)
+    assert page.el("#tmGearMenu button.e[data-tag='SILMAKEGIF']").text == "Export Video"
+    assert gear_tip(page, "SILMAKEGIF")["text"] == (
+        "Queues a SILMAKEGIF manifest operation to export this video as a GIF file")
+
+
+@pytest.mark.req("WEB-43", "WEB-27")
+def test_a_queued_operation_has_an_arrow_that_cancels_it(page):
+    opened(page)
+    dog, cat = image_hash(page, "Animal/Dog"), image_hash(page, "Animal/Cat")
+    for h in (cat, dog):
+        open_menu(page, tile(page, h))
+        open_gear(page)
+        gear_pick(page, "SILCOPY")
+        toast_says(page, "Queued: copy this image")
+        page.el("body").send_keys(Keys.ESCAPE)
+        page.wait(lambda d: not page.visible("#tagMenu"))
+    assert [(p["op"], p["hashes"]) for p in queued(page)] == [("COPY", [cat, dog])]
+    open_menu(page, tile(page, dog))
+    open_gear(page)
+    [undo] = page.all("#tmGearMenu button.undo")
+    row = page.driver.execute_script(
+        "return arguments[0].closest('.gi').querySelector('button.e').dataset.tag", undo)
+    assert row == "SILCOPY"
+    assert undo.get_attribute("data-tip") == "Cancel the currently-queued SILCOPY request"
+    # Before the name
+    assert undo.rect["x"] < page.el("#tmGearMenu button.e[data-tag='SILCOPY']").rect["x"]
+    # Picking it again queues nothing more
+    gear_pick(page, "SILCOPY")
+    toast_says(page, "Already queued: SILCOPY")
+    assert [(p["op"], p["hashes"]) for p in queued(page)] == [("COPY", [cat, dog])]
+    open_gear(page)
+    page.el("#tmGearMenu button.undo").click()
+    page.wait(lambda d: not page.all("#tmGearMenu button.undo"))
+    # The other file stays queued, and both menus stay open
+    assert [(p["op"], p["hashes"]) for p in queued(page)] == [("COPY", [cat])]
+    assert page.visible("#tmGearMenu") and page.visible("#tagMenu")
 
 
 @pytest.mark.req("WEB-43")
@@ -159,27 +274,28 @@ def test_an_operation_from_the_gear_queues_for_the_file_clicked_only(page):
     open_menu(page, tile(page, cat))
     assert page.el("#tmHead").text == "Add a tag to 2 selected images"
     open_gear(page)
-    assert page.el("#tmGearMenu .gh").text == "SIL utility actions: this image only"
     gear_pick(page, "SILCOPY")
     assert "Queued: copy this image to another library" in toast_says(page, "Queued")
-    page.wait(lambda d: not page.visible("#tagMenu"))
+    # The gear menu closes, leaving the context menu open, its target kept
+    page.wait(lambda d: not page.visible("#tmGearMenu"))
+    assert page.visible("#tagMenu")
+    assert page.el("#tmHead").text == "Add a tag to 2 selected images"
+    assert active_id(page) == "tmGear"
     assert [(p["op"], p["hashes"]) for p in queued(page)] == [("COPY", [cat])]
     # The selection is untouched
     assert sorted(selected_hashes(page)) == sorted([dog, cat])
 
 
 @pytest.mark.req("WEB-43", "WEB-27")
-def test_refetch_from_the_gear_asks_for_shrink(page):
+def test_refetch_from_the_gear_queues_at_once(page):
     opened(page)
     h = image_hash(page, "Animal/Dog")
     open_menu(page, tile(page, h))
     open_gear(page)
     gear_pick(page, "SILREFETCH")
-    page.wait(lambda d: page.el("#refetchDlg").get_attribute("open") is not None)
-    page.el("#rfShrink").send_keys("250")
-    page.el("#rfForm button[value=ok]").click()
     toast_says(page, "Queued: download this image again from source")
-    assert [(p["op"], p["hashes"], p["shrink"]) for p in queued(page)] == [("REFETCH", [h], "250")]
+    assert [(p["op"], p["hashes"]) for p in queued(page)] == [("REFETCH", [h])]
+    assert page.visible("#tagMenu")
 
 
 @pytest.mark.req("WEB-43", "WEB-27")
@@ -187,7 +303,6 @@ def test_the_gear_leaves_makegif_out_for_audio(page):
     open_audio(page)
     open_menu(page, audio_tile(page, "Alpha"))
     open_gear(page)
-    assert page.el("#tmGearMenu .gh").text == "SIL utility actions: this audio file"
     assert gear_items(page) == [
         "SILCOPY", "SILMOVE", "SILREFETCH", "---", "SILREMOVE", "---", "Copy ID"]
 
@@ -202,7 +317,8 @@ def test_copy_id_copies_the_files_id_and_says_so(page, works, says):
     open_gear(page)
     gear_pick(page, "Copy ID")
     assert says + h in toast_says(page, says)
-    assert not page.visible("#tagMenu")
+    assert not page.visible("#tmGearMenu")
+    assert page.visible("#tagMenu")
     if works:
         assert page.driver.execute_script("return window.__copied") == h
     assert queued(page) == []
@@ -237,6 +353,7 @@ def test_the_keyboard_reaches_and_works_the_gear_menu(page):
     page.driver.switch_to.active_element.send_keys(Keys.ENTER)
     toast_says(page, "Queued: move this image to another library")
     assert [(p["op"], p["hashes"]) for p in queued(page)] == [("MOVE", [h])]
+    assert page.visible("#tagMenu") and not page.visible("#tmGearMenu")
 
 
 @pytest.mark.req("WEB-43", "WEB-31")
@@ -287,3 +404,125 @@ def test_select_in_the_full_window_view_shows_in_its_info_line_at_once(page):
     page.el("#tmSelect").click()
     page.wait(lambda d: "selected" not in caption())
     assert h not in selected_hashes(page)
+
+
+@pytest.mark.req("WEB-43", "WEB-04")
+def test_select_in_the_full_window_view_survives_the_grid_moving_behind_it(page):
+    open_on(page, "Animal/Dog")
+    open_menu(page, page.el("#lbMedia img"))
+    # A first selection opens the selection bar, which can scroll the
+    # grid hidden behind the view
+    page.el("#tmSelect").click()
+    page.driver.execute_script("document.querySelector('main').dispatchEvent(new Event('scroll'))")
+    assert page.visible("#tagMenu")
+    assert page.el("#tmSelect").get_attribute("aria-pressed") == "true"
+
+
+@pytest.mark.req("WEB-43")
+def test_select_in_the_grid_survives_the_selection_bar_opening(page):
+    opened(page)
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    page.el("#tmSelect").click()
+    page.wait(lambda d: page.visible("#selBar"))
+    page.driver.execute_script("document.querySelector('main').dispatchEvent(new Event('scroll'))")
+    assert page.visible("#tagMenu")
+
+
+@pytest.mark.req("WEB-24", "WEB-43")
+def test_open_in_new_tab_is_a_link_to_the_file_clicked(page):
+    opened(page)
+    h = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, h))
+    link = page.el("#tmOpen")
+    assert link.tag_name == "a"
+    assert link.get_attribute("target") == "_blank"
+    assert "noopener" in link.get_attribute("rel")
+    assert h in link.get_attribute("href")
+
+
+@pytest.mark.req("WEB-26")
+def test_the_name_box_widens_while_focused(page):
+    opened(page)
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    box = page.el("#tmName")
+    assert box.get_attribute("placeholder") == "Optional name"
+    narrow = box.rect
+    box.click()
+    page.wait(lambda d: box.rect["width"] > 2.5 * narrow["width"])
+    wide = box.rect
+    menu = page.el("#tagMenu").rect
+    assert abs(wide["y"] - narrow["y"]) < 1 and abs(wide["height"] - narrow["height"]) < 1
+    # Over the menu's right edge, kept in the window
+    assert wide["x"] + wide["width"] > menu["x"] + menu["width"]
+    assert wide["x"] + wide["width"] <= page.driver.execute_script("return innerWidth")
+    page.el("#tmInput").click()
+    page.wait(lambda d: abs(box.rect["width"] - narrow["width"]) < 1)
+    assert page.el("#tagMenu").rect == menu
+
+
+@pytest.mark.req("WEB-27", "WEB-05")
+@pytest.mark.parametrize("op, undo", [
+    ("SILCOPY", "Don't copy to another library"), ("SILMOVE", "Don't move to another library"),
+    ("SILREFETCH", "Don't download again from source"), ("SILMAKEGIF", "Don't export as GIF")])
+def test_every_queued_operation_has_a_purple_chip_whose_cross_unqueues_it(page, op, undo):
+    h = open_on(page, "Animal/Dog")
+    open_menu(page, page.el("#lbMedia img"))
+    open_gear(page)
+    gear_pick(page, op)
+    toast_says(page, "Queued")
+    page.el("body").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    page.wait(lambda d: info_tags(page) == [(op, "lbtag op", "×"), ("Animal/Dog", "lbtag", "×")])
+    style = page.driver.execute_script(
+        "const c = document.querySelector('#lbCaption .lbtag.op');"
+        "return [getComputedStyle(c).color, c.querySelector('button').title]")
+    assert style[1] == undo
+    # Purple: red and blue over green
+    r, g, b = (int(x) for x in style[0][4:-1].split(",")[:3])
+    assert r > g and b > g
+    info_tag_button(page, op)
+    page.wait(lambda d: info_tags(page) == [("Animal/Dog", "lbtag", "×")])
+    assert queued(page) == []
+    assert page.visible("#lightbox") and h
+
+
+@pytest.mark.req("WEB-27")
+def test_chips_follow_the_manifest_order_and_removal_stays_alarming(page):
+    open_on(page, "Animal/Dog")
+    for op in ("SILREMOVE", "SILREFETCH", "SILCOPY"):
+        open_menu(page, page.el("#lbMedia img"))
+        open_gear(page)
+        gear_pick(page, op)
+        toast_says(page, "Queued")
+        page.el("body").send_keys(Keys.ESCAPE)
+        page.wait(lambda d: not page.visible("#tagMenu"))
+    page.wait(lambda d: len(info_tags(page)) == 4)
+    assert [t[:2] for t in info_tags(page)[:3]] == [
+        ("SILCOPY", "lbtag op"), ("SILREMOVE", "lbtag remove"), ("SILREFETCH", "lbtag op")]
+
+
+@pytest.mark.req("WEB-27", "WEB-31")
+def test_the_selection_bar_queues_an_operation_once_per_file(page):
+    opened(page)
+    dog, cat = image_hash(page, "Animal/Dog"), image_hash(page, "Animal/Cat")
+    open_menu(page, tile(page, dog))
+    open_gear(page)
+    gear_pick(page, "SILREMOVE")
+    toast_says(page, "Queued")
+    page.el("body").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    for h in (dog, cat):
+        modifier_click(page, tile(page, h), Keys.CONTROL)
+    type_tags(page, typed="SILREMOVE")
+    page.el("#addTagsBtn").click()
+    toast_says(page, "1 already queued for SILREMOVE")
+    assert [h for p in queued(page) for h in p["hashes"]] == [dog, cat]
+    # And with every file queued, the toast says so
+    for h in (dog, cat):
+        modifier_click(page, tile(page, h), Keys.CONTROL)
+    type_tags(page, typed="SILREMOVE")
+    page.el("#addTagsBtn").click()
+    toast_says(page, "Already queued: SILREMOVE")
+    assert [h for p in queued(page) for h in p["hashes"]] == [dog, cat]
+    lines = pending_manifest(page)
+    assert lines.count(dog) == 1 and lines.count(cat) == 1

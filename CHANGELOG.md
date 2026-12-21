@@ -37,11 +37,15 @@ See these documents for more detail:
   want changes (WEB-27, WEB-32)
 * WebSIL: the name box's hint is "Optional name", and it widens while focused
   (WEB-26)
+* WebSIL: refetches come last in the manifest, after removals (WEB-23)
+* BUILDWEB records the library's import settings for the page (WEB-27)
 
 ### Fixed
 
 * WebSIL: Select in the context menu of the full window view no longer closes
   the menu on its first click; the gear menu marks one entry at a time
+* WebSIL: a file queued both to be refetched and removed is removed: the
+  refetch, which gave it a new hash, used to come first
 
 ## 2.5.0 - 2026-12-20
 

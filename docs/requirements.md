@@ -2512,10 +2512,15 @@ The WEB requirements name the page's parts as follows
   3. Tag tree changes ([WEB-41](#web-41)), after tag changes so a tag queued
      under an old name is carried along by its rename, and before operations
      so copies carry the new tags
-  4. Operations ([WEB-27](#web-27)): GIF exports, copies and moves, refetches
-     (which give images new hashes, so follow anything naming the old ones), and
-     removals. Each is a block preceded by comments saying what it does, which
-     turns its setting off where it ends, so it never reaches the lines after it
+  4. Operations ([WEB-27](#web-27)): GIF exports, copies and moves, removals,
+     then refetches last: they give images new hashes, so follow anything naming
+     the old ones, and an import setting uncommented before them stays set to
+     the end of the file, where only refetches follow. Each is a block preceded
+     by comments saying what it does, which turns its setting off where it
+     ends, so it never reaches the lines after it. Each operation is one block,
+     wherever its entries fall in the queue, but for refetches queued with a
+     `SHRINK` by an earlier version (below), each `SHRINK` a block of its own
+     before the rest
 * Times written, in the manifest and its file name, are in the browser's time
   zone. Browsers that resist fingerprinting report one at UTC+0, so a browser at
   UTC+0 uses the zone of the computer that built the data instead
@@ -2652,21 +2657,25 @@ The WEB requirements name the page's parts as follows
   that the settings below are the library's import settings, which may be
   uncommented and changed, then each of them, commented out, with its value:
   `SHRINK`, `SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL`, `SHRINKMINPSNR`,
-  `FLATTEN`, `SHRINKVID`, `SHRINKVIDPSNR` and `REFETCHPSNR`. After the block, a
-  comment says that a setting uncommented stays set for the rest of the file,
-  where only removals follow. Eg:
+  `FLATTEN`, `SHRINKVID`, `SHRINKVIDPSNR` and `REFETCHPSNR`. Sizes are written
+  as SIL reads them (eg `400kb`), and `FLATTEN` as `on` or `off`. After the
+  block, which ends the file ([WEB-23](#web-23)), a comment says that a setting
+  uncommented stays set to the end of the file, where only refetches follow.
+  Eg:
 
   ```
   # Download 1 image(s) again from the web addresses they came from. ...
   # TODO: The settings below are the library's import settings. You may wish
   # to uncomment and change some of them, eg SHRINK
   # SHRINK=400kb
-  # SHRINKMINPSNR=30
-  # SHRINKMINQUAL=40
+  # SHRINKTRIGGER=2
+  # SHRINKMINSAVE=25
   # ...
   REFETCH
   a334a2fde71246f6dbee457a3d696da43bca2e34
   REFETCH=off
+  # A setting uncommented above stays set to the end of this file, where
+  # only refetches follow.
   ```
 
 * The values are those of the configuration files and defaults when the data

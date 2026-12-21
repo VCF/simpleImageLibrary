@@ -64,15 +64,45 @@
    * Reserved tags that queue a SIL operation on the images, rather than a
    * tag: a COPY or MOVE block (REQ-14), REMOVE, REFETCH, or MAKEGIF lines
    * (REQ-15). Each has what
-   * the autocomplete says of it, and what a toast says was queued.
+   * the autocomplete says of it, what a toast says was queued, what its
+   * chip's × in the full window view says (WEB-27), and its gear menu
+   * entry's name and tooltip (WEB-43), where 'image' is said for an image
+   * and 'video' for a video.
    */
   const OP_TAGS = {
-    SILCOPY: { op: 'COPY', note: 'SIL: copy to another library', verb: 'copy {n} to another library' },
-    SILMOVE: { op: 'MOVE', note: 'SIL: move to another library', verb: 'move {n} to another library' },
-    SILREMOVE: { op: 'REMOVE', note: 'SIL: remove from the library', verb: 'remove {n} from the library' },
-    SILREFETCH: { op: 'REFETCH', note: 'SIL: download again from source', verb: 'download {n} again from source' },
-    SILMAKEGIF: { op: 'MAKEGIF', note: 'SIL: export as animated GIF', verb: 'export {n} as GIF' },
+    SILCOPY: {
+      op: 'COPY', note: 'SIL: copy to another library', verb: 'copy {n} to another library',
+      undo: 'Don\'t copy to another library', name: 'Copy to Other Library',
+      tip: 'Queues a SILCOPY manifest operation to copy this file and its tags into a different SIL ' +
+        'library. See the Move operation below if you would also like the file to be removed from this ' +
+        'library. The manifest text will include guidance to configure the copy.',
+    },
+    SILMOVE: {
+      op: 'MOVE', note: 'SIL: move to another library', verb: 'move {n} to another library',
+      undo: 'Don\'t move to another library', name: 'Move to Other Library',
+      tip: 'Queues a SILMOVE manifest operation to move this file and its tags into a different SIL ' +
+        'library, and then remove the file from this library. See the above Copy operation if you want ' +
+        'the image to remain here. The manifest text will include guidance to configure the move.',
+    },
+    SILREMOVE: {
+      op: 'REMOVE', note: 'SIL: remove from the library', verb: 'remove {n} from the library',
+      undo: 'Don\'t remove from the library', name: 'Delete From Library',
+      tip: 'Queues a SILREMOVE manifest operation to delete this file from the library.',
+    },
+    SILREFETCH: {
+      op: 'REFETCH', note: 'SIL: download again from source', verb: 'download {n} again from source',
+      undo: 'Don\'t download again from source', name: 'Refetch From Source',
+      tip: 'Queues a SILREFETCH manifest operation to freshly import this file from its original ' +
+        'source. Generally used if you wish to change settings that modify the file on import, such as SHRINK',
+    },
+    SILMAKEGIF: {
+      op: 'MAKEGIF', note: 'SIL: export as animated GIF', verb: 'export {n} as GIF',
+      undo: 'Don\'t export as GIF', name: 'Export Image',
+      tip: 'Queues a SILMAKEGIF manifest operation to export this image as a GIF file',
+    },
   };
+  /** The operation tag (OP_TAGS) of each queue operation, eg COPY -> SILCOPY. */
+  const OP_TAG_OF = Object.fromEntries(Object.entries(OP_TAGS).map(([t, v]) => [v.op, t]));
   /**
    * Reserved top-level tags, as SIL's reservedTag has them: they get no
    * tag tree menu (WEB-40), and SIL refuses them in tree operations.
@@ -126,9 +156,17 @@
   /**
    * Order of operation blocks in a manifest, after every tag change. GIF
    * exports come first, while every image is still in the library under
-   * the hash queued.
+   * the hash queued. Refetches come last: they give images new hashes, and
+   * the import settings a user may uncomment before them (WEB-27) stay set
+   * to the end of the file.
    */
-  const OP_ORDER = ['MAKEGIF', 'COPY', 'MOVE', 'REFETCH', 'REMOVE'];
+  const OP_ORDER = ['MAKEGIF', 'COPY', 'MOVE', 'REMOVE', 'REFETCH'];
+  /**
+   * The import settings a refetch lists, commented out, for the user to
+   * change (WEB-27), in order; BUILDWEB records their values.
+   */
+  const IMPORT_SETTINGS = ['SHRINK', 'SHRINKTRIGGER', 'SHRINKMINSAVE', 'SHRINKMINQUAL', 'SHRINKMINPSNR',
+    'FLATTEN', 'SHRINKVID', 'SHRINKVIDPSNR', 'REFETCHPSNR'];
   /** Target written in COPY and MOVE blocks, for the user to replace. SIL refuses it. */
   const SEND_PLACEHOLDER = 'update/this/path/to/your/desired/destination/library';
   /** Upper edge of the size histogram's first bin, in bytes; each next one doubles (WEB-10). */
@@ -294,14 +332,16 @@
   let selecting = false;
   /** Whether anything was selected at the last updateSelBar, to open the bar on a first selection. */
   let hadSelection = false;
+  /** When the toolbar last changed height (performance.now()), moving the grid under it. */
+  let barResizedAt = -Infinity;
   let lastClicked = -1;
   /** Tags typed in the selection bar, waiting for Add or Remove. */
   let editTags = [];
   /**
    * Queued changes, in order. Operations (OP_TAGS) have no tags, and note
    * when they were queued (epoch seconds), to compare with the data's
-   * build. REFETCH may give a SHRINK for its images, in KB ('' for the
-   * library's own). NAME names one image (REQ-16), '' removing its name.
+   * build. A REFETCH queued by an earlier version may give a SHRINK for
+   * its images, in KB ('' for the library's own). NAME names one image (REQ-16), '' removing its name.
    * Tag tree changes (TREE_OPS, WEB-41) have no tags or hashes: see
    * TreeChange.
    * @type {({op: ('TAG'|'UNTAG'|'NAME'|'COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF'),
@@ -1949,12 +1989,12 @@
     const tags = document.createElement('span');
     tags.className = 'lbtags';
     const adding = queuedTags(im);
-    const removing = pending.some((p) => p.op === 'REMOVE' && p.hashes.includes(im.hash));
-    if (!im.tags.length && !adding.length && !removing) {
+    const ops = OP_ORDER.filter((op) => opQueued(op, im.hash));
+    if (!im.tags.length && !adding.length && !ops.length) {
       tags.textContent = 'no tags';
       tags.classList.add('muted');
     }
-    if (removing) tags.append(removeChip(im));
+    for (const op of ops) tags.append(opChip(im, op));
     for (const t of im.tags) tags.append(lightboxTag(im, t));
     for (const t of adding) tags.append(lightboxTag(im, t, true));
     cap.append(tags);
@@ -2123,29 +2163,26 @@
   }
 
   /**
-   * The full window view's chip for a file queued to be removed from the
-   * library (SILREMOVE, WEB-27), drawn to alarm, whose × takes the file
-   * out of every queued REMOVE.
-   * @param {Img} im - A file with a queued REMOVE
+   * The full window view's chip for an operation queued for a file
+   * (WEB-27): purple, as in autocomplete, but SILREMOVE drawn to alarm.
+   * Its × takes the file out of every queued entry of that operation.
+   * @param {Img} im - A file queued for the operation
+   * @param {string} op - eg 'COPY'
    * @returns {HTMLElement}
    */
-  function removeChip(im) {
+  function opChip(im, op) {
+    const tag = OP_TAG_OF[op];
     const el = document.createElement('span');
-    el.className = 'lbtag remove';
-    el.textContent = 'SILREMOVE';
-    el.title = 'Queued to be removed from the library';
+    el.className = 'lbtag ' + (op === 'REMOVE' ? 'remove' : 'op');
+    el.dataset.op = op;
+    el.textContent = tag;
+    el.title = 'Queued: ' + OP_TAGS[tag].verb.replace('{n}', targetWords([im.hash]));
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = '×';
-    b.title = 'Don\'t remove from the library';
+    b.title = OP_TAGS[tag].undo;
     b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', () => {
-      for (const p of pending) if (p.op === 'REMOVE') p.hashes = p.hashes.filter((h) => h !== im.hash);
-      pending = pending.filter(hasWork);
-      savePending();
-      refreshTiles();
-      showLightbox();
-    });
+    b.addEventListener('click', () => unqueueOp(op, im.hash));
     el.append(b);
     return el;
   }
@@ -3238,6 +3275,7 @@
     const menu = $('tagMenu');
     closeGearMenu();
     const open = im.audio ? 'Open audio in new tab' : 'Open image in new tab';
+    $('tmOpen').href = im.src;
     $('tmOpen').dataset.tip = open;
     $('tmOpen').setAttribute('aria-label', open);
     showMenuSelect();
@@ -3265,6 +3303,26 @@
     menu.style.left = fit(x - r.width / 2, r.width, window.innerWidth) + 'px';
     menu.style.top = fit(y - (f.top - r.top + f.height / 2), r.height, window.innerHeight) + 'px';
     if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
+  }
+
+  /**
+   * Widen the tag menu's name box while it has the focus (WEB-26): to
+   * about three times its width, over the menu's right edge if need be,
+   * kept in the window. It is taken out of the menu's flow, held where
+   * it was, as the menu scrolls and would clip it; the blur puts it back.
+   * @returns {void}
+   */
+  function widenNameBox() {
+    const box = $('tmName');
+    if (box.classList.contains('wide')) return;
+    const r = box.getBoundingClientRect();
+    const m = 8;
+    const w = Math.min(r.width * 3, innerWidth - 2 * m);
+    Object.assign(box.style, {
+      left: Math.max(m, Math.min(r.left, innerWidth - m - w)) + 'px', top: r.top + 'px',
+      width: w + 'px', height: r.height + 'px',
+    });
+    box.classList.add('wide');
   }
 
   /**
@@ -3299,38 +3357,64 @@
   }
 
   /**
-   * Open the gear menu (WEB-43) under the gear: the operation tags, then
-   * Copy ID, for the file clicked alone. Its first entry takes the focus.
+   * Open the gear menu (WEB-43) under the gear: the operation tags by
+   * friendly name, then Copy ID, for the file clicked alone. Each entry's
+   * tooltip, beside the menu, says what it does; an operation already
+   * queued for the file has a ↶ arrow that takes it out (WEB-27). The
+   * entry under the pointer takes the focus, so it and the one the keys
+   * move to are one: only one is marked at a time.
+   * @param {string} [focusTag] - The entry to focus, eg after its arrow
+   *     was clicked; else the first
    * @returns {void}
    */
-  function openGearMenu() {
+  function openGearMenu(focusTag) {
     const im = menuImage;
     if (!im) return;
     const gm = $('tmGearMenu');
     const head = document.createElement('div');
     head.className = 'gh';
-    head.textContent = 'SIL utility actions: ' + targetWords([im.hash]) + (menuHashes.length > 1 ? ' only' : '');
-    const item = (label, note, cls, run) => {
+    head.textContent = 'Add SIL utility actions to manifest:';
+    const item = (tag, label, tip, cls, run, queued) => {
+      const row = document.createElement('div');
+      row.className = 'gi ' + cls;
+      const slot = document.createElement('span');
+      slot.className = 'slot';
+      if (queued) {
+        const u = document.createElement('button');
+        u.type = 'button';
+        u.className = 'undo';
+        u.dataset.tip = `Cancel the currently-queued ${tag} request`;
+        u.setAttribute('aria-label', u.dataset.tip);
+        u.innerHTML = '<svg class="i sm"><use href="#i-undo"/></svg>';
+        u.addEventListener('click', () => {
+          unqueueOp(OP_TAGS[tag].op, im.hash);
+          openGearMenu(tag);
+        });
+        slot.append(u);
+      }
       const b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('role', 'menuitem');
-      b.className = cls;
-      b.dataset.tag = label;
-      const t = document.createElement('span');
-      t.className = 't';
-      t.textContent = label;
-      const n = document.createElement('span');
-      n.className = 'n';
-      n.textContent = note;
-      b.append(t, n);
+      b.className = 'e';
+      b.dataset.tag = tag;
+      b.textContent = label;
       b.addEventListener('click', run);
-      return b;
+      b.addEventListener('mouseenter', () => b.focus());
+      b.addEventListener('focus', () => showTreeTip(b, tip, gm));
+      b.addEventListener('blur', hideTreeTip);
+      row.append(slot, b);
+      return row;
     };
-    const op = (tag, cls) => item(tag, OP_TAGS[tag].note, cls, () => menuQueue(tag, [im.hash]));
+    const op = (tag, cls) => {
+      const video = tag === 'SILMAKEGIF' && im.video;
+      const t = OP_TAGS[tag];
+      return item(tag, video ? t.name.replace('Image', 'Video') : t.name, video ? t.tip.replace('image', 'video') : t.tip, cls,
+        () => { closeGearMenu(true); queueOpTag(tag, [im.hash]); }, opQueued(t.op, im.hash));
+    };
     const ops = ['SILMAKEGIF', 'SILCOPY', 'SILMOVE', 'SILREFETCH'].filter((t) => t !== 'SILMAKEGIF' || !im.audio);
     gm.replaceChildren(head, ...ops.map((t) => op(t, 'op')), document.createElement('hr'),
       op('SILREMOVE', 'rm'), document.createElement('hr'),
-      item('Copy ID', '', 'id', () => copyId(im)));
+      item('Copy ID', 'Copy ID', 'Copy SIL\'s internal hexadecimal ID to the clipboard', 'id', () => copyId(im)));
     gm.hidden = false;
     $('tmGear').setAttribute('aria-expanded', 'true');
     const g = $('tmGear').getBoundingClientRect();
@@ -3339,7 +3423,7 @@
     gm.style.left = Math.max(m, Math.min(g.left, innerWidth - r.width - m)) + 'px';
     // Under the gear, or above it if there is no room below
     gm.style.top = (g.bottom + 2 + r.height + m <= innerHeight ? g.bottom + 2 : Math.max(m, g.top - 2 - r.height)) + 'px';
-    gm.querySelector('button').focus();
+    (gm.querySelector(`button.e[data-tag='${focusTag}']`) || gm.querySelector('button.e')).focus();
   }
 
   /**
@@ -3349,6 +3433,7 @@
    */
   function closeGearMenu(toGear = false) {
     if ($('tmGearMenu').hidden) return;
+    hideTreeTip();
     $('tmGearMenu').hidden = true;
     $('tmGear').setAttribute('aria-expanded', 'false');
     if (toGear) $('tmGear').focus();
@@ -3356,7 +3441,7 @@
 
   /**
    * Copy a file's ID (an image's hash, or an audio file's ID) to the
-   * clipboard, close the tag menu, and say in a toast whether it worked.
+   * clipboard, close the gear menu, and say in a toast whether it worked.
    * The older API is the fallback, for browsers that refuse the newer one
    * on file:// pages.
    * @param {Img} im
@@ -3364,7 +3449,7 @@
    */
   function copyId(im) {
     const id = im.hash;
-    closeTagMenu();
+    closeGearMenu(true);
     const fallback = () => {
       const ta = document.createElement('textarea');
       ta.value = id;
@@ -3410,39 +3495,51 @@
   /**
    * Queue a tag to be added to some files, and close the tag menu. An
    * operation tag (OP_TAGS) queues its operation instead, as in the
-   * selection bar; SILREFETCH first asks for a SHRINK.
+   * selection bar.
    * @param {string} tag - Tag path, as cleanTag gives it
-   * @param {string[]} hashes - The menu's target, or for the gear menu
-   *     (WEB-43) the file clicked alone
+   * @param {string[]} hashes - The menu's target
    * @returns {void}
    */
   function menuQueue(tag, hashes) {
-    let n = targetWords(hashes);
     closeTagMenu();
     if (!tag || !hashes.length) return;
-    const done = () => {
-      savePending();
-      refreshTiles();
-      if (!$('lightbox').hidden) showLightbox();
-    };
-    if (OP_TAGS[tag]) {
-      const gif = gifHashes(OP_TAGS[tag].op, hashes);
-      if (gif && !gif.hashes.length) { toast(gif.note); return; }
-      if (gif) {
-        hashes = gif.hashes;
-        n = `${hashes.length.toLocaleString()} ${hashes.length === 1 ? 'image' : 'images'}`;
-      }
-      askShrink(OP_TAGS[tag].op, hashes, (shrink) => {
-        queueOp(OP_TAGS[tag].op, hashes, shrink);
-        toast('Queued: ' + OP_TAGS[tag].verb.replace('{n}', n) + (gif ? gif.note : ''));
-        done();
-      });
-    } else {
-      queueTag('TAG', hashes, tag);
-      noteRecent([tag]);
-      toast(`Queued: add ${tag} to ${n}` + leftOutNote([tag], hashes), isFieldTag(tag) ? 4000 : undefined);
-      done();
-    }
+    if (OP_TAGS[tag]) { queueOpTag(tag, hashes); return; }
+    queueTag('TAG', hashes, tag);
+    noteRecent([tag]);
+    toast(`Queued: add ${tag} to ${targetWords(hashes)}` + leftOutNote([tag], hashes), isFieldTag(tag) ? 4000 : undefined);
+    queueShown();
+  }
+
+  /**
+   * Show a change just queued: save the queue, and redraw the tiles and
+   * the full window view.
+   * @returns {void}
+   */
+  function queueShown() {
+    savePending();
+    refreshTiles();
+    if (!$('lightbox').hidden) showLightbox();
+  }
+
+  /**
+   * Queue an operation tag's operation (OP_TAGS) on some files, from the
+   * context menu or its gear menu, and say in a toast what was queued, or
+   * that every file already was (WEB-27).
+   * @param {string} tag - eg 'SILCOPY'
+   * @param {string[]} hashes
+   * @returns {void}
+   */
+  function queueOpTag(tag, hashes) {
+    const { op, verb } = OP_TAGS[tag];
+    const gif = gifHashes(op, hashes);
+    if (gif && !gif.hashes.length) { toast(gif.note); return; }
+    if (gif) hashes = gif.hashes;
+    const added = queueOp(op, hashes);
+    if (!added.length) { toast('Already queued: ' + tag); return; }
+    const n = gif ? `${added.length.toLocaleString()} ${added.length === 1 ? 'image' : 'images'}` : targetWords(added);
+    toast('Queued: ' + verb.replace('{n}', n) + (gif ? gif.note : '') +
+      (added.length < hashes.length ? ` (${(hashes.length - added.length).toLocaleString()} already queued)` : ''));
+    queueShown();
   }
 
   /**
@@ -3489,52 +3586,49 @@
   }
 
   /**
-   * Queue a SIL operation (OP_TAGS) on some images. Joins the last queue
-   * entry if it is the same operation (and SHRINK), so stepping through
-   * images makes one manifest block. The caller saves.
+   * Queue a SIL operation (OP_TAGS) on some images, leaving out those
+   * already queued for it in any entry (WEB-27). Joins the last queue
+   * entry if it is the same operation (and no SHRINK, which only earlier
+   * versions gave), so stepping through images makes one entry. The
+   * caller saves.
    * @param {('COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF')} op
    * @param {string[]} hashes
-   * @param {string} [shrink=''] - REFETCH only: SHRINK in KB, '' for the library's
-   * @returns {void}
+   * @returns {string[]} The hashes queued, those not queued for it before
    */
-  function queueOp(op, hashes, shrink = '') {
+  function queueOp(op, hashes) {
+    const had = new Set(pending.filter((p) => p.op === op).flatMap((p) => p.hashes));
+    const added = [...new Set(hashes)].filter((h) => !had.has(h));
+    if (!added.length) return added;
     const last = pending[pending.length - 1];
     const at = Date.now() / 1000;
-    if (last && last.op === op && (last.shrink || '') === shrink) {
-      for (const h of hashes) if (!last.hashes.includes(h)) last.hashes.push(h);
+    if (last && last.op === op && !last.shrink) {
+      last.hashes.push(...added);
       last.at = at;
-    } else pending.push({ op, tags: [], hashes: [...hashes], at, shrink });
+    } else pending.push({ op, tags: [], hashes: [...added], at });
+    return added;
   }
 
   /**
-   * Before queueing REFETCH, offer to change SHRINK for the images
-   * refetched. Other operations go straight on.
-   * @param {string} op - The operation about to be queued
-   * @param {string[]} hashes - The files it is for
-   * @param {function(string): void} onOk - Called with the SHRINK in KB,
-   *     or '' to keep the library's; not called if the user cancels
+   * Whether a file is queued for an operation.
+   * @param {string} op - eg 'COPY'
+   * @param {string} hash
+   * @returns {boolean}
+   */
+  function opQueued(op, hash) {
+    return pending.some((p) => p.op === op && p.hashes.includes(hash));
+  }
+
+  /**
+   * Take a file out of every queued entry of an operation, as its chip's
+   * × does (WEB-27), leaving any other files in them, and show the change.
+   * @param {string} op - eg 'COPY'
+   * @param {string} hash
    * @returns {void}
    */
-  function askShrink(op, hashes, onOk) {
-    if (op !== 'REFETCH') { onOk(''); return; }
-    const dlg = $('refetchDlg'), input = $('rfShrink');
-    $('rfHead').textContent = 'Refetching ' + targetWords(hashes);
-    input.value = '';
-    $('rfError').hidden = true;
-    dlg.onclose = null;
-    $('rfForm').onsubmit = (e) => {
-      if (e.submitter && e.submitter.value === 'cancel') return;
-      const v = input.value.trim();
-      if (v && !/^\d+(\.\d+)?$/.test(v)) {
-        e.preventDefault();
-        $('rfError').hidden = false;
-        input.focus();
-        return;
-      }
-      dlg.onclose = () => { dlg.onclose = null; onOk(v); };
-    };
-    dlg.showModal();
-    input.focus();
+  function unqueueOp(op, hash) {
+    for (const p of pending) if (p.op === op) p.hashes = p.hashes.filter((h) => h !== hash);
+    pending = pending.filter(hasWork);
+    queueShown();
   }
 
   // -------------------------------------------------------------- tag tree
@@ -4542,19 +4636,22 @@
   }
 
   /**
-   * Show an operation's info text beside the tree menu.
-   * @param {HTMLElement} el - Its ⓘ
+   * Show an operation's info text beside the tree menu, or another menu,
+   * wrapped.
+   * @param {HTMLElement} el - Its ⓘ, or the entry
    * @param {string} text
+   * @param {HTMLElement} [beside] - The menu, if not the tree menu, eg the
+   *     gear menu (WEB-43)
    * @returns {void}
    */
-  function showTreeTip(el, text) {
+  function showTreeTip(el, text, beside = $('treeMenu')) {
     const tip = $('tooltip');
     // The statistics' histogram takes it into its dialog
     if (tip.parentElement !== document.body) document.body.append(tip);
     tip.textContent = text;
     tip.classList.add('wide');
     tip.hidden = false;
-    const menu = $('treeMenu').getBoundingClientRect();
+    const menu = beside.getBoundingClientRect();
     const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
     const m = 8;
     const left = menu.right + m + t.width <= window.innerWidth - m ? menu.right + m : Math.max(m, menu.left - m - t.width);
@@ -4657,8 +4754,8 @@
   /**
    * Queue the selection bar's tags to be added to, or removed from, the
    * selected images. Adding an operation tag (OP_TAGS) queues that SIL
-   * operation on them instead, after any tags added with it; SILREFETCH
-   * first asks for a SHRINK, and nothing is queued if that is cancelled.
+   * operation on them instead, after any tags added with it, for those
+   * not already queued for it (WEB-27).
    * A field tag typed but not picked is checked first (WEB-33): one SIL
    * would refuse queues nothing.
    * @param {('TAG'|'UNTAG')} op
@@ -4683,28 +4780,32 @@
     const hashes = [...selected];
     const gif = ops.length ? gifHashes(OP_TAGS[ops[0]].op, hashes) : null;
     if (gif && !gif.hashes.length) { toast(gif.note); return; }
-    askShrink(ops.length ? OP_TAGS[ops[0]].op : '', hashes, (shrink) => {
-      const done = [];
-      if (tags.length) {
-        cancelOpposite(op, hashes, tags);
-        pending.push({ op, tags, hashes, at: tags.some(isFieldTag) ? Date.now() / 1000 : undefined });
-        if (op === 'TAG') noteRecent(tags);
-        done.push(`${op === 'TAG' ? 'add' : 'remove'} ${tags.join(', ')}`);
+    const done = [];
+    if (tags.length) {
+      cancelOpposite(op, hashes, tags);
+      pending.push({ op, tags, hashes, at: tags.some(isFieldTag) ? Date.now() / 1000 : undefined });
+      if (op === 'TAG') noteRecent(tags);
+      done.push(`${op === 'TAG' ? 'add' : 'remove'} ${tags.join(', ')}`);
+    }
+    let already = '';
+    if (ops.length) {
+      const want = gif ? gif.hashes : hashes;
+      const added = queueOp(OP_TAGS[ops[0]].op, want);
+      if (added.length) done.push(OP_TAGS[ops[0]].verb.replace('{n} ', ''));
+      if (added.length < want.length) {
+        already = added.length ? ` (${(want.length - added.length).toLocaleString()} already queued for ${ops[0]})`
+          : `${done.length ? '; ' : ''}Already queued: ${ops[0]}`;
       }
-      if (ops.length) {
-        queueOp(OP_TAGS[ops[0]].op, gif ? gif.hashes : hashes, shrink);
-        done.push(OP_TAGS[ops[0]].verb.replace('{n} ', ''));
-      }
-      const left = leftOutNote(tags, hashes);
-      toast(`Queued: ${done.join(', then ')} for ${countWords(hashes)}` + (gif ? gif.note : '') + left,
-        left ? 4000 : undefined);
-      editTags = [];
-      selected.clear();
-      renderEditChips();
-      savePending();
-      showOnlySelected(false);
-      refreshTiles();
-    });
+    }
+    const left = leftOutNote(tags, hashes);
+    toast((done.length ? `Queued: ${done.join(', then ')} for ${countWords(hashes)}` + (gif ? gif.note : '') : '') +
+      already + left, left || already ? 4000 : undefined);
+    editTags = [];
+    selected.clear();
+    renderEditChips();
+    savePending();
+    showOnlySelected(false);
+    refreshTiles();
   }
 
   /**
@@ -4735,7 +4836,7 @@
   function sendBlock(p) {
     const lines = [
       `# ${p.op === 'COPY' ? 'Copy' : 'Move'} ${countWords(p.hashes)} from this library to another one.`,
-      '# Before running this file, replace the path after "->" below with the',
+      '# TODO: Before running this file, replace the path after "->" below with the',
       '# folder of the library to send them to. It must already be a SIL library;',
       '# SIL refuses the placeholder. They keep their tags and sources there.',
     ];
@@ -4752,9 +4853,11 @@
 
   /**
    * A queued REMOVE, REFETCH or MAKEGIF as a manifest block, with comments
-   * explaining it. A REMOVE or REFETCH block turns its flag off, and
-   * restores SHRINK if it set one, so nothing after it is affected. MAKEGIF
-   * is one line per image, each acted on at once.
+   * explaining it. A REMOVE or REFETCH block turns its flag off. A REFETCH
+   * lists the library's import settings before it, commented out, to be
+   * changed if wanted (WEB-27); one queued with a SHRINK by an earlier
+   * version sets it instead, and restores it after. MAKEGIF is one line
+   * per image, each acted on at once.
    * @param {{op: ('REMOVE'|'REFETCH'|'MAKEGIF'), hashes: string[], shrink: ?string}} p
    * @returns {string[]} The block's lines
    */
@@ -4786,10 +4889,20 @@
       lines.push(
         p.shrink === '0' ? '# Not shrunk, for these images only:' : `# Shrunk to about ${p.shrink} KB, for these images only:`,
         `SHRINK=${p.shrink}kb`,
+        'REFETCH', ...p.hashes, 'REFETCH=off',
+        '# Back to the library\'s own SHRINK:', 'SHRINK=',
       );
+      return lines;
     }
-    lines.push('REFETCH', ...p.hashes, 'REFETCH=off');
-    if (p.shrink) lines.push('# Back to the library\'s own SHRINK:', 'SHRINK=');
+    const own = data.importSettings || {};
+    lines.push(
+      '# TODO: The settings below are the library\'s import settings. You may wish',
+      '# to uncomment and change some of them, eg SHRINK',
+      ...IMPORT_SETTINGS.map((k) => `# ${k}=${own[k] ?? ''}`),
+      'REFETCH', ...p.hashes, 'REFETCH=off',
+      '# A setting uncommented above stays set to the end of this file, where',
+      '# only refetches follow.',
+    );
     return lines;
   }
 
@@ -4818,12 +4931,37 @@
   }
 
   /**
+   * The queued operations joined into one manifest block per operation,
+   * in OP_ORDER, each file listed once (WEB-27), wherever its entries fall
+   * in the queue. A refetch queued with a SHRINK by an earlier version is
+   * a block of its own, for each SHRINK, before the rest, so settings
+   * uncommented in the last block reach the end of the file.
+   * @returns {{op: string, hashes: string[], shrink: ?string}[]}
+   */
+  function opBlocks() {
+    const out = [];
+    for (const op of OP_ORDER) {
+      const blocks = new Map();
+      for (const p of pending.filter((x) => x.op === op)) {
+        const key = op === 'REFETCH' ? p.shrink || '' : '';
+        if (!blocks.has(key)) blocks.set(key, { op, hashes: [], shrink: key });
+        const b = blocks.get(key);
+        for (const h of p.hashes) if (!b.hashes.includes(h)) b.hashes.push(h);
+      }
+      const keys = [...blocks.keys()].sort((a, b) => (a === '') - (b === ''));
+      out.push(...keys.map((k) => blocks.get(k)));
+    }
+    return out;
+  }
+
+  /**
    * The queued changes as a SIL manifest. LIBRARY is given, so it works
    * from any folder, eg Downloads. Names follow every tag change, which
    * then ends, then tag tree changes (WEB-41, treeOrder), then operations, so that images are tagged and named before
-   * they are sent or exported, and nothing is tagged twice: GIF exports, copies and moves, then refetches (which give
-   * images new hashes, so must follow anything naming the old ones), then
-   * removals.
+   * they are sent or exported, and nothing is tagged twice: GIF exports, copies and moves, removals, then
+   * refetches (which give images new hashes, so must follow anything
+   * naming the old ones, and whose import settings, if uncommented, stay
+   * set to the end).
    * @returns {string}
    */
   function manifestText() {
@@ -4868,11 +5006,7 @@
         '# and come before operations, so copies carry the new tags.');
       for (const p of treeOrder(tree)) lines.push(treeComment(p), treeLine(p));
     }
-    for (const op of OP_ORDER) {
-      for (const p of pending.filter((x) => x.op === op)) {
-        lines.push('', ...(SEND_OPS.has(op) ? sendBlock(p) : opBlock(p)));
-      }
-    }
+    for (const p of opBlocks()) lines.push('', ...(SEND_OPS.has(p.op) ? sendBlock(p) : opBlock(p)));
     return lines.join('\n') + '\n';
   }
 
@@ -4916,12 +5050,10 @@
       </div>
       <p class="muted">Then run, adjusting the folder if your browser saves elsewhere:<br><code id="cmd"></code></p>
       <p class="muted">If you copied instead: paste into a new text file ending <code>.txt</code>, and run sil on that file in the same way.</p>
-      <p id="sendNote" hidden><strong>Copies and moves:</strong> edit the manifest first, to replace
-      <code>${SEND_PLACEHOLDER}</code> with the folder of the library to send the images to.
-      A queued copy is cleared from this list once the page's data is rebuilt.</p>
+      <div id="utilNote"></div>
       <textarea readonly id="manifestText"></textarea>`;
     $('cmd').textContent = cmd;
-    $('sendNote').hidden = !pending.some((p) => SEND_OPS.has(p.op));
+    $('utilNote').replaceWith(utilityNote());
     $('manifestText').value = manifestText();
     $('dlBtn').addEventListener('click', () => {
       const a = document.createElement('a');
@@ -4939,6 +5071,43 @@
       $('pendingDlg').close();
     });
     $('pendingDlg').showModal();
+  }
+
+  /**
+   * The queued changes dialog's note on operations to edit in the
+   * manifest before running it (WEB-32): copies and moves need their
+   * target library, and refetches may want other import settings. Each
+   * operation queued gets a bullet, marked Required or Optional.
+   * @returns {HTMLElement} The note, empty and hidden with neither queued
+   */
+  function utilityNote() {
+    const note = document.createElement('div');
+    note.id = 'utilNote';
+    const queued = (op) => pending.some((p) => p.op === op);
+    const items = [];
+    const item = (required, html) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<code>${html[0]}</code>: <span class="${required ? 'req' : 'opt'}">${required ? 'Required' : 'Optional'}</span> - ${html[1]}`;
+      items.push(li);
+    };
+    const send = [...SEND_OPS].filter(queued).map((op) => OP_TAG_OF[op]).reverse();
+    if (send.length) {
+      item(true, [send.join('</code> and <code>'),
+        `enter the path of the destination library, now the placeholder <code>${SEND_PLACEHOLDER}</code>`]);
+    }
+    if (queued('REFETCH')) {
+      item(false, ['SILREFETCH', 'the files will be fetched again from their original source; you may want ' +
+        'to change import settings such as <code>SHRINK</code>']);
+    }
+    note.hidden = !items.length;
+    if (!items.length) return note;
+    const p = document.createElement('p');
+    p.innerHTML = '<strong>SIL Utility functions:</strong> some operations queued in the manifest ' +
+      (send.length ? 'require' : 'can optionally have') + ' customization, and are marked TODO in it.';
+    const ul = document.createElement('ul');
+    ul.append(...items);
+    note.append(p, ul);
+    return note;
   }
 
   /**
@@ -5911,11 +6080,9 @@
       fields: () => [...selected],
       extra: Object.entries(OP_TAGS).map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
     });
-    // The menu bar (WEB-43); opening a new tab leaves the menu open
-    $('tmOpen').addEventListener('click', () => {
-      closeGearMenu();
-      if (menuImage) window.open(menuImage.src, '_blank', 'noopener');
-    });
+    // The menu bar (WEB-43). Open in new tab is a link, so the browser
+    // decides where its tab opens, and leaves the menu open
+    $('tmOpen').addEventListener('click', () => closeGearMenu());
     $('tmSelect').addEventListener('click', () => { closeGearMenu(); menuToggleSelect(); });
     $('tmGear').addEventListener('click', () => {
       if ($('tmGearMenu').hidden) openGearMenu(); else closeGearMenu(true);
@@ -5923,7 +6090,7 @@
     $('tmGearMenu').addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
-      const items = [...$('tmGearMenu').querySelectorAll('button')];
+      const items = [...$('tmGearMenu').querySelectorAll('button.e')];
       const k = items.indexOf(document.activeElement);
       const step = e.key === 'ArrowDown' ? 1 : -1;
       items[(k + step + items.length) % items.length].focus();
@@ -5975,6 +6142,8 @@
       submitTree();
     });
     guardNameBox($('tmName'));
+    $('tmName').addEventListener('focus', widenNameBox);
+    $('tmName').addEventListener('blur', () => { $('tmName').classList.remove('wide'); $('tmName').removeAttribute('style'); });
     $('tmName').addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -6067,6 +6236,7 @@
     // What scrolls under the toolbar starts below it, however tall it grows
     new ResizeObserver(() => {
       document.documentElement.style.setProperty('--barH', $('bar').offsetHeight + 'px');
+      barResizedAt = performance.now();
     }).observe($('bar'));
     $('resetBtn').addEventListener('click', () => {
       for (const id of ['dateFrom', 'dateTo', 'sizeMin', 'sizeMax', 'typeSel']) $(id).value = '';
@@ -6175,7 +6345,12 @@
       e.stopPropagation();
       e.preventDefault();
     }, true);
-    document.querySelector('main').addEventListener('scroll', closeTagMenu);
+    // Scrolling the grid closes the menu, but not a scroll the layout makes,
+    // as when a first selection opens the selection bar, nor one behind
+    // the full window view, which hides the grid
+    document.querySelector('main').addEventListener('scroll', () => {
+      if ($('lightbox').hidden && performance.now() - barResizedAt > 500) closeTagMenu();
+    });
     window.addEventListener('resize', closeTagMenu);
 
     new IntersectionObserver((entries) => {
@@ -6244,7 +6419,7 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      // A dialog, eg the refetch SHRINK, takes the keys while open
+      // A dialog, eg the queued changes, takes the keys while open
       if (document.querySelector('dialog[open]')) return;
       // The native player's own controls take theirs, eg Space
       if (e.target.tagName === 'AUDIO') return;

@@ -808,11 +808,11 @@ def test_right_click_menu_names_the_image(page):
         page.el(f"#grid .tile img[src*='{h}']")).perform()
     page.wait(lambda d: page.el("#tmName").is_displayed())
     box = page.el("#tmName")
-    assert box.get_attribute("placeholder") == "Provide optional name"
+    assert box.get_attribute("placeholder") == "Optional name"
     assert box.get_attribute("value") == "spotted dog"
     # After the menu bar (WEB-43), above the tag box
     order = page.driver.execute_script(
-        "return [...document.querySelectorAll('#tagMenu button, #tagMenu input')]"
+        "return [...document.querySelectorAll('#tagMenu button, #tagMenu a, #tagMenu input')]"
         ".map((e) => e.id).filter((id) => id)")
     assert order[:5] == ["tmGear", "tmOpen", "tmSelect", "tmName", "tmInput"]
     box.send_keys(Keys.CONTROL, "a")

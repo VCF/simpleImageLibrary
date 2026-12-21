@@ -67,6 +67,7 @@
   <symbol id="i-newtab" viewBox="0 0 24 24"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M14 3h7v7M21 3l-9 9"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/></symbol>
   <symbol id="i-boxtick" viewBox="0 0 24 24"><path d="m7 12.5 3.5 3.5L17 8.5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
   <symbol id="i-vol1" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/></symbol>
   <symbol id="i-vol0" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
 </svg>
@@ -299,21 +300,6 @@
   <div id="pendingBody"></div>
 </dialog>
 
-<dialog id="refetchDlg">
-  <form method="dialog" id="rfForm">
-    <h2 id="rfHead">Refetching</h2>
-    <p class="muted">SIL will download each image again from the web address it came from,
-    and replace it if the download still matches.</p>
-    <label>Optionally change SHRINK to <input id="rfShrink" inputmode="decimal" size="8" autocomplete="off"> KB</label>
-    <p class="muted">Leave empty for the library's own SHRINK. 0 keeps downloads as they are.</p>
-    <p id="rfError" class="error" hidden>SHRINK must be a number of KB, eg 500.</p>
-    <div class="buttons">
-      <button class="primary" value="ok">Queue refetch</button>
-      <button value="cancel" formnovalidate>Cancel</button>
-    </div>
-  </form>
-</dialog>
-
 <div id="tooltip" role="tooltip" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="tagMenu" role="dialog" aria-label="Image menu" hidden>
@@ -321,10 +307,10 @@
     <!-- The menu bar (WEB-43): it acts on the file clicked only -->
     <div id="tmBar" role="toolbar" aria-label="File actions">
       <button type="button" id="tmGear" class="ib" aria-haspopup="menu" aria-expanded="false" aria-controls="tmGearMenu" data-tip="SIL utility actions" aria-label="SIL utility actions"><svg class="i"><use href="#i-gear"/></svg></button>
-      <button type="button" id="tmOpen" class="ib" data-tip="Open image in new tab" aria-label="Open image in new tab"><svg class="i"><use href="#i-newtab"/></svg></button>
+      <a id="tmOpen" class="ib" target="_blank" rel="noopener" data-tip="Open image in new tab" aria-label="Open image in new tab"><svg class="i"><use href="#i-newtab"/></svg></a>
       <button type="button" id="tmSelect" class="ib" aria-pressed="false" data-tip="Select" aria-label="Select"><svg class="i"><use href="#i-box"/><use class="tick" href="#i-boxtick"/></svg></button>
     </div>
-    <input id="tmName" autocomplete="off" spellcheck="false" placeholder="Provide optional name">
+    <input id="tmName" autocomplete="off" spellcheck="false" placeholder="Optional name">
   </div>
   <div id="tmHead"></div>
   <input id="tmInput" autocomplete="off" spellcheck="false" placeholder="Tag to add">

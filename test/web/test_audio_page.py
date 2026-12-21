@@ -277,10 +277,11 @@ def test_other_operations_apply_to_audio(page):
 
 
 @pytest.mark.req("WEB-27", "WEB-24")
-def test_the_refetch_dialog_names_audio_as_files(page):
+def test_a_refetch_names_audio_as_files(page):
     open_audio(page)
     open_menu(page, tile(page, "Zed"))
     offered(page, "silrefetch")
     page.el("#complete [role=option]").click()
-    page.wait(lambda d: page.visible("#refetchDlg"))
-    assert page.el("#rfHead").text == "Refetching this audio file"
+    toast_says(page, "Queued: download this audio file again from source")
+    assert "# Download 1 file(s) again from the web addresses they came from. Each" in \
+        pending_manifest(page)

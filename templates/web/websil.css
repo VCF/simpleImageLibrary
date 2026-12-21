@@ -23,6 +23,8 @@
   --select: #f5c542;
   --pending: #5fd08f;
   --op: #c792ea;
+  /* Optional, beside Required in red (WEB-32) */
+  --optional: #6ea8fe;
   /* Field tags (WEB-33), rules SIL fills in per file */
   --field: #ff9e64;
   /* SEEALSO links in the tag tree (WEB-21) */
@@ -42,7 +44,7 @@
     --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
     --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
     --accent: var(--accL); --accentInk: var(--accInkL);
-    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
+    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
     --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
     --glass: rgb(255 255 255 / 0.75);
     color-scheme: light;
@@ -52,7 +54,7 @@
   --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
   --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
   --accent: var(--accL); --accentInk: var(--accInkL);
-  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
+  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
   --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
   --glass: rgb(255 255 255 / 0.75);
   color-scheme: light;
@@ -316,6 +318,8 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tmBar #tmSelect[aria-pressed="true"] { background: var(--accent); color: var(--accentInk); }
 #tmSelect[aria-pressed="true"] .tick { display: inline; stroke-width: 2.4; }
 #tmName { flex: 1; min-width: 0; }
+/* Widened while focused (WEB-26), placed by widenNameBox */
+#tmName.wide { position: fixed; z-index: 47; flex: none; }
 #tmGearMenu {
   position: fixed; z-index: 46; min-width: 240px; padding: 4px 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
@@ -325,14 +329,23 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tmGearMenu[hidden] { display: none; }
 #tmGearMenu .gh { color: var(--ink2); font-size: 12px; padding: 2px 10px 4px; }
 #tmGearMenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
-#tmGearMenu button {
-  display: flex; justify-content: space-between; gap: 12px;
-  background: none; border: 0; border-radius: 0; text-align: left; padding: 4px 10px;
+/* An entry, after a slot for the ↶ that cancels it once queued (WEB-27) */
+#tmGearMenu .gi { display: flex; align-items: center; padding-left: 4px; }
+#tmGearMenu .gi:has(> .e:focus) { background: var(--raise); }
+#tmGearMenu .slot { width: 24px; flex: none; display: grid; place-items: center; }
+#tmGearMenu button.e {
+  flex: 1; background: none; border: 0; border-radius: 0; text-align: left; padding: 4px 10px 4px 2px;
 }
-#tmGearMenu button:hover, #tmGearMenu button:focus { background: var(--raise); outline: none; }
-#tmGearMenu button.op .t { color: var(--op); font-weight: 600; }
-#tmGearMenu button.rm .t { color: var(--exclude); font-weight: 600; }
-#tmGearMenu button .n { color: var(--ink2); }
+/* Marked only by the focus, which the pointer moves too: one at a time */
+#tmGearMenu button.e:focus { outline: none; }
+#tmGearMenu .op button.e { color: var(--op); font-weight: 600; }
+#tmGearMenu .rm button.e { color: var(--exclude); font-weight: 600; }
+#tmGearMenu button.undo {
+  width: 22px; height: 22px; padding: 0; display: grid; place-items: center;
+  background: none; border: 0; border-radius: 4px; color: var(--ink);
+}
+#tmGearMenu button.undo:hover { background: var(--raise2); }
+#tmGearMenu button.undo[data-tip]:hover::after { left: 0; transform: none; }
 #tmHead { color: var(--ink2); font-size: 12px; padding: 0 2px; }
 #tmFoot {
   color: var(--ink2); font-size: 11px; padding: 4px 2px 0;
@@ -606,6 +619,8 @@ body.selecting .tile { cursor: pointer; }
 .lbtag.dim { opacity: 0.6; }
 /* A queued SILREMOVE: alarming, unlike any tag */
 .lbtag.remove { background: rgb(185 28 28 / 0.92); color: #fde047; font-weight: 700; text-shadow: none; }
+/* Other queued operations (WEB-27): purple, as in autocomplete */
+.lbtag.op { background: rgb(88 40 120 / 0.85); color: #e6c8ff; font-weight: 600; }
 .lbtag.remove button:hover { color: #fff; }
 /* An image's name (REQ-16), its number if shared, and the box to edit it */
 .lbname { cursor: text; font-weight: 600; }
@@ -697,8 +712,9 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
 .stat span { color: var(--ink2); font-size: 12px; }
 .muted { color: var(--ink2); }
 .error { color: var(--exclude); }
-#refetchDlg h2 { margin: 0 0 8px; font-size: 18px; }
-#rfShrink { width: 6em; }
+#utilNote ul { margin: 4px 0 8px; padding-left: 20px; }
+#utilNote .req { color: var(--exclude); font-weight: 600; }
+#utilNote .opt { color: var(--optional); font-weight: 600; }
 
 .hist { width: 100%; height: auto; display: block; }
 .hist .b.images { fill: var(--kImages); }
