@@ -581,7 +581,7 @@ body.selecting .tile { cursor: pointer; }
 }
 #lightbox[hidden] { display: none; }
 #lbMedia {
-  position: relative; overflow: hidden; width: 100%; height: 100%;
+  position: relative; overflow: hidden; width: 100%; height: 100%; container-type: size;
   display: flex; align-items: center; justify-content: center;
 }
 /* Until an image has loaded, and for videos, the media fits the window.
@@ -591,7 +591,7 @@ body.selecting .tile { cursor: pointer; }
 /* Audio: its art fitted, as a square above the info line, the title over
    its bottom (WEB-36) */
 .lbaudio {
-  position: relative; width: min(100vw, calc(100vh - 80px)); aspect-ratio: 1; margin-bottom: 60px;
+  position: relative; width: min(100cqw, calc(100cqh - 80px)); aspect-ratio: 1; margin-bottom: 60px;
 }
 #lbMedia .lbaudio img { display: block; }
 .lbaudio .notes .i { width: 40%; height: 40%; stroke-width: 1; }
@@ -648,6 +648,17 @@ body.selecting .tile { cursor: pointer; }
   position: absolute; top: 10px; right: 12px; background: rgb(0 0 0 / 0.5);
   color: #fff; border-color: #555; font-size: 16px;
 }
+#lbTreeBtn { left: 12px; right: auto; display: grid; place-items: center; padding: 4px 6px; }
+#lbTreeBtn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 45%, rgb(0 0 0 / 0.5)); }
+/* The tag tree beside the full window view (WEB-46): the gallery's own pane,
+   raised over the view, which moves right to make room. Open in the gallery
+   it is already in place; closed there it is shown fixed in the same place,
+   out of the flow, so the grid behind doesn't reflow. Nothing sits over its
+   top in the view, so it drops the room kept for the bar */
+body.fvtree #tree { position: relative; z-index: 32; --barH: 0px; }
+body.fvtree #tree[hidden] { display: block !important; position: fixed; top: 0; bottom: 0; left: 0; }
+body.fvtree #treePop { z-index: 33; }
+body.fvtree #lightbox { left: 280px; }
 /* Key and syntax help: the full window view's, and the filter box's */
 .keyhelp {
   background: rgb(20 21 24 / 0.92); color: #eee; border: 1px solid #444;
@@ -839,4 +850,6 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
   #bar .tools { flex-wrap: wrap; }
   #bar .search { order: 1; flex-basis: 100%; margin: 2px 0 0; }
   #tree { position: fixed; inset: 0 30% 0 0; z-index: 10; width: auto; }
+  body.fvtree #tree { position: fixed; }
+  body.fvtree #lightbox { left: 70%; }
 }

@@ -302,7 +302,10 @@
   const DOT_MAX = 50;
   /** Where per-browser display settings are kept, for every library. */
   const PREFS_KEY = 'websil:prefs';
-  /** Per-browser display settings: fit (tiles), layout, gather and theme. */
+  /**
+   * Per-browser display settings: fit (tiles), layout, gather, theme, the
+   * 1:1 pixel ratio, and viewTree, the tag tree open in the full window view.
+   */
   let prefs = {};
   /**
    * Gather tags (WEB-22): tag tree clicks add required tags, rather than
@@ -2100,7 +2103,32 @@
     lbIndex = i;
     $('lightbox').hidden = false;
     document.body.classList.add('lb');
+    showViewTree();
     showLightbox();
+  }
+
+  /**
+   * Show or hide the tag tree beside the full window view (WEB-46), as
+   * prefs.viewTree says, and re-fit the image to the room left.
+   * @returns {void}
+   */
+  function showViewTree() {
+    const open = !!prefs.viewTree && !$('lightbox').hidden;
+    document.body.classList.toggle('fvtree', open);
+    $('lbTreeBtn').setAttribute('aria-expanded', open);
+    placeImage();
+  }
+
+  /**
+   * Open or close the tag tree in the full window view, kept in this
+   * browser for the next time the view opens.
+   * @returns {void}
+   */
+  function toggleViewTree() {
+    if (prefs.viewTree) delete prefs.viewTree;
+    else prefs.viewTree = true;
+    savePrefs();
+    showViewTree();
   }
 
   /**
@@ -2659,7 +2687,7 @@
     zoom = 0;
     $('lbHelp').hidden = true;
     $('lightbox').hidden = true;
-    document.body.classList.remove('lb');
+    document.body.classList.remove('lb', 'fvtree');
     $('lbMedia').replaceChildren();
     delete $('lbMedia').dataset.hash;
     lbPlace = null;
@@ -6729,6 +6757,9 @@
     }, { root: document.querySelector('main'), rootMargin: '1500px' }).observe($('sentinel'));
 
     $('lbClose').addEventListener('click', closeLightbox);
+    // Kept from taking the focus, so Space still works the view
+    $('lbTreeBtn').addEventListener('mousedown', (e) => e.preventDefault());
+    $('lbTreeBtn').addEventListener('click', toggleViewTree);
     // A click on either side moves through the images; a drag pans a zoomed
     // one, and the click that ends it is ignored
     const lbMedia = $('lbMedia');
@@ -6785,7 +6816,8 @@
       if (e.target.closest('.playb')) { playFile(view[lbIndex]); return; }
       const wasRunning = slideTimer;
       stopSlideshow();
-      lightboxStep(e.clientX < window.innerWidth / 3 ? -1 : 1);
+      const r = lbMedia.getBoundingClientRect();
+      lightboxStep(e.clientX - r.left < r.width / 3 ? -1 : 1);
       if (wasRunning) showLightbox();
     });
 
@@ -6841,13 +6873,15 @@
         else if (e.key === 'Home') { lbIndex = 0; showLightbox(); e.preventDefault(); }
         else if (e.key === 'End') { lbIndex = view.length - 1; showLightbox(); e.preventDefault(); }
         else if (e.key === 'Escape') {
-          if ($('lbHelp').hidden) closeLightbox(); else $('lbHelp').hidden = true;
+          if (!$('treeHelp').hidden) setTreeHelp(false);
+          else if ($('lbHelp').hidden) closeLightbox(); else $('lbHelp').hidden = true;
         } else {
           // Shifted or not, so + and = zoom in, - and _ back
           const k = e.key.toLowerCase();
           if (k === 'x') { toggleSelect(lbIndex, false); showLightbox(); }
           else if (k === 's') toggleSlideshow();
           else if (k === 'i') infoStep();
+          else if (k === 't') toggleViewTree();
           else if (k === 'h' || k === '?') $('lbHelp').hidden = !$('lbHelp').hidden;
           // At the pointer, as a right-click would be; the window's centre
           // if it hasn't moved since the page loaded

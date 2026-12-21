@@ -46,4 +46,16 @@ docs/tagTreeMenu.md was.
 
 ## Progress
 
-(none yet)
+* Task 1 done. VERSION 2.9.0. `#lbTreeBtn` in `#lightbox`; showViewTree
+  (from openLightbox; closeLightbox drops the class) and toggleViewTree
+  (button, `T`) in websil.js; state is `prefs.viewTree`. CSS `body.fvtree`:
+  `#tree` relative z 32 when the gallery's is open (in place, no reflow),
+  `#tree[hidden]` shown fixed otherwise; `--barH: 0px` on it; `#treePop`
+  z 33. `$('tree').hidden` stays the gallery's state (URL `tree=open`).
+  lbMedia click sides are now relative to lbMedia; Escape closes treeHelp
+  first in the view. Audio art uses cq units (lbMedia `container-type:
+  size`); the old vw rule also fitted (flex shrink), so it's for clarity.
+  Tests: test/web/test_viewtree.py (14)
+* Next: Task 2, colors. Hooks: renderCaption (re-runs on every queue
+  change) is the natural place to call renderViewTreeMarks; buildTree
+  marks `.tn` with data-path / data-link; filter marks are `.in/.out/.exact`
