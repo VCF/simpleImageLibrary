@@ -301,8 +301,8 @@ not even a network connection.
   ```
 
 * **Right-click** an image, in the grid or the full window view, to add a tag
-  to it, or use the icons at the top: the gear lists SIL operations (copy,
-  move, refetch, make a GIF, remove) and copies its ID, the next opens it in a
+  to it, or use the icons at the top: the gear lists SIL operations (make a
+  GIF, copy, move, refetch, remove) and copies its ID, the next opens it in a
   new tab, and the box selects it. To add a tag: type one, with autocomplete or as a new tag,
   or pick one of the 10
   tags last added in this browser, listed most recent first under the

@@ -8,11 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1189 tests (870 BATS, 319 browser), 0 without a requirement tag. Requirements 76/77 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1201 tests (870 BATS, 331 browser), 0 without a requirement tag. Requirements 77/77 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
-- Requirement WEB-43 (Context menu: menu bar): no test is tagged with it
+None.
 
 ## Requirements
 
@@ -55,7 +55,7 @@ check it. Run one requirement's tests with eg
 | WEB-01 | WebSIL web page | 30 | copy 1, maintain 1, web 25, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 11 | web/test_audio 1, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
-| WEB-04 | Full window view | 16 | web/test_audio 1, web/test_keys 4, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-04 | Full window view | 17 | web/test_audio 1, web/test_keys 4, web/test_menubar 1, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
 | WEB-05 | Full window view: info line | 17 | web/test_audio 1, web/test_menu 5, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
@@ -75,14 +75,14 @@ check it. Run one requirement's tests with eg
 | WEB-21 | Tag tree | 12 | web/test_treefind 2, web/test_treerows 5, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 18 | web/test_gather 14, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 14 | web 2, web/test_menu 6, web/test_websil 6 |
-| WEB-24 | Context menu | 8 | web/test_audio_page 5, web/test_menu 2, web/test_websil 1 |
+| WEB-24 | Context menu | 9 | web/test_audio_page 5, web/test_menu 2, web/test_menubar 1, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 12 | web/test_audio_page 1, web/test_menu 10, web/test_selection 1 |
 | WEB-26 | Context menu: name | 3 | web/test_websil 3 |
-| WEB-27 | Operation tags | 20 | copy 1, manifest 1, tags 3, web/test_audio_page 5, web/test_menu 6, web/test_selection 2, web/test_websil 2 |
+| WEB-27 | Operation tags | 24 | copy 1, manifest 1, tags 3, web/test_audio_page 5, web/test_menu 6, web/test_menubar 4, web/test_selection 2, web/test_websil 2 |
 | WEB-28 | Tag autocomplete | 7 | web/test_websil 7 |
 | WEB-29 | Queueing names | 5 | web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
-| WEB-31 | Selecting images | 17 | web/test_audio_page 1, web/test_player 1, web/test_selection 15 |
+| WEB-31 | Selecting images | 18 | web/test_audio_page 1, web/test_menubar 1, web/test_player 1, web/test_selection 15 |
 | WEB-32 | Queued changes dialog | 7 | web/test_selection 7 |
 | WEB-33 | Queueing field tags | 19 | web/test_fields 18, webcache 1 |
 | WEB-34 | Audio in the page's data | 25 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 21 |
@@ -94,7 +94,7 @@ check it. Run one requirement's tests with eg
 | WEB-40 | Tag tree menu | 39 | web/test_treemenu 39 |
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
 | WEB-42 | Find tag | 9 | web/test_treefind 8, web/test_treerows 1 |
-| WEB-43 | Context menu: menu bar | 0 |  |
+| WEB-43 | Context menu: menu bar | 13 | web/test_menu 1, web/test_menubar 12 |
 
 ## Parameters
 
@@ -110,7 +110,7 @@ check it. Run one requirement's tests with eg
 | CHECK | 38 |  |
 | CLEANTREE | 11 |  |
 | CLEANUNDERSCORE | 5 |  |
-| COPY | 34 | CP (2), SILCOPY (5) |
+| COPY | 40 | CP (2), SILCOPY (9) |
 | FLATTEN | 8 |  |
 | GIFFOLDER | 5 |  |
 | GITWEB | 11 | WEBGIT (2) |
@@ -120,11 +120,11 @@ check it. Run one requirement's tests with eg
 | KEEPLARGER | 17 |  |
 | LIBRARY | 249 |  |
 | LINK | 59 |  |
-| MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (8) |
-| MOVE | 19 | MV (1), SILMOVE (2) |
+| MAKEGIF | 23 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (10) |
+| MOVE | 20 | MV (1), SILMOVE (5) |
 | NAME | 60 | RENAME (5) |
 | REBUILD | 45 |  |
-| REFETCH | 22 |  |
+| REFETCH | 23 |  |
 | REFETCHPSNR | 3 |  |
 | REMAP | 26 | MAP (7), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 33 |  |
@@ -140,7 +140,7 @@ check it. Run one requirement's tests with eg
 | STOPCOPY | 4 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 188 | TAGS (8) |
+| TAG | 189 | TAGS (8) |
 | TAGRENAME | 36 | RENAMETAG (17) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
@@ -159,7 +159,7 @@ check it. Run one requirement's tests with eg
 | DUPE | success | 38 |
 | FOUND | success | 17 |
 | REMOVED | success | 20 |
-| COPIED | success | 9 |
+| COPIED | success | 10 |
 | MOVED | success | 18 |
 | UNREACHABLE | failure | 3 |
 | TIMEOUT | failure | 8 |

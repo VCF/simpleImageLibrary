@@ -3218,12 +3218,12 @@
   }
 
   /**
-   * Open the tag menu for some images: a button to open the image clicked
-   * in a new tab and a box to name it (REQ-16), then a box to type a tag,
+   * Open the tag menu for some images: the menu bar (WEB-43), for the
+   * image clicked, and a box to name it (REQ-16), then a box to type a tag,
    * over the recent tags. It is placed
    * so the most recent tag is under the pointer, then moved as little as
    * needed to fit in the window.
-   * @param {Img} im - Image clicked, which the button opens
+   * @param {Img} im - Image clicked, which the menu bar and name box act on
    * @param {string[]} hashes - Images a tag picked will be added to
    * @param {number} x - Pointer position, in CSS pixels from the window's left
    * @param {number} y - Pointer position, from the window's top
@@ -3236,7 +3236,11 @@
     menuImage = im;
     menuHashes = hashes;
     const menu = $('tagMenu');
-    $('tmOpen').textContent = im.audio ? 'Open audio in new tab' : 'Open image in new tab';
+    closeGearMenu();
+    const open = im.audio ? 'Open audio in new tab' : 'Open image in new tab';
+    $('tmOpen').dataset.tip = open;
+    $('tmOpen').setAttribute('aria-label', open);
+    showMenuSelect();
     $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
     $('tmRecent').replaceChildren(...recentTags.map((t) => {
       const b = document.createElement('button');
@@ -3264,6 +3268,120 @@
   }
 
   /**
+   * Show in the menu bar's Select icon (WEB-43) whether the file clicked
+   * is selected.
+   * @returns {void}
+   */
+  function showMenuSelect() {
+    const on = !!menuImage && selected.has(menuImage.hash);
+    const b = $('tmSelect');
+    b.setAttribute('aria-pressed', on);
+    b.dataset.tip = on ? 'Unselect' : 'Select';
+    b.setAttribute('aria-label', b.dataset.tip);
+  }
+
+  /**
+   * Select or unselect the file the tag menu was opened on, as Ctrl+click
+   * does. The menu keeps its target and heading.
+   * @returns {void}
+   */
+  function menuToggleSelect() {
+    const im = menuImage;
+    if (!im) return;
+    const i = view.indexOf(im);
+    if (i >= 0) toggleSelect(i, false);
+    else {
+      if (selected.has(im.hash)) selected.delete(im.hash); else selected.add(im.hash);
+      refreshTiles();
+    }
+    if (!$('lightbox').hidden) showLightbox();
+    showMenuSelect();
+  }
+
+  /**
+   * Open the gear menu (WEB-43) under the gear: the operation tags, then
+   * Copy ID, for the file clicked alone. Its first entry takes the focus.
+   * @returns {void}
+   */
+  function openGearMenu() {
+    const im = menuImage;
+    if (!im) return;
+    const gm = $('tmGearMenu');
+    const head = document.createElement('div');
+    head.className = 'gh';
+    head.textContent = 'SIL utility actions: ' + targetWords([im.hash]) + (menuHashes.length > 1 ? ' only' : '');
+    const item = (label, note, cls, run) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.className = cls;
+      b.dataset.tag = label;
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = label;
+      const n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = note;
+      b.append(t, n);
+      b.addEventListener('click', run);
+      return b;
+    };
+    const op = (tag, cls) => item(tag, OP_TAGS[tag].note, cls, () => menuQueue(tag, [im.hash]));
+    const ops = ['SILMAKEGIF', 'SILCOPY', 'SILMOVE', 'SILREFETCH'].filter((t) => t !== 'SILMAKEGIF' || !im.audio);
+    gm.replaceChildren(head, ...ops.map((t) => op(t, 'op')), document.createElement('hr'),
+      op('SILREMOVE', 'rm'), document.createElement('hr'),
+      item('Copy ID', '', 'id', () => copyId(im)));
+    gm.hidden = false;
+    $('tmGear').setAttribute('aria-expanded', 'true');
+    const g = $('tmGear').getBoundingClientRect();
+    const r = gm.getBoundingClientRect();
+    const m = 8;
+    gm.style.left = Math.max(m, Math.min(g.left, innerWidth - r.width - m)) + 'px';
+    // Under the gear, or above it if there is no room below
+    gm.style.top = (g.bottom + 2 + r.height + m <= innerHeight ? g.bottom + 2 : Math.max(m, g.top - 2 - r.height)) + 'px';
+    gm.querySelector('button').focus();
+  }
+
+  /**
+   * Close the gear menu, if open.
+   * @param {boolean} [toGear=false] - Give the focus back to the gear
+   * @returns {void}
+   */
+  function closeGearMenu(toGear = false) {
+    if ($('tmGearMenu').hidden) return;
+    $('tmGearMenu').hidden = true;
+    $('tmGear').setAttribute('aria-expanded', 'false');
+    if (toGear) $('tmGear').focus();
+  }
+
+  /**
+   * Copy a file's ID (an image's hash, or an audio file's ID) to the
+   * clipboard, close the tag menu, and say in a toast whether it worked.
+   * The older API is the fallback, for browsers that refuse the newer one
+   * on file:// pages.
+   * @param {Img} im
+   * @returns {void}
+   */
+  function copyId(im) {
+    const id = im.hash;
+    closeTagMenu();
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = id;
+      Object.assign(ta.style, { position: 'fixed', top: '-100px', opacity: '0' });
+      document.body.append(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      toast(ok ? 'Copied ID: ' + id : 'Could not copy the ID: ' + id, ok ? undefined : 6000);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(id).then(() => toast('Copied ID: ' + id), fallback);
+    } else fallback();
+  }
+
+  /**
    * Close the tag menu, if open. A name typed in its name box is queued
    * (queueName) however the menu closes, unless discarded, as by Escape.
    * @param {boolean} [keepName=true] - False discards a name typed
@@ -3271,6 +3389,7 @@
    */
   function closeTagMenu(keepName = true) {
     if ($('tagMenu').hidden) return;
+    closeGearMenu();
     if (keepName !== false && menuImage) queueName(menuImage, $('tmName').value);
     $('tagMenu').hidden = true;
     $('tmInput').blur();
@@ -3280,14 +3399,24 @@
   }
 
   /**
-   * Queue the tag picked in the menu to be added to its images, and close
-   * it. An operation tag (OP_TAGS) queues its operation instead, as in the
-   * selection bar; SILREFETCH first asks for a SHRINK.
+   * Queue the tag picked in the menu's tag box to be added to its images.
    * @param {string} tag - Tag path, as cleanTag gives it
    * @returns {void}
    */
   function menuPick(tag) {
-    let hashes = menuHashes;
+    menuQueue(tag, menuHashes);
+  }
+
+  /**
+   * Queue a tag to be added to some files, and close the tag menu. An
+   * operation tag (OP_TAGS) queues its operation instead, as in the
+   * selection bar; SILREFETCH first asks for a SHRINK.
+   * @param {string} tag - Tag path, as cleanTag gives it
+   * @param {string[]} hashes - The menu's target, or for the gear menu
+   *     (WEB-43) the file clicked alone
+   * @returns {void}
+   */
+  function menuQueue(tag, hashes) {
     let n = targetWords(hashes);
     closeTagMenu();
     if (!tag || !hashes.length) return;
@@ -5782,10 +5911,26 @@
       fields: () => [...selected],
       extra: Object.entries(OP_TAGS).map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
     });
+    // The menu bar (WEB-43); opening a new tab leaves the menu open
     $('tmOpen').addEventListener('click', () => {
-      const im = menuImage;
-      closeTagMenu();
-      if (im) window.open(im.src, '_blank', 'noopener');
+      closeGearMenu();
+      if (menuImage) window.open(menuImage.src, '_blank', 'noopener');
+    });
+    $('tmSelect').addEventListener('click', () => { closeGearMenu(); menuToggleSelect(); });
+    $('tmGear').addEventListener('click', () => {
+      if ($('tmGearMenu').hidden) openGearMenu(); else closeGearMenu(true);
+    });
+    $('tmGearMenu').addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const items = [...$('tmGearMenu').querySelectorAll('button')];
+      const k = items.indexOf(document.activeElement);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      items[(k + step + items.length) % items.length].focus();
+    });
+    // A press elsewhere in the tag menu closes the gear menu
+    $('tagMenu').addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('#tmGearMenu, #tmGear')) closeGearMenu();
     });
     attachComplete($('trInput'), {
       onPick: (t) => submitTree(t),
@@ -6112,7 +6257,8 @@
       // The menu takes the keys while open; its input closes the
       // autocomplete on Escape, which reaches here to close the menu
       if (!$('tagMenu').hidden) {
-        if (e.key === 'Escape') { closeTagMenu(false); e.preventDefault(); }
+        if (e.key === 'Escape' && !$('tmGearMenu').hidden) { closeGearMenu(true); e.preventDefault(); }
+        else if (e.key === 'Escape') { closeTagMenu(false); e.preventDefault(); }
         return;
       }
       // Typing comes first (WEB-39): the text box takes every key, and

@@ -179,7 +179,7 @@ def test_the_menu_opens_audio_in_a_new_tab(page):
     driver = page.driver
     home, before = driver.current_window_handle, set(driver.window_handles)
     open_menu(page, tile(page, "Alpha"))
-    assert page.el("#tmOpen").text == "Open audio in new tab"
+    assert page.el("#tmOpen").get_attribute("data-tip") == "Open audio in new tab"
     assert page.el("#tmHead").text == "Add a tag to this audio file"
     page.el("#tmOpen").click()
     page.wait(lambda d: len(d.window_handles) == len(before) + 1)
@@ -192,7 +192,7 @@ def test_the_menu_opens_audio_in_a_new_tab(page):
         driver.switch_to.window(home)
     # An image's menu still says image
     open_menu(page, tile(page, ""))
-    assert page.el("#tmOpen").text == "Open image in new tab"
+    assert page.el("#tmOpen").get_attribute("data-tip") == "Open image in new tab"
     assert page.el("#tmHead").text == "Add a tag to this image"
 
 
@@ -203,7 +203,7 @@ def test_slash_opens_the_menu_in_an_audio_view(page):
     page.wait(lambda d: page.visible("#lightbox"))
     key(page, "/")
     page.wait(lambda d: page.visible("#tagMenu"))
-    assert page.el("#tmOpen").text == "Open audio in new tab"
+    assert page.el("#tmOpen").get_attribute("data-tip") == "Open audio in new tab"
 
 
 def offered(page, typed):

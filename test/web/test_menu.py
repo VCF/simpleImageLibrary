@@ -391,7 +391,7 @@ def test_refetch_asks_for_shrink_refuses_other_text_and_can_be_cancelled(page):
     assert lines.count("REFETCH") == 2
 
 
-@pytest.mark.req("WEB-24")
+@pytest.mark.req("WEB-24", "WEB-43")
 def test_open_in_new_tab_opens_the_image_clicked(page):
     opened(page)
     dog, cat = image_hash(page, "Animal/Dog"), image_hash(page, "Animal/Cat")
@@ -403,7 +403,8 @@ def test_open_in_new_tab_opens_the_image_clicked(page):
     modifier_click(page, tile(page, cat), Keys.CONTROL)
     open_menu(page, tile(page, cat))
     page.el("#tmOpen").click()
-    assert not page.visible("#tagMenu")
+    # The menu stays open (WEB-43)
+    assert page.visible("#tagMenu")
     page.wait(lambda d: len(d.window_handles) == len(before) + 1)
     [tab] = set(driver.window_handles) - before
     try:

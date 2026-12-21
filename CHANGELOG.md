@@ -17,8 +17,8 @@ See these documents for more detail:
 ### Added
 
 * WebSIL: a menu bar of icons at the top of the context menu. The gear (SIL
-  utility actions) queues an operation (`SILCOPY`, `SILMOVE`, `SILREFETCH`,
-  `SILMAKEGIF`, `SILREMOVE`) on the file clicked only, or copies its ID; Select
+  utility actions) queues an operation (`SILMAKEGIF`, `SILCOPY`, `SILMOVE`,
+  `SILREFETCH`, `SILREMOVE`) on the file clicked only, or copies its ID; Select
   selects or unselects it
 * Requirements: the context menu's menu bar (WEB-43)
 

@@ -810,11 +810,11 @@ def test_right_click_menu_names_the_image(page):
     box = page.el("#tmName")
     assert box.get_attribute("placeholder") == "Provide optional name"
     assert box.get_attribute("value") == "spotted dog"
-    # Below Open image in new tab, above the tag box
+    # After the menu bar (WEB-43), above the tag box
     order = page.driver.execute_script(
         "return [...document.querySelectorAll('#tagMenu button, #tagMenu input')]"
         ".map((e) => e.id).filter((id) => id)")
-    assert order[:3] == ["tmOpen", "tmName", "tmInput"]
+    assert order[:5] == ["tmGear", "tmOpen", "tmSelect", "tmName", "tmInput"]
     box.send_keys(Keys.CONTROL, "a")
     box.send_keys("Spinning  thing")
     box.send_keys(Keys.ENTER)

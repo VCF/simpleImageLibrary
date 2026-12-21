@@ -63,6 +63,10 @@
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
   <symbol id="i-jump" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
   <symbol id="i-vol3" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.4 10.2 21.9 10.6 21.9 13.4 19.4 13.8 18.5 15.9 20.0 18.0 18.0 20.0 15.9 18.5 13.8 19.4 13.4 21.9 10.6 21.9 10.2 19.4 8.1 18.5 6.0 20.0 4.0 18.0 5.5 15.9 4.6 13.8 2.1 13.4 2.1 10.6 4.6 10.2 5.5 8.1 4.0 6.0 6.0 4.0 8.1 5.5 10.2 4.6 10.6 2.1 13.4 2.1 13.8 4.6 15.9 5.5 18.0 4.0 20.0 6.0 18.5 8.1Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-newtab" viewBox="0 0 24 24"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M14 3h7v7M21 3l-9 9"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/></symbol>
+  <symbol id="i-boxtick" viewBox="0 0 24 24"><path d="m7 12.5 3.5 3.5L17 8.5"/></symbol>
   <symbol id="i-vol1" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/></symbol>
   <symbol id="i-vol0" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
 </svg>
@@ -314,13 +318,19 @@
 <div id="toast" role="status" hidden></div>
 <div id="tagMenu" role="dialog" aria-label="Image menu" hidden>
   <div id="tmActions">
-    <button type="button" id="tmOpen">Open image in new tab</button>
+    <!-- The menu bar (WEB-43): it acts on the file clicked only -->
+    <div id="tmBar" role="toolbar" aria-label="File actions">
+      <button type="button" id="tmGear" class="ib" aria-haspopup="menu" aria-expanded="false" aria-controls="tmGearMenu" data-tip="SIL utility actions" aria-label="SIL utility actions"><svg class="i"><use href="#i-gear"/></svg></button>
+      <button type="button" id="tmOpen" class="ib" data-tip="Open image in new tab" aria-label="Open image in new tab"><svg class="i"><use href="#i-newtab"/></svg></button>
+      <button type="button" id="tmSelect" class="ib" aria-pressed="false" data-tip="Select" aria-label="Select"><svg class="i"><use href="#i-box"/><use class="tick" href="#i-boxtick"/></svg></button>
+    </div>
     <input id="tmName" autocomplete="off" spellcheck="false" placeholder="Provide optional name">
   </div>
   <div id="tmHead"></div>
   <input id="tmInput" autocomplete="off" spellcheck="false" placeholder="Tag to add">
   <div id="tmRecent"></div>
   <div id="tmFoot">Shift-Right-Click for browser menu</div>
+  <div id="tmGearMenu" role="menu" aria-labelledby="tmGear" hidden></div>
 </div>
 <div id="treeMenu" role="dialog" aria-label="Tag tree menu" hidden>
   <div id="trHead"></div>

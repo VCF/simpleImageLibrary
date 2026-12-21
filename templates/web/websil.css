@@ -301,11 +301,38 @@ svg.i.f { fill: currentColor; stroke: none; }
   max-height: calc(100vh - 16px); overflow-y: auto;
 }
 #tmActions {
-  display: flex; flex-direction: column; gap: 4px;
+  display: flex; align-items: stretch; gap: 4px;
   padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px;
 }
-#tmActions button { text-align: left; }
-#tmName { width: 100%; }
+/* The menu bar (WEB-43): icons as tall as the name box */
+#tmBar { display: flex; gap: 2px; flex: none; }
+#tmBar .ib { width: 30px; height: auto; min-height: 30px; color: var(--ink); }
+#tmBar .ib:hover { background: var(--raise2); }
+/* Tooltips start at the button, so the menu's edge doesn't cut them */
+#tmBar [data-tip]:hover::after, #tmBar [data-tip]:focus-visible::after { left: 0; transform: none; }
+#tmBar [aria-expanded="true"][data-tip]::after { display: none; }
+#tmSelect .tick { display: none; }
+/* Selected: filled, as the calendar's days chosen (WEB-13) */
+#tmBar #tmSelect[aria-pressed="true"] { background: var(--accent); color: var(--accentInk); }
+#tmSelect[aria-pressed="true"] .tick { display: inline; stroke-width: 2.4; }
+#tmName { flex: 1; min-width: 0; }
+#tmGearMenu {
+  position: fixed; z-index: 46; min-width: 240px; padding: 4px 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  display: flex; flex-direction: column;
+}
+#tmGearMenu[hidden] { display: none; }
+#tmGearMenu .gh { color: var(--ink2); font-size: 12px; padding: 2px 10px 4px; }
+#tmGearMenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+#tmGearMenu button {
+  display: flex; justify-content: space-between; gap: 12px;
+  background: none; border: 0; border-radius: 0; text-align: left; padding: 4px 10px;
+}
+#tmGearMenu button:hover, #tmGearMenu button:focus { background: var(--raise); outline: none; }
+#tmGearMenu button.op .t { color: var(--op); font-weight: 600; }
+#tmGearMenu button.rm .t { color: var(--exclude); font-weight: 600; }
+#tmGearMenu button .n { color: var(--ink2); }
 #tmHead { color: var(--ink2); font-size: 12px; padding: 0 2px; }
 #tmFoot {
   color: var(--ink2); font-size: 11px; padding: 4px 2px 0;

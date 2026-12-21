@@ -3416,8 +3416,8 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
   (`this audio file`). When the context menu targets a selection, it adds `only`
   (`this image only`), as the tag box acts on the whole selection
 * Then the operations ([WEB-27](#web-27)), each with its description, in
-  purple as in autocomplete: `SILCOPY`, `SILMOVE`, `SILREFETCH` and
-  `SILMAKEGIF` (left out for an audio file). Then, after a line, `SILREMOVE` in
+  purple as in autocomplete: `SILMAKEGIF` (left out for an audio file),
+  `SILCOPY`, `SILMOVE` and `SILREFETCH`. Then, after a line, `SILREMOVE` in
   red. Then, after a line, `Copy ID`
 * Picking an operation does what adding it in the tag box does, for the file
   clicked only: `SILREFETCH` first asks for `SHRINK`, and a toast says what was
