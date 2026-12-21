@@ -285,6 +285,11 @@ not even a network connection.
   `from` and `to` (YYYY-MM-DD), `min` and `max` (eg `200kb`), `type`, `sort`
   (`newest`, `oldest`, `largest`, `smallest`, `random`), `tiles` (`fit`,
   `fill`), `layout` (`grid`, `tags`) and `tree` (`open`)
+* **Bookmark a file**: the bookmark icon in an image's right-click menu does
+  the same, and adds the file (`file`, and in By Tag its `section`). Opening
+  it scrolls straight to the file and rings it, or with `full=on` (added in
+  the full window view) shows it full window: handy for sharing one image,
+  or for coming back to where tagging stopped
 * **Look**: the toolbar's buttons are icons; hover one for its name. The theme
   button switches between the system's light or dark setting, Dark and Light.
   Each library's page can have its own accent color, set with `WEBACCENT`

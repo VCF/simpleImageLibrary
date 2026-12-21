@@ -148,6 +148,9 @@ def pytest_configure(config):
 
 # Images the `busy` library adds, by day. February 2021 starts on a Monday, so
 # its calendar runs from January 31 to March 6
+# How many GIFs the `many` library adds (WEB-45): several batches of tiles
+MANY = 2000
+
 BUSY = {"2021-01-31": 2, "2021-02-03": 1, "2021-02-10": 25, "2021-02-11": 50,
         "2021-02-12": 60, "2021-03-06": 3}
 
@@ -180,8 +183,10 @@ def site(tmp_path_factory):
         (audio without zed.ogg's file) and `audio twice` (audio with Zed
         also tagged Animal/Dog, so By Tag shows it twice), `linked` (lib
         with LINK aliases that chain and loop, see LINKED), `seealso` (lib
-        with SEEALSO links, see SEEALSO) and `popular` (lib with Space tags
-        added, see POPULAR).
+        with SEEALSO links, see SEEALSO), `popular` (lib with Space tags
+        added, see POPULAR) and `many` (lib with MANY untagged GIFs from
+        2020-01-01 added, far more than a batch of tiles; their files
+        don't exist).
     """
     root = tmp_path_factory.mktemp("websil")
     home = root / "home"
@@ -254,6 +259,8 @@ def site(tmp_path_factory):
     variant(root, "linked", (r"\Z", "\n" + LINKED))
     variant(root, "seealso", (r"\Z", "\n" + SEEALSO))
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
+    variant(root, "many", (r"\Z", f"\nfor (let i = 0; i < {MANY}; i++) window.SIL_DATA.images.push("
+                                   "['a' + String(i).padStart(31, '0'), 'gif', 1000, '2020-01-01', []]);\n"))
     return root
 
 

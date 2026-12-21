@@ -14,6 +14,27 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: a Bookmark icon in the image menu, right of Select, bookmarks the
+  page's settings and the file clicked. Opening it scrolls to the file and
+  rings it, or opens it full window if bookmarked there ([WEB-45], [WEB-20])
+
+### Changed
+
+* WebSIL: the image menu's name box has a row of its own, under the icons,
+  and no longer widens when focused ([WEB-26], [WEB-43])
+
+### Fixed
+
+* WebSIL: the gear menu, opened from the keyboard under a pointer at rest,
+  keeps its first entry marked ([WEB-43])
+
+### Internal
+
+* WebSIL tests for file bookmarks in `test/web/test_bookmark.py`, with a
+  `many` test library of 2,000 files
+
 ## 2.7.1 - 2026-12-21
 
 Not released: a version tag only.
@@ -463,3 +484,4 @@ The initial release.
 [WEB-42]: docs/requirements.md#web-42
 [WEB-43]: docs/requirements.md#web-43
 [WEB-44]: docs/requirements.md#web-44
+[WEB-45]: docs/requirements.md#web-45

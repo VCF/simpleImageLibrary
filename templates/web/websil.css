@@ -317,7 +317,7 @@ svg.i.f { fill: currentColor; stroke: none; }
   max-height: calc(100vh - 16px); overflow-y: auto;
 }
 #tmActions {
-  display: flex; align-items: stretch; gap: 4px;
+  display: flex; flex-direction: column; gap: 4px;
   padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px;
 }
 /* The menu bar (WEB-43): icons as tall as the name box */
@@ -328,9 +328,7 @@ svg.i.f { fill: currentColor; stroke: none; }
 /* Selected: filled, as the calendar's days chosen (WEB-13) */
 #tmBar #tmSelect[aria-pressed="true"] { background: var(--accent); color: var(--accentInk); }
 #tmSelect[aria-pressed="true"] .tick { display: inline; stroke-width: 2.4; }
-#tmName { flex: 1; min-width: 0; }
-/* Widened while focused (WEB-26), placed by widenNameBox */
-#tmName.wide { position: fixed; z-index: 47; flex: none; }
+#tmName { min-width: 0; }
 #tmGearMenu {
   position: fixed; z-index: 46; min-width: 240px; padding: 4px 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: 6px;

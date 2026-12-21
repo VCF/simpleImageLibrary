@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1232 tests (873 BATS, 359 browser), 0 without a requirement tag. Requirements 78/78 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1243 tests (873 BATS, 370 browser), 0 without a requirement tag. Requirements 79/79 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -71,7 +71,7 @@ None.
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
 | WEB-19 | Tag filters | 14 | web 1, web/test_gather 3, web/test_settings 1, web/test_websil 9 |
-| WEB-20 | Settings in the page's address | 15 | web/test_audio 2, web/test_gather 2, web/test_settings 5, web/test_websil 6 |
+| WEB-20 | Settings in the page's address | 17 | web/test_audio 2, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_websil 6 |
 | WEB-21 | Tag tree | 12 | web/test_treefind 2, web/test_treerows 5, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 18 | web/test_gather 14, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 15 | web 2, web/test_menu 7, web/test_websil 6 |
@@ -96,6 +96,7 @@ None.
 | WEB-42 | Find tag | 9 | web/test_treefind 8, web/test_treerows 1 |
 | WEB-43 | Context menu: menu bar | 20 | web/test_menu 1, web/test_menubar 19 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
+| WEB-45 | Bookmark a file | 12 | web/test_bookmark 11, web/test_menubar 1 |
 
 ## Parameters
 
@@ -119,7 +120,7 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 252 |  |
+| LIBRARY | 253 |  |
 | LINK | 59 |  |
 | MAKEGIF | 24 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MOVE | 21 | MV (1), SILMOVE (7) |
@@ -141,7 +142,7 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 192 | TAGS (8) |
+| TAG | 194 | TAGS (8) |
 | TAGRENAME | 36 | RENAMETAG (17) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |

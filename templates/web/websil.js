@@ -388,6 +388,8 @@
   let menuHashes = [];
   /** @type {?Img} The image right-clicked, which the menu can open in a new tab. */
   let menuImage = null;
+  /** The view position of the tile right-clicked, or of the full window view's image. */
+  let menuIndex = -1;
   /** @type {?TreeEntry} The tag tree entry the tree menu acts on (WEB-40). */
   let treeEntry = null;
   /** The tree menu's operation whose box is open, eg 'MAP'; '' for none. */
@@ -1639,18 +1641,52 @@
    */
   function renderMore() {
     if (rendered >= view.length) return;
+    addTiles(Math.min(rendered + BATCH, view.length));
+    const scroller = document.querySelector('main');
+    if ($('sentinel').getBoundingClientRect().top < scroller.getBoundingClientRect().bottom + 1500) {
+      requestAnimationFrame(renderMore);
+    }
+  }
+
+  /**
+   * Add the tiles not yet drawn, up to a position in the view, in one go.
+   * @param {number} end - The position after the last tile to add
+   * @returns {void}
+   */
+  function addTiles(end) {
+    if (end <= rendered) return;
     const frag = document.createDocumentFragment();
-    const end = Math.min(rendered + BATCH, view.length);
     for (let i = rendered; i < end; i++) {
       if (sections.has(i)) frag.append(makeHeader(sections.get(i)));
       frag.append(makeTile(view[i], i));
     }
     rendered = end;
     $('grid').append(frag);
-    const scroller = document.querySelector('main');
-    if ($('sentinel').getBoundingClientRect().top < scroller.getBoundingClientRect().bottom + 1500) {
-      requestAnimationFrame(renderMore);
-    }
+  }
+
+  /**
+   * The tile at a position in the view, drawing the tiles up to it first
+   * if need be.
+   * @param {number} i - Position in the view
+   * @returns {?HTMLElement} null if the view has no such position
+   */
+  function tileAt(i) {
+    addTiles(Math.min(i + 1, view.length));
+    return $('grid').querySelector(`.tile[data-i="${i}"]`);
+  }
+
+  /**
+   * Scroll the grid to put a tile in the middle of the window. Tiles not
+   * yet drawn stand at --tile high (content-visibility) until they come
+   * near the screen, and are then drawn as tall as the columns are wide,
+   * moving the tile; so it is centred again once they are.
+   * @param {?HTMLElement} tile
+   * @returns {void}
+   */
+  function centreTile(tile) {
+    if (!tile) return;
+    tile.scrollIntoView({ block: 'center' });
+    requestAnimationFrame(() => requestAnimationFrame(() => tile.scrollIntoView({ block: 'center' })));
   }
 
   /**
@@ -1877,6 +1913,8 @@
 
   /** Sizes and time of the selection feedback's pulses (WEB-44): strong. */
   const PULSE = { ring: 11, scale: 1.28, flash: 50, ms: 800 };
+  /** The ring round a bookmarked file's tile (WEB-45): each pulse's ms, how many, how far out it spreads. */
+  const FILE_PULSE = { ms: 830, times: 3, spread: 6 };
 
   /**
    * Whether the system asks for reduced motion: feedback then only flashes
@@ -1906,6 +1944,25 @@
       { background: `color-mix(in srgb, ${c} ${PULSE.flash}%, transparent)`, transform: `scale(${calm ? 1 : PULSE.scale})` },
       { background: 'transparent', transform: 'scale(1)' },
     ], { duration: PULSE.ms, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  }
+
+  /**
+   * Ring a tile three times in the accent color (WEB-45), drawn as its
+   * outline, which paints over the tiles beside it. With reduced motion
+   * the ring holds still and fades.
+   * @param {HTMLElement} tile
+   * @returns {void}
+   */
+  function pulseTile(tile) {
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    const ring = (color, offset) => ({ outlineStyle: 'solid', outlineWidth: '4px', outlineColor: color, outlineOffset: offset + 'px' });
+    for (const a of tile.getAnimations()) a.cancel();
+    if (calmMotion()) {
+      tile.animate([ring(c, -4), ring(c, -4), ring('transparent', -4)], { duration: FILE_PULSE.ms * FILE_PULSE.times });
+    } else {
+      tile.animate([ring(c, -4), ring('transparent', FILE_PULSE.spread)],
+        { duration: FILE_PULSE.ms, iterations: FILE_PULSE.times, easing: 'ease-out' });
+    }
   }
 
   /**
@@ -2550,8 +2607,7 @@
     $('lbMedia').replaceChildren();
     delete $('lbMedia').dataset.hash;
     lbPlace = null;
-    while (rendered <= lbIndex && rendered < view.length) renderMore();
-    $('grid').querySelector(`.tile[data-i="${lbIndex}"]`)?.scrollIntoView({ block: 'center' });
+    centreTile(tileAt(lbIndex));
     lbIndex = -1;
   }
 
@@ -3350,6 +3406,7 @@
    * so the most recent tag is under the pointer, then moved as little as
    * needed to fit in the window.
    * @param {Img} im - Image clicked, which the menu bar and name box act on
+   * @param {number} i - Its position in the view, for the menu's Bookmark
    * @param {string[]} hashes - Images a tag picked will be added to
    * @param {number} x - Pointer position, in CSS pixels from the window's left
    * @param {number} y - Pointer position, from the window's top
@@ -3357,9 +3414,10 @@
    *   rather than the tag box
    * @returns {void}
    */
-  function openTagMenu(im, hashes, x, y, toName = false) {
+  function openTagMenu(im, i, hashes, x, y, toName = false) {
     closeTreeMenu();
     menuImage = im;
+    menuIndex = i;
     menuHashes = hashes;
     const menu = $('tagMenu');
     closeGearMenu();
@@ -3367,6 +3425,9 @@
     $('tmOpen').href = im.src;
     $('tmOpen').dataset.tip = open;
     $('tmOpen').setAttribute('aria-label', open);
+    const mark = 'Update URL with SIL settings and this ' + (im.audio ? 'audio' : 'image');
+    $('tmBookmark').dataset.tip = mark;
+    $('tmBookmark').setAttribute('aria-label', mark);
     showMenuSelect();
     $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
     const recent = recentTags.map((t) => {
@@ -3400,26 +3461,6 @@
     menu.style.left = fit(x - r.width / 2, r.width, window.innerWidth) + 'px';
     menu.style.top = fit(y - (f.top - r.top + f.height / 2), r.height, window.innerHeight) + 'px';
     if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
-  }
-
-  /**
-   * Widen the tag menu's name box while it has the focus (WEB-26): to
-   * about three times its width, over the menu's right edge if need be,
-   * kept in the window. It is taken out of the menu's flow, held where
-   * it was, as the menu scrolls and would clip it; the blur puts it back.
-   * @returns {void}
-   */
-  function widenNameBox() {
-    const box = $('tmName');
-    if (box.classList.contains('wide')) return;
-    const r = box.getBoundingClientRect();
-    const m = 8;
-    const w = Math.min(r.width * 3, innerWidth - 2 * m);
-    Object.assign(box.style, {
-      left: Math.max(m, Math.min(r.left, innerWidth - m - w)) + 'px', top: r.top + 'px',
-      width: w + 'px', height: r.height + 'px',
-    });
-    box.classList.add('wide');
   }
 
   /**
@@ -3496,7 +3537,9 @@
       b.dataset.tag = tag;
       b.textContent = label;
       b.addEventListener('click', run);
-      b.addEventListener('mouseenter', () => b.focus());
+      // On a move, not mouseenter: the menu can open under a pointer at
+      // rest, which mustn't take the mark from the keys
+      b.addEventListener('pointermove', () => { if (document.activeElement !== b) b.focus(); });
       b.addEventListener('focus', () => showTreeTip(b, tip, gm));
       b.addEventListener('blur', hideTreeTip);
       row.append(slot, b);
@@ -5914,6 +5957,8 @@
   };
   /** The address fragment the page last wrote or read, so the hashchange it may cause is ignored. */
   let urlSeen = null;
+  /** @type {?{file: string, section: string, full: boolean}} The file the address last read goes to (WEB-45). */
+  let urlFile = null;
 
   /**
    * Percent-encode a setting's value for the address, so = and & in it
@@ -5959,12 +6004,44 @@
   }
 
   /**
+   * The By Tag section a position in the view is in.
+   * @param {number} i - Position in the view
+   * @returns {?{label: string, n: number, none: boolean}} null in the grid layout
+   */
+  function sectionAt(i) {
+    let at = null;
+    for (const [start, sec] of sections) {
+      if (start > i) break;
+      at = sec;
+    }
+    return at;
+  }
+
+  /**
+   * The settings that take a bookmark to one file (WEB-45): its ID; in
+   * By Tag, the section clicked, if the file has more than one; and
+   * whether it was in the full window view.
+   * @param {Img} im
+   * @param {number} i - Its position in the view
+   * @param {boolean} full - Whether it is in the full window view
+   * @returns {string} eg 'file=ab12...&section=Animal/Dog&full=on'
+   */
+  function fileSettings(im, i, full) {
+    const out = ['file=' + urlEncode(im.hash)];
+    const sec = sectionAt(i);
+    if (sec && !sec.none && im.tags.length > 1) out.push('section=' + urlEncode(sec.label));
+    if (full) out.push('full=on');
+    return out.join('&');
+  }
+
+  /**
    * Put the current settings in the page's address, without reloading it,
    * for the user to copy or bookmark.
+   * @param {string} [more=''] - Settings to add, eg from fileSettings
    * @returns {void}
    */
-  function writeUrl() {
-    const hash = settingsHash();
+  function writeUrl(more = '') {
+    const hash = [settingsHash(), more].filter(Boolean).join('&');
     urlSeen = hash;
     try {
       history.replaceState(history.state, '', location.href.replace(/#.*$/, '') + (hash ? '#' + hash : ''));
@@ -5980,7 +6057,8 @@
    * Set the filters, sort and view from an address fragment, as
    * settingsHash writes it. Settings it leaves out return to their
    * defaults. Names are any case; a tag= value may hold several tags, one
-   * per line (%0A or %0D), and + is a space. The caller refilters.
+   * per line (%0A or %0D), and + is a space. A file to go to is kept in
+   * urlFile, for goToFile. The caller refilters.
    * @param {string} hash - eg location.hash, with or without its '#'
    * @returns {string[][]} [setting, why] for each setting that couldn't be used
    */
@@ -5988,6 +6066,7 @@
     const bad = [];
     const inc = [], exc = [];
     const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', fit: prefs.fit, gather: prefs.gather, layout: prefs.layout, tree: false };
+    const go = { file: '', section: '', full: false };
     const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' '));
     for (const part of hash.replace(/^#/, '').split('&')) {
       if (!part) continue;
@@ -6058,10 +6137,24 @@
           else if (/^(closed?|off|no|0)$/i.test(value)) set.tree = false;
           else no('tree is open or closed');
           break;
+        case 'file':
+          if (value) go.file = value.toLowerCase();
+          else no('no file given');
+          break;
+        case 'section':
+          if (value) go.section = value;
+          else no('no tag given');
+          break;
+        case 'full':
+          if (/^(on|yes|1|)$/i.test(value)) go.full = true;
+          else if (!/^(off|no|0)$/i.test(value)) no('full is on or off');
+          break;
         default:
           no('unknown setting');
       }
     }
+    if (!go.file && (go.section || go.full)) bad.push([go.section ? 'section=' + go.section : 'full=on', 'needs a file']);
+    urlFile = go.file ? go : null;
     state.include = inc;
     state.exclude = exc;
     $('dateFrom').value = set.from;
@@ -6093,7 +6186,34 @@
     if (!$('lightbox').hidden) closeLightbox();
     const bad = readUrl(hash);
     applyFilters();
+    goToFile(bad);
     showUrlNote(bad);
+  }
+
+  /**
+   * Go to the file the address names, if any (WEB-45): open it in the
+   * full window view, or scroll its tile to the middle of the grid and
+   * ring it. Only the tiles up to it are drawn, and the jump passes none
+   * of them on screen, so their images aren't loaded.
+   * @param {string[][]} bad - Settings that couldn't be used, to add to
+   * @returns {void}
+   */
+  function goToFile(bad) {
+    const go = urlFile;
+    urlFile = null;
+    if (!go) return;
+    const want = go.section.toLowerCase();
+    let i = -1;
+    for (let k = 0; k < view.length; k++) {
+      if (view[k].hash.toLowerCase() !== go.file) continue;
+      if (i < 0) i = k;
+      if (!want || sectionAt(k)?.label.toLowerCase() === want) { i = k; break; }
+    }
+    if (i < 0) { bad.push(['file=' + go.file, 'not among the files shown']); return; }
+    if (go.full) { openLightbox(i); return; }
+    const tile = tileAt(i);
+    centreTile(tile);
+    pulseTile(tile);
   }
 
   /**
@@ -6273,6 +6393,10 @@
     // decides where its tab opens, and leaves the menu open
     $('tmOpen').addEventListener('click', () => closeGearMenu());
     $('tmSelect').addEventListener('click', () => { closeGearMenu(); menuToggleSelect(); });
+    $('tmBookmark').addEventListener('click', () => {
+      closeGearMenu();
+      if (menuImage) writeUrl(fileSettings(menuImage, menuIndex, !$('lightbox').hidden));
+    });
     $('tmGear').addEventListener('click', () => {
       if ($('tmGearMenu').hidden) openGearMenu(); else closeGearMenu(true);
     });
@@ -6331,8 +6455,6 @@
       submitTree();
     });
     guardNameBox($('tmName'));
-    $('tmName').addEventListener('focus', widenNameBox);
-    $('tmName').addEventListener('blur', () => { $('tmName').classList.remove('wide'); $('tmName').removeAttribute('style'); });
     $('tmName').addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -6504,7 +6626,7 @@
       if (!tile || e.shiftKey) return;
       e.preventDefault();
       const im = view[Number(tile.dataset.i)];
-      openTagMenu(im, selected.has(im.hash) ? [...selected] : [im.hash], e.clientX, e.clientY);
+      openTagMenu(im, Number(tile.dataset.i), selected.has(im.hash) ? [...selected] : [im.hash], e.clientX, e.clientY);
     });
     // Right-click in the tag tree: the tree menu (WEB-40), for a tag, alias
     // or SEEALSO link. Reserved tags and Shift leave the browser's own menu
@@ -6594,7 +6716,7 @@
     const lightboxMenu = (x, y, toName = false) => {
       if (lbIndex < 0) return;
       if (slideTimer) { stopSlideshow(); showLightbox(); }
-      openTagMenu(view[lbIndex], [view[lbIndex].hash], x, y, toName);
+      openTagMenu(view[lbIndex], lbIndex, [view[lbIndex].hash], x, y, toName);
     };
     lbMedia.addEventListener('contextmenu', (e) => {
       if (e.shiftKey) return;
@@ -6775,6 +6897,7 @@
     urlSeen = location.hash.replace(/^#/, '');
     const bad = readUrl(urlSeen);
     applyFilters();
+    goToFile(bad);
     showUrlNote(bad);
     checkStale();
   }

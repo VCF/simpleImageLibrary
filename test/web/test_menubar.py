@@ -96,8 +96,8 @@ def stub_clipboard(page, works):
         "document.execCommand = () => false;", works)
 
 
-@pytest.mark.req("WEB-43", "WEB-24")
-def test_the_bar_holds_three_icons_of_one_size_by_the_name_box(page):
+@pytest.mark.req("WEB-43", "WEB-24", "WEB-45")
+def test_the_bar_holds_four_icons_of_one_size_over_the_name_box(page):
     opened(page)
     open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
     sizes = page.driver.execute_script(
@@ -106,16 +106,19 @@ def test_the_bar_holds_three_icons_of_one_size_by_the_name_box(page):
         "return {ids: bs.map((b) => b.id),"
         " svgs: bs.map((b) => [r(b.querySelector('svg')).width, r(b.querySelector('svg')).height]),"
         " lefts: bs.map((b) => r(b).left), heights: bs.map((b) => r(b).height),"
+        " tops: bs.map((b) => r(b).top), bottom: Math.max(...bs.map((b) => r(b).bottom)),"
         " name: [r(document.getElementById('tmName')).height,"
-        "        r(document.getElementById('tmName')).left]}")
-    assert sizes["ids"] == ["tmGear", "tmOpen", "tmSelect"]
+        "        r(document.getElementById('tmName')).top]}")
+    assert sizes["ids"] == ["tmGear", "tmOpen", "tmSelect", "tmBookmark"]
     assert len({tuple(s) for s in sizes["svgs"]}) == 1
     assert sizes["lefts"] == sorted(sizes["lefts"])
-    # About the name box's height, and the name box to their right
+    # About the name box's height, in one row, and the name box below them
     assert all(abs(h - sizes["name"][0]) <= 4 for h in sizes["heights"])
-    assert sizes["name"][1] > sizes["lefts"][-1]
+    assert len(set(sizes["tops"])) == 1
+    assert sizes["name"][1] >= sizes["bottom"]
     assert [page.el(f"#{i}").get_attribute("data-tip") for i in sizes["ids"]] == [
-        "SIL utility actions", "Open image in new tab", "Select"]
+        "SIL utility actions", "Open image in new tab", "Select",
+        "Update URL with SIL settings and this image"]
     # The menu still opens with the tag box focused
     assert active_id(page) == "tmInput"
 
@@ -441,23 +444,19 @@ def test_open_in_new_tab_is_a_link_to_the_file_clicked(page):
 
 
 @pytest.mark.req("WEB-26")
-def test_the_name_box_widens_while_focused(page):
+def test_the_name_box_has_a_row_as_wide_as_the_menu(page):
     opened(page)
     open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
     box = page.el("#tmName")
     assert box.get_attribute("placeholder") == "Optional name"
-    narrow = box.rect
+    before = box.rect
+    widths = page.driver.execute_script(
+        "const r = (id) => document.getElementById(id).getBoundingClientRect().width;"
+        "return [r('tmName'), r('tmInput')]")
+    assert abs(widths[0] - widths[1]) < 1
+    # Focus no longer moves or widens it
     box.click()
-    page.wait(lambda d: box.rect["width"] > 2.5 * narrow["width"])
-    wide = box.rect
-    menu = page.el("#tagMenu").rect
-    assert abs(wide["y"] - narrow["y"]) < 1 and abs(wide["height"] - narrow["height"]) < 1
-    # Over the menu's right edge, kept in the window
-    assert wide["x"] + wide["width"] > menu["x"] + menu["width"]
-    assert wide["x"] + wide["width"] <= page.driver.execute_script("return innerWidth")
-    page.el("#tmInput").click()
-    page.wait(lambda d: abs(box.rect["width"] - narrow["width"]) < 1)
-    assert page.el("#tagMenu").rect == menu
+    assert box.rect == before
 
 
 @pytest.mark.req("WEB-27", "WEB-05")

@@ -2394,6 +2394,11 @@ The WEB requirements name the page's parts as follows
   one per line
 * Settings it can't use (unknown names, bad values, types no image has) are
   ignored and listed, with why, in a note under the toolbar that a click closes
+* The context menu's Bookmark ([WEB-45](#web-45)) adds a file to go to:
+  * `file`, the file's ID (an image's full hash, or an audio file's ID)
+  * `section`, in the By Tag layout, the tag of the section it was in, when the
+    file has more than one tag (so is shown more than once)
+  * `full=on`, made in the full window view
 
 <a id="web-21"></a>
 # WEB-21 Tag tree
@@ -2585,9 +2590,7 @@ The WEB requirements name the page's parts as follows
 * The name box names the image clicked ([WEB-29](#web-29)), even when the menu
   targets a selection, as its tooltip then says. It holds the image's name (or
   the queued one) without its number, with the hint "Optional name"
-* The menu bar leaves it little room, so while it has the focus it widens to
-  about three times that, over the menu's right edge if need be (kept in the
-  window), and goes back when the focus leaves
+* It has a row of its own, under the menu bar, as wide as the menu
 * Enter queues the name and closes the menu; a name refused leaves it open
 * A name typed there is queued however the menu closes, except by Escape, which
   discards it
@@ -3467,8 +3470,9 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
 # WEB-43 Context menu: menu bar
 
 * A row of small icons at the top left of the context menu
-  ([WEB-24](#web-24)), from left to right: the gear, Open in new tab, and
-  Select. More may follow
+  ([WEB-24](#web-24)), from left to right: the gear, Open in new tab, Select,
+  and Bookmark ([WEB-45](#web-45)). More may follow. The name box
+  ([WEB-26](#web-26)) is on the row below
 * They are drawn the same size and weight, about the height of the name box,
   in the menu's text color. Unicode symbols differ in size from font to font
   (⚙ is drawn half the size of 🧲 in some), so each is a small inline SVG
@@ -3566,3 +3570,32 @@ and points at what ends the mode.
 * The count has a tooltip, wrapped: `3 images in selection. Specify tags to add
   or remove on the right, exit select mode using the checkbox icon in the menu
   bar above` (`1 image`)
+
+<a id="web-45"></a>
+# WEB-45 Bookmark a file
+
+A bookmark ([WEB-20](#web-20)) that also opens SIL on one file: to share it
+with someone using the same library, or to come back to where work stopped in a
+long run of files.
+
+* The context menu's menu bar ([WEB-43](#web-43)) has a Bookmark icon, to the
+  right of Select: the same icon as the filter box's. Tooltip `Update URL with
+  SIL settings and this image` (`this audio`)
+* Clicking it writes the page's address as the filter box's bookmark does, the
+  same settings and the same toast, plus the file clicked (`file`), and in the
+  By Tag layout the section it was clicked in (`section`). From the full window
+  view it adds `full=on`. The context menu stays open
+* Opening such an address (or changing to it) sets the page up as any other
+  bookmark does, then goes to the file:
+  * With `full=on`, the full window view opens on it
+  * Otherwise the grid scrolls the file's tile to the middle of the window, and
+    a ring in the accent color pulses around it three times, over about 2.5
+    seconds. With reduced motion the ring stays still and fades
+  * In the By Tag layout, it goes to the file in `section`, or its first
+    section if that one is gone
+* Only the tiles up to the file are drawn, and the grid jumps there without
+  passing the ones above it, so their images aren't loaded until scrolled to.
+  With `sort=random` the file is wherever this shuffle put it
+* A file that isn't shown (removed from the library, or no longer matching the
+  filters) is listed in the note of settings that couldn't be used: `not among
+  the files shown`. A `section` the file isn't in is ignored

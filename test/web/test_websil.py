@@ -814,7 +814,7 @@ def test_right_click_menu_names_the_image(page):
     order = page.driver.execute_script(
         "return [...document.querySelectorAll('#tagMenu button, #tagMenu a, #tagMenu input')]"
         ".map((e) => e.id).filter((id) => id)")
-    assert order[:5] == ["tmGear", "tmOpen", "tmSelect", "tmName", "tmInput"]
+    assert order[:6] == ["tmGear", "tmOpen", "tmSelect", "tmBookmark", "tmName", "tmInput"]
     box.send_keys(Keys.CONTROL, "a")
     box.send_keys("Spinning  thing")
     box.send_keys(Keys.ENTER)
