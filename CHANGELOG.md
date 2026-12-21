@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.7.1 - 2026-12-21
+
+Not released: a version tag only.
+
 ### Fixed
 
 * WebSIL: button names shown on hover or keyboard focus now appear in Tor
