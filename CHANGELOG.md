@@ -14,6 +14,8 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.8.0 - 2026-12-21
+
 ### Added
 
 * WebSIL: a Bookmark icon in the image menu, right of Select, bookmarks the
