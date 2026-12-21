@@ -518,8 +518,8 @@ def tree_rows(page, tag):
     return page.driver.execute_script(
         f"const li = {TREE_TAG}.closest('li');"
         "return [...li.querySelectorAll(':scope > ul > li > div')]"
-        ".map((d) => [d.children[1].textContent, d.children[1].className,"
-        " d.children[2].textContent])",
+        ".map((d) => d.querySelector(':scope > .tn'))"
+        ".map((t) => [t.textContent, t.className, t.nextElementSibling.textContent])",
         tag)
 
 

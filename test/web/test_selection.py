@@ -167,10 +167,9 @@ def test_first_selection_outside_the_mode_turns_it_on(page, how):
     page.el("#selectBtn").click()
     assert not page.visible("#selBar")
     assert selected_hashes(page) == [image_hash(page, "Meme")]
-    tick = page.driver.execute_script(
-        "return getComputedStyle(document.querySelector('#grid .tile.sel .check'),"
-        " '::after').content")
-    assert tick == '"✓"'
+    tick = page.el("#grid .tile.sel .check .tick")
+    assert tick.is_displayed() and tick.get_attribute("textContent") == "✓"
+    assert not page.el("#grid .tile:not(.sel) .check .tick").is_displayed()
 
 
 @pytest.mark.req("WEB-31")

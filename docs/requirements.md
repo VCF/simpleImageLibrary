@@ -1876,6 +1876,8 @@ the WEB requirements use them
 * Entirely local: `WebSIL.html` at the top of the library, with everything it
   uses in `web/`. No server, network, or files outside the library. Plain
   JavaScript, with no libraries to vendor
+* Works opened as a file in Tor Browser, which shows no CSS generated content
+  there: everything the page shows is in its markup or drawn by its script
 * The page loads its data with `<script src>`, as browsers refuse `fetch()` of
   `file://` URLs:
   * `web/imageData.js` - every stored file's hash (an audio file's ID),
@@ -1969,7 +1971,9 @@ The WEB requirements name the page's parts as follows
   of date ([WEB-01](#web-01))
 * **Toast** - a short message at the bottom of the window, for a few seconds,
   saying what was just done
-* **Tooltip** - text shown on hover. Every icon button names itself in one
+* **Tooltip** - text shown on hover. Every icon button names itself in one,
+  shown below it (above, with no room below) on hover or keyboard focus, and
+  kept inside the window
 * Colors mark the same things throughout: queued changes green, selected images
   yellow, excluded tags red, and operation tags purple
 

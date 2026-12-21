@@ -363,7 +363,7 @@ svg.i.f { fill: currentColor; stroke: none; }
 }
 #tmInput { width: 100%; }
 #tmRecent { display: flex; flex-direction: column; }
-#tmRecent:empty::after { content: "No recent tags yet"; color: var(--ink2); font-size: 12px; padding: 4px; }
+#tmRecent .none { color: var(--ink2); font-size: 12px; padding: 4px; }
 #tmRecent button {
   background: none; border: 0; border-radius: 4px; text-align: left;
   padding: 4px 8px; overflow: hidden; text-overflow: ellipsis;
@@ -371,7 +371,7 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tmRecent button:hover:not(:disabled) { background: var(--raise); }
 #tmRecent button.field { color: var(--field); }
 #tmRecent button:disabled { opacity: 1; cursor: default; color: var(--ink2); }
-#tmRecent button:disabled::before { content: "✓ "; color: var(--pending); }
+#tmRecent .tick { color: var(--pending); }
 
 /* Tag tree menu (WEB-40): as the tag menu */
 #treeMenu {
@@ -448,8 +448,8 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tree .tn { flex: 0 1 auto; }
 #tree .alias { flex: 0 1000 auto; min-width: 3.5em; }
 #tree .n { flex: none; padding-left: 4px; }
-/* A SEEALSO link's 'See also - ' prefix, drawn short (buildTree) */
-.tn.see::before { content: "↪ "; font-style: normal; }
+/* A SEEALSO link's 'See also - ' prefix, drawn short beside it (buildTree) */
+.seearr { flex: none; padding-left: 2px; color: var(--see); cursor: pointer; }
 #treePop {
   position: fixed; z-index: 12; pointer-events: none; display: flex; align-items: center; gap: 4px;
   height: 22px; padding: 0 8px 0 2px; white-space: nowrap; font-size: 13px;
@@ -519,7 +519,10 @@ body.fill .tile img, body.fill .tile video { object-fit: cover; }
 body.selecting .tile { cursor: pointer; }
 .tile.sel { outline: 3px solid var(--select); outline-offset: -3px; }
 .tile.sel .check { opacity: 1; background: var(--select); border-color: var(--select); }
-.tile.sel .check::after { content: "✓"; color: #000; font-size: 13px; display: block; text-align: center; line-height: 18px; }
+/* Real elements, not ::after, here and below: Tor Browser drops generated
+   content on file:// pages */
+.tile .check .tick { display: none; pointer-events: none; color: #000; font-size: 13px; text-align: center; line-height: 18px; }
+.tile.sel .check .tick { display: block; }
 .tile .kind {
   position: absolute; bottom: 4px; right: 4px; font-size: 11px; padding: 0 5px;
   border-radius: 4px; background: rgb(0 0 0 / 0.6); color: #fff;
@@ -545,8 +548,9 @@ body.selecting .tile { cursor: pointer; }
 .atitle { padding-right: 46px; }
 .atitle .a, .lbtitle .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; }
 .atitle .a { font-size: 11px; }
-.tile.pend::after {
-  content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px;
+.tile .pdot { display: none; }
+.tile.pend .pdot {
+  display: block; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px;
   border-radius: 50%; background: var(--pending); box-shadow: 0 0 0 2px #000;
 }
 /* Play button (WEB-35): bottom right, shown on hover, and always on the
@@ -757,8 +761,8 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
   font-size: 11.5px; color: var(--ink2); font-variant-numeric: tabular-nums;
 }
 .p-track { position: relative; flex: 1; height: 16px; min-width: 60px; cursor: pointer; }
-.p-track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 3px; border-radius: 2px; background: var(--raise2); }
-.p-track:hover::before { top: 6.5px; height: 4px; }
+.p-track .p-rail { position: absolute; left: 0; right: 0; top: 7px; height: 3px; border-radius: 2px; background: var(--raise2); }
+.p-track:hover .p-rail { top: 6.5px; height: 4px; }
 .p-fill { position: absolute; left: 0; top: 7px; width: 0; height: 3px; border-radius: 2px; background: var(--accent); }
 .p-knob {
   position: absolute; top: 3.5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
@@ -797,7 +801,7 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
 }
 .p-volpop.below { bottom: auto; top: calc(100% + 6px); }
 .p-vtrack { position: relative; width: 16px; height: 104px; cursor: pointer; }
-.p-vtrack::before { content: ""; position: absolute; left: 6.5px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--raise2); }
+.p-vtrack .p-rail { position: absolute; left: 6.5px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--raise2); }
 .p-vfill { position: absolute; left: 6.5px; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); }
 .p-vknob { position: absolute; left: 3px; width: 10px; height: 10px; margin-bottom: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); }
 /* Info: on hover, or pinned by a click */

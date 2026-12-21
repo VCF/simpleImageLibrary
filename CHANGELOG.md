@@ -19,11 +19,18 @@ See these documents for more detail:
 * WebSIL: button names shown on hover or keyboard focus now appear in Tor
   Browser on a page opened as a file. They stay inside the window, and show
   above a button with no room below it ([WEB-03])
+* WebSIL in Tor Browser, opened as a file: the selected-image tick, the dot
+  on a tile with queued changes, the ↪ of a `SEEALSO` link, the ticks and
+  "No recent tags yet" in the tag menu, and the player's seek and volume
+  tracks now show ([WEB-01])
 
 ### Internal
 
 * WebSIL draws hover names with script (`#hovertip`), not CSS `::after`;
   tests for it in `test/web/test_hovertip.py`
+* WebSIL uses no CSS generated content (`::before`/`::after`); real elements
+  replace it. A rule in `docs/conventions.md` ("Web page"), checked by
+  `test/web/test_generated.py`
 
 ## 2.7.0 - 2026-12-21
 

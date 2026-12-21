@@ -189,6 +189,14 @@ prints the gaps.
 * After adding a requirement, parameter or outcome, or tests for one, run
   `make trace` and commit the updated report
 
+## Web page
+
+* No CSS generated content: no `::before` or `::after` rule sets `content`.
+  Tor Browser drops it on pages opened as files, which is how WebSIL opens.
+  Draw marks and shapes with real elements (`glyph()` in `websil.js` makes
+  one), and hover names with `data-tip`, which `showHoverTip` draws.
+  `test/web/test_generated.py` checks this
+
 ## Web page tests
 
 `make webtest` runs `test/web/` with pytest, driving a headless browser

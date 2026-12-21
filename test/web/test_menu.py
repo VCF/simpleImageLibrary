@@ -72,7 +72,7 @@ def recent(page):
     Returns:
         list[tuple[str, bool]]: (tag, enabled), most recent first.
     """
-    return [(b.get_attribute("textContent"), b.is_enabled()) for b in page.all("#tmRecent button")]
+    return [(b.get_attribute("data-tag"), b.is_enabled()) for b in page.all("#tmRecent button")]
 
 
 def pick_recent(page, tag):
@@ -85,7 +85,7 @@ def pick_recent(page, tag):
     Returns:
         None, once the menu has closed.
     """
-    [b for b in page.all("#tmRecent button") if b.get_attribute("textContent") == tag][0].click()
+    [b for b in page.all("#tmRecent button") if b.get_attribute("data-tag") == tag][0].click()
     page.wait(lambda d: not page.visible("#tagMenu"))
 
 
@@ -162,6 +162,10 @@ def test_menu_tag_box_queues_a_new_tag_and_closes(page):
     assert queued(page) == [{"op": "TAG", "tags": ["Fresh paint"], "hashes": [h]}]
     lines = pending_manifest(page)
     assert lines[lines.index("TAG=Fresh paint") + 1] == h
+    # The tile's queued-change dot, a real element (Tor drops generated content)
+    dot = lambda t: tile(page, image_hash(page, t)).find_element("xpath", "../span[@class='pdot']")
+    assert dot("Animal/Dog").is_displayed()
+    assert not dot("Meme").is_displayed()
 
 
 @pytest.mark.req("WEB-25", "TAG-03")
@@ -195,8 +199,10 @@ def test_recent_tags_are_most_recent_first_without_repeats_and_kept(page):
     hashes = [image_hash(page, t) for t in ("Animal/Dog", "Meme", "Animal/Cat")]
     open_menu(page, tile(page, hashes[0]))
     assert recent(page) == []
+    assert page.el("#tmRecent .none").text == "No recent tags yet"
     menu_add(page, "Alpha one")
     open_menu(page, tile(page, hashes[1]))
+    assert page.all("#tmRecent .none") == []
     menu_add(page, "Beta")
     open_menu(page, tile(page, hashes[2]))
     pick_recent(page, "Alpha one")
@@ -222,6 +228,9 @@ def test_recent_tags_the_targets_all_have_or_have_queued_cannot_be_picked(page):
     open_menu(page, tile(page, gif))
     assert recent(page) == [("Meme", False), ("Fresh", True)]
     assert page.el("#tmRecent button").get_attribute("title") == "Already has this tag"
+    # Ticked as done, by a real element (Tor drops generated content)
+    assert page.el("#tmRecent button .tick").get_attribute("textContent") == "✓ "
+    assert page.all("#tmRecent button:enabled .tick") == []
     pick_recent(page, "Fresh")
     open_menu(page, tile(page, gif))
     assert recent(page) == [("Fresh", False), ("Meme", False)]

@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1226 tests (873 BATS, 353 browser), 0 without a requirement tag. Requirements 78/78 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1232 tests (873 BATS, 359 browser), 0 without a requirement tag. Requirements 78/78 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -52,9 +52,9 @@ None.
 | AUD-02 | Audio identity and storage | 15 | audio 9, audioLoad 6 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
 | AUD-04 | Album folders | 22 | album 20, audio 1, audioFields 1 |
-| WEB-01 | WebSIL web page | 30 | copy 1, maintain 1, web 25, web/test_websil 2, webcache 1 |
+| WEB-01 | WebSIL web page | 31 | copy 1, maintain 1, web 25, web/test_generated 1, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
-| WEB-03 | Page layout and terms | 11 | web/test_audio 1, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
+| WEB-03 | Page layout and terms | 16 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
 | WEB-04 | Full window view | 18 | web/test_audio 1, web/test_keys 4, web/test_menubar 2, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
 | WEB-05 | Full window view: info line | 18 | web/test_audio 1, web/test_menu 5, web/test_menubar 1, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |

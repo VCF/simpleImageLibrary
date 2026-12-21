@@ -1697,9 +1697,13 @@
       media.decoding = 'async';
       media.alt = '';
     }
+    // The tick and the queued-change dot are real elements, shown by the
+    // tile's sel and pend classes: Tor Browser drops CSS generated content
+    // on file:// pages
     const check = document.createElement('span');
     check.className = 'check';
-    tile.append(media, check);
+    check.append(glyph('tick', '✓'));
+    tile.append(media, check, glyph('pdot', ''));
     if (im.audio) {
       const mine = im === playerFile();
       tile.classList.toggle('playing', mine);
@@ -1713,6 +1717,21 @@
     }
     tile.title = describe(im);
     return tile;
+  }
+
+  /**
+   * A span drawn by the stylesheet in place of CSS generated content, which
+   * Tor Browser drops on file:// pages; hidden from screen readers.
+   * @param {string} cls - Its class
+   * @param {string} text - What it shows; '' for a shape drawn by CSS
+   * @returns {HTMLSpanElement}
+   */
+  function glyph(cls, text) {
+    const s = document.createElement('span');
+    s.className = cls;
+    s.textContent = text;
+    s.setAttribute('aria-hidden', 'true');
+    return s;
   }
 
   /**
@@ -3350,20 +3369,28 @@
     $('tmOpen').setAttribute('aria-label', open);
     showMenuSelect();
     $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
-    $('tmRecent').replaceChildren(...recentTags.map((t) => {
+    const recent = recentTags.map((t) => {
       const b = document.createElement('button');
       b.type = 'button';
+      b.dataset.tag = t;
       b.textContent = t;
       if (isFieldTag(t)) { b.classList.add('field'); b.title = previewLines(t, hashes); }
-      if (menuHasTag(t)) { b.disabled = true; b.title = 'Already has this tag'; }
+      if (menuHasTag(t)) { b.disabled = true; b.title = 'Already has this tag'; b.prepend(glyph('tick', '✓ ')); }
       b.addEventListener('click', () => menuPick(t));
       return b;
-    }));
+    });
+    if (!recent.length) {
+      const none = document.createElement('div');
+      none.className = 'none';
+      none.textContent = 'No recent tags yet';
+      recent.push(none);
+    }
+    $('tmRecent').replaceChildren(...recent);
     $('tmInput').value = '';
     $('tmName').value = queuedName(im) ?? im.name;
     $('tmName').title = hashes.length > 1 ? 'Names the image clicked, not the selection' : '';
     menu.hidden = false;
-    const first = $('tmRecent').firstElementChild || $('tmInput');
+    const first = $('tmRecent').querySelector('button') || $('tmInput');
     const r = menu.getBoundingClientRect();
     const f = first.getBoundingClientRect();
     // Kept a margin from the edges; a menu taller than the window (CSS caps
@@ -3746,16 +3773,19 @@
         name.dataset.target = s.target;
         name.dataset.in = node.path || '';
         name.dataset.link = (node.path ? node.path + '/' : '') + s.name;
-        // The prefix is drawn as ↪ by the stylesheet, to give the name room
+        // The prefix is drawn as ↪, beside the name to give it room: not in
+        // it, as markFound rewrites the name's text
         name.dataset.name = s.name;
         name.textContent = s.name.startsWith(SEE_ALSO_PREFIX) ? s.name.slice(SEE_ALSO_PREFIX.length) : s.name;
         name.setAttribute('aria-label', s.name);
         const n = document.createElement('span');
         n.className = 'alias';
         n.textContent = '→ ' + s.target;
-        row.append(tw, name, n);
+        const arrow = glyph('seearr', '↪');
+        row.append(tw, arrow, name, n);
         li.append(row);
         name.addEventListener('click', () => jumpToTreeTag(name.dataset.see));
+        arrow.addEventListener('click', () => name.click());
         ul.append(li);
       }
       const kids = [...node.kids.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -6479,7 +6509,7 @@
     // Right-click in the tag tree: the tree menu (WEB-40), for a tag, alias
     // or SEEALSO link. Reserved tags and Shift leave the browser's own menu
     $('treeBody').addEventListener('contextmenu', (e) => {
-      const b = e.target.closest('button.tn');
+      const b = e.target.closest('button.tn') || e.target.closest('.seearr')?.nextElementSibling;
       const entry = b && !e.shiftKey && treeEntryOf(b);
       if (!entry) return;
       e.preventDefault();

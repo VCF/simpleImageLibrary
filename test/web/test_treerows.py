@@ -136,9 +136,9 @@ def test_seealso_links_draw_their_prefix_as_an_arrow(page):
     page.open("tree=open", library="seealso")
     page.wait_count("3")
     link = '#treeBody .tn[data-link="Meme/See also - Cat"]'
-    assert page.driver.execute_script(
-        "return getComputedStyle(document.querySelector(arguments[0]), '::before').content",
-        link) == '"↪ "'
+    arrow = page.driver.execute_script(
+        "return document.querySelector(arguments[0]).previousElementSibling.textContent", link)
+    assert arrow == "↪"
     assert page.driver.execute_script(
         "return document.querySelector(arguments[0]).textContent", link) == "Cat"
     assert page.el(link).get_attribute("aria-label") == "See also - Cat"
