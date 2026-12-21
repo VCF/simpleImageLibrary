@@ -300,8 +300,10 @@ not even a network connection.
   sil LIBRARY=~/Pictures/sil BUILDWEB ~/Downloads/WebSIL_Manifest_2026-11-21_1042.txt
   ```
 
-* **Right-click** an image, in the grid or the full window view, to open it in
-  a new tab, or add a tag to it: type one, with autocomplete or as a new tag,
+* **Right-click** an image, in the grid or the full window view, to add a tag
+  to it, or use the icons at the top: the gear lists SIL operations (copy,
+  move, refetch, make a GIF, remove) and copies its ID, the next opens it in a
+  new tab, and the box selects it. To add a tag: type one, with autocomplete or as a new tag,
   or pick one of the 10
   tags last added in this browser, listed most recent first under the
   pointer. Right-clicking a selected image in the grid tags every selected

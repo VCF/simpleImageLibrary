@@ -2535,11 +2535,8 @@ The WEB requirements name the page's parts as follows
 * In the grid, right-clicking a selected image targets the whole selection,
   otherwise just that image
 * From top to bottom it holds:
-  * Open image in new tab, which acts on the image clicked. A page from
-    `file://` can't read its images' pixels, so can't copy them; the browser's
-    own menu can. For an audio file it is `Open audio in new tab`, which
-    plays it in the browser's own player
-  * The name box ([WEB-26](#web-26))
+  * The menu bar ([WEB-43](#web-43)), with the name box ([WEB-26](#web-26))
+    to its right, taking the rest of the line
   * A heading saying what tags will be added to: `this image` (`this audio
     file`), or eg `3 selected images` (`files`, when the selection holds
     audio)
@@ -2555,6 +2552,9 @@ The WEB requirements name the page's parts as follows
   a right-click at the pointer would (at the window's centre if the pointer
   hasn't moved since the page loaded). `'` and `"` open it the same way, with
   the name box focused and its text selected
+* Later: a way to find images similar to the one clicked, by fingerprint
+  ([REQ-05](#req-05)). The page holds no fingerprints yet, so it needs the
+  build to add them
 
 <a id="web-25"></a>
 # WEB-25 Context menu: tags
@@ -2585,8 +2585,9 @@ The WEB requirements name the page's parts as follows
 
 * WebSIL offers reserved tags that queue a SIL operation on the images rather
   than a tag: `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF`.
-  They are offered in the selection bar ([WEB-31](#web-31)) and the context menu
-  ([WEB-25](#web-25)), not the filter box
+  They are offered in the selection bar ([WEB-31](#web-31)) and the context menu's
+  tag box ([WEB-25](#web-25)), not the filter box. The context menu's gear menu
+  ([WEB-43](#web-43)) offers them too, for the file clicked only
 * The autocomplete and chips show them in purple, described as `SIL:` operations
 * Only one can be added at a time, and none removed, but for `SILREMOVE` in the
   full window view (below)
@@ -3393,3 +3394,55 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
   Collapse all and Expand all during a search set what is put back
 * A search changes no filter, and is not kept in the page's address. Clicking a
   `SEEALSO` link whose target the search hides clears the search first
+
+<a id="web-43"></a>
+# WEB-43 Context menu: menu bar
+
+* A row of small icons at the top left of the context menu
+  ([WEB-24](#web-24)), from left to right: the gear, Open in new tab, and
+  Select. More may follow
+* They are drawn the same size and weight, about the height of the name box,
+  in the menu's text color. Unicode symbols differ in size from font to font
+  (⚙ is drawn half the size of 🧲 in some), so each is a small inline SVG
+* Hovering one gives its tooltip. Tab reaches them, and Enter or Space acts as
+  a click. The menu still opens with the tag box focused
+* They act on the file clicked, never the rest of a selection the menu targets
+
+## The gear
+
+* Tooltip `SIL utility actions`. Clicking it opens the gear menu under it;
+  clicking it again, or Escape, closes the gear menu only
+* The gear menu starts with a heading, `SIL utility actions: this image`
+  (`this audio file`). When the context menu targets a selection, it adds `only`
+  (`this image only`), as the tag box acts on the whole selection
+* Then the operations ([WEB-27](#web-27)), each with its description, in
+  purple as in autocomplete: `SILCOPY`, `SILMOVE`, `SILREFETCH` and
+  `SILMAKEGIF` (left out for an audio file). Then, after a line, `SILREMOVE` in
+  red. Then, after a line, `Copy ID`
+* Picking an operation does what adding it in the tag box does, for the file
+  clicked only: `SILREFETCH` first asks for `SHRINK`, and a toast says what was
+  queued. It closes the context menu
+* `Copy ID` copies the file's ID (an image's hash, or an audio file's ID) to the
+  clipboard, and a toast says whether it worked. It closes the context menu
+* Up and Down move through the gear menu, and Enter picks
+
+## Open in new tab
+
+* The usual square with an arrow leaving its upper right corner. Tooltip `Open
+  image in new tab` (`Open audio in new tab`)
+* Opens the file clicked in a new tab: an audio file plays in the browser's own
+  player. A page from `file://` can't read its images' pixels, so can't copy
+  them; the browser's own menu can
+* Leaves the context menu open
+
+## Select
+
+* A box, empty when the file clicked isn't selected. When it is, the box is
+  filled with the accent color, rounded, with a tick, as the calendar fills the
+  days chosen ([WEB-13](#web-13)), so it stands out. Tooltip `Select` or
+  `Unselect`
+* Clicking it selects or unselects the file clicked, as Ctrl+click does
+  ([WEB-31](#web-31)): a first selection turns selection mode on. In the full
+  window view the info line says `selected` or not at once, as `X` does
+* The context menu stays open, and keeps its target and heading until it is
+  next opened

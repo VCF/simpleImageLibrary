@@ -14,6 +14,19 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: a menu bar of icons at the top of the context menu. The gear (SIL
+  utility actions) queues an operation (`SILCOPY`, `SILMOVE`, `SILREFETCH`,
+  `SILMAKEGIF`, `SILREMOVE`) on the file clicked only, or copies its ID; Select
+  selects or unselects it
+* Requirements: the context menu's menu bar (WEB-43)
+
+### Changed
+
+* WebSIL: Open image (audio) in new tab is now an icon in the menu bar, and the
+  name box takes the rest of its line (WEB-24, WEB-27)
+
 ## 2.5.0 - 2026-12-20
 
 Not released: a version tag only.
