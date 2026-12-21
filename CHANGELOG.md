@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.7.0 - 2026-12-21
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: a tile click in selection mode flies a yellow dot between the tile
