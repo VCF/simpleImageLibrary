@@ -228,6 +228,9 @@ comprehensive; it is pruned when a release is cut.
   the parameter (`SHRINK`) or WebSIL control. Prefix WebSIL entries with
   `WebSIL:`. One or two lines each
 * Log even minor changes; pruning happens at release
+* Write requirement IDs as reference-style links, `([WEB-27])`, and add a
+  definition for any new ID to the list at the end of the file:
+  `[WEB-27]: docs/requirements.md#web-27`
 
 At release:
 

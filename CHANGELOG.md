@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Internal
+
+* Conventions: requirement IDs in the changelog link to the requirements
+
 ## 2.6.0 - 2026-12-21
 
 Not released: a version tag only.
