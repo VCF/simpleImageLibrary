@@ -14,6 +14,20 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: a tile click in selection mode flies a yellow dot between the tile
+  and the selection count, and pulses the count and the Select button, so a
+  click that selects rather than opens is noticed ([WEB-44])
+* WebSIL: the selection count's tooltip says what the selection bar does and
+  how to leave selection mode ([WEB-44])
+* Requirements: selection mode feedback ([WEB-44])
+
+### Changed
+
+* WebSIL: the Select button is yellow while selection mode is on, as the
+  selection bar is ([WEB-44])
+
 ### Internal
 
 * Conventions: requirement IDs in the changelog link to the requirements
@@ -421,3 +435,4 @@ The initial release.
 [WEB-41]: docs/requirements.md#web-41
 [WEB-42]: docs/requirements.md#web-42
 [WEB-43]: docs/requirements.md#web-43
+[WEB-44]: docs/requirements.md#web-44

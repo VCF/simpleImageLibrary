@@ -2765,7 +2765,8 @@ The WEB requirements name the page's parts as follows
 
 * The Select button turns selection mode on or off. Selection mode shows the
   selection bar under the toolbar, and a tile's tick box on every tile; clicking
-  a tile then selects or unselects it, rather than opening it
+  a tile then selects or unselects it, rather than opening it, with feedback
+  that says so ([WEB-44](#web-44))
 * Outside selection mode, Ctrl+click (Cmd+click on a Mac), Shift+click, or
   clicking a tile's tick box (shown on hover) selects too. A first selection
   turns selection mode on. Turning it off keeps the selection
@@ -2778,7 +2779,8 @@ The WEB requirements name the page's parts as follows
   actions here change it
 * The selection isn't kept: a reload clears it
 * The selection bar holds, from left to right:
-  * The number selected
+  * The number selected, with a tooltip saying what the bar does and how to
+    leave the mode ([WEB-44](#web-44))
   * A tag box, with autocomplete ([WEB-28](#web-28)), new tags, and the
     operation tags ([WEB-27](#web-27)). Tags picked are chips: the library's
     tags plain, new tags marked as new, operation tags in purple. Unlike the
@@ -3529,3 +3531,34 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
   window view the info line says `selected` or not at once, as `X` does
 * The context menu stays open, and keeps its target and heading until it is
   next opened
+
+<a id="web-44"></a>
+# WEB-44 Selection mode feedback
+
+In selection mode a tile click selects rather than opens ([WEB-31](#web-31)),
+and that is easy to forget. Each such click says so, noticeably but briefly,
+and points at what ends the mode.
+
+* While selection mode is on, the Select button is in the selection's yellow,
+  as the selection bar is, rather than the accent color
+* A tile click in selection mode that changes the selection (a click, a tick
+  box click, Ctrl+click or Shift+click) gives two signs at once:
+  * A yellow dot flies in an arc from the tile's tick box to the selection
+    bar's count when images are added, or out from the count to the tile when
+    they are removed. A Shift+click range flies one dot, from the tile clicked
+  * The twin pulse: the Select button rings once (a yellow ring spreading out
+    and fading, its icon briefly yellow), and the count flashes yellow and
+    swells. When adding, they start as the dot lands; when removing, as it
+    leaves
+* The pulses are strong (a ring of about 11 pixels, the count swelling to
+  about 1.28 times, lasting about 0.8 seconds). A new click restarts them, so
+  quick clicks never queue up animations
+* A click that turns selection mode on (a first Ctrl+click, Shift+click or tick
+  box click) gives no feedback: the mode appears then, which says enough.
+  Selecting otherwise (the context menu's Select, `X` in the full window view,
+  Select all shown) gives none either
+* With the system's reduced motion setting on, only the colors flash: no dot,
+  no spreading ring and no swelling
+* The count has a tooltip, wrapped: `3 images in selection. Specify tags to add
+  or remove on the right, exit select mode using the checkbox icon in the menu
+  bar above` (`1 image`)

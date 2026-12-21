@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1218 tests (873 BATS, 345 browser), 0 without a requirement tag. Requirements 77/77 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1226 tests (873 BATS, 353 browser), 0 without a requirement tag. Requirements 78/78 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -95,6 +95,7 @@ None.
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
 | WEB-42 | Find tag | 9 | web/test_treefind 8, web/test_treerows 1 |
 | WEB-43 | Context menu: menu bar | 20 | web/test_menu 1, web/test_menubar 19 |
+| WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
 
 ## Parameters
 

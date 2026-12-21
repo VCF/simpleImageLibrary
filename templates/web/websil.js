@@ -1856,6 +1856,73 @@
     refreshTiles();
   }
 
+  /** Sizes and time of the selection feedback's pulses (WEB-44): strong. */
+  const PULSE = { ring: 11, scale: 1.28, flash: 50, ms: 800 };
+
+  /**
+   * Whether the system asks for reduced motion: feedback then only flashes
+   * colors.
+   * @returns {boolean}
+   */
+  function calmMotion() {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /**
+   * The twin pulse (WEB-44): the Select button rings once in the selection
+   * yellow, and the selection count flashes and swells. Element.animate
+   * restarts cleanly, so quick clicks never queue animations.
+   * @returns {void}
+   */
+  function pulseSelection() {
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--select').trim();
+    const calm = calmMotion();
+    for (const a of [...$('selectBtn').getAnimations(), ...$('selN').getAnimations()]) a.cancel();
+    $('selectBtn').animate([
+      { boxShadow: `0 0 0 0 color-mix(in srgb, ${c} 80%, transparent)`, color: c },
+      { boxShadow: `0 0 0 ${calm ? 0 : PULSE.ring}px transparent`, offset: 0.7 },
+      { boxShadow: '0 0 0 0 transparent' },
+    ], { duration: PULSE.ms * 1.2, easing: 'ease-out' });
+    $('selN').animate([
+      { background: `color-mix(in srgb, ${c} ${PULSE.flash}%, transparent)`, transform: `scale(${calm ? 1 : PULSE.scale})` },
+      { background: 'transparent', transform: 'scale(1)' },
+    ], { duration: PULSE.ms, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  }
+
+  /**
+   * Feedback for a tile click in selection mode (WEB-44): a dot flies in an
+   * arc from the tile's tick box to the count when adding, or out of the
+   * count to the tile when removing, with the twin pulse as it lands or
+   * leaves. Reduced motion keeps only the pulse's colors.
+   * @param {HTMLElement} tile - The tile clicked
+   * @param {boolean} added - Whether the click added to the selection
+   * @returns {void}
+   */
+  function selectFeedback(tile, added) {
+    const check = tile.querySelector('.check');
+    if (calmMotion() || !check) { pulseSelection(); return; }
+    const a = check.getBoundingClientRect(), b = $('selNum').getBoundingClientRect();
+    const p = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
+    const q = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    const [from, to] = added ? [p, q] : [q, p];
+    const f = document.createElement('div');
+    f.className = 'flyer';
+    f.style.left = `${from.x}px`;
+    f.style.top = `${from.y}px`;
+    document.body.append(f);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    // The midpoint lifts, so the path reads as thrown, not slid
+    f.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 40}px) scale(0.9)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${added ? 0.6 : 0.3})`, opacity: added ? 1 : 0 },
+    ], { duration: Math.max(380, PULSE.ms * 0.8), easing: 'cubic-bezier(.4,0,.6,1)' }).finished.then(() => {
+      f.remove();
+      if (added) pulseSelection();
+    }, () => f.remove());
+    if (!added) pulseSelection();
+  }
+
   /**
    * Show or hide the selection bar, with its count. It shows while
    * selecting, which a first selection turns on.
@@ -1867,7 +1934,10 @@
     if (selected.size && !hadSelection) selecting = true;
     hadSelection = selected.size > 0;
     $('selBar').hidden = !selecting;
-    $('selCount').textContent = `${selected.size.toLocaleString()} selected`;
+    const n = selected.size.toLocaleString();
+    $('selNum').textContent = n;
+    $('selN').dataset.tip = `${n} image${selected.size === 1 ? '' : 's'} in selection. Specify tags to add or remove `
+      + 'on the right, exit select mode using the checkbox icon in the menu bar above';
     $('selAllBtn').dataset.tip = `Select all shown (${matched.length.toLocaleString()})`;
     $('onlySelBtn').setAttribute('aria-pressed', state.onlySelected);
     document.body.classList.toggle('selecting', selecting);
@@ -6300,7 +6370,11 @@
       // It plays in selection mode too
       if (e.target.closest('.playb')) { playFile(view[i]); return; }
       if (selecting || e.target.classList.contains('check') || e.ctrlKey || e.metaKey || e.shiftKey) {
+        // A click that turns the mode on gets no feedback: the bar appearing
+        // says enough (WEB-44)
+        const was = selecting, before = selected.size;
         toggleSelect(i, e.shiftKey);
+        if (was && selected.size !== before) selectFeedback(tile, selected.size > before);
       } else openLightbox(i);
     });
 
