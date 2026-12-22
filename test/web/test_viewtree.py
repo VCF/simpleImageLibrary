@@ -278,6 +278,7 @@ def test_audio_art_fits_the_room_left(page):
 
 ASSIGNED = "rgb(37, 99, 235)"
 QUEUED = "rgb(31, 138, 80)"
+REMOVING = "rgb(90, 35, 32)"
 
 
 def queue_add(page, tag, file_tag, library="lib"):
@@ -383,7 +384,7 @@ def test_a_removal_queued_in_the_info_line_strikes_the_tag_at_once(page):
     page.el("#lbCaption .lbtag button").click()
     page.wait(lambda d: marks(page) == {"Animal/Dog": "gone"})
     s = look(page, "Animal/Dog")
-    assert s["background"] == ASSIGNED and s["line"] == "line-through"
+    assert s == {"background": REMOVING, "color": "rgb(243, 181, 177)", "line": "line-through"}
     page.el("#lbCaption .lbtag button").click()
     page.wait(lambda d: marks(page) == {"Animal/Dog": "has"})
     assert look(page, "Animal/Dog")["line"] == "none"

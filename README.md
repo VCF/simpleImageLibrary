@@ -316,7 +316,8 @@ not even a network connection.
   view, `/` opens the menu at the pointer too
 * **Tag from the tree**: in the full window view, the tag tree icon (or `T`)
   opens the tag tree beside the image. Its tags are colored by the file
-  shown, blue if it has them and green if queued, and a click toggles one.
+  shown (blue if it has them, green if queued to be added, red if queued for
+  removal), and a click toggles one.
   A branch of `LINK` aliases, eg `Tag Collections/Lab work`, then works as a
   set of tags often used together
 * **Reorganize tags**: right-click a tag, alias or "see also" link in the tag

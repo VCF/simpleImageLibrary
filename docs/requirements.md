@@ -3644,7 +3644,8 @@ Science/Chemistry`, `PPE -> OSHA/PPE` and so on, for tags often used together
 * Entries are colored by the file shown, and again as it changes:
   * Assigned: blue background (`#2563eb`), white text
   * Queued to be added: green background (`#1f8a50`), white text
-  * Assigned with its removal queued: blue, struck through
+  * Assigned with its removal queued: dark red background (`#5a2320`), pink
+    text (`#f3b5b1`), struck through, as the info line's chip
   * A `LINK` alias or `SEEALSO` link is colored as the tag it points to
   * Only the tag itself: a tag above an assigned one is colored only when the
     file has it too, eg `Animal` is plain for a file tagged `Animal/Dog`

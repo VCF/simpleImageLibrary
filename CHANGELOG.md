@@ -18,8 +18,8 @@ See these documents for more detail:
 
 * WebSIL: the full window view has a tag tree icon, and `T`, to open the tag
   tree beside it. A click in it toggles a tag on the file shown, and its tags
-  are colored by the file: blue if assigned, green if queued, struck through
-  if queued for removal. A tree of `LINK` aliases can then serve as a
+  are colored by the file: blue if assigned, green if queued, red and struck
+  through if queued for removal, as the info line shows it. A tree of `LINK` aliases can then serve as a
   collection of tags often used together. The browser keeps whether it is
   open ([WEB-46], [WEB-04], [WEB-21])
 
