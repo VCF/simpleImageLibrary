@@ -2747,8 +2747,9 @@ The WEB requirements name the page's parts as follows
   a new tag, marked `new tag`, with the characters tags can't hold removed
   ([TAG-03](#tag-03)). Text with a level starting `See also - ` is not offered
 * The list never runs past the bottom of the window: where there isn't room for
-  all of it, it scrolls. The tag tree menu makes room for 15 entries
-  ([WEB-40](#web-40))
+  all of it, it scrolls. With room for fewer than about three entries, as in a
+  context menu at the window's bottom, it opens above the box instead. The tag
+  tree menu makes room for 15 entries ([WEB-40](#web-40))
 * `SEEALSO` links are not entries
 * `LINK` aliases are offered as entries of their own, marked `→ target`
 * A `REMAP` source is not an entry: typing it finds the tag it becomes (and the
@@ -3377,7 +3378,8 @@ grid's filter help (`?`) those of the grid
   * When the box opens, the menu moves up as far as needed for 15 entries to
     fit beneath the box, so a menu opened near the bottom of the window doesn't
     cut its list short. The menu's top stays in the window; in a window too
-    short for both, the list scrolls
+    short for both, the list scrolls. LINK's list on a tag opens above the box
+    (see below), so its menu stays put where 15 entries fit there
   * For TAGRENAME the box starts filled with the current path, its text
     selected, as fixing a spelling is its use, and its list offers the text
     typed first. A see-also link's box takes its new name, so has no

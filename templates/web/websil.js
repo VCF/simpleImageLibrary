@@ -1437,6 +1437,36 @@
 
   // --------------------------------------------------------- autocomplete
 
+  /** The most library tags an autocomplete list offers (WEB-28). */
+  const COMPLETE_ROWS = 15;
+
+  /** Room left between an input and its autocomplete list, in CSS pixels. */
+  const COMPLETE_GAP = 4;
+
+  /** @type {number} completeRoom's answer, once measured. */
+  let completeRoomPx = 0;
+
+  /**
+   * The height an autocomplete list of COMPLETE_ROWS entries needs, with the
+   * gap to its input. Measured from a stand-in entry the first time, so call
+   * it first with no list open.
+   * @returns {number} In CSS pixels
+   */
+  function completeRoom() {
+    if (!completeRoomPx) {
+      const list = $('complete');
+      const row = document.createElement('div');
+      row.textContent = 'Tag';
+      list.replaceChildren(row);
+      list.style.maxHeight = '';
+      list.hidden = false;
+      const h = row.getBoundingClientRect().height;
+      completeRoomPx = list.getBoundingClientRect().height + (COMPLETE_ROWS - 1) * h + COMPLETE_GAP;
+      list.hidden = true;
+    }
+    return completeRoomPx;
+  }
+
   /**
    * Give an input a tag autocomplete list.
    * @param {HTMLInputElement} input
@@ -1537,7 +1567,7 @@
         }
         scored.sort((a, b) => a[0] - b[0] || b[1].count - a[1].count || a[1].label.localeCompare(b[1].label));
         // An exact filter counts images with the tag itself
-        items = scored.slice(0, 12).map(([, v, from]) => ({
+        items = scored.slice(0, COMPLETE_ROWS).map(([, v, from]) => ({
           ...v, from, negate, exact,
           count: exact && !v.note ? ownCount.get(v.target.toLowerCase()) || 0 : v.count,
         }));
@@ -1553,7 +1583,9 @@
     }
 
     /**
-     * List entries under the box, the first marked.
+     * List entries under the box, the first marked, scrolling where the
+     * window hasn't room for them all. They go above it for opts.above, if
+     * all fit there, or if there is next to no room beneath.
      * @param {Object[]} entries
      * @returns {void}
      */
@@ -1581,10 +1613,16 @@
       }));
       const r = input.getBoundingClientRect();
       list.style.left = r.left + 'px';
-      list.style.top = r.bottom + 4 + 'px';
+      list.style.maxHeight = '';
       list.hidden = false;
+      const m = 8;
+      const over = r.top - COMPLETE_GAP - m, under = window.innerHeight - r.bottom - COMPLETE_GAP - m;
       const h = list.getBoundingClientRect().height;
-      if (opts.above && opts.above() && r.top - 4 - h >= 8) list.style.top = r.top - 4 - h + 'px';
+      // 90 pixels: about three entries
+      const up = (opts.above && opts.above() && h <= over) || (h > under && under < 90 && over > under);
+      const shown = Math.min(h, up ? over : under);
+      list.style.maxHeight = shown + 'px';
+      list.style.top = (up ? r.top - COMPLETE_GAP - shown : r.bottom + COMPLETE_GAP) + 'px';
       mark();
     }
 
@@ -4345,7 +4383,9 @@
 
   /**
    * Place the tree menu at the pointer, moved as little as needed to fit
-   * in the window; again when its box opens or closes.
+   * in the window; again when its box opens or closes. With a tag box open,
+   * it moves up to leave room beneath the box for a full autocomplete list,
+   * unless the list opens above the box (LINK's) and has that room there.
    * @returns {void}
    */
   function placeTreeMenu() {
@@ -4354,7 +4394,16 @@
     const m = 8;
     const fit = (want, size, room) => Math.max(m, Math.min(want, room - size - m));
     menu.style.left = fit(treeAt.x, r.width, window.innerWidth) + 'px';
-    menu.style.top = fit(treeAt.y, r.height, window.innerHeight) + 'px';
+    let top = fit(treeAt.y, r.height, window.innerHeight);
+    // A see-also link's box takes a name, so has no list
+    if (!$('trBox').hidden && treeEntry.kind !== 'see') {
+      const box = $('trInput').getBoundingClientRect();
+      const room = completeRoom();
+      const start = box.top - r.top + menu.scrollTop;
+      const fitsAbove = !$('trChildRow').hidden && top + start - room >= m;
+      if (!fitsAbove) top = Math.min(top, fit(top, start + box.height + room, window.innerHeight));
+    }
+    menu.style.top = top + 'px';
   }
 
   /**
@@ -6592,17 +6641,19 @@
     });
     $('tmRecent').addEventListener('pointerleave', () => popRecentTag(null));
     $('tagMenu').addEventListener('scroll', () => popRecentTag(null));
+    // Before attachComplete's own listener: the check's message can move the
+    // menu, and the list is placed by where the box is then
+    $('trInput').addEventListener('input', () => {
+      treeTyped = $('trInput').value;
+      followChildName();
+      showTreeCheck();
+    });
     attachComplete($('trInput'), {
       onPick: (t) => submitTree(t),
       allowNew: true,
       get newFirst() { return treeOp === 'TAGRENAME'; },
       off: () => treeEntry?.kind === 'see',
       above: () => !$('trChildRow').hidden,
-    });
-    $('trInput').addEventListener('input', () => {
-      treeTyped = $('trInput').value;
-      followChildName();
-      showTreeCheck();
     });
     const childInfo = $('trChildInfo');
     childInfo.setAttribute('aria-label', TREE_INFO.LINK_CHILD);

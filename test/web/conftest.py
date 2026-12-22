@@ -115,6 +115,12 @@ POPULAR = """\
 }
 """
 
+# Tags added to lib's data for a full autocomplete list (WEB-28): Crowd 01 to
+# Crowd 40, on no image, so the tag tree is taller than the window too
+CROWDED = """\
+for (let i = 1; i <= 40; i++) window.SIL_DATA.tags.push('Crowd ' + String(i).padStart(2, '0'));
+"""
+
 # Driver commands to look for, in order: the kind of browser each drives,
 # and the browser command to start, or None for the driver's own choice
 DRIVERS = [
@@ -184,7 +190,8 @@ def site(tmp_path_factory):
         also tagged Animal/Dog, so By Tag shows it twice), `linked` (lib
         with LINK aliases that chain and loop, see LINKED), `seealso` (lib
         with SEEALSO links, see SEEALSO), `popular` (lib with Space tags
-        added, see POPULAR) and `many` (lib with MANY untagged GIFs from
+        added, see POPULAR), `crowded` (lib with 40 like-named tags added,
+        see CROWDED) and `many` (lib with MANY untagged GIFs from
         2020-01-01 added, far more than a batch of tiles; their files
         don't exist).
     """
@@ -259,6 +266,7 @@ def site(tmp_path_factory):
     variant(root, "linked", (r"\Z", "\n" + LINKED))
     variant(root, "seealso", (r"\Z", "\n" + SEEALSO))
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
+    variant(root, "crowded", (r"\Z", "\n" + CROWDED))
     variant(root, "many", (r"\Z", f"\nfor (let i = 0; i < {MANY}; i++) window.SIL_DATA.images.push("
                                    "['a' + String(i).padStart(31, '0'), 'gif', 1000, '2020-01-01', []]);\n"))
     return root

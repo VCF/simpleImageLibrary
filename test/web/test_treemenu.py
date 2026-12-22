@@ -849,3 +849,150 @@ def test_sil_makes_a_child_link_and_moves_nothing(page, site):
     data = page.driver.execute_script("return window.SIL_DATA")
     assert ["Animal/Cat/Cat Memes", "Meme"] in data["aliases"]
     assert data["tags"] == before
+
+
+# ---------------------------------------------------------- the list's room
+
+def boxes(page):
+    """Where the tree menu, its tag box and the autocomplete list are.
+
+    Args:
+        page: The WebSIL fixture, with an operation's box open.
+
+    Returns:
+        dict: 'menu', 'input' and 'list', each a dict of 'top' and 'bottom'
+        in CSS pixels; 'height', the window's; 'rows', the list's entries;
+        'whole', how many of them show in full without scrolling.
+    """
+    return page.driver.execute_script("""
+        const at = (id) => {
+          const r = document.getElementById(id).getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom };
+        };
+        const list = at('complete'), rows = [...document.querySelectorAll('#complete > div')];
+        return { menu: at('treeMenu'), input: at('trInput'), list, height: window.innerHeight,
+          rows: rows.length,
+          whole: rows.filter((r) => {
+            const b = r.getBoundingClientRect();
+            return b.top >= list.top && b.bottom <= list.bottom;
+          }).length };""")
+
+
+@pytest.fixture
+def crowded(page):
+    """The `crowded` library with its tag tree open, in a window the test may
+    resize.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Yields:
+        The page. The window's size is put back after.
+    """
+    page.open("tree=open", library="crowded")
+    yield page
+    page.driver.set_window_size(1280, 900)
+    # Chrome may report resizing as an error (see test_view.py)
+    page.driver.execute_script(
+        "window.SIL_ERRORS = window.SIL_ERRORS"
+        ".filter((e) => !e.startsWith('ResizeObserver loop'))")
+
+
+def open_at_bottom(page, op):
+    """Open an operation's box from the tree's last tag, Meme, which the
+    `crowded` library puts at the window's bottom.
+
+    Args:
+        page: The WebSIL fixture (crowded).
+        op: The operation's label, eg 'MAP'.
+
+    Returns:
+        float: The menu's top before the box opened, in CSS pixels.
+    """
+    button = tree_button(page, "Meme")
+    page.driver.execute_script("arguments[0].scrollIntoView({ block: 'end' })", button)
+    open_tree_menu(page, button)
+    before = boxes(page)
+    assert before["menu"]["bottom"] >= before["height"] - 60, "the menu isn't at the bottom"
+    pick_op(page, op)
+    page.wait(lambda d: page.visible("#trBox"))
+    return before["menu"]["top"]
+
+
+@pytest.mark.parametrize("op", ["MAP", "SEEALSO", "TAGRENAME"])
+@pytest.mark.req("WEB-28", "WEB-40")
+def test_a_menu_at_the_bottom_moves_up_for_15_entries(crowded, op):
+    before = open_at_bottom(crowded, op)
+    opened = boxes(crowded)["menu"]["top"]
+    assert 8 <= opened < before
+    tree_type(crowded, "crowd")
+    crowded.wait(lambda d: crowded.visible("#complete"))
+    b = boxes(crowded)
+    # 15 tags, and the text typed as a new one
+    assert b["rows"] == 16
+    assert b["whole"] >= 15
+    assert b["list"]["top"] >= b["input"]["bottom"]
+    assert b["list"]["bottom"] <= b["height"]
+    assert b["menu"]["top"] == opened
+
+
+def test_a_menu_with_room_beneath_stays_at_the_pointer(crowded):
+    crowded.driver.set_window_size(1280, 1200)
+    open_tree_menu(crowded, tree_button(crowded, "Animal"))
+    before = boxes(crowded)["menu"]["top"]
+    pick_op(crowded, "MAP")
+    crowded.wait(lambda d: crowded.visible("#trBox"))
+    b = boxes(crowded)
+    assert b["height"] - b["input"]["bottom"] > 460, "the window is too short for this test"
+    assert b["menu"]["top"] == before
+
+
+def test_backing_out_puts_the_menu_back(crowded):
+    before = open_at_bottom(crowded, "MAP")
+    assert boxes(crowded)["menu"]["top"] < before
+    pick_op(crowded, "MAP")
+    crowded.wait(lambda d: not crowded.visible("#trBox"))
+    assert boxes(crowded)["menu"]["top"] == before
+
+
+@pytest.mark.req("WEB-28", "WEB-40")
+def test_in_a_small_window_the_list_scrolls_within_it(crowded):
+    crowded.driver.set_window_size(900, 600)
+    open_at_bottom(crowded, "MAP")
+    tree_type(crowded, "crowd")
+    crowded.wait(lambda d: crowded.visible("#complete"))
+    b = boxes(crowded)
+    assert b["menu"]["top"] == 8
+    assert b["rows"] == 16
+    assert 1 < b["whole"] < 15
+    assert b["list"]["top"] >= b["input"]["bottom"]
+    assert b["list"]["bottom"] <= b["height"]
+    # Up wraps to the last entry, scrolling it into view
+    crowded.el("#trInput").send_keys(Keys.ARROW_UP)
+    last = crowded.all("#complete > div")[-1]
+    assert last.get_attribute("aria-selected") == "true"
+    assert last.rect["y"] + last.rect["height"] <= b["list"]["bottom"]
+
+
+def test_the_link_list_opens_above_with_all_15_entries(crowded):
+    # Room for them above, so the menu needn't leave any beneath
+    open_at_bottom(crowded, "LINK")
+    tree_type(crowded, "crowd")
+    crowded.wait(lambda d: crowded.visible("#complete"))
+    b = boxes(crowded)
+    assert b["rows"] == b["whole"] == 16
+    assert b["list"]["top"] >= 0
+    assert b["list"]["bottom"] <= b["input"]["top"]
+    crowded.el("#trChild").click()
+    crowded.wait(lambda d: crowded.visible("#trChildBox"))
+
+
+@pytest.mark.req("WEB-28")
+def test_the_filter_box_lists_15_tags_by_name(crowded):
+    crowded.el("#filterInput").send_keys("crowd")
+    crowded.wait(lambda d: crowded.visible("#complete"))
+    rows = [r.text.split("\n")[0] for r in crowded.all("#complete > div")]
+    assert rows == [f"Crowd {i:02}" for i in range(1, 16)]
+    b = boxes(crowded)
+    assert b["whole"] == 15
+    assert b["list"]["bottom"] <= b["height"]

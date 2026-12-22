@@ -19,9 +19,20 @@ See these documents for more detail:
 * WebSIL: a recent tag too long for the image menu is shown whole with the
   mouse over it, so its full name can be read before it is picked ([WEB-25])
 
+### Changed
+
+* WebSIL: the tag boxes list up to 15 matching tags, not 12. The list no longer
+  runs past the bottom of the window: it scrolls, or opens above the box where
+  there is next to no room beneath ([WEB-28])
+* WebSIL: the tag tree menu moves up when its tag box opens, to make room for
+  15 tags beneath the box ([WEB-40])
+
 ### Internal
 
 * WebSIL tests for recent tags shown whole, in `test/web/test_menu.py`
+* WebSIL tests for the tag lists' length and room, in
+  `test/web/test_treemenu.py` and `test/web/test_menu.py`, with a `crowded`
+  test library of many like-named tags
 
 ## 2.9.0 - 2026-12-21
 
@@ -505,6 +516,7 @@ The initial release.
 [WEB-23]: docs/requirements.md#web-23
 [WEB-24]: docs/requirements.md#web-24
 [WEB-25]: docs/requirements.md#web-25
+[WEB-28]: docs/requirements.md#web-28
 [WEB-26]: docs/requirements.md#web-26
 [WEB-27]: docs/requirements.md#web-27
 [WEB-32]: docs/requirements.md#web-32

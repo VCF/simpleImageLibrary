@@ -179,6 +179,28 @@ def test_menu_offers_no_new_tag_starting_like_a_see_also_link(page):
     assert not page.visible("#complete")
 
 
+@pytest.mark.req("WEB-28")
+def test_the_tag_list_opens_above_a_menu_at_the_windows_bottom(page):
+    page.open(library="crowded")
+    page.wait_count("3")
+    # Right-clicked at the window's bottom, which no tile here reaches
+    page.driver.execute_script(
+        "arguments[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true,"
+        " cancelable: true, clientX: 600, clientY: window.innerHeight - 4 }))",
+        page.all("#grid .tile img")[0])
+    page.wait(lambda d: page.visible("#tagMenu"))
+    page.el("#tmInput").send_keys("crowd")
+    page.wait(lambda d: page.visible("#complete"))
+    box, rows = page.el("#complete").rect, page.all("#complete > div")
+    assert len(rows) == 16
+    assert box["y"] >= 0
+    assert box["y"] + box["height"] <= page.el("#tmInput").rect["y"]
+    # A click on an entry there picks it
+    rows[0].click()
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    assert "Crowd 01" in toast_says(page, "Queued")
+
+
 @pytest.mark.req("WEB-24", "WEB-25")
 def test_menu_on_a_selection_tags_every_selected_image(page):
     opened(page)
