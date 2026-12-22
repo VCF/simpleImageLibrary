@@ -309,9 +309,10 @@ not even a network connection.
   to it, or use the icons at the top: the gear lists SIL operations (make a
   GIF, copy, move, refetch, remove) and copies its ID, the next opens it in a
   new tab, and the box selects it. To add a tag: type one, with autocomplete or as a new tag,
-  or pick one of the 10
+  or pick one of the 15
   tags last added in this browser, listed most recent first under the
-  pointer. Right-clicking a selected image in the grid tags every selected
+  pointer (one too long for the menu is shown whole with the mouse over it).
+  Right-clicking a selected image in the grid tags every selected
   image. Shift+right-click gives the browser's own menu. In the full window
   view, `/` opens the menu at the pointer too
 * **Tag from the tree**: in the full window view, the tag tree icon (or `T`)

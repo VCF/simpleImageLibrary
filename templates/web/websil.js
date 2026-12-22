@@ -3554,6 +3554,25 @@
   }
 
   /**
+   * Show a recent tag of the tag menu whole, over the menu, when it is cut
+   * short, as the mouse is over it; or hide it. The copy takes no clicks, so
+   * they reach the tag under it. It moves left as needed to fit the window.
+   * @param {?HTMLElement} b - The tag's button in #tmRecent; null to hide
+   * @returns {void}
+   */
+  function popRecentTag(b) {
+    const pop = $('tmPop');
+    if (!b || b.scrollWidth <= b.clientWidth + 1) { pop.hidden = true; return; }
+    pop.className = b.disabled ? 'has' : b.classList.contains('field') ? 'field' : '';
+    pop.replaceChildren(...[...b.childNodes].map((n) => n.cloneNode(true)));
+    pop.hidden = false;
+    // Less its border, so the text lies over the tag's own
+    const r = b.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(r.left - 1, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+    pop.style.top = r.top - 1 + 'px';
+  }
+
+  /**
    * Show in the menu bar's Select icon (WEB-43) whether the file clicked
    * is selected.
    * @returns {void}
@@ -3707,6 +3726,7 @@
     closeGearMenu();
     if (keepName !== false && menuImage) queueName(menuImage, $('tmName').value);
     $('tagMenu').hidden = true;
+    popRecentTag(null);
     $('tmInput').blur();
     $('tmName').blur();
     menuHashes = [];
@@ -6566,6 +6586,12 @@
     $('tagMenu').addEventListener('pointerdown', (e) => {
       if (!e.target.closest('#tmGearMenu, #tmGear')) closeGearMenu();
     });
+    // A recent tag cut short is shown whole on hover, as a cut tree row is
+    $('tmRecent').addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'mouse') popRecentTag(e.target.closest('#tmRecent button'));
+    });
+    $('tmRecent').addEventListener('pointerleave', () => popRecentTag(null));
+    $('tagMenu').addEventListener('scroll', () => popRecentTag(null));
     attachComplete($('trInput'), {
       onPick: (t) => submitTree(t),
       allowNew: true,

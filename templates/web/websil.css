@@ -369,7 +369,17 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tmRecent button:hover:not(:disabled) { background: var(--raise); }
 #tmRecent button.field { color: var(--field); }
 #tmRecent button:disabled { opacity: 1; cursor: default; color: var(--ink2); }
-#tmRecent .tick { color: var(--pending); }
+#tmRecent .tick, #tmPop .tick { color: var(--pending); }
+/* A recent tag cut short, shown whole on hover (popRecentTag). It wraps only
+   when wider than the window */
+#tmPop {
+  position: fixed; z-index: 46; pointer-events: none; box-sizing: border-box;
+  width: max-content; max-width: calc(100vw - 16px); overflow-wrap: anywhere;
+  padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--raise); box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+#tmPop.field { color: var(--field); }
+#tmPop.has { color: var(--ink2); }
 
 /* Tag tree menu (WEB-40): as the tag menu */
 #treeMenu {

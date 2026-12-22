@@ -14,6 +14,15 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: a recent tag too long for the image menu is shown whole with the
+  mouse over it, so its full name can be read before it is picked ([WEB-25])
+
+### Internal
+
+* WebSIL tests for recent tags shown whole, in `test/web/test_menu.py`
+
 ## 2.9.0 - 2026-12-21
 
 ### Added
@@ -495,6 +504,7 @@ The initial release.
 [WEB-22]: docs/requirements.md#web-22
 [WEB-23]: docs/requirements.md#web-23
 [WEB-24]: docs/requirements.md#web-24
+[WEB-25]: docs/requirements.md#web-25
 [WEB-26]: docs/requirements.md#web-26
 [WEB-27]: docs/requirements.md#web-27
 [WEB-32]: docs/requirements.md#web-32

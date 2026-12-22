@@ -252,6 +252,101 @@ def test_recent_tags_the_targets_all_have_or_have_queued_cannot_be_picked(page):
     assert recent(page) == [("Fresh", True), ("Meme", True)]
 
 
+LONG = "Animal/Working Dogs/Pulling a Sled Across the Tundra in Winter"
+
+
+def hover_recent(page, tag):
+    """Move the mouse over one of the menu's recent tags.
+
+    Args:
+        page: The WebSIL fixture, with the menu open.
+        tag: The recent tag's text.
+
+    Returns:
+        list[float]: The tag's button, as [left, top, right], in pixels.
+    """
+    [b] = [b for b in page.all("#tmRecent button") if b.get_attribute("data-tag") == tag]
+    ActionChains(page.driver).move_to_element(b).perform()
+    return edges(page, b)
+
+
+def edges(page, element):
+    """Where an element is drawn.
+
+    Args:
+        page: The WebSIL fixture, opened.
+        element: The element.
+
+    Returns:
+        list[float]: [left, top, right], in pixels.
+    """
+    return page.driver.execute_script(
+        "const r = arguments[0].getBoundingClientRect(); return [r.left, r.top, r.right];", element)
+
+
+@pytest.mark.req("WEB-25")
+def test_a_cut_recent_tag_is_shown_whole_on_hover_and_a_click_picks_it(page):
+    seed_recent(page, ["Short", LONG])
+    dog = image_hash(page, "Animal/Dog")
+    # Opens with the short tag under the pointer, which needs no copy
+    open_menu(page, tile(page, dog))
+    hover_recent(page, "Short")
+    assert not page.visible("#tmPop")
+    left, top, right = hover_recent(page, LONG)
+    page.wait(lambda d: page.visible("#tmPop"))
+    pop = page.el("#tmPop")
+    assert pop.text == LONG
+    at = edges(page, pop)
+    assert abs(at[0] - left) <= 2 and abs(at[1] - top) <= 2 and at[2] > right
+    hover_recent(page, "Short")
+    page.wait(lambda d: not page.visible("#tmPop"))
+    ActionChains(page.driver).move_to_element(page.el("#tmHead")).perform()
+    assert not page.visible("#tmPop")
+    # A click where the copy is drawn reaches the tag, and both go away
+    hover_recent(page, LONG)
+    page.wait(lambda d: page.visible("#tmPop"))
+    ActionChains(page.driver).click().perform()
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    assert not page.visible("#tmPop")
+    assert queued(page) == [{"op": "TAG", "tags": [LONG], "hashes": [dog]}]
+
+
+@pytest.mark.req("WEB-25")
+def test_a_cut_ticked_recent_tag_is_shown_whole_and_cannot_be_picked(page):
+    seed_recent(page, ["Short", LONG])
+    dog = tile(page, image_hash(page, "Animal/Dog"))
+    open_menu(page, dog)
+    pick_recent(page, LONG)
+    open_menu(page, dog)
+    assert recent(page) == [(LONG, False), ("Short", True)]
+    hover_recent(page, LONG)
+    page.wait(lambda d: page.visible("#tmPop"))
+    assert page.el("#tmPop").text == "✓ " + LONG
+    ActionChains(page.driver).click().perform()
+    assert page.visible("#tagMenu")
+    assert len(queued(page)) == 1
+    page.el("#tmInput").send_keys(Keys.ESCAPE)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    assert not page.visible("#tmPop")
+
+
+@pytest.mark.req("WEB-25")
+def test_a_cut_recent_tag_at_the_windows_edge_is_kept_inside_it(page):
+    seed_recent(page, [LONG])
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    # As when opened at the window's right edge
+    page.driver.execute_script(
+        "document.getElementById('tagMenu').style.left = innerWidth - 268 + 'px'")
+    left = hover_recent(page, LONG)[0]
+    ActionChains(page.driver).move_to_element(page.el("#tmHead")).perform()
+    hover_recent(page, LONG)
+    page.wait(lambda d: page.visible("#tmPop"))
+    at = edges(page, page.el("#tmPop"))
+    assert at[0] < left
+    assert at[2] <= page.driver.execute_script("return innerWidth") - 8
+    assert page.el("#tmPop").text == LONG
+
+
 @pytest.mark.req("WEB-25", "WEB-23")
 def test_one_tag_on_image_after_image_joins_one_queue_entry(page):
     seed_recent(page, ["Fresh"])

@@ -2604,7 +2604,8 @@ The WEB requirements name the page's parts as follows
 * A recent tag too long for the menu is cut short. With the mouse over it, it is
   shown whole over the menu, as a cut row of the tag tree is
   ([WEB-21](#web-21)), so its full name can be read before it is picked. This
-  includes ticked tags. The copy takes no clicks, so they reach the tag
+  includes ticked tags. The copy takes no clicks, so they reach the tag, and
+  moves left as needed to stay in the window
 * Picking a tag queues adding it to the target images, says so, and closes the
   menu. Adding the same tag to one image after another joins one queue entry
   ([WEB-23](#web-23))
