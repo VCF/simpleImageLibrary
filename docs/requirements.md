@@ -2311,6 +2311,7 @@ The WEB requirements name the page's parts as follows
      neither last
   3. All other files, in the underlying sort
 
+  Audio tiles then give the album, disc and track too ([WEB-35](#web-35)).
   Ties anywhere are in the underlying sort. With Random underneath, choosing
   Album keeps the current shuffle; the Shuffle button is hidden
 * Name sorts named images alphabetically, ignoring case, then images sharing a
@@ -3110,6 +3111,20 @@ section), the page leaves these rows out
     shared (`Joy~2`), or a queued name in its place, so renaming one changes
     what its tile says. A name is the metadata title unless renamed
     ([AUD-03](#aud-03)). With no name, the title metadata, else the short ID
+* While the sort is Album ([WEB-16](#web-16)), in either layout, the tile says
+  more, on three lines, each cut with `…`:
+
+      Title
+      Artist : Album
+      Disc # - Track #
+
+  * What the file lacks is left out with its separator (eg `Album` alone, or
+    `Track 3`), and a line with nothing to say is left out
+  * The disc is shown only when the album has two or more: the file says so
+    (`1/2`), or a file in the library with the same album and album artist (else
+    artist) is on disc 2 or later. So every numbered disc of the album shows it,
+    disc 1 included
+  * Any other sort shows the title and artist as above
 * Clicking it opens the full window view ([WEB-36](#web-36)); in selection mode
   it selects. The tick box, the queued dot and the selected outline are as for
   images ([WEB-03](#web-03), [WEB-31](#web-31))
