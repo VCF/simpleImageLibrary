@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1278 tests (873 BATS, 405 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
+1297 tests (873 BATS, 424 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 66/66 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -39,7 +39,7 @@ None.
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 36 | copy 34, fields 1, tags 1 |
 | REQ-15 | Exporting as GIF | 28 | gif 21, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 91 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_audio 1, web/test_player 1, web/test_websil 15 |
+| REQ-16 | Image names | 92 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 13 | audioFields 6, fields 6, params 1 |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
@@ -67,31 +67,31 @@ None.
 | WEB-13 | Date filter | 18 | web/test_keys 1, web/test_settings 17 |
 | WEB-14 | Size filter | 6 | web/test_settings 6 |
 | WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
-| WEB-16 | Sort order | 6 | web/test_audio 1, web/test_settings 3, web/test_websil 2 |
+| WEB-16 | Sort order | 14 | web/test_audio 9, web/test_settings 3, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
 | WEB-19 | Tag filters | 14 | web 1, web/test_gather 3, web/test_settings 1, web/test_websil 9 |
-| WEB-20 | Settings in the page's address | 17 | web/test_audio 2, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_websil 6 |
+| WEB-20 | Settings in the page's address | 22 | web/test_audio 7, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_websil 6 |
 | WEB-21 | Tag tree | 12 | web/test_treefind 2, web/test_treerows 5, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 18 | web/test_gather 14, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 15 | web 2, web/test_menu 7, web/test_websil 6 |
 | WEB-24 | Context menu | 10 | web/test_audio_page 5, web/test_menu 2, web/test_menubar 2, web/test_websil 1 |
-| WEB-25 | Context menu: tags | 12 | web/test_audio_page 1, web/test_menu 10, web/test_selection 1 |
+| WEB-25 | Context menu: tags | 15 | web/test_audio_page 1, web/test_menu 13, web/test_selection 1 |
 | WEB-26 | Context menu: name | 4 | web/test_menubar 1, web/test_websil 3 |
 | WEB-27 | Operation tags | 34 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_menu 8, web/test_menubar 8, web/test_selection 3, web/test_websil 2 |
-| WEB-28 | Tag autocomplete | 7 | web/test_websil 7 |
+| WEB-28 | Tag autocomplete | 11 | web/test_menu 1, web/test_treemenu 3, web/test_websil 7 |
 | WEB-29 | Queueing names | 5 | web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 19 | web/test_audio_page 1, web/test_menubar 2, web/test_player 1, web/test_selection 15 |
 | WEB-32 | Queued changes dialog | 8 | web/test_selection 8 |
 | WEB-33 | Queueing field tags | 19 | web/test_fields 18, webcache 1 |
 | WEB-34 | Audio in the page's data | 25 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 21 |
-| WEB-35 | Audio tiles | 18 | web/test_audio 15, web/test_player 3 |
+| WEB-35 | Audio tiles | 27 | web/test_audio 24, web/test_player 3 |
 | WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
 | WEB-37 | The player | 25 | web/test_keys 1, web/test_player 24 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
 | WEB-39 | Player keys | 14 | web/test_keys 13, web/test_view 1 |
-| WEB-40 | Tag tree menu | 39 | web/test_treemenu 39 |
+| WEB-40 | Tag tree menu | 45 | web/test_treemenu 45 |
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
 | WEB-42 | Find tag | 9 | web/test_treefind 8, web/test_treerows 1 |
 | WEB-43 | Context menu: menu bar | 20 | web/test_menu 1, web/test_menubar 19 |
@@ -121,15 +121,15 @@ None.
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | KEEPLARGER | 17 |  |
-| LIBRARY | 257 |  |
-| LINK | 60 |  |
+| LIBRARY | 266 |  |
+| LINK | 61 |  |
 | MAKEGIF | 24 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MOVE | 21 | MV (1), SILMOVE (7) |
 | NAME | 60 | RENAME (5) |
 | REBUILD | 45 |  |
 | REFETCH | 27 |  |
 | REFETCHPSNR | 5 |  |
-| REMAP | 26 | MAP (7), MAPTAG (1), TAGMAP (1) |
+| REMAP | 26 | MAP (10), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 34 |  |
 | SEEALSO | 21 |  |
 | SHARED | 11 |  |
@@ -143,7 +143,7 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 201 | TAGS (8) |
+| TAG | 202 | TAGS (8) |
 | TAGRENAME | 36 | RENAMETAG (17) |
 | THRESHOLD | 16 |  |
 | TOR | 15 | USETOR (3) |
