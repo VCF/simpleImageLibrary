@@ -14,6 +14,8 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.9.0 - 2026-12-21
+
 ### Added
 
 * WebSIL: the full window view has a tag tree icon, and `T`, to open the tag
