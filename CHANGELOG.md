@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.10.0 - 2026-12-22
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: a recent tag too long for the image menu is shown whole with the
@@ -26,20 +30,17 @@ See these documents for more detail:
   there is next to no room beneath ([WEB-28])
 * WebSIL: the tag tree menu moves up when its tag box opens, to make room for
   15 tags beneath the box ([WEB-40])
-* WebSIL: the Album sort goes by album name first, then disc and track, and is
-  laid over the sort chosen before it, which orders whatever has no album or
-  track number. Its audio tiles give the album, disc and track under the
-  title. The address remembers both sorts, eg `sort=album,name`. Album is
-  offered only when the library has audio ([WEB-16], [WEB-20], [WEB-35])
+* WebSIL: the Album sort goes by album name first, then disc and track. It is
+  laid over the sort chosen before it, which orders images and other files; the
+  address remembers both, eg `sort=album,name` ([WEB-16], [WEB-20])
+* WebSIL: under the Album sort, audio tiles give the album, disc and track too
+  ([WEB-35])
+* WebSIL: the Album sort is offered only when the library has audio ([WEB-16])
 
 ### Internal
 
-* WebSIL tests for the Album sort in `test/web/test_audio.py`, with an `albums`
-  test library
-* WebSIL tests for recent tags shown whole, in `test/web/test_menu.py`
-* WebSIL tests for the tag lists' length and room, in
-  `test/web/test_treemenu.py` and `test/web/test_menu.py`, with a `crowded`
-  test library of many like-named tags
+* WebSIL tests for all of the above, with `albums` and `crowded` test libraries
+* `make lint` passes again: older flake8 faults in `test/web` are fixed
 
 ## 2.9.0 - 2026-12-21
 
