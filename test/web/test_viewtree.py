@@ -1,8 +1,9 @@
 """WebSIL tests: the tag tree beside the full window view (WEB-46).
 
 The test library (see conftest.py) shows animated.gif (Meme), plasma.png
-(320 x 240, Animal/Dog) and transparent.png (Animal/Cat, Meme) in that order, in a 1280 x 900 window
-(less in its page area: see inner()). The tree pane is 280 pixels wide.
+(320 x 240, Animal/Dog) and transparent.png (Animal/Cat, Meme) in that order, in
+a 1280 x 900 window (less in its page area: see inner()). The tree pane is 280
+pixels wide.
 """
 
 import pytest
@@ -11,7 +12,7 @@ from selenium.webdriver.common.keys import Keys
 
 from test_audio import open_audio
 from test_menu import info_tag_button, info_tags, menu_add, open_menu, queued
-from test_selection import modifier_click, opened, toast_says, type_tags
+from test_selection import modifier_click, toast_says, type_tags
 from test_treemenu import tree_button
 from test_view import key, open_on, placed, shown_hash, wait_placed, zoom_sizes
 from test_video import lightbox_video
@@ -49,7 +50,8 @@ def view_tree(page):
     return page.driver.execute_script(
         "const t = document.getElementById('tree'), r = t.getBoundingClientRect();"
         "const hit = document.elementFromPoint(100, 450);"
-        "return {tree: r.width ? {left: r.left, top: r.top, width: r.width, height: r.height} : null,"
+        "return {tree: r.width"
+        " ? {left: r.left, top: r.top, width: r.width, height: r.height} : null,"
         " view_left: document.getElementById('lightbox').getBoundingClientRect().left,"
         " on_top: !!hit && t.contains(hit),"
         " pressed: document.getElementById('lbTreeBtn').getAttribute('aria-expanded')};")
@@ -189,7 +191,7 @@ def test_the_gallery_s_open_tree_stays_out_of_a_view_without_one(page):
 
 
 def test_the_closed_gallery_tree_shows_in_the_view_without_reflowing(page):
-    h = open_on(page, "Animal/Dog")
+    open_on(page, "Animal/Dog")
     grid_w = page.el("#grid").size["width"]
     key(page, "t")
     page.wait(lambda d: is_open(page))
@@ -340,7 +342,8 @@ def marks(page):
         "const out = {};"
         "for (const b of document.querySelectorAll('#treeBody button.tn')) {"
         "  const c = b.classList, k = b.dataset.link ?? b.dataset.path;"
-        "  const m = c.contains('vgone') ? 'gone' : c.contains('vhas') ? 'has' : c.contains('vadd') ? 'add' : '';"
+        "  const m = c.contains('vgone') ? 'gone' : c.contains('vhas') ? 'has'"
+        "    : c.contains('vadd') ? 'add' : '';"
         "  if (m) out[k] = m;"
         "}"
         "return out;")
@@ -357,7 +360,8 @@ def look(page, path):
         dict: background, color and line (text-decoration-line).
     """
     return page.driver.execute_script(
-        "const s = getComputedStyle(document.querySelector(`#treeBody .tn[data-path=\"${arguments[0]}\"]`));"
+        "const s = getComputedStyle("
+        "  document.querySelector(`#treeBody .tn[data-path=\"${arguments[0]}\"]`));"
         "return {background: s.backgroundColor, color: s.color, line: s.textDecorationLine};", path)
 
 
@@ -367,7 +371,8 @@ def test_the_file_s_tags_are_blue_and_only_the_tags_themselves(page, theme):
     page.driver.execute_script("document.documentElement.dataset.theme = arguments[0]", theme)
     # The alias Funny -> Meme isn't one of plasma.png's
     assert marks(page) == {"Animal/Dog": "has"}
-    assert look(page, "Animal/Dog") == {"background": ASSIGNED, "color": "rgb(255, 255, 255)", "line": "none"}
+    assert look(page, "Animal/Dog") == {
+        "background": ASSIGNED, "color": "rgb(255, 255, 255)", "line": "none"}
     assert look(page, "Animal")["background"] == "rgba(0, 0, 0, 0)"
 
 
@@ -545,7 +550,7 @@ def test_it_acts_on_the_file_shown_only(page):
 
 
 def test_the_info_line_and_context_menu_show_in_the_tree_and_back(page):
-    h = open_tree(page, "Animal/Dog")
+    open_tree(page, "Animal/Dog")
     open_menu(page, page.el("#lbMedia img"))
     menu_add(page, "Animal/Cat")
     page.wait(lambda d: marks(page) == {"Animal/Dog": "has", "Animal/Cat": "add"})

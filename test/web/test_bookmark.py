@@ -127,14 +127,18 @@ def test_opening_a_file_bookmark_jumps_to_it_and_rings_it(page):
     page.open(f"file={many_hash(target)}", library="many")
     page.wait(lambda d: ringed(page))
     js = (
-        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
-        "const r = t.getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect();")
+        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`)"
+        ".closest('.tile');"
+        "const r = t.getBoundingClientRect();"
+        "const m = document.querySelector('main').getBoundingClientRect();")
     # Centred again once the rows near it are drawn
     page.wait(lambda d: d.execute_script(
         js + "return Math.abs(r.top + r.height / 2 - m.top - m.height / 2) < 2", many_hash(target)))
     state = page.driver.execute_script(
-        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
-        "const r = t.getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect();"
+        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`)"
+        ".closest('.tile');"
+        "const r = t.getBoundingClientRect();"
+        "const m = document.querySelector('main').getBoundingClientRect();"
         "return {i: Number(t.dataset.i), mid: r.top + r.height / 2, main: m.top + m.height / 2,"
         " drawn: document.querySelectorAll('#grid .tile').length,"
         " srcs: performance.getEntriesByType('resource').map((e) => e.name)}", many_hash(target))
@@ -153,7 +157,8 @@ def test_the_ring_pulses_three_times(page):
     page.open(f"file={h}")
     page.wait(lambda d: ringed(page))
     timing = page.driver.execute_script(
-        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
+        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`)"
+        ".closest('.tile');"
         "return t.getAnimations()[0].effect.getComputedTiming()", h)
     assert timing["iterations"] == 3
     assert 2000 <= timing["activeDuration"] <= 3000
@@ -171,7 +176,8 @@ def test_reduced_motion_holds_the_ring_still(page):
         page.open(f"file={h}")
         page.wait(lambda d: ringed(page))
         offsets = driver.execute_script(
-            "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
+            "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`)"
+            ".closest('.tile');"
             "return t.getAnimations()[0].effect.getKeyframes().map((f) => f.outlineOffset)", h)
         assert set(offsets) == {"-4px"}
     finally:
@@ -192,7 +198,8 @@ def crosshair(page, h):
     return page.driver.execute_script(
         "const box = (e) => { const r = e.getBoundingClientRect();"
         " return {l: r.left, r: r.right, t: r.top, b: r.bottom}; };"
-        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
+        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`)"
+        ".closest('.tile');"
         "const bars = {};"
         "for (const b of document.querySelectorAll('.xhair'))"
         " bars[b.classList[1]] = b.hidden ? null : box(b);"
@@ -207,8 +214,10 @@ def test_a_crosshair_points_at_the_ringed_tile(page):
     page.open(f"file={h}", library="many")
     page.wait(lambda d: ringed(page))
     js = (
-        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`).closest('.tile');"
-        "const r = t.getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect();"
+        "const t = document.querySelector(`#grid .tile img[src*='${arguments[0]}']`)"
+        ".closest('.tile');"
+        "const r = t.getBoundingClientRect();"
+        "const m = document.querySelector('main').getBoundingClientRect();"
         "return Math.abs(r.top + r.height / 2 - m.top - m.height / 2) < 2")
     page.wait(lambda d: d.execute_script(js, h))
     page.driver.execute_script("return new Promise(requestAnimationFrame)")

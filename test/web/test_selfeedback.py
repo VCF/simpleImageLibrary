@@ -119,7 +119,8 @@ def test_quick_clicks_restart_rather_than_queue(page):
         t.click()
     for t in tiles(page):
         t.click()
-    n = page.driver.execute_script("return document.querySelector('#selN').getAnimations()"
+    n = page.driver.execute_script(
+        "return document.querySelector('#selN').getAnimations()"
         ".filter((a) => !(a instanceof CSSTransition)).length")
     assert n <= 1
 
@@ -166,7 +167,10 @@ def test_reduced_motion_only_flashes(page):
 
 def test_count_tooltip_says_what_the_bar_does(page):
     selecting(page)
-    tip = lambda: page.el("#selN").get_attribute("data-tip")
+
+    def tip():
+        return page.el("#selN").get_attribute("data-tip")
+
     rest = (" in selection. Specify tags to add or remove on the right, exit select"
             " mode using the checkbox icon in the menu bar above")
     assert tip() == "0 images" + rest

@@ -110,6 +110,7 @@ def test_keyboard_focus_shows_the_tip(page):
     page.wait_count("3")
     # Tab reaches a button with a name, and :focus-visible holds for it
     page.driver.execute_script("document.getElementById('selectBtn').focus({focusVisible: true})")
-    page.wait(lambda d: tip(page) and tip(page)["text"] == page.el("#selectBtn").get_attribute("data-tip"))
+    name = page.el("#selectBtn").get_attribute("data-tip")
+    page.wait(lambda d: tip(page) and tip(page)["text"] == name)
     page.driver.execute_script("document.getElementById('selectBtn').blur()")
     page.wait(lambda d: tip(page) is None)

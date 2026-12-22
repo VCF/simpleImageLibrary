@@ -317,8 +317,9 @@ def site(tmp_path_factory):
     variant(root, "seealso", (r"\Z", "\n" + SEEALSO))
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
     variant(root, "crowded", (r"\Z", "\n" + CROWDED))
-    variant(root, "many", (r"\Z", f"\nfor (let i = 0; i < {MANY}; i++) window.SIL_DATA.images.push("
-                                   "['a' + String(i).padStart(31, '0'), 'gif', 1000, '2020-01-01', []]);\n"))
+    rows = (f"for (let i = 0; i < {MANY}; i++) window.SIL_DATA.images.push("
+            "['a' + String(i).padStart(31, '0'), 'gif', 1000, '2020-01-01', []]);\n")
+    variant(root, "many", (r"\Z", "\n" + rows))
     return root
 
 

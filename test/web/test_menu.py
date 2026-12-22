@@ -162,8 +162,11 @@ def test_menu_tag_box_queues_a_new_tag_and_closes(page):
     assert queued(page) == [{"op": "TAG", "tags": ["Fresh paint"], "hashes": [h]}]
     lines = pending_manifest(page)
     assert lines[lines.index("TAG=Fresh paint") + 1] == h
+
     # The tile's queued-change dot, a real element (Tor drops generated content)
-    dot = lambda t: tile(page, image_hash(page, t)).find_element("xpath", "../span[@class='pdot']")
+    def dot(tag):
+        return tile(page, image_hash(page, tag)).find_element("xpath", "../span[@class='pdot']")
+
     assert dot("Animal/Dog").is_displayed()
     assert not dot("Meme").is_displayed()
 
