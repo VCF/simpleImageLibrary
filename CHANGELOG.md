@@ -26,9 +26,16 @@ See these documents for more detail:
   there is next to no room beneath ([WEB-28])
 * WebSIL: the tag tree menu moves up when its tag box opens, to make room for
   15 tags beneath the box ([WEB-40])
+* WebSIL: the Album sort goes by album name first, then disc and track, and is
+  laid over the sort chosen before it, which orders whatever has no album or
+  track number. Its audio tiles give the album, disc and track under the
+  title. The address remembers both sorts, eg `sort=album,name`. Album is
+  offered only when the library has audio ([WEB-16], [WEB-20], [WEB-35])
 
 ### Internal
 
+* WebSIL tests for the Album sort in `test/web/test_audio.py`, with an `albums`
+  test library
 * WebSIL tests for recent tags shown whole, in `test/web/test_menu.py`
 * WebSIL tests for the tag lists' length and room, in
   `test/web/test_treemenu.py` and `test/web/test_menu.py`, with a `crowded`
@@ -509,6 +516,7 @@ The initial release.
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
 [WEB-04]: docs/requirements.md#web-04
+[WEB-16]: docs/requirements.md#web-16
 [WEB-19]: docs/requirements.md#web-19
 [WEB-20]: docs/requirements.md#web-20
 [WEB-21]: docs/requirements.md#web-21
@@ -520,6 +528,7 @@ The initial release.
 [WEB-26]: docs/requirements.md#web-26
 [WEB-27]: docs/requirements.md#web-27
 [WEB-32]: docs/requirements.md#web-32
+[WEB-35]: docs/requirements.md#web-35
 [WEB-39]: docs/requirements.md#web-39
 [WEB-40]: docs/requirements.md#web-40
 [WEB-41]: docs/requirements.md#web-41

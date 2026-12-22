@@ -557,6 +557,8 @@ body.selecting .tile { cursor: pointer; }
 .atitle { padding-right: 46px; }
 .atitle .a, .lbtitle .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; }
 .atitle .a { font-size: 11px; }
+/* In Album sort: three lines, so the title has one */
+.atitle.inalbum .t { -webkit-line-clamp: 1; line-clamp: 1; }
 .tile .pdot { display: none; }
 .tile.pend .pdot {
   display: block; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px;

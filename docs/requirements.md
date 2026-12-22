@@ -3122,10 +3122,10 @@ section), the page leaves these rows out
 
   * What the file lacks is left out with its separator (eg `Album` alone, or
     `Track 3`), and a line with nothing to say is left out
-  * The disc is shown only when the album has two or more: the file says so
-    (`1/2`), or a file in the library with the same album and album artist (else
-    artist) is on disc 2 or later. So every numbered disc of the album shows it,
-    disc 1 included
+  * The disc is shown only when the album has two or more: the file, or another
+    in the library with the same album and album artist (else artist), says so
+    (`1/2`) or is on disc 2 or later. So every numbered disc of the album shows
+    it, disc 1 included
   * Any other sort shows the title and artist as above
 * Clicking it opens the full window view ([WEB-36](#web-36)); in selection mode
   it selects. The tick box, the queued dot and the selected outline are as for

@@ -121,6 +121,54 @@ CROWDED = """\
 for (let i = 1; i <= 40; i++) window.SIL_DATA.tags.push('Crowd ' + String(i).padStart(2, '0'));
 """
 
+# The audio library's data replaced, for the Album sort and its tiles (WEB-16,
+# WEB-35); the files don't exist. Rows are: name, title, artist, album artist,
+# album, disc, discs, track, day of January 2020, bytes. The images have a
+# name alone. In Album order:
+#   Double, by Duo    disc 2 is known only from Deux One; extras lack a track
+#   Hits, three times by Abe (one track is a guest's, and spelled 'hits'),
+#                     by Zoe, and by no one
+#   Single, Totalled  disc 1/1; and disc 1/2, which only Whole says
+#   no album          by title, else name; the last has neither
+ALBUMS = """\
+{
+  const rows = [
+    ['Apple', null, '', '', '', null, null, null, 1, 900],
+    ['Banana', null, '', '', '', null, null, null, 5, 50],
+    ['Beta', 'beta', 'Solo', '', '', null, null, null, 1, 500],
+    ['', '', 'Nemo', '', '', null, null, null, 1, 500],
+    ['Canto', '', '', '', '', 2, null, 4, 1, 500],
+    ['Zz Alto', 'Alto', '', '', '', null, null, 7, 1, 500],
+    ['Whole', 'Whole', 'Solo', '', 'Totalled', 1, 2, 5, 1, 500],
+    ['Half', 'Half', 'Solo', '', 'Totalled', 1, null, 6, 1, 500],
+    ['Lone', 'Lone', 'Solo', '', 'Single', 1, 1, 3, 1, 500],
+    ['Stray', 'Stray', '', '', 'Hits', null, null, null, 1, 500],
+    ['Zoe One', 'Zoe One', 'Zoe', '', 'Hits', null, null, 1, 1, 500],
+    ['Abe Two', 'Abe Two', 'Guest', 'Abe', 'hits', null, null, 2, 1, 500],
+    ['Abe One Live', 'Abe One Live', 'Abe', '', 'Hits', null, null, 1, 2, 200],
+    ['Abe One', 'Abe One', 'Abe', '', 'Hits', null, null, 1, 1, 100],
+    ['Extra B', 'Extra B', 'Duo', '', 'Double', null, null, null, 3, 100],
+    ['Extra A', 'Extra A', 'Duo', '', 'Double', 1, null, null, 1, 300],
+    ['Deux One', 'Deux One', 'Duo', '', 'Double', 2, null, 1, 1, 500],
+    ['Un Two', 'Un Two', 'Duo', '', 'Double', null, null, 2, 1, 500],
+    ['Un One', 'Un One', 'Duo', '', 'Double', 1, null, 1, 1, 500],
+  ];
+  const d = window.SIL_DATA, a = window.SIL_AUDIO;
+  a.artists = [...new Set(rows.flatMap((r) => [r[2], r[3]]))];
+  a.albums = [...new Set(rows.map((r) => r[4]))];
+  const at = (list, text) => (text ? list.indexOf(text) : null);
+  a.audio = [];
+  d.images = rows.map(([name, title, artist, by, album, disc, discs, track, day, bytes], i) => {
+    const id = 'abc' + String(i).padStart(37, '0');
+    if (title !== null) {
+      a.audio.push([id, title, at(a.artists, artist), at(a.artists, by), at(a.albums, album),
+        disc, discs, track, null, null, 60, null]);
+    }
+    return [id, title === null ? 'gif' : 'mp3', bytes, '2020-01-0' + day, [], name];
+  });
+}
+"""
+
 # Driver commands to look for, in order: the kind of browser each drives,
 # and the browser command to start, or None for the driver's own choice
 DRIVERS = [
@@ -186,7 +234,8 @@ def site(tmp_path_factory):
         (audio seeking 2 seconds a key, not 10, within its 5 second
         clip, WEB-39), `audio big` (audio with alpha.flac given as 40 MB,
         WEB-10), `audio missing`
-        (audio without zed.ogg's file) and `audio twice` (audio with Zed
+        (audio without zed.ogg's file), `albums` (audio with its data
+        replaced, see ALBUMS) and `audio twice` (audio with Zed
         also tagged Animal/Dog, so By Tag shows it twice), `linked` (lib
         with LINK aliases that chain and loop, see LINKED), `seealso` (lib
         with SEEALSO links, see SEEALSO), `popular` (lib with Space tags
@@ -248,6 +297,7 @@ def site(tmp_path_factory):
     # alpha.flac given as 40 MB, past the 16 MB the histogram once ended at
     variant(root, "audio big", (r'(\["[0-9a-f]+","flac",)[0-9]+,', r"\g<1>41943040,"),
             source="audio")
+    variant(root, "albums", (r"\Z", lambda m: "\n" + ALBUMS), source="audio", file="audioData.js")
     shutil.copytree(root / "audio", root / "audio missing")
     oggs = list((root / "audio missing" / "images").glob("*/*.ogg"))
     assert len(oggs) == 1, "zed.ogg not found in the audio library"

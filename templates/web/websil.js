@@ -289,7 +289,11 @@
   const state = {
     include: [], exclude: [], dateFrom: '', dateTo: '',
     sizeMin: null, sizeMax: null, type: '', sort: 'date-desc', onlySelected: false,
+    // The sort Album is laid over (WEB-16); unused by the others
+    sortUnder: 'date-desc',
   };
+  /** @type {Set<string>} The albums known to have two or more discs (WEB-35), as albumKey gives them. */
+  const multiDisc = new Set();
   /** @type {Map<string, number>} Day -> images added then that pass every filter but the dates. */
   let dayCounts = new Map();
   /** Whether Add To has been clicked, showing the `to` picker while it is empty. */
@@ -454,6 +458,26 @@
   }
 
   /**
+   * What tells one album from another: its name and its album artist (else
+   * artist), ignoring case.
+   * @param {AudioMeta} m
+   * @returns {string}
+   */
+  function albumKey(m) {
+    return (m.album + '\n' + (m.albumArtist || m.artist)).toLowerCase();
+  }
+
+  /**
+   * Whether a file by itself shows its album has two or more discs: 1/2, or
+   * 2 with no total.
+   * @param {AudioMeta} m
+   * @returns {boolean}
+   */
+  function saysMultiDisc(m) {
+    return m.disc !== null && ((m.discs ?? 0) >= 2 || m.disc >= 2);
+  }
+
+  /**
    * Expand SIL_DATA into Img records and count tags.
    * @returns {void}
    */
@@ -488,6 +512,7 @@
       };
     });
     images.forEach((im) => imageByHash.set(im.hash, im));
+    for (const im of images) if (im.audio && im.meta.album && saysMultiDisc(im.meta)) multiDisc.add(albumKey(im.meta));
     countLinked();
     shuffle();
     libraryVocab = names.map((t) => ({ label: t, target: t, count: tagCount.get(t.toLowerCase()) || 0 }));
@@ -1136,6 +1161,14 @@
   }
 
   /**
+   * Whether the library has an audio file, so can be sorted by album.
+   * @returns {boolean}
+   */
+  function hasAudio() {
+    return images.some((im) => im.audio);
+  }
+
+  /**
    * Fill the type filter with the library's suffixes, under their kinds:
    * each kind the library holds, then its suffixes alphabetically,
    * indented. The indent is in the text, as Firefox and Chromium pad
@@ -1193,17 +1226,26 @@
     const byKind = (a, b) => (b.audio - a.audio) || (a.audio ? byAlbum(a, b) : byName(a, b));
     // An album loaded in one day plays in album order (WEB-16)
     const byDate = (dir) => (a, b) => dir * byDay(a, b) || byKind(a, b) || dir * byHash(a, b);
-    switch (s.sort) {
-      case 'date-asc': view.sort(byDate(1)); break;
-      case 'date-desc': view.sort(byDate(-1)); break;
+    const orders = {
+      'date-asc': byDate(1),
+      'date-desc': byDate(-1),
       // Unnamed images last, in the default (Newest) order
-      case 'name': view.sort((a, b) => byName(a, b) || byDate(-1)(a, b)); break;
-      // Audio first, in album order; images after, in the default order
-      case 'album': view.sort((a, b) => (b.audio - a.audio) || (a.audio && byAlbum(a, b)) || byDate(-1)(a, b)); break;
-      case 'size-asc': view.sort((a, b) => a.bytes - b.bytes || byHash(a, b)); break;
-      case 'size-desc': view.sort((a, b) => b.bytes - a.bytes || byHash(a, b)); break;
-      default: view.sort((a, b) => a.rand - b.rand);
-    }
+      name: (a, b) => byName(a, b) || byDate(-1)(a, b),
+      'size-asc': (a, b) => a.bytes - b.bytes || byHash(a, b),
+      'size-desc': (a, b) => b.bytes - a.bytes || byHash(a, b),
+      random: (a, b) => a.rand - b.rand,
+    };
+    // Laid over another sort, which orders whatever this leaves equal
+    const albumFirst = (a, b) => {
+      if (!a.audio || !b.audio) return b.audio - a.audio;
+      const p = a.meta, q = b.meta;
+      if (!p.album && !q.album) return byText(p.title || a.name, q.title || b.name);
+      return byText(p.album, q.album) || byText(p.albumArtist || p.artist, q.albumArtist || q.artist) ||
+        ((p.track === null) - (q.track === null)) ||
+        (p.track === null ? 0 : (p.disc ?? 1) - (q.disc ?? 1) || p.track - q.track);
+    };
+    if (s.sort === 'album') view.sort((a, b) => albumFirst(a, b) || orders[s.sortUnder](a, b));
+    else view.sort(orders[s.sort]);
     matched = view;
     layOut();
     $('count').textContent = matched.length === images.length
@@ -1894,7 +1936,9 @@
 
   /**
    * An audio file's title over its art, with the artist under it, smaller.
-   * The full window view adds the year to the artist.
+   * The full window view adds the year to the artist. While the sort is
+   * Album, a tile adds the album to the artist, and the disc and track on a
+   * line of their own.
    * @param {Img} im - An audio file
    * @param {string} cls - 'atitle' on a tile, 'lbtitle' in the view
    * @returns {HTMLElement}
@@ -1906,12 +1950,21 @@
     title.className = 't';
     title.textContent = titleOf(im);
     box.append(title);
-    const by = cls === 'lbtitle' ? [im.meta.artist, im.meta.year].filter(Boolean).join(' · ') : im.meta.artist;
-    if (by) {
-      const artist = document.createElement('span');
-      artist.className = 'a';
-      artist.textContent = by;
-      box.append(artist);
+    const m = im.meta;
+    let lines = [m.artist];
+    if (cls === 'lbtitle') lines = [[m.artist, m.year].filter(Boolean).join(' · ')];
+    else if (state.sort === 'album') {
+      box.classList.add('inalbum');
+      // Disc 1 with no total is worth showing if another file is on disc 2
+      const disc = m.disc !== null && (saysMultiDisc(m) || (m.album && multiDisc.has(albumKey(m))));
+      lines = [[m.artist, m.album].filter(Boolean).join(' : '),
+        [disc ? `Disc ${m.disc}` : '', m.track !== null ? `Track ${m.track}` : ''].filter(Boolean).join(' - ')];
+    }
+    for (const text of lines.filter(Boolean)) {
+      const line = document.createElement('span');
+      line.className = 'a';
+      line.textContent = text;
+      box.append(line);
     }
     return box;
   }
@@ -3169,7 +3222,7 @@
     line(m.genre, 'dim');
     line(m.album);
     // The disc only with evidence of two or more: 1/2, or 2 with no total
-    const disc = m.disc !== null && ((m.discs ?? 0) >= 2 || m.disc >= 2) ? `Disc ${m.disc}` : '';
+    const disc = saysMultiDisc(m) ? `Disc ${m.disc}` : '';
     line([disc, m.track !== null ? `Track ${m.track}` : ''].filter(Boolean).join(' - '), m.album ? 'ind' : 'dim');
     line([humanSize(im.bytes), playTime(m.seconds), im.ext].filter(Boolean).join(' · '), 'dim');
     if (player.pinned) {
@@ -6213,7 +6266,10 @@
     if (state.sizeMin !== null) add('min', $('sizeMin').value.trim());
     if (state.sizeMax !== null) add('max', $('sizeMax').value.trim());
     if (state.type) add('type', state.type);
-    if (state.sort !== 'date-desc') add('sort', SORT_NAMES[state.sort]);
+    if (state.sort === 'album' && state.sortUnder !== 'date-desc') {
+      // Not through add, which would encode the comma
+      out.push(`sort=album,${SORT_NAMES[state.sortUnder]}`);
+    } else if (state.sort !== 'date-desc') add('sort', SORT_NAMES[state.sort]);
     // Fit is the default, but this browser may keep Fill instead
     const fill = document.body.classList.contains('fill');
     if (fill || prefs.fit === 'fill') add('tiles', fill ? 'fill' : 'fit');
@@ -6288,7 +6344,7 @@
   function readUrl(hash) {
     const bad = [];
     const inc = [], exc = [];
-    const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', fit: prefs.fit, gather: prefs.gather, layout: prefs.layout, tree: false };
+    const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', under: 'date-desc', fit: prefs.fit, gather: prefs.gather, layout: prefs.layout, tree: false };
     const go = { file: '', section: '', full: false };
     const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' '));
     for (const part of hash.replace(/^#/, '').split('&')) {
@@ -6337,9 +6393,16 @@
           else no('no files of this type');
           break;
         case 'sort': {
-          const sort = Object.keys(SORT_NAMES).find((k) => SORT_NAMES[k] === value.toLowerCase());
-          if (sort) set.sort = sort;
-          else no('sort is one of ' + Object.values(SORT_NAMES).join(', '));
+          const usable = Object.keys(SORT_NAMES).filter((k) => k !== 'album' || hasAudio());
+          const named = (name) => usable.find((k) => SORT_NAMES[k] === name);
+          const [first, ...rest] = value.toLowerCase().split(',').map((x) => x.trim());
+          const sort = named(first), under = rest.length ? named(rest[0]) : 'date-desc';
+          if (first === 'album' && !sort) no('no audio files to sort by album');
+          else if (sort === 'album' && (!under || under === 'album' || rest.length > 1)) {
+            no('album may be followed by one of ' + usable.filter((k) => k !== 'album').map((k) => SORT_NAMES[k]).join(', '));
+          } else if (!sort || (sort !== 'album' && rest.length)) {
+            no('sort is one of ' + usable.map((k) => SORT_NAMES[k]).join(', '));
+          } else { set.sort = sort; set.under = under; }
           break;
         }
         case 'tiles':
@@ -6387,7 +6450,8 @@
     $('sizeMax').value = set.max;
     $('typeSel').value = set.type;
     $('sortSel').value = set.sort;
-    if (set.sort === 'random') shuffle();
+    state.sortUnder = set.under;
+    if (set.sort === 'random' || set.under === 'random') shuffle();
     syncFilterInputs();
     setFit(set.fit);
     setGather(set.gather);
@@ -6719,6 +6783,8 @@
     // Shuffle is there for a new order while Random stays chosen
     $('sortSel').addEventListener('change', () => {
       if ($('sortSel').value === 'random') shuffle();
+      // Album is laid over the sort it replaces, keeping a shuffle as it is
+      if ($('sortSel').value === 'album' && state.sort !== 'album') state.sortUnder = state.sort;
       readFilterInputs();
     });
     $('shuffleBtn').addEventListener('click', () => { shuffle(); applyFilters(); });
@@ -6787,6 +6853,8 @@
       readFilterInputs();
     });
     fillTypes();
+    // Removed, not hidden, as some browsers show hidden options
+    if (!hasAudio()) $('sortSel').querySelector('[value="album"]').remove();
     wirePlayer();
 
     $('treeBtn').addEventListener('click', () => setTree($('tree').hidden));

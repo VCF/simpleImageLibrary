@@ -283,7 +283,8 @@ not even a network connection.
   reloading; anything it can't use is listed in a note that a click closes.
   The settings are `tag` (once per filter, as typed in the filter box),
   `from` and `to` (YYYY-MM-DD), `min` and `max` (eg `200kb`), `type`, `sort`
-  (`newest`, `oldest`, `largest`, `smallest`, `random`), `tiles` (`fit`,
+  (`newest`, `oldest`, `name`, `album`, `largest`, `smallest`, `random`; or
+  `album` over another, eg `album,name`), `tiles` (`fit`,
   `fill`), `layout` (`grid`, `tags`) and `tree` (`open`)
 * **Bookmark a file**: the bookmark icon in an image's right-click menu does
   the same, and adds the file (`file`, and in By Tag its `section`). Opening
@@ -346,10 +347,13 @@ not even a network connection.
   queued as `NAME=` lines, after the tag changes
 
 * **Audio**: audio files are tiles too, showing their cover art, title and
-  artist, with a play button in the middle. The full window view shows the
+  artist, with a play button in the corner. The full window view shows the
   cover beside the details (album, track, year, length). The type filter has
-  All images, All audio and All video, and an Album sort groups tracks by
-  album, disc and track. The Play audio button, beside Slideshow, plays the
+  All images, All audio and All video. The Album sort groups tracks by album,
+  then disc and track, and their tiles then give the album, disc and track
+  too. It is laid over the sort chosen before it, which orders everything
+  else: pick Name then Album, and images follow the music by name. The Play
+  audio button, beside Slideshow, plays the
   audio shown, in the order shown, as a playlist that wraps. The player opens
   at the bottom right, and the keyboard's media keys work through it
   * Keys, while it is open: Space plays or pauses, Up and Down set the volume,
