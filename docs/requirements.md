@@ -2293,19 +2293,33 @@ The WEB requirements name the page's parts as follows
 * Images added the same day are in name order ([REQ-16](#req-16)), ignoring
   case, for both Newest and Oldest, so a sequence such as `Flan Step 01`, `Flan
   Step 02` keeps its order; unnamed images follow, by hash
-* Audio added the same day is in Album order instead, and comes before that
-  day's images, for both Newest and Oldest. An album is loaded in one day, so
-  under the default sort it plays in track order, not alphabetically. (Mixing
-  the two orders file by file would give no consistent order)
-* Album sorts audio by album artist (else artist), album, disc, track, then
-  name, ignoring case, with files missing a value after those that have it.
-  Images follow, in Newest order
+* Audio added the same day is instead by album artist (else artist), album,
+  disc, track, then name, ignoring case, with files missing a value after those
+  that have it. It comes before that day's images, for both Newest and Oldest.
+  An album is loaded in one day, so under the default sort it plays in track
+  order, not alphabetically. (Mixing the two orders file by file would give no
+  consistent order)
+* Album is offered only when the library has an audio file. It is laid over the
+  sort chosen before it, the *underlying sort* (Newest if there was none), which
+  orders what Album doesn't:
+  1. Audio with an album, by album name, ignoring case. Albums sharing a name
+     are kept apart by album artist (else artist), those with neither last.
+     Within an album:
+     1. Files with a track number, by disc (none counts as disc 1), then track
+     2. Files without one, in the underlying sort
+  2. Audio without an album, by title (else name), ignoring case; files with
+     neither last
+  3. All other files, in the underlying sort
+
+  Ties anywhere are in the underlying sort. With Random underneath, choosing
+  Album keeps the current shuffle; the Shuffle button is hidden
 * Name sorts named images alphabetically, ignoring case, then images sharing a
   name by their number, and puts unnamed images last, in Newest order
 * Largest and Smallest break ties by hash
 * Random is a new order each time it is chosen. While it is, a Shuffle button in
   the toolbar gives another
-* In the page's address as `sort` ([WEB-20](#web-20))
+* In the page's address as `sort` ([WEB-20](#web-20)), Album with its underlying
+  sort, eg `sort=album,name`
 
 <a id="web-17"></a>
 # WEB-17 Tiles: fit or fill
@@ -2380,7 +2394,10 @@ The WEB requirements name the page's parts as follows
   * `from`, `to`
   * `min`, `max` as typed
   * `type`
-  * `sort` as `newest`, `oldest`, `name`, `largest`, `smallest` or `random`
+  * `sort` as `newest`, `oldest`, `name`, `album`, `largest`, `smallest` or
+    `random`. `album` may be followed by its underlying sort
+    ([WEB-16](#web-16)), eg `album,name`; alone it is over Newest, and is
+    written so. In a library without audio, `album` is a setting it can't use
   * `tiles` (`fill`, or `fit` if this browser keeps Fill)
   * `gather` (`on`, or `off` if this browser keeps it on)
   * `layout` (`tags`, or `grid` if this browser keeps By Tag)
@@ -2583,6 +2600,10 @@ The WEB requirements name the page's parts as follows
   Operation tags aren't among them
 * Recent tags every target image already has, or has queued, are shown ticked,
   and can't be picked
+* A recent tag too long for the menu is cut short. With the mouse over it, it is
+  shown whole over the menu, as a cut row of the tag tree is
+  ([WEB-21](#web-21)), so its full name can be read before it is picked. This
+  includes ticked tags. The copy takes no clicks, so they reach the tag
 * Picking a tag queues adding it to the target images, says so, and closes the
   menu. Adding the same tag to one image after another joins one queue entry
   ([WEB-23](#web-23))
@@ -2708,7 +2729,7 @@ The WEB requirements name the page's parts as follows
 # WEB-28 Tag autocomplete
 
 * Typing in the filter box, the selection bar's tag box or the context menu's
-  tag box lists up to 12 matching tags under it. Tags match where their path
+  tag box lists up to 15 matching tags under it. Tags match where their path
   contains the text typed. A tag whose whole path is the text typed comes first,
   so a little-used tag can always be reached by typing it in full; the rest are
   listed by how many images have them, then alphabetically. Eg `space` lists
@@ -2723,6 +2744,9 @@ The WEB requirements name the page's parts as follows
 * In the selection bar and the context menu, text matching no tag is offered as
   a new tag, marked `new tag`, with the characters tags can't hold removed
   ([TAG-03](#tag-03)). Text with a level starting `See also - ` is not offered
+* The list never runs past the bottom of the window: where there isn't room for
+  all of it, it scrolls. The tag tree menu makes room for 15 entries
+  ([WEB-40](#web-40))
 * `SEEALSO` links are not entries
 * `LINK` aliases are offered as entries of their own, marked `→ target`
 * A `REMAP` source is not an entry: typing it finds the tag it becomes (and the
@@ -3334,6 +3358,10 @@ grid's filter help (`?`) those of the grid
   autocomplete ([WEB-28](#web-28)) that takes an existing tag or a new one.
   Enter queues it and closes the menu. Escape, or picking the operation again,
   backs out to the list
+  * When the box opens, the menu moves up as far as needed for 15 entries to
+    fit beneath the box, so a menu opened near the bottom of the window doesn't
+    cut its list short. The menu's top stays in the window; in a window too
+    short for both, the list scrolls
   * For TAGRENAME the box starts filled with the current path, its text
     selected, as fixing a spelling is its use, and its list offers the text
     typed first. A see-also link's box takes its new name, so has no
