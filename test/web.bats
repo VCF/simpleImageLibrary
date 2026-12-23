@@ -82,10 +82,10 @@ function imageRow {
 # bats test_tags=WEB-27
 @test "buildWeb records the import settings of the defaults and conf files" {
   local want
-  printf 'SHRINK=1.5mb\n' > "$HOME/.sil.conf"
+  printf 'SHRINK=1.5mb\nMAXEDGE=1920px\n' > "$HOME/.sil.conf"
   printf 'FLATTEN\nSHRINKMINQUAL=55\nSHRINKVID=low\n' > "$SIL_LIBRARY/sil.conf"
   buildWeb 2> /dev/null
-  want='"importSettings":{"SHRINK":"1536kb","SHRINKTRIGGER":"2","SHRINKMINSAVE":"25",'
+  want='"importSettings":{"MAXEDGE":"1920","SHRINK":"1536kb","SHRINKTRIGGER":"2","SHRINKMINSAVE":"25",'
   want+='"SHRINKMINQUAL":"55","SHRINKMINPSNR":"30","FLATTEN":"on","SHRINKVID":"LOW",'
   want+='"SHRINKVIDPSNR":"18","REFETCHPSNR":"18"},'
   grep -qF "$want" "$SIL_LIBRARY/web/imageData.js"
@@ -97,7 +97,7 @@ function imageRow {
   SIL_SHRINK=1000
   SIL_FLATTEN=1
   buildWeb 2> /dev/null
-  grep -qF '"importSettings":{"SHRINK":"400kb",' "$SIL_LIBRARY/web/imageData.js"
+  grep -qF '"importSettings":{"MAXEDGE":"0","SHRINK":"400kb",' "$SIL_LIBRARY/web/imageData.js"
   grep -qF '"FLATTEN":"off",' "$SIL_LIBRARY/web/imageData.js"
   [[ "$SIL_SHRINK" == 1000 && "$SIL_FLATTEN" == 1 ]]
 }
@@ -107,7 +107,7 @@ function imageRow {
   local size want
   for size in 0:0 2m:2mb 300kb:300kb 1000b:1000b; do
     printf 'SHRINK=%s\n' "${size%%:*}" > "$SIL_LIBRARY/sil.conf"
-    want="{\"SHRINK\":\"${size#*:}\","
+    want=",\"SHRINK\":\"${size#*:}\","
     run webImportSettings
     assert_output --partial "$want"
   done

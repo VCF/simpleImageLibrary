@@ -36,6 +36,8 @@ be set in a library's `sil.conf` also has a commented example in
 * Some parameters have a type, and invalid values halt SIL with an example of
   the expected format:
   * Size: a file size such as `500kb` or `2mb` (see `SHRINK`)
+  * Pixels: a whole number of pixels, `16` or more, with optional `px`, eg
+    `1920` or `1920px`, or `0` for off (see `MAXEDGE`)
   * Percent: a whole number 0-100, with optional `%`, eg `25` or `25%`
   * Number: a positive number, decimals allowed, eg `2` or `1.5`
   * Decibels: a number, `0` or more, decimals allowed, with optional `dB`, eg
@@ -580,6 +582,40 @@ Read underscores as spaces in names SIL takes from file names and URLs
 * Underscores typed in `TAG`, `NAME` and other values, and those in a file's
   metadata, are always kept
 
+## MAXEDGE
+
+* Default: `0` (off)
+* Pixels parameter
+
+The most pixels a still image may have along its longest edge, width or height.
+A larger image is scaled down until its longest edge is `MAXEDGE`, keeping its
+proportions (see `REQ-07`). `MAXEDGE=1920` stores a 4000x3000 photo as
+1920x1440
+
+* This is a number of pixels, not a file size: `MAXEDGE=500kb` is refused. To
+  limit file size, use `SHRINK`, alone or together with `MAXEDGE`
+* An image within the limit is not changed, and never enlarged
+* The limit is strict: an image over it is resized however little file size that
+  saves. `SHRINKTRIGGER` and `SHRINKMINSAVE` have no say
+* The image keeps its format and any transparency. A JPEG is encoded at the
+  quality estimated for the original. A still AVIF with transparency becomes a
+  PNG, as SIL can't write one
+* With `SHRINK` too, the image is resized first, and `SHRINKTRIGGER` and
+  `SHRINKMINSAVE` are then measured from the resized image's file size
+* The resized image must stay close to the original scaled to match
+  (`SHRINKMINPSNR`), or it is not added (`SHRINKFAIL`)
+* Reported as `SHRINK`, eg
+  `resized 4000x3000 -> 1920x1440, 5.1 MB -> 1.3 MB (PSNR 44.2 dB)`
+* Applies only as an image is brought into a library: added, copied or moved in
+  (`COPY`, `MOVE`), or downloaded again. Setting it changes nothing already
+  stored. To bring stored images under the limit, `REFETCH` their hashes:
+  `sil MAXEDGE=1920 REFETCH a334a2fde712`
+* Also applies to album covers (`ALBUMFOLDER`), and to the cover art in
+  WebSIL's cache
+* Animations and videos are not affected
+* Requires ImageMagick, and ffmpeg for still AVIF images. If one is missing, SIL
+  halts with the command to install it
+
 ## SHRINK
 
 * Default: `0` (off)
@@ -877,7 +913,8 @@ Download URLs again even when they are already recorded as a source
 * Local files are always checked by fingerprint: they are recorded by name
   only, so two different files with the same name would be confused
 * A hash URI (`REQ-03`) is downloaded again from the image's recorded URL
-  sources, to replace the stored image, eg with a different `SHRINK`:
+  sources, to replace the stored image, eg with a different `SHRINK` or
+  `MAXEDGE`:
   * With more than one URL source, SIL asks at the terminal which to
     download, listing them newest first, as a later source is likely the
     better copy (eg `a) https://...`). With no terminal, eg run from a
@@ -889,8 +926,8 @@ Download URLs again even when they are already recorded as a source
        with the stored image, loosely (`REFETCHPSNR`): a cat on a chair should
        still be a cat on a chair, not a map. If not, eg the site now serves
        another picture, it is `NOMATCH`, and nothing changes
-    2. Is the shrink good enough? It is then shrunk as now set (`SHRINK`,
-       `SHRINKVID`), and the shrunk copy is held to the same checks as any new
+    2. Is the shrink good enough? It is then resized and shrunk as now set
+       (`MAXEDGE`, `SHRINK`, `SHRINKVID`), and the shrunk copy is held to the same checks as any new
        image (`SHRINKMINSAVE`, `SHRINKMINPSNR`, `SHRINKVIDPSNR`). If it fails
        them, it is `SHRINKFAIL`, and nothing changes. A new `SHRINK` is the
        usual reason to refetch, so its limits always apply
@@ -1052,10 +1089,10 @@ folder in any web browser, with no server or network. See WebSIL in the README
 * Audio files are in `web/imageData.js` too, with their metadata and cover art
   in `web/audioData.js`, read through a cache in `web/cache/` so a build reads
   only audio files that are new or have changed, and says how many it read.
-  The cache's cover art is capped at 800 pixels and follows `SHRINK` as the
-  configuration files set it (a `SHRINK` on the command line or in a manifest
-  is for the files loaded, and leaves the cache alone); changing `SHRINK` or
-  its parameters there empties the cache, so the next build reads every audio
+  The cache's cover art is capped at 800 pixels and follows `MAXEDGE` and
+  `SHRINK` as the configuration files set them (one given on the command line or in a manifest
+  is for the files loaded, and leaves the cache alone); changing `MAXEDGE`,
+  `SHRINK` or its parameters there empties the cache, so the next build reads every audio
   file again. Deleting `web/cache/` is safe, at the cost of one slow
   build
 * The page files are copied from SIL's `templates/web` on each build, so a
@@ -1223,7 +1260,7 @@ STOPCOPY
   can mark the end clearly
 * Each image is added to the target as a new image would be, with the target's
   settings: its `sil.conf`, then the command line and the manifest's settings
-  so far, as when a manifest sets `LIBRARY`. So the target's `SHRINK`,
+  so far, as when a manifest sets `LIBRARY`. So the target's `MAXEDGE`, `SHRINK`,
   `SHRINKVID`, `THRESHOLD` and `KEEPLARGER` apply
   * An image the target already has (by fingerprint, `THRESHOLD`) isn't stored
     again. The one already there gains the copy's tags and sources, and keeps

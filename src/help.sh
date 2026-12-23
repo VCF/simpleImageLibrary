@@ -91,6 +91,8 @@ Fields: @BaseName (file name), @DomainName (site); for audio @Artist,
   CLEANUNDERSCORE      Read _ as a space in @BaseName (default off)
 
 Shrinking:
+  MAXEDGE=PIXELS       Most pixels along a still image's longest edge, eg 1920;
+                       larger ones are scaled down (default 0, off)
   SHRINK=SIZE          Target size for still images, eg 500kb (default 0, off)
   SHRINKTRIGGER=N      Only shrink images at least N x SHRINK (default 2)
   SHRINKMINSAVE=PCT    Keep the original unless this is saved (default 25%)

@@ -180,6 +180,20 @@ silAlbumRun() {
   assert_equal "$(artCodec "$(storedTrack "$ALB/01  track.mp3")")" png
 }
 
+# bats test_tags=REQ-07
+@test "a cover over MAXEDGE is resized, keeping its format" {
+  convert -size 600x400 plasma: "$ALB/front.png"
+  fillAlbum "$ALB" 1 mp3
+  silAlbumRun MAXEDGE=300 "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_output --partial "Cover front.png shrunk: resized 600x400 -> 300x200"
+  local track
+  track="$(storedTrack "$ALB/01  track.mp3")"
+  assert_equal "$(artCodec "$track")" png
+  ffmpeg -v error -nostdin -y -i "file:$track" -map 0:v -c copy -f image2 "art out.png"
+  assert_equal "$(identify -format '%wx%h' "art out.png")" 300x200
+}
+
 @test "the mark survives a COPY: the copy is commercial in the target too" {
   local id
   fillAlbum "$ALB" 1 opus

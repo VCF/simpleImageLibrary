@@ -1,4 +1,5 @@
-## Reduce image file size - see SHRINK and SHRINKVID in docs/parameters.md
+## Reduce image dimensions and file size - see MAXEDGE, SHRINK and
+## SHRINKVID in docs/parameters.md
 
 srcLib "image"
 
@@ -14,8 +15,12 @@ declare -g _silFailHints=""
 ## _silShrinkNote. Empty when it was not resized
 declare -g _silShrinkResize=""
 
-## Set by shrinkImage: what shrinking did, or why it left the image as
-## is, for the outcome line. Empty when shrinking is off
+## Set by shrinkImage: how MAXEDGE resized the image, eg 'resized
+## 4000x3000 -> 1920x1440'. Empty when it was not resized
+declare -g _silEdgeResize=""
+
+## Set by shrinkImage: what resizing and shrinking did, or why the image
+## was left as is, for the outcome line. Empty when both are off
 declare -g _silShrinkNote=""
 
 ## AV1 quality (crf, lower is better) for each SHRINKVID level. Measured
@@ -40,7 +45,8 @@ declare -gA _silShrinkVidCrf=(
 #        flattened copy (FLATTEN). The result is verified against this,
 #        since flattening is an intended change
 #   $3 - Output path for the shrunk JPEG
-#   $4 - Size of the original, in bytes
+#   $4 - File size to measure the saving from, in bytes: the original's, or
+#        that of the resized copy it would replace (MAXEDGE)
 # Outputs:
 #   Warnings to STDERR
 # Returns:
@@ -145,8 +151,9 @@ function resizeForQuality {
 # away GIF dithering and grain, which looks clean but costs PSNR.
 # Globals:
 #   SIL_SHRINK, SIL_SHRINKVID, SIL_SHRINKMINSAVE, SIL_SHRINKMINPSNR,
-#   SIL_SHRINKVIDPSNR, SIL_SHRINKMINQUAL, _silShrinkResize; sets
-#   _silShrinkNote, _silShrinkFailDetail, _silFailHints
+#   SIL_SHRINKVIDPSNR, SIL_SHRINKMINQUAL, SIL_MAXEDGE, _silShrinkResize,
+#   _silEdgeResize; sets _silShrinkNote, _silShrinkFailDetail,
+#   _silFailHints
 # Arguments:
 #   $1 - Reference image the shrunk copy should match
 #   $2 - Shrunk copy
@@ -201,6 +208,10 @@ function verifyShrunk {
                 if (( ${SIL_SHRINKMINQUAL:-0} > 0 )); then
                     target+="   SHRINKMINQUAL=$SIL_SHRINKMINQUAL"
                     _silFailHints+=" SHRINKMINQUAL"
+                fi
+                if [[ -n "$_silEdgeResize" ]]; then
+                    seen="$_silEdgeResize, $seen"
+                    target+="   MAXEDGE=$SIL_MAXEDGE"
                 fi
             fi
             printf -v _silShrinkFailDetail '%s\n%s\n%s' \
@@ -332,78 +343,252 @@ function shrinkAnimation {
 }
 
 #######################################
-# Shrink an image. Animations and videos go to shrinkAnimation
-# (SHRINKVID); other images are re-encoded as JPEG of about SIL_SHRINK
-# bytes (ImageMagick jpeg:extent), at a lower resolution if that is needed
-# to stay at or above SHRINKMINQUAL. The original is kept if shrinking is
-# off, not triggered, not possible, saves too little, or changes the image.
-# Transparent images are only shrunk to JPEG with FLATTEN, which places
-# them on a white background first.
-# A kept shrunk copy is a new temporary file (silMktemp) that the caller
-# removes when done; the original is never modified.
+# Scale a still image down to MAXEDGE pixels along its longest edge, in
+# its own format, keeping any transparency. JPEG is encoded at the quality
+# ImageMagick estimates for the original, which it reuses by itself, as it
+# does for lossless WebP; lossy WebP doesn't record one, so gets 90.
+# ImageMagick can't write AVIF in Ubuntu's repositories (it silently makes
+# a PNG instead), so ffmpeg does, or an AVIF with transparency becomes a
+# PNG. Helper for shrinkImage.
 # Globals:
-#   SIL_SHRINK, SIL_SHRINKVID, SIL_SHRINKTRIGGER, SIL_SHRINKMINSAVE,
-#   SIL_SHRINKMINQUAL, SIL_FLATTEN; sets _silShrinkNote
+#   SIL_MAXEDGE
 # Arguments:
 #   $1 - Image path
-#   $2 - Name of the variable to receive the path to keep (the shrunk
-#        copy or the original). A variable rather than STDOUT so that
-#        missing tools can halt (msgError) instead of dying in a subshell
+#   $2 - Its format, as from imageFormat
+#   $3 - Name of the variable to receive the copy's path, a temporary file
+# Outputs:
+#   A warning to STDERR on failure
+# Returns:
+#   0 on success, 1 if it could not be resized, leaving no copy; halts
+#   (msgError) if ffmpeg is needed and missing
+#######################################
+function resizeToEdge {
+    local _reSrc="$1" _reFormat="$2" _reOut _rePng="" _reErr _reRc=0 _reCoder
+    local -a _reOps=(-resize "${SIL_MAXEDGE}x${SIL_MAXEDGE}>")
+    _reCoder="$_reFormat"
+    case "$_reFormat" in
+        AVIF)
+            _reCoder=PNG
+            if hasTransparency "$_reSrc"; then
+                msgNote "[i] AVIF has transparency, which SIL can't write: storing it as PNG"
+                _reFormat=PNG
+            else
+                requireTool ffmpeg ffmpeg "resize AVIF images (MAXEDGE parameter)"
+            fi
+            ;;
+        ## The frame may not fill the GIF's canvas
+        GIF) _reOps=(-coalesce "${_reOps[@]}") ;;
+        WEBP)
+            [[ "$(identify -format '%Q' "${_reSrc}[0]" 2> /dev/null)" == 100 ]] \
+                || _reOps+=(-quality 90)
+            ;;
+    esac
+    ## PNG otherwise records the file's times, so the same image downloaded
+    ## twice (REFETCH) would be stored as two different files
+    _reOps+=(+set date:create +set date:modify)
+
+    _reOut="$(silMktemp ".$(formatSuffix "$_reFormat")")" || return 1
+    if [[ "$_reFormat" == AVIF ]]; then
+        if ! _rePng="$(silMktemp .png)"; then
+            rm -f -- "$_reOut"
+            return 1
+        fi
+    fi
+    _reErr="$(convert "$(magickInput "$_reSrc")[0]" "${_reOps[@]}" \
+        "$_reCoder:${_rePng:-$_reOut}" 2>&1)" || _reRc=$?
+    if (( _reRc == 0 )) && [[ -n "$_rePng" ]]; then
+        ## Full color resolution (yuv444p), and colors tagged as what they
+        ## are, as readers otherwise guess
+        _reErr="$(ffmpeg -v error -y -i "file:$_rePng" \
+            -vf scale=out_color_matrix=bt709:out_range=full -color_range pc \
+            -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 \
+            -c:v libaom-av1 -still-picture 1 -crf 15 -b:v 0 -cpu-used 4 \
+            -pix_fmt yuv444p -f avif "file:$_reOut" 2>&1 < /dev/null)" || _reRc=$?
+    fi
+    [[ -n "$_rePng" ]] && rm -f -- "$_rePng"
+    if (( _reRc )) || [[ ! -s "$_reOut" ]]; then
+        rm -f -- "$_reOut"
+        msgWarn "[!] The image could not be resized to MAXEDGE, keeping its full dimensions
+    $_reErr"
+        return 1
+    fi
+    printf -v "$3" '%s' "$_reOut"
+}
+
+#######################################
+# Check a resized copy that is to be kept (MAXEDGE): its PSNR against the
+# original, scaled to match, must be at least SHRINKMINPSNR. Helper for
+# shrinkImage.
+# Globals:
+#   SIL_SHRINKMINPSNR, SIL_MAXEDGE, _silEdgeResize, _silShrinkNote; sets
+#   _silShrinkNote, _silShrinkFailDetail, _silFailHints
+# Arguments:
+#   $1 - Original image
+#   $2 - Resized copy
+# Returns:
+#   0 if it should be kept; 2 if it failed the check
+#######################################
+function verifyResized {
+    local psnr psnrNote="" minPsnr="${SIL_SHRINKMINPSNR:-0}" sizes unshrunk=""
+    sizes="$(humanSize "$(stat -c %s -- "$1")") -> $(humanSize "$(stat -c %s -- "$2")")"
+    if [[ "$minPsnr" != 0 ]]; then
+        msgStatus "  Checking the resized copy against the original"
+        if ! psnr="$(imagePsnr "$1" "$2")"; then
+            _silShrinkFailDetail="Resized copy could not be compared with the original"
+            return 2
+        fi
+        if [[ "$psnr" == identical ]]; then
+            psnrNote=" (identical)"
+        elif awk -v p="$psnr" -v m="$minPsnr" 'BEGIN { exit !(p < m) }'; then
+            printf -v _silShrinkFailDetail '%s\n%s\n%s' \
+                "PSNR $psnr dB <- below SHRINKMINPSNR" "$_silEdgeResize, $sizes" \
+                "SHRINKMINPSNR=$minPsnr   MAXEDGE=$SIL_MAXEDGE"
+            _silFailHints="MAXEDGE SHRINKMINPSNR"
+            return 2
+        else
+            psnrNote=" (PSNR $psnr dB)"
+        fi
+    fi
+    ## Why SHRINK then left it, eg 'As is (transparent; ...)'
+    [[ -n "$_silShrinkNote" ]] && unshrunk=", not shrunk ${_silShrinkNote#As is }"
+    _silShrinkNote="$_silEdgeResize, $sizes$psnrNote$unshrunk"
+}
+
+#######################################
+# Shrink a still image to JPEG of about SIL_SHRINK bytes (SHRINK), if it is
+# large enough and can be. Helper for shrinkImage.
+# Globals:
+#   SIL_SHRINK, SIL_SHRINKTRIGGER, SIL_FLATTEN; sets _silShrinkNote
+# Arguments:
+#   $1 - Image to encode: the original, or its resized pixels held
+#        losslessly (MAXEDGE)
+#   $2 - File size to measure from, in bytes: the original's, or that of
+#        its resized copy
+#   $3 - Name of the variable to receive the path of the shrunk JPEG, a
+#        temporary file; only set when it should be kept
 # Outputs:
 #   Warnings to STDERR
 # Returns:
-#   0 normally, with the path to keep set; 2 if the shrunk copy failed its
+#   As encodeShrunk: 0 keep the JPEG, 1 keep what it was made from, 2 the
+#   JPEG failed its check
+#######################################
+function shrinkStill {
+    local _ssSrc="$1" _ssBytes="$2" _ssTrigger _ssRef="$1" _ssOut _ssRc=0
+    _ssTrigger="$(awk -v t="$SIL_SHRINK" -v f="${SIL_SHRINKTRIGGER:-2}" \
+        'BEGIN { printf "%d", t * f }')"
+    if (( _ssBytes < _ssTrigger )); then
+        _silShrinkNote="As is ($(humanSize "$_ssBytes") < $(humanSize "$_ssTrigger"))"
+        return 1
+    fi
+    if hasTransparency "$_ssSrc"; then
+        if ! flagIsSet FLATTEN; then
+            _silShrinkNote="As is (transparent; set FLATTEN to shrink onto white)"
+            return 1
+        fi
+        _ssRef="$(silMktemp .png)" || return 1
+    fi
+    if ! _ssOut="$(silMktemp .jpg)"; then
+        [[ "$_ssRef" != "$_ssSrc" ]] && rm -f -- "$_ssRef"
+        return 1
+    fi
+    encodeShrunk "$_ssSrc" "$_ssRef" "$_ssOut" "$_ssBytes" || _ssRc=$?
+    [[ "$_ssRef" != "$_ssSrc" ]] && rm -f -- "$_ssRef"
+    if (( _ssRc )); then
+        rm -f -- "$_ssOut"
+        return "$_ssRc"
+    fi
+    printf -v "$3" '%s' "$_ssOut"
+}
+
+#######################################
+# Resize and shrink an image, as set. Animations and videos go to
+# shrinkAnimation (SHRINKVID). Other images over MAXEDGE pixels along
+# their longest edge are first scaled down to it (resizeToEdge), then
+# re-encoded as JPEG of about SIL_SHRINK bytes (ImageMagick jpeg:extent),
+# at a still lower resolution if that is needed to stay at or above
+# SHRINKMINQUAL. That JPEG is made from the resized pixels, not the resized
+# copy, so it is only compressed once. If shrinking is off, not triggered,
+# not possible or saves too little, the resized copy is kept, or the
+# original if it was not resized.
+# Transparent images are only shrunk to JPEG with FLATTEN, which places
+# them on a white background first.
+# A kept copy is a new temporary file (silMktemp) that the caller
+# removes when done; the original is never modified.
+# Globals:
+#   SIL_MAXEDGE, SIL_SHRINK, SIL_SHRINKVID, SIL_SHRINKTRIGGER,
+#   SIL_SHRINKMINSAVE, SIL_SHRINKMINQUAL, SIL_FLATTEN; sets
+#   _silShrinkNote, _silEdgeResize, _silShrinkFailDetail
+# Arguments:
+#   $1 - Image path
+#   $2 - Name of the variable to receive the path to keep (the resized or
+#        shrunk copy, or the original). A variable rather than STDOUT so
+#        that missing tools can halt (msgError) instead of dying in a
+#        subshell
+# Outputs:
+#   Warnings to STDERR
+# Returns:
+#   0 normally, with the path to keep set; 2 if the copy failed its
 #   check (see _silShrinkFailDetail), so the image should not be added;
-#   halts (msgError) if ImageMagick or (for animations)
+#   halts (msgError) if ImageMagick or (for animations and AVIF)
 #   ffmpeg are missing
 #######################################
 function shrinkImage {
     local _src="$1" _resultVar="$2"
-    local _target="${SIL_SHRINK:-0}"
+    local _target="${SIL_SHRINK:-0}" _edge="${SIL_MAXEDGE:-0}"
     _silShrinkNote=""
+    _silEdgeResize=""
+    _silShrinkFailDetail=""
     printf -v "$_resultVar" '%s' "$_src"
-    (( _target > 0 )) || [[ "${SIL_SHRINKVID:-OFF}" != OFF ]] || return 0
+    (( _target > 0 || _edge > 0 )) || [[ "${SIL_SHRINKVID:-OFF}" != OFF ]] || return 0
 
-    requireTool convert imagemagick "shrink images (SHRINK parameter)"
+    requireTool convert imagemagick "resize and shrink images (MAXEDGE and SHRINK parameters)"
 
     if isAnimated "$_src"; then
         shrinkAnimation "$_src" "$_resultVar"
         return
     fi
-    (( _target > 0 )) || return 0
 
-    local _srcBytes _trigger
-    _srcBytes="$(stat -c %s -- "$_src")"
-    _trigger="$(awk -v t="$_target" -v f="${SIL_SHRINKTRIGGER:-2}" \
-        'BEGIN { printf "%d", t * f }')"
-    if (( _srcBytes < _trigger )); then
-        _silShrinkNote="As is ($(humanSize "$_srcBytes") < $(humanSize "$_trigger"))"
-        return 0
-    fi
-
-    local _ref="$_src"
-    if hasTransparency "$_src"; then
-        if ! flagIsSet FLATTEN; then
-            _silShrinkNote="As is (transparent; set FLATTEN to shrink onto white)"
-            return 0
+    local _dims _format _sized="" _pixels="$_src" _out="" _rc=1
+    local -a _canvas=()
+    if (( _edge > 0 )) && _dims="$(imageDimensions "$_src")" \
+        && (( ${_dims%x*} > _edge || ${_dims#*x} > _edge )); then
+        msgStatus "  Resizing $_dims to at most $_edge pixels"
+        _format="$(imageFormat "$_src")"
+        [[ "$_format" == GIF ]] && _canvas=(-coalesce)
+        if resizeToEdge "$_src" "$_format" _sized; then
+            _silEdgeResize="resized $_dims -> $(imageDimensions "$_sized")"
         fi
-        _ref="$(silMktemp .png)" || return 0
     fi
 
-    local _out
-    if ! _out="$(silMktemp .jpg)"; then
-        [[ "$_ref" != "$_src" ]] && rm -f -- "$_ref"
+    if (( _target > 0 )); then
+        if [[ -n "$_sized" ]]; then
+            ## MIFF is ImageMagick's own format, holding pixels losslessly
+            ## with their profiles and orientation
+            if ! _pixels="$(silMktemp .miff)" || ! convert "$(magickInput "$_src")[0]" \
+                "${_canvas[@]}" -resize "${_edge}x${_edge}>" "$_pixels" 2> /dev/null; then
+                [[ -n "$_pixels" ]] && rm -f -- "$_pixels"
+                _pixels="$_sized"
+            fi
+        fi
+        _rc=0
+        shrinkStill "$_pixels" "$(stat -c %s -- "${_sized:-$_src}")" _out || _rc=$?
+        [[ "$_pixels" != "$_src" && "$_pixels" != "$_sized" ]] && rm -f -- "$_pixels"
+    fi
+
+    if (( _rc == 0 )); then
+        [[ -n "$_silEdgeResize" ]] && _silShrinkNote="$_silEdgeResize, $_silShrinkNote"
+        [[ -n "$_sized" ]] && rm -f -- "$_sized"
+        printf -v "$_resultVar" '%s' "$_out"
         return 0
     fi
-    local _rc=0
-    _silShrinkFailDetail=""
-    encodeShrunk "$_src" "$_ref" "$_out" "$_srcBytes" || _rc=$?
-    if (( _rc == 0 )); then
-        printf -v "$_resultVar" '%s' "$_out"
-    else
-        rm -f -- "$_out"
+    if [[ -n "$_sized" ]]; then
+        (( _rc == 2 )) || verifyResized "$_src" "$_sized" || _rc=$?
+        if (( _rc == 2 )); then
+            rm -f -- "$_sized"
+        else
+            printf -v "$_resultVar" '%s' "$_sized"
+        fi
     fi
-    [[ "$_ref" != "$_src" ]] && rm -f -- "$_ref"
     (( _rc == 2 )) && return 2
     return 0
 }

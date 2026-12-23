@@ -165,8 +165,8 @@
    * The import settings a refetch lists, commented out, for the user to
    * change (WEB-27), in order; BUILDWEB records their values.
    */
-  const IMPORT_SETTINGS = ['SHRINK', 'SHRINKTRIGGER', 'SHRINKMINSAVE', 'SHRINKMINQUAL', 'SHRINKMINPSNR',
-    'FLATTEN', 'SHRINKVID', 'SHRINKVIDPSNR', 'REFETCHPSNR'];
+  const IMPORT_SETTINGS = ['MAXEDGE', 'SHRINK', 'SHRINKTRIGGER', 'SHRINKMINSAVE', 'SHRINKMINQUAL',
+    'SHRINKMINPSNR', 'FLATTEN', 'SHRINKVID', 'SHRINKVIDPSNR', 'REFETCHPSNR'];
   /** Target written in COPY and MOVE blocks, for the user to replace. SIL refuses it. */
   const SEND_PLACEHOLDER = 'update/this/path/to/your/desired/destination/library';
   /** Upper edge of the size histogram's first bin, in bytes; each next one doubles (WEB-10). */

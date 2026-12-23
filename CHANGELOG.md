@@ -14,6 +14,20 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* `MAXEDGE` limits the dimensions of still images, in pixels along the longest
+  edge, eg `MAXEDGE=1920`. A larger image is scaled down as it is added, keeping
+  its format and transparency, with or without `SHRINK`. `REFETCH` of a hash
+  brings an image already stored under the limit ([REQ-07])
+* WebSIL: a queued `SILREFETCH` lists `MAXEDGE` among the import settings that
+  can be changed ([WEB-27])
+
+### Fixed
+
+* The message halting on an invalid parameter value shows the value refused,
+  which was always blank ([UI-03])
+
 ### Internal
 
 * Requirements for limits on dimensions in pixels, `MAXEDGE` and `MAXVIDEDGE`
@@ -544,3 +558,4 @@ The initial release.
 [WEB-44]: docs/requirements.md#web-44
 [WEB-45]: docs/requirements.md#web-45
 [WEB-46]: docs/requirements.md#web-46
+[UI-03]: docs/requirements.md#ui-03

@@ -326,6 +326,18 @@ libHash() {
   assert_output --partial "$TEST_SANDBOX/b: DUPE ${png:0:12}"
 }
 
+# bats test_tags=REQ-07
+@test "the target's MAXEDGE resizes the copy, not the original" {
+  printf 'MAXEDGE=100\n' > b/sil.conf
+  printf 'COPY a -> b\n%s\n' "$png" > m.txt
+  run "$sil" m.txt
+  assert_success
+  assert_output --partial "$TEST_SANDBOX/b: SHRINK "
+  assert_output --partial "resized 320x240 -> 100x75"
+  assert_equal "$(identify -format '%wx%h' b/images/*/*.png)" 100x75
+  assert_equal "$(libHash a png)" "$png"
+}
+
 @test "COPY and MOVE halt on the command line; STOPCOPY is ignored there" {
   run "$sil" LIBRARY=a 'COPY=a -> b' "$png"
   assert_failure

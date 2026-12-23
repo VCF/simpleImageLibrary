@@ -29,6 +29,8 @@ of standard open source tools, and aims to stay simple.
 * **Shrinking** to save disk space: still images are converted to JPEG at a
   target size, and animations and videos to animated AVIF. A shrunk image is
   only kept if it still looks like the original
+* **Resizing**: still images with more pixels than you need can be scaled down
+  as they are added (`MAXEDGE`)
 * **Maintenance**: `CHECK` finds problems and `REBUILD` repairs them from the
   stored images
 * **Git-ready libraries**, set up so that images added by different people merge
@@ -207,6 +209,7 @@ types are:
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
 | `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
+| `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. A larger one is scaled down, keeping its format and transparency. Applies as images are added, or downloaded again with `REFETCH` |
 | `SHRINK` | Size | `0` (off) | G L C M | Target size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images at least this many times `SHRINK` |
 | `SHRINKMINSAVE` | Percent | `25%` | G L C M | Keep the original unless shrinking saves at least this much. Also applies to `SHRINKVID` |
@@ -378,9 +381,9 @@ To share the page with people who clone the library but don't run `sil`, run
 Audio metadata and cover art are read through a cache, `web/cache/`, so a
 build reads only the audio files that are new or have changed (about 45 ms a
 file over NFS, or 8 minutes for 10,000 tracks read in full). Covers there are
-capped at 800 pixels and follow the `SHRINK` in `sil.conf` (not a one-off on
-the command line); changing that, or the fields SIL knows, empties the cache,
-and the next build reads every file again. The
+capped at 800 pixels and follow the `MAXEDGE` and `SHRINK` in `sil.conf` (not
+a one-off on the command line); changing those, or the fields SIL knows,
+empties the cache, and the next build reads every file again. The
 cache is derived, so deleting it is safe, at the cost of one slow build. It
 is always kept out of git, `GITWEB` or not, as purchased covers belong to the
 store: a clone shows no covers until its first `BUILDWEB`.

@@ -478,9 +478,9 @@ def test_tag_added_from_the_menu_in_the_view_shows_at_once(page):
 # The commented import settings a refetch lists, from the test library's
 # defaults (its sil.conf sets none, and HOME is the sandbox's)
 IMPORT_LINES = [
-    "# SHRINK=0", "# SHRINKTRIGGER=2", "# SHRINKMINSAVE=25", "# SHRINKMINQUAL=40",
-    "# SHRINKMINPSNR=30", "# FLATTEN=off", "# SHRINKVID=OFF", "# SHRINKVIDPSNR=18",
-    "# REFETCHPSNR=18"]
+    "# MAXEDGE=0", "# SHRINK=0", "# SHRINKTRIGGER=2", "# SHRINKMINSAVE=25",
+    "# SHRINKMINQUAL=40", "# SHRINKMINPSNR=30",
+    "# FLATTEN=off", "# SHRINKVID=OFF", "# SHRINKVIDPSNR=18", "# REFETCHPSNR=18"]
 
 
 @pytest.mark.req("WEB-27", "WEB-23")
@@ -495,9 +495,9 @@ def test_refetch_queues_at_once_listing_the_import_settings_to_edit(page):
     lines = pending_manifest(page)
     todo = lines.index("# TODO: The settings below are the library's import settings. You may wish")
     assert lines[todo + 1] == "# to uncomment and change some of them, eg SHRINK"
-    assert lines[todo + 2:todo + 11] == IMPORT_LINES
-    assert lines[todo + 11:todo + 14] == ["REFETCH", h, "REFETCH=off"]
-    assert lines[todo + 14].startswith("# A setting uncommented above stays set to the end")
+    assert lines[todo + 2:todo + 12] == IMPORT_LINES
+    assert lines[todo + 12:todo + 15] == ["REFETCH", h, "REFETCH=off"]
+    assert lines[todo + 15].startswith("# A setting uncommented above stays set to the end")
     # Nothing sets SHRINK, and the block ends the file
     assert "SHRINK=" not in lines
     assert lines[-2:] == ["# A setting uncommented above stays set to the end of this file, where",

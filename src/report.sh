@@ -3,7 +3,7 @@
 ## Meaning of each outcome tag, for the report legends (REQ-08)
 declare -gA _silOutcomeMeaning=(
     [ADDED]="Recovered and added to the library"
-    [SHRINK]="Recovered, shrunk and added"
+    [SHRINK]="Recovered, shrunk or resized, and added"
     [UPGRADED]="Replaced a smaller copy in the library, keeping its tags (KEEPLARGER)"
     [REFETCHED]="Downloaded again from its source, replacing the stored image and keeping its tags (REFETCH of a hash)"
     [DUPE]="Already in the library; the hash is of the existing image"

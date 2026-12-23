@@ -28,10 +28,11 @@ declare -gA _silRunHints=()
 
 ## Reload advice for each parameter a failed check names (UI-04), in the
 ## order it is given
-declare -ga _silHintOrder=(SHRINK SHRINKVID SHRINKMINPSNR SHRINKVIDPSNR
+declare -ga _silHintOrder=(SHRINK MAXEDGE SHRINKVID SHRINKMINPSNR SHRINKVIDPSNR
     SHRINKMINQUAL REFETCHPSNR)
 declare -gA _silHintText=(
     [SHRINK]="Increase SHRINK (maximum allowed image size)"
+    [MAXEDGE]="Increase MAXEDGE (most pixels allowed along the longest edge)"
     [SHRINKVID]="Increase SHRINKVID (animation quality: LOW, MEDIUM, HIGH)"
     [SHRINKMINPSNR]="Decrease SHRINKMINPSNR (similarity between original image and altered one)"
     [SHRINKVIDPSNR]="Decrease SHRINKVIDPSNR (similarity of altered animation to original)"
@@ -146,7 +147,7 @@ function setOutcome {
 
 #######################################
 # Add a recovered file to the library (REQ-05, REQ-07): check it is a
-# supported image, shrink it, then store it, or match it to a similar
+# supported image, resize and shrink it, then store it, or match it to a similar
 # stored image, which KEEPLARGER may replace with it. Given an image to
 # replace (REFETCH of a hash), the file must first show the same picture
 # as that image (refetchMatches; NOMATCH otherwise). It is then shrunk as

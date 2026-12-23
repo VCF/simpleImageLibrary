@@ -223,6 +223,26 @@ teardown() {
   assert_equal "$SIL_SHRINK" 512000
 }
 
+@test "pixels parameters accept a whole number, with or without px, or 0" {
+  local -A cases=([1920]=1920 [1920px]=1920 ['1920 PX']=1920 [16]=16 [0]=0 [0800]=800)
+  local in
+  assert_equal "$SIL_MAXEDGE" 0
+  for in in "${!cases[@]}"; do
+    setParamToken "MAXEDGE=$in"
+    assert_equal "$SIL_MAXEDGE" "${cases[$in]}"
+  done
+}
+
+@test "pixels parameters refuse a file size, saying the value is in pixels" {
+  local bad
+  for bad in 500kb 2mb 15 1 -100 19.5 50% big 99999999999999999999; do
+    run setParamToken "MAXEDGE=$bad"
+    assert_failure
+    assert_output --partial "Invalid pixels for MAXEDGE: '$bad'"
+    assert_output --partial "a number of pixels, 16 or more, not a file size"
+  done
+}
+
 @test "percent parameters accept optional %, range 0-100" {
   setParamToken "SHRINKMINSAVE=30%"
   assert_equal "$SIL_SHRINKMINSAVE" 30
@@ -377,6 +397,7 @@ teardown() {
 @test "invalid size halts with examples and source" {
   run setParamToken "SHRINK=huge" "my.conf line 3"
   assert_failure
+  assert_output --partial "Invalid size for SHRINK: 'huge'"
   assert_output --partial "Expected eg: 500kb"
   assert_output --partial "my.conf line 3"
 }

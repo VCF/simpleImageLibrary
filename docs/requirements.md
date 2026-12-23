@@ -147,8 +147,8 @@ See also [REQ-02](#req-02) for accepted mechanisms to specify parameters
 * This covers:
   * `SHRINKFAIL`, given on three lines: the PSNR and the limit it fell below
     (`SHRINKMINPSNR`, or `SHRINKVIDPSNR`); the sizes before and after, and the
-    JPEG quality reached or how `SHRINKMINQUAL` resized the image; then the
-    settings involved, as `NAME=value`:
+    JPEG quality reached or how `MAXEDGE` or `SHRINKMINQUAL` resized the image;
+    then the settings involved, as `NAME=value`:
 
     ```
     [!] [SHRINKFAIL] PSNR 23.4 dB <- below SHRINKMINPSNR

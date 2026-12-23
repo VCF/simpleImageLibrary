@@ -360,6 +360,196 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+# --- MAXEDGE -----------------------------------------------------------
+
+## Fail unless an image has this format and these dimensions
+## Arguments: $1 - image; $2 - eg 'PNG 300x200'
+assert_image() {
+  assert_equal "$(imageFormat "$1") $(imageDimensions "$1")" "$2"
+}
+
+@test "MAXEDGE scales down the longest edge, with SHRINK off, keeping the format" {
+  SIL_SHRINK=0
+  SIL_MAXEDGE=300
+  shrinkImage big.png kept
+  assert_image "$kept" "PNG 300x200"
+  assert_equal "${kept##*.}" png
+  assert_regex "$_silShrinkNote" "^resized 600x400 -> 300x200, [0-9.]+ [KM]B -> [0-9.]+ [KM]B \((identical|PSNR [0-9.]+ dB)\)$"
+  assert_image big.png "PNG 600x400"
+  run find "$TEST_SANDBOX/.tmp" -type f
+  assert_output "$kept"
+  ## Height, when that is the longest
+  convert big.png -rotate 90 "tall one.png"
+  shrinkImage "tall one.png" kept
+  assert_image "$kept" "PNG 200x300"
+}
+
+@test "an image within MAXEDGE is left as it is, never enlarged" {
+  SIL_SHRINK=0
+  local edge
+  for edge in 600 5000; do
+    SIL_MAXEDGE="$edge"
+    shrinkImage big.png kept
+    assert_equal "$kept" big.png
+    assert_equal "$_silShrinkNote" ""
+  done
+  assert_no_temp_files
+}
+
+@test "MAXEDGE is strict: SHRINKTRIGGER and SHRINKMINSAVE don't apply" {
+  SIL_SHRINK=0
+  SIL_SHRINKTRIGGER=1000
+  SIL_SHRINKMINSAVE=100
+  SIL_MAXEDGE=599
+  shrinkImage big.png kept
+  assert_image "$kept" "PNG 599x399"
+}
+
+@test "MAXEDGE keeps a JPEG's quality" {
+  SIL_SHRINK=0
+  SIL_MAXEDGE=300
+  convert big.png -quality 71 q.jpg
+  shrinkImage q.jpg kept
+  assert_image "$kept" "JPEG 300x200"
+  assert_equal "$(identify -format '%Q' "$kept")" 71
+}
+
+@test "MAXEDGE keeps the format of WebP, GIF, BMP, TIFF and AVIF, whatever the file is called" {
+  SIL_SHRINK=0
+  SIL_MAXEDGE=301
+  local -A made=([webp]=WEBP [gif]=GIF [bmp]=BMP3 [tif]=TIFF)
+  local ext
+  for ext in "${!made[@]}"; do
+    convert big.png "${made[$ext]}:a  file"
+    shrinkImage "a  file" kept
+    assert_image "$kept" "${made[$ext]} 301x201"
+    assert_equal "${kept##*.}" "$ext"
+  done
+  ffmpeg -v error -y -i big.png -c:v libaom-av1 -still-picture 1 -crf 10 -f avif "a  file" < /dev/null
+  shrinkImage "a  file" kept
+  assert_image "$kept" "AVIF 301x201"
+  assert_equal "$(file -b --mime-type "$kept")" image/avif
+}
+
+@test "MAXEDGE keeps lossless WebP lossless" {
+  SIL_SHRINK=0
+  SIL_MAXEDGE=300
+  convert big.png -define webp:lossless=true big.webp
+  shrinkImage big.webp kept
+  LC_ALL=C grep -qaF VP8L "$kept"
+}
+
+@test "MAXEDGE keeps transparency; an AVIF with it becomes a PNG, with a note" {
+  SIL_SHRINK=0
+  SIL_MAXEDGE=300
+  convert big.png -alpha set -channel A -evaluate set 50% +channel alpha.png
+  shrinkImage alpha.png kept
+  assert_image "$kept" "PNG 300x200"
+  hasTransparency "$kept"
+  ## Not every ffmpeg can write a transparent AVIF, so stand in for one
+  imageFormat() { [[ "$1" == alpha.png ]] && printf 'AVIF\n' || printf 'PNG\n'; }
+  shrinkImage alpha.png kept 2> err.txt
+  assert_equal "${kept##*.}" png
+  hasTransparency "$kept"
+  run cat err.txt
+  assert_output --partial "[i] AVIF has transparency"
+}
+
+@test "MAXEDGE leaves animations alone" {
+  makeAnimation anim.gif
+  SIL_SHRINK=0
+  SIL_MAXEDGE=100
+  shrinkImage anim.gif kept
+  assert_equal "$kept" anim.gif
+  assert_no_temp_files
+}
+
+@test "MAXEDGE then SHRINK: one JPEG, made from the resized pixels" {
+  SIL_MAXEDGE=500
+  SIL_SHRINK=$(( 40 * 1024 ))
+  convert() {
+    printf '%s\n' "$*" >> convert.log
+    command convert "$@"
+  }
+  convert big.png -quality 95 big.jpg
+  shrinkImage big.jpg kept
+  assert_image "$kept" "JPEG 500x333"
+  (( $(stat -c %s "$kept") <= SIL_SHRINK ))
+  assert_regex "$_silShrinkNote" "^resized 600x400 -> 500x333, .* KB \(saved [0-9]+%, PSNR [0-9.]+ dB\)$"
+  run grep jpeg:extent convert.log
+  assert_output --regexp "^[^ ]*\.miff\[0\] "
+  run find "$TEST_SANDBOX/.tmp" -type f
+  assert_output "$kept"
+}
+
+@test "SHRINKTRIGGER is measured from the resized image, which is then kept" {
+  SIL_MAXEDGE=100
+  (( $(stat -c %s big.png) > 2 * SIL_SHRINK ))
+  shrinkImage big.png kept
+  assert_image "$kept" "PNG 100x67"
+  assert_regex "$_silShrinkNote" "^resized 600x400 -> 100x67, .*, not shrunk \([0-9.]+ KB < 200.0 KB\)$"
+}
+
+@test "SHRINKMINQUAL can reduce the dimensions below MAXEDGE" {
+  SIL_MAXEDGE=500
+  SIL_SHRINK=$(( 15 * 1024 ))
+  SIL_SHRINKMINQUAL=80
+  shrinkImage big.png kept
+  (( $(identify -format '%w' "$kept") < 500 ))
+  assert_regex "$_silShrinkNote" "^resized 600x400 -> 500x333, .*, resized 500x333 -> [0-9]+x[0-9]+ \(quality [0-9]+\)$"
+}
+
+@test "a transparent image is resized when SHRINK leaves it, and says why" {
+  convert big.png -alpha set -channel A -evaluate set 50% +channel alpha.png
+  SIL_MAXEDGE=500
+  SIL_SHRINK=1024
+  shrinkImage alpha.png kept
+  assert_image "$kept" "PNG 500x333"
+  [[ "$_silShrinkNote" == *", not shrunk (transparent; set FLATTEN to shrink onto white)" ]]
+}
+
+# bats test_tags=UI-04
+@test "a resized copy too far from the original is rejected, naming MAXEDGE" {
+  SIL_SHRINK=0
+  SIL_MAXEDGE=300
+  SIL_SHRINKMINPSNR=99
+  convert big.png -quality 60 q.jpg
+  local rc=0
+  shrinkImage q.jpg kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  mapfile -t lines <<< "$_silShrinkFailDetail"
+  assert_regex "${lines[0]}" "^PSNR [0-9.]+ dB <- below SHRINKMINPSNR$"
+  assert_regex "${lines[1]}" "^resized 600x400 -> 300x200, "
+  assert_equal "${lines[2]}" "SHRINKMINPSNR=99   MAXEDGE=300"
+  assert_equal "$_silFailHints" "MAXEDGE SHRINKMINPSNR"
+  assert_no_temp_files
+  ## With SHRINK too, its rejected JPEG names both
+  SIL_SHRINK=$(( 10 * 1024 ))
+  rc=0
+  shrinkImage big.png kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  mapfile -t lines <<< "$_silShrinkFailDetail"
+  assert_regex "${lines[1]}" "^resized 600x400 -> 300x200, "
+  assert_regex "${lines[2]}" "SHRINK=10KB .*MAXEDGE=300$"
+  assert_no_temp_files
+  SIL_SHRINK=0
+  SIL_SHRINKMINPSNR=0
+  shrinkImage q.jpg kept
+  assert_image "$kept" "JPEG 300x200"
+}
+
+@test "if the image can't be resized, it is kept at full dimensions, with a warning" {
+  SIL_SHRINK=0
+  SIL_MAXEDGE=300
+  convert() { echo "stand-in failure" >&2; return 1; }
+  shrinkImage big.png kept 2> err.txt
+  assert_equal "$kept" big.png
+  run cat err.txt
+  assert_output --partial "could not be resized to MAXEDGE, keeping its full dimensions"
+  assert_output --partial "stand-in failure"
+  assert_no_temp_files
+}
+
 # --- SHRINKVID ---------------------------------------------------------
 
 @test "SHRINKVID shrinks an animated GIF to AVIF, keeping its timing" {

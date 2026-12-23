@@ -42,7 +42,7 @@ declare -g _silWebCacheProbeMs=50
 declare -g _silWebAudioCount=0 _silWebAudioRead=0
 
 ## The parameters the cache's art follows, as shrinkImage reads them
-declare -ga _silWebArtParams=(SHRINK SHRINKTRIGGER SHRINKMINSAVE SHRINKMINQUAL SHRINKMINPSNR FLATTEN)
+declare -ga _silWebArtParams=(MAXEDGE SHRINK SHRINKTRIGGER SHRINKMINSAVE SHRINKMINQUAL SHRINKMINPSNR FLATTEN)
 
 #######################################
 # Path of the library's web page cache.
@@ -81,11 +81,12 @@ function webArtConf {
 
 #######################################
 # The rules the cache's values depend on, as one SHA-1: the field list
-# (TAG-05) and the art rule (the pixel cap, and SHRINK with the parameters
-# it reads, REQ-07, as webCacheUpdate sets them from webArtConf), so
-# changing any of them reads every file again.
+# (TAG-05) and the art rule (the pixel cap, and MAXEDGE and SHRINK with the
+# parameters it reads, REQ-07, as webCacheUpdate sets them from webArtConf), so
+# changing any of them reads every file again. MAXEDGE is only named when
+# set, so caches made before SIL had it are kept.
 # Globals:
-#   _silFieldListFile, _silWebArtPixels, SIL_SHRINK, SIL_SHRINKTRIGGER,
+#   _silFieldListFile, _silWebArtPixels, SIL_MAXEDGE, SIL_SHRINK, SIL_SHRINKTRIGGER,
 #   SIL_SHRINKMINSAVE, SIL_SHRINKMINQUAL, SIL_SHRINKMINPSNR, SIL_FLATTEN
 # Outputs:
 #   The SHA-1 to STDOUT
@@ -96,6 +97,7 @@ function webCacheRules {
         printf 'art %s SHRINK=%s SHRINKTRIGGER=%s SHRINKMINSAVE=%s SHRINKMINQUAL=%s SHRINKMINPSNR=%s FLATTEN=%s\n' \
             "$_silWebArtPixels" "${SIL_SHRINK:-0}" "${SIL_SHRINKTRIGGER:-}" "${SIL_SHRINKMINSAVE:-}" \
             "${SIL_SHRINKMINQUAL:-}" "${SIL_SHRINKMINPSNR:-}" "${SIL_FLATTEN:-0}"
+        (( ${SIL_MAXEDGE:-0} > 0 )) && printf 'MAXEDGE=%s\n' "$SIL_MAXEDGE"
     } | sha1sum | cut -c 1-40
 }
 
@@ -117,7 +119,7 @@ function webCacheCheckVersion {
     line="$(grep -v '^#' -- "$cache/version" 2> /dev/null | head -n 1)"
     [[ "$line" == "$want" ]] && [[ -d "$cache/audio" && -d "$cache/art" ]] && return 0
     if [[ -n "$(find "$cache/audio" "$cache/art" -type f -print -quit 2> /dev/null)" ]]; then
-        msgNote "[i] Emptied the page's audio cache, web/cache/: SIL's fields or the art settings (SHRINK) have changed, so every audio file is read again"
+        msgNote "[i] Emptied the page's audio cache, web/cache/: SIL's fields or the art settings (MAXEDGE, SHRINK) have changed, so every audio file is read again"
     fi
     rm -rf -- "$cache/audio" "$cache/art"
     mkdir -p -- "$cache/audio" "$cache/art" || return 1
@@ -147,11 +149,12 @@ function webCacheValue {
 }
 
 #######################################
-# Scale a picture down to fit _silWebArtPixels each way, if larger, keeping
-# its format. JPEG keeps its quality, as ImageMagick reuses the quality it
-# estimates from the original.
+# Scale a picture down to fit _silWebArtPixels each way, or MAXEDGE if that
+# is less, so it is encoded once, if larger, keeping its format. JPEG keeps
+# its quality, as ImageMagick reuses the quality it estimates from the
+# original.
 # Globals:
-#   _silWebArtPixels
+#   _silWebArtPixels, SIL_MAXEDGE
 # Arguments:
 #   $1 - Picture path; replaced by the scaled copy
 # Returns:
@@ -159,6 +162,7 @@ function webCacheValue {
 #######################################
 function webArtCap {
     local pic="$1" size tmp max="$_silWebArtPixels"
+    (( ${SIL_MAXEDGE:-0} > 0 && SIL_MAXEDGE < max )) && max="$SIL_MAXEDGE"
     requireTool identify imagemagick "cap the size of cover art for the web page"
     size="$(identify -format '%w %h' -- "${pic}[0]" 2> /dev/null)" || return 1
     (( ${size% *} > max || ${size#* } > max )) || return 0
@@ -302,8 +306,8 @@ function webCacheRow {
 # Rows of files no longer stored are dropped, and art no row names is
 # removed. Only shard files whose rows changed are rewritten, each through
 # a temporary file, so an interrupted build leaves every file whole.
-# The art follows the configuration files' SHRINK (webArtConf), not this
-# run's.
+# The art follows the configuration files' MAXEDGE and SHRINK
+# (webArtConf), not this run's.
 # Globals:
 #   SIL_LIBRARY, _silWebCacheAnnounce, _silWebCacheProbeMs; sets
 #   _silWebAudioCount and _silWebAudioRead
@@ -315,7 +319,7 @@ function webCacheRow {
 function webCacheUpdate {
     local cache work id bytes modified changed path count=0 missing shard rc=0 name value
     ## Shadowed for everything called from here (webCacheRules, shrinkImage)
-    local SIL_SHRINK SIL_SHRINKTRIGGER SIL_SHRINKMINSAVE SIL_SHRINKMINQUAL SIL_SHRINKMINPSNR SIL_FLATTEN
+    local SIL_MAXEDGE SIL_SHRINK SIL_SHRINKTRIGGER SIL_SHRINKMINSAVE SIL_SHRINKMINQUAL SIL_SHRINKMINPSNR SIL_FLATTEN
     while IFS=$'\t' read -r name value; do
         printf -v "SIL_$name" '%s' "$value"
     done < <(webArtConf)

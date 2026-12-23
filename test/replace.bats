@@ -343,6 +343,52 @@ stubFetch() {
   assert_success
 }
 
+# bats test_tags=REQ-07
+@test "REFETCH of a hash brings a stored image under MAXEDGE" {
+  stubFetch
+  processURI "https://example.com/a dir/big.png" 2> /dev/null
+  SIL_TAG="My  Dog/Big one"; applyTags "$BIG" 2> /dev/null; SIL_TAG=""
+  ## Setting the limit changes nothing already stored
+  SIL_MAXEDGE=400
+  run processURI "$BIG"
+  assert_output --partial "[FOUND]"
+  assert_exists "$(storedImagePath "$BIG" png)"
+  SIL_REFETCH=1
+  run processURI "$BIG"
+  assert_success
+  assert_output --regexp "\[REFETCHED\] [0-9a-f]{12} - replaced ${BIG:0:12} \(.*, 640x480 -> 400x300,"
+  assert_not_exists "$(storedImagePath "$BIG" png)"
+  local new
+  new="$(sourceLookup "https://example.com/a dir/big.png")"
+  assert_equal "$(identify -format '%m %wx%h' "$(storedImagePath "$new" png)")" "PNG 400x300"
+  assert_link_exists "lib/tags/My Dog/Big one/$new.png"
+  assert_link_exists "lib/tags/Date/2026/2026-10-31/$new.png"
+  assert_exists "lib/replacedWithHigherRes/$BIG.png"
+  ## Again, from a newer download: the same resized file, so nothing changes
+  touch -d 2020-01-01 big.png
+  run processURI "$new"
+  assert_success
+  assert_output --partial "[DUPE] ${new:0:12}"
+  run libraryCheck
+  assert_success
+}
+
+# bats test_tags=REQ-07
+@test "REFETCH of a hash applies MAXEDGE and SHRINK to the original together" {
+  stubFetch
+  processURI https://example.com/big.png 2> /dev/null
+  SIL_MAXEDGE=400
+  SIL_SHRINK=$(( 50 * 1024 ))
+  SIL_REFETCH=1
+  run processURI "$BIG"
+  assert_success
+  assert_output --regexp "\[REFETCHED\] .*640x480 -> 400x300,"
+  local new
+  new="$(sourceLookup https://example.com/big.png)"
+  assert_equal "$(identify -format '%m' "$(storedImagePath "$new" jpg)")" JPEG
+  (( $(stat -c %s "$(storedImagePath "$new" jpg)") <= SIL_SHRINK ))
+}
+
 @test "REFETCH of a hash tries each source until one downloads" {
   stubFetch
   processURI https://example.com/small.png 2> /dev/null

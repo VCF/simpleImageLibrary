@@ -185,8 +185,8 @@ function albumRefuse {
 }
 
 #######################################
-# The cover to embed in an album's tracks: shrunk by the image SHRINK
-# rules (REQ-07) if SIL would have kept the shrunk copy, as if it were
+# The cover to embed in an album's tracks: resized and shrunk by the
+# image MAXEDGE and SHRINK rules (REQ-07) if SIL would have kept the shrunk copy, as if it were
 # loaded as an image, otherwise the original. A shrunk copy failing its
 # PSNR check gives the original, with a warning. Either way it is a
 # temporary copy, so tools that can't take every file name are given one

@@ -317,6 +317,33 @@ function mp3WithCover {
   assert_success
 }
 
+# bats test_tags=REQ-07
+@test "MAXEDGE resizes the page's art, from the configuration files only" {
+  convert -size 700x350 -seed 2 plasma:fractal big.png
+  mp3WithCover "plain one.mp3" big.png "big art.mp3"
+  rm -f -- "$(stored "$one")"
+  storeImage "big art.mp3" one
+  buildWeb 2> /dev/null
+  SIL_MAXEDGE=100
+  run buildWeb
+  refute_output --partial "Emptied"
+  confSet MAXEDGE=200
+  run buildWeb
+  assert_output --partial "[i] Emptied the page's audio cache"
+  assert_equal "$(identify -format '%wx%h' "$CACHE/art/$(sha1sum < big.png | cut -c 1-40).png")" 200x100
+  assert_equal "$SIL_MAXEDGE" 100
+}
+
+@test "with MAXEDGE off, the cache rules are those from before it existed" {
+  local old
+  old="$({
+    cat -- "$_silFieldListFile"
+    printf 'art %s SHRINK=0 SHRINKTRIGGER=2 SHRINKMINSAVE=25 SHRINKMINQUAL=40 SHRINKMINPSNR=30 FLATTEN=0\n' \
+      "$_silWebArtPixels"
+  } | sha1sum | cut -c 1-40)"
+  assert_equal "$(webCacheRules)" "$old"
+}
+
 @test "transparent art is kept as it is without FLATTEN, with a note" {
   convert -size 300x300 -seed 2 plasma:fractal -alpha set -channel A -evaluate set 50% big.png
   mp3WithCover "plain one.mp3" big.png "big art.mp3"

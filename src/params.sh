@@ -10,6 +10,8 @@
 ## are validated and normalized by normalizeParamValue:
 ##   flag    - 1 or 0
 ##   size    - bytes, from eg '500kb', '2mb', '1.5m'
+##   pixels  - 0 (off), or a whole number of pixels, 16 or more, from eg
+##             '1920' or '1920px'
 ##   percent - integer 0-100, from eg '25' or '25%'
 ##   number  - positive decimal, eg '2' or '1.5'
 ##   decibels - decimal, 0 or more, from eg '30', '27.5' or '30dB'
@@ -26,6 +28,7 @@ declare -gA _silParamType=(
     [SEEALSO]=value
     [REMAP]=value
     [TAGRENAME]=value
+    [MAXEDGE]=pixels
     [SHRINK]=size
     [SHRINKTRIGGER]=number
     [SHRINKMINSAVE]=percent
@@ -91,6 +94,7 @@ declare -gA _silParamAlias=(
 
 ## Values applied by resetParams before any source is read
 declare -gA _silParamDefault=(
+    [MAXEDGE]=0
     [SHRINK]=0
     [SHRINKTRIGGER]=2
     [SHRINKMINSAVE]=25
@@ -280,6 +284,13 @@ function normalizeParamValue {
         size)
             parseSize "$value"
             ;;
+        pixels)
+            ## At most 7 digits, far beyond any image, so it can't overflow
+            [[ "${value,,}" =~ ^([0-9]{1,7})\ ?(px)?$ ]] || return 1
+            local pixels=$(( 10#${BASH_REMATCH[1]} ))
+            (( pixels == 0 || pixels >= 16 )) || return 1
+            printf '%s\n' "$pixels"
+            ;;
         percent)
             [[ "$value" =~ ^([0-9]{1,3})%?$ ]] || return 1
             (( 10#${BASH_REMATCH[1]} <= 100 )) || return 1
@@ -384,7 +395,7 @@ function looksLikeParam {
 function setParamToken {
     local token="$1"
     local src="${2:-command line}"
-    local name value canon
+    local name value canon normal
     local hasValue=0
 
     if [[ "$token" == *=* ]]; then
@@ -414,9 +425,12 @@ function setParamToken {
     elif (( ! hasValue )) || [[ -z "$value" ]]; then
         msgError "[!] Parameter $canon requires a value, eg: $canon=something
     Found in: $src"
-    elif ! value="$(normalizeParamValue "$type" "$value")"; then
+    elif normal="$(normalizeParamValue "$type" "$value")"; then
+        value="$normal"
+    else
         local -A example=(
             [size]="500kb, 2mb, 1.5m"
+            [pixels]="1920 or 1920px: a number of pixels, 16 or more, not a file size; 0 is off"
             [percent]="25 or 25%"
             [number]="2 or 1.5"
             [decibels]="30, 27.5 or 30dB"
