@@ -4,7 +4,7 @@
 declare -gA _silOutcomeMeaning=(
     [ADDED]="Recovered and added to the library"
     [SHRINK]="Recovered, shrunk or resized, and added"
-    [UPGRADED]="Replaced a smaller copy in the library, keeping its tags (KEEPLARGER)"
+    [UPGRADED]="Replaced a copy with fewer pixels in the library, keeping its tags (KEEPLARGER)"
     [REFETCHED]="Downloaded again from its source, replacing the stored image and keeping its tags (REFETCH of a hash)"
     [DUPE]="Already in the library; the hash is of the existing image"
     [FOUND]="Hash or known source matched a stored image"
@@ -67,7 +67,7 @@ declare -gA _silMetricTags=([SHRINKFAIL]=1 [NOMATCH]=1 [BADTAGFIELD]=1)
 
 #######################################
 # A parameter's current value, written so it reads back the same from a
-# manifest (eg sizes in bytes as '512000b', percents as '25%').
+# manifest (eg file sizes in bytes as '512000b', percents as '25%').
 # Arguments:
 #   $1 - Canonical parameter name
 # Outputs:

@@ -400,7 +400,7 @@ teardown() {
 @test "invalid size halts with examples and source" {
   run setParamToken "SHRINK=huge" "my.conf line 3"
   assert_failure
-  assert_output --partial "Invalid size for SHRINK: 'huge'"
+  assert_output --partial "Invalid file size for SHRINK: 'huge'"
   assert_output --partial "Expected eg: 500kb"
   assert_output --partial "my.conf line 3"
 }

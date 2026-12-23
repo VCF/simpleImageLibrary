@@ -33,6 +33,13 @@ See these documents for more detail:
   labels, instead of reducing them to 8 bits. A Dolby Vision video is converted
   from the standard picture beneath it, with a note, or kept as it is if it has
   none ([REQ-07])
+* "Size" now always says which is meant: help, messages, `sil.conf` and the
+  documentation say "file size" for bytes, and "pixels" or "dimensions" for
+  width and height. `MAKEGIF` so reports eg `8.7x the file size of AVIF`. No
+  parameter has changed ([REQ-07])
+* WebSIL: the Size filter is now "File size", the sort orders Largest and
+  Smallest are "Largest file" and "Smallest file", and the statistics say "file
+  size" too. Bookmarked addresses work as before ([WEB-10], [WEB-14], [WEB-16])
 
 ### Fixed
 
@@ -548,6 +555,8 @@ The initial release.
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
 [WEB-04]: docs/requirements.md#web-04
+[WEB-10]: docs/requirements.md#web-10
+[WEB-14]: docs/requirements.md#web-14
 [WEB-16]: docs/requirements.md#web-16
 [WEB-19]: docs/requirements.md#web-19
 [WEB-20]: docs/requirements.md#web-20

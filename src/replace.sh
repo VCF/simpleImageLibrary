@@ -1,6 +1,6 @@
-## Replacing a stored image: with a larger duplicate (KEEPLARGER), or with
-## a fresh download of its source (REFETCH of a hash) - see
-## docs/parameters.md
+## Replacing a stored image: with a duplicate that has more pixels
+## (KEEPLARGER), or with a fresh download of its source (REFETCH of a hash)
+## - see docs/parameters.md
 
 srcLib "tags"
 
@@ -17,8 +17,8 @@ declare -g _silReplacedDir="replacedWithHigherRes"
 # Arguments:
 #   $1 - Hash of the replaced image, whose sources are still recorded
 #   $2 - Hash of its replacement
-#   $3 - Size of the replaced image, as WIDTHxHEIGHT
-#   $4 - Size of its replacement
+#   $3 - Dimensions of the replaced image, as WIDTHxHEIGHT
+#   $4 - Dimensions of its replacement
 #   $5 - Fingerprint bits differing between them
 #   $6 - Source of the replacement, as a URL or local path
 # Returns:
@@ -79,8 +79,8 @@ function moveTagLinks {
 # Arguments:
 #   $1 - Hash of the image being replaced
 #   $2 - Hash of its replacement
-#   $3 - Size of the replaced image, as WIDTHxHEIGHT
-#   $4 - Size of its replacement
+#   $3 - Dimensions of the replaced image, as WIDTHxHEIGHT
+#   $4 - Dimensions of its replacement
 #   $5 - Fingerprint bits differing between them
 #   $6 - Source of the replacement, as a URL or local path
 # Returns:
@@ -138,7 +138,7 @@ function keepLarger {
     local oldMoves=0 newMoves=0
     oldFile="$(findStoredImage "$old")" || return 0
     if ! oldDims="$(imageDimensions "$oldFile")" || ! newDims="$(imageDimensions "$file")"; then
-        msgWarn "[!] Could not compare the size of ${old:0:12} and its duplicate; keeping the stored image"
+        msgWarn "[!] Could not compare the dimensions of ${old:0:12} and its duplicate; keeping the stored image"
         return 0
     fi
     (( ${newDims%x*} * ${newDims#*x} > ${oldDims%x*} * ${oldDims#*x} )) || return 0
@@ -146,7 +146,7 @@ function keepLarger {
     isAnimated "$oldFile" && oldMoves=1
     isAnimated "$file" && newMoves=1
     if (( oldMoves != newMoves )); then
-        _silOutcomeDetail+="; kept although $newDims is larger than $oldDims, as one is animated and the other still"
+        _silOutcomeDetail+="; kept although $newDims has more pixels than $oldDims, as one is animated and the other still"
         return 0
     fi
 
@@ -156,7 +156,7 @@ function keepLarger {
 
 #######################################
 # Replace the stored image a download matched with that download, whatever
-# its size, as REFETCH of a hash asks (refetchStored). Shown with both
+# its dimensions, as REFETCH of a hash asks (refetchStored). Shown with both
 # file sizes, as a changed SHRINK is the usual reason, and how closely it
 # matched.
 # Globals:
@@ -248,8 +248,8 @@ function refetchAudio {
 #   $2 - Its raw fingerprint
 #   $3 - Fingerprint bits differing from the stored image
 #   $4 - Its source, as a URL or local path
-#   $5 - Size of the image being replaced, as WIDTHxHEIGHT
-#   $6 - Size of its replacement
+#   $5 - Dimensions of the image being replaced, as WIDTHxHEIGHT
+#   $6 - Dimensions of its replacement
 #   $7 - Outcome on success, eg UPGRADED
 #   $8 - What changed, for the outcome line
 # Returns:

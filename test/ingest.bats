@@ -324,7 +324,7 @@ assert_no_temp_files() {
   run outcomeSummary
   assert_line --index 1 --partial "3 failed: 1 NOFILE, 2 SHRINKFAIL"
   assert_line --index 2 --partial "[i] To reload failed images, try one or more of:"
-  assert_line --index 3 "  * Increase SHRINK (maximum allowed image size)"
+  assert_line --index 3 "  * Increase SHRINK (target file size)"
   assert_line --index 4 --partial "  * Decrease SHRINKMINPSNR (similarity"
   assert_equal "${#lines[@]}" 5
 }

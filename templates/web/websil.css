@@ -177,9 +177,9 @@ svg.i.f { fill: currentColor; stroke: none; }
 #bar .search:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .tally { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 4px; }
 
-/* Dates, size, type, sort and tiles, under the filter button */
+/* Dates, file size, type, sort and tiles, under the filter button */
 .pop {
-  position: absolute; z-index: 21; top: calc(100% + 8px); right: 60px; width: 420px; max-width: 100%;
+  position: absolute; z-index: 21; top: calc(100% + 8px); right: 60px; width: 432px; max-width: 100%;
   display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center;
   padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
   box-shadow: 0 14px 40px rgb(0 0 0 / 0.4); font-size: 13px;

@@ -588,8 +588,8 @@ Read underscores as spaces in names SIL takes from file names and URLs
 * Pixels parameter
 
 The most pixels a still image may have along its longest edge, width or height.
-A larger image is scaled down until its longest edge is `MAXEDGE`, keeping its
-proportions (see `REQ-07`). `MAXEDGE=1920` stores a 4000x3000 photo as
+An image with more is scaled down until its longest edge is `MAXEDGE`, keeping
+its proportions (see `REQ-07`). `MAXEDGE=1920` stores a 4000x3000 photo as
 1920x1440
 
 * This is a number of pixels, not a file size: `MAXEDGE=500kb` is refused. To
@@ -621,10 +621,11 @@ proportions (see `REQ-07`). `MAXEDGE=1920` stores a 4000x3000 photo as
 * Default: `0` (off)
 * Size parameter
 
-Target file size for ingested images. Images that are large enough are
-re-encoded as JPEG to approximately this size (see `REQ-07`)
+Target file size for ingested images. Images whose files are large enough are
+re-encoded as JPEG to approximately this file size (see `REQ-07`). To limit
+width and height, in pixels, use `MAXEDGE`
 
-* Sizes are case-insensitive and 1024-based. A bare number is kilobytes
+* File sizes are case-insensitive and 1024-based. A bare number is kilobytes
   * `500`, `500k`, `500kb` and `500KB` are all 500 KB
   * `2mb`, `2M`, `1.5mb`, `1g`, `800b` are also accepted
 * `SHRINK=0` turns shrinking off, eg to override a `SHRINK` set in a
@@ -638,8 +639,8 @@ re-encoded as JPEG to approximately this size (see `REQ-07`)
 * Default: `2`
 * Number parameter (positive, decimals allowed)
 
-How large, as a multiple of `SHRINK`, an image must be before shrinking is
-attempted
+How large an image's file must be, as a multiple of `SHRINK`, before shrinking
+is attempted
 
 * With `SHRINK=100kb` and `SHRINKTRIGGER=2`, only images of 200 KB or more are
   shrunk
@@ -651,8 +652,8 @@ attempted
 * Default: `25%`
 * Percent parameter
 
-The minimum saving a shrunk image must achieve to be kept. Otherwise the
-original is kept
+The minimum saving in file size a shrunk image must achieve to be kept.
+Otherwise the original is kept
 
 * An 800 KB original shrunk to 600 KB saved 25%; with `SHRINKMINSAVE=30` the
   original would be kept
@@ -673,7 +674,7 @@ image is scaled down until `SHRINK` can be met at this quality or better
   stored at 1570x2093, quality 48
 * `0` never reduces resolution
 * The outcome notes any resize, eg `resized 3888x5184 -> 1570x2093 (quality 48)`
-* Each step down is estimated from the size at this quality, so the final
+* Each step down is estimated from the file size at this quality, so the final
   quality is usually somewhat above it
 * Does not apply to `SHRINKVID`
 
@@ -709,8 +710,8 @@ error (measured as the average squared difference per pixel)
   `827.9 KB -> 114.5 KB (saved 86%, PSNR 40.0 dB)`, which helps when choosing a
   value
 * A shrunk image of lower resolution (`SHRINKMINQUAL`) is compared with the
-  original scaled to its size, as the resize is intended. With `FLATTEN`, it is
-  compared with the flattened image
+  original scaled to its dimensions, as the resize is intended. With `FLATTEN`,
+  it is compared with the flattened image
 * Animations use `SHRINKVIDPSNR`
 
 ### FLATTEN
@@ -722,7 +723,7 @@ Allows images with transparency to be shrunk, by placing them on a white
 background before conversion to JPEG
 
 * Only applies when an image is being shrunk (see `SHRINK`). With `SHRINK` off,
-  or an image under the trigger size, `FLATTEN` does nothing
+  or an image's file under the trigger size, `FLATTEN` does nothing
 * Without `FLATTEN`, images with transparency are never shrunk
 * The shrunk image is checked (`SHRINKMINPSNR`) against the flattened image
   rather than the transparent original, since flattening is an intended change
@@ -734,7 +735,7 @@ background before conversion to JPEG
 * Pixels parameter
 
 As `MAXEDGE`, for animations and videos: the most pixels one may have along its
-longest edge, width or height. A larger one is scaled down, keeping its
+longest edge, width or height. One with more is scaled down, keeping its
 proportions (see `REQ-07`). `MAXVIDEDGE=1280` stores a 3840x2160 video as
 1280x720
 
@@ -778,16 +779,16 @@ re-encoding them as animated AVIF (AV1), an open, royalty-free format (see
 * The level sets the AV1 quality (ffmpeg libaom `-crf`; lower is better).
   Measured on seven sample animations from 19 KB to 100 MB, the AVIF was:
 
-  | Level    | crf | Size, as % of the original GIF |
-  | -------- | --- | ------------------------------ |
-  | `HIGH`   | 20  | 4-60%                          |
-  | `MEDIUM` | 30  | 2-45%                          |
-  | `LOW`    | 40  | 1-30%                          |
+  | Level    | crf | File size, as % of the original GIF |
+  | -------- | --- | ----------------------------------- |
+  | `HIGH`   | 20  | 4-60%                               |
+  | `MEDIUM` | 30  | 2-45%                               |
+  | `LOW`    | 40  | 1-30%                               |
 
   Even `LOW` kept very good fidelity to the original
 * Independent of `SHRINK`: either may be set without the other. `SHRINKTRIGGER`
-  does not apply, as there is no target size; `SHRINKMINSAVE` does, unless the
-  file is over `MAXVIDEDGE`, and so scaled down too
+  does not apply, as there is no target file size; `SHRINKMINSAVE` does, unless
+  the file is over `MAXVIDEDGE`, and so scaled down too
 * HDR and 10-bit videos become 10-bit AVIFs, and keep their color labels. Dolby
   Vision is lost, with a note, keeping the standard picture beneath it; a video
   with none (eg profile 5) is left unchanged, with a warning
@@ -867,19 +868,19 @@ library, and the library is not changed
     shorter than that to 0.1 seconds
   * Transparency is kept, as fully on or off. Sound is dropped, with a note
   * The GIF loops forever
-* SIL reports where the GIF was written, and its size against the source:
+* SIL reports where the GIF was written, and its file size against the source's:
 
   ```text
-    [MAKEGIF] gifexport/106b9886c901a515505b1ede4cc08c91c2ab3ff8.gif (8.7x larger than AVIF)
+    [MAKEGIF] gifexport/106b9886c901a515505b1ede4cc08c91c2ab3ff8.gif (8.7x the file size of AVIF)
       Fingerprint: 96.9% similar to its source (8 of 256 bits differ)
-    [MAKEGIF] gifexport/Duck in a Tuxedo.gif (4fc1466b2a07; 6.2x larger than AVIF)
+    [MAKEGIF] gifexport/Duck in a Tuxedo.gif (4fc1466b2a07; 6.2x the file size of AVIF)
   ```
 
 * The GIF's fingerprint is compared with its source's (`REQ-05`), and the bits
   that differ are reported. A GIF less similar than `THRESHOLD` is reported
   with a warning, but kept: exports are short-lived, and the GIF may still be
   good enough for its purpose. Copies of a GIF are not compared
-* Expect GIFs to be large: often 5-50 times the size of an AVIF, as GIF
+* Expect large GIF files: often 5-50 times the file size of an AVIF, as GIF
   compresses video poorly
 * WebSIL offers the reserved tag `SILMAKEGIF` to queue exports, written to its
   manifest as one `MAKEGIF=<hash>` line per image
@@ -972,12 +973,12 @@ Download URLs again even when they are already recorded as a source
        image (`SHRINKMINSAVE`, `SHRINKMINPSNR`, `SHRINKVIDPSNR`). If it fails
        them, it is `SHRINKFAIL`, and nothing changes. A new `SHRINK` is the
        usual reason to refetch, so its limits always apply
-  * A match replaces the stored image whatever its size, unlike `KEEPLARGER`,
-    reported as `REFETCHED` with both file sizes and how closely it matched. As with `KEEPLARGER`, tags
-    (including the date tag) and sources move to its new hash, the replaced
-    file is kept in `replacedWithHigherRes/` and logged in
-    `ReplacedImages.tsv`, and the old hash no longer works as a URI. A
-    download identical to the stored file is a `DUPE`, changing nothing
+  * A match replaces the stored image whatever its file size or dimensions,
+    unlike `KEEPLARGER`, reported as `REFETCHED` with both file sizes and how
+    closely it matched. As with `KEEPLARGER`, tags (including the date tag) and
+    sources move to its new hash, the replaced file is kept in
+    `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, and the old
+    hash no longer works as a URI. A download identical to the stored file is a `DUPE`, changing nothing
   * `TAG` and `UNTAG` then apply to the image, as for `FOUND`. With `REMOVE`,
     the image is removed instead, and nothing is downloaded
   * In a manifest, the WebSIL tag `SILREFETCH` queues this as:
@@ -996,12 +997,12 @@ with `REFETCH` of a hash, to be taken as the same picture. Otherwise it is
 (see `SHRINKMINPSNR` for what the numbers mean)
 
 * Lower than `SHRINKMINPSNR`, as the stored image may itself be shrunk, and the
-  site may now serve a differently encoded or sized copy. A larger copy is
-  compared at the stored image's size. In testing:
+  site may now serve a differently encoded or scaled copy. A copy with
+  more pixels is compared at the stored image's dimensions. In testing:
 
   | Download, against the stored image                          | PSNR     |
   | ----------------------------------------------------------- | -------- |
-  | The same picture, larger                                    | 42 dB    |
+  | The same picture, with more pixels                          | 42 dB    |
   | The same picture, re-encoded by the site, vs a small shrink | 27 dB    |
   | An animation, vs its AVIF (`SHRINKVID=LOW`)                 | 26-29 dB |
   | Lightly altered: brightened, color shifted, watermark added | 22-27 dB |
@@ -1041,7 +1042,7 @@ When a duplicate has higher resolution than the stored image it matches, replace
 the stored image with it
 
 * Off: a duplicate is discarded, and the stored image kept (`DUPE`)
-* On: a duplicate with a larger pixel area (width x height) replaces the stored
+* On: a duplicate with more pixels (width x height) replaces the stored
   image, reported as `UPGRADED`. See `REQ-05` for the details
 * Only pixels count. A larger file with the same or fewer pixels stays a `DUPE`
 * The duplicate is measured as it would be stored, after any `SHRINK`
@@ -1066,7 +1067,7 @@ the stored image with it
 | ------ | ------- |
 | `date` | The day of the replacement, as `YYYY-MM-DD` |
 | `oldHash`, `newHash` | Full hashes of the replaced image and its replacement |
-| `oldWxH`, `newWxH` | Their sizes in pixels, eg `640x480` |
+| `oldWxH`, `newWxH` | Their dimensions in pixels, eg `640x480` |
 | `bitsDiffering` | How many of the 256 fingerprint bits differ. A high number is worth a look |
 | `lowResURL` | A source of the replaced image, or `-` if it has none |
 | `highResURL` | The source of the replacement |
@@ -1121,7 +1122,7 @@ Builds the library's web page, WebSIL: `WebSIL.html` at the top of the library,
 with its scripts, styles and data in `web/`. The page runs from the library
 folder in any web browser, with no server or network. See WebSIL in the README
 
-* `web/imageData.js` holds every image's hash, suffix, size, date added and
+* `web/imageData.js` holds every image's hash, suffix, file size, date added and
   tags, the tag folders, `LINK` aliases and `REMAP`s. Also how many leading hash
   characters tell every image apart, so the page can show short names (the full
   hash is used everywhere else, eg in manifests). It is JavaScript rather than
@@ -1206,8 +1207,8 @@ pages easy to tell apart
 How many screen pixels the library's web page takes a page pixel to be, for
 its 1:1 zoom, which shows one image pixel on one screen pixel. Browsers say
 this themselves, but those that resist fingerprinting hide it: Tor Browser
-always says 2, so on an ordinary screen 1:1 shows images at half size. Set
-`1` for such a screen; a HiDPI screen at 200% scaling is `2`
+always says 2, so on an ordinary screen 1:1 shows images at half their width and
+height. Set `1` for such a screen; a HiDPI screen at 200% scaling is `2`
 
 * Can't be set in a manifest, which can't build the page
 * Applied by `BUILDWEB`, which writes it into `web/imageData.js`. Set it in the

@@ -77,16 +77,16 @@ assert_no_temp_files() {
 }
 
 @test "gifSizeText compares the export with its source" {
-  assert_equal "$(gifSizeText 870 100 AVIF)" "8.7x larger than AVIF"
-  assert_equal "$(gifSizeText 100 100 GIF)" "1.0x larger than GIF"
-  assert_equal "$(gifSizeText 30 100 PNG)" "0.3x the size of PNG"
+  assert_equal "$(gifSizeText 870 100 AVIF)" "8.7x the file size of AVIF"
+  assert_equal "$(gifSizeText 100 100 GIF)" "1.0x the file size of GIF"
+  assert_equal "$(gifSizeText 30 100 PNG)" "0.3x the file size of PNG"
 }
 
 @test "MAKEGIF converts an animated AVIF, keeping its frame times" {
   storeAvif
   run makeGif "${avifHash:0:8}"
   assert_success
-  assert_output --regexp "\[MAKEGIF\] gifexport/$avifHash\.gif \([0-9.]+x larger than AVIF\)"
+  assert_output --regexp "\[MAKEGIF\] gifexport/$avifHash\.gif \([0-9.]+x the file size of AVIF\)"
   assert_output --regexp "Fingerprint: [0-9.]+% similar to its source \([0-9]+ of 256 bits differ\)"
   assert_equal "$(imageFormat "lib/gifexport/$avifHash.gif")" GIF
   assert_equal "$(frameDurations "lib/gifexport/$avifHash.gif" GIF)" "$(frameDurations anim.gif GIF)"
@@ -106,7 +106,7 @@ assert_no_temp_files() {
   storeImage "$DATA/plasma.png" hash
   run makeGif "$hash"
   assert_success
-  assert_output --partial "the size of PNG"
+  assert_output --partial "the file size of PNG"
   assert_equal "$(imageFrames "lib/gifexport/$hash.gif")" 1
 }
 
@@ -116,7 +116,7 @@ assert_no_temp_files() {
   storeImage anim.webp hash
   run makeGif "$hash"
   assert_success
-  assert_output --regexp "x (larger than|the size of) WEBP"
+  assert_output --regexp "x the file size of WEBP"
   run identify -format '%T ' "lib/gifexport/$hash.gif"
   assert_output "10 30 "
   assert_no_temp_files

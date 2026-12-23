@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1335 tests (911 BATS, 424 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 68/68 named, outcomes 31/31 named.
+1337 tests (911 BATS, 426 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 68/68 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -63,11 +63,11 @@ None.
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 10 | web 2, web/test_audio_page 5, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
-| WEB-12 | Settings drawer | 8 | web/test_settings 8 |
-| WEB-13 | Date filter | 18 | web/test_keys 1, web/test_settings 17 |
-| WEB-14 | Size filter | 6 | web/test_settings 6 |
+| WEB-12 | Settings drawer | 9 | web/test_settings 9 |
+| WEB-13 | Date filter | 19 | web/test_keys 1, web/test_settings 18 |
+| WEB-14 | File size filter | 7 | web/test_settings 7 |
 | WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
-| WEB-16 | Sort order | 14 | web/test_audio 9, web/test_settings 3, web/test_websil 2 |
+| WEB-16 | Sort order | 15 | web/test_audio 9, web/test_settings 4, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
 | WEB-19 | Tag filters | 14 | web 1, web/test_gather 3, web/test_settings 1, web/test_websil 9 |
@@ -124,7 +124,7 @@ None.
 | LIBRARY | 267 |  |
 | LINK | 61 |  |
 | MAKEGIF | 24 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
-| MAXEDGE | 26 |  |
+| MAXEDGE | 27 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 21 | MV (1), SILMOVE (7) |
 | NAME | 60 | RENAME (5) |
@@ -135,7 +135,7 @@ None.
 | REMOVE | 34 |  |
 | SEEALSO | 21 |  |
 | SHARED | 11 |  |
-| SHRINK | 87 |  |
+| SHRINK | 86 |  |
 | SHRINKMINPSNR | 13 |  |
 | SHRINKMINQUAL | 12 |  |
 | SHRINKMINSAVE | 11 |  |
@@ -158,7 +158,7 @@ None.
 | Tag | Kind | Tests |
 | --- | --- | ---: |
 | ADDED | success | 50 |
-| SHRINK | success | 87 |
+| SHRINK | success | 86 |
 | UPGRADED | success | 6 |
 | REFETCHED | success | 12 |
 | DUPE | success | 40 |

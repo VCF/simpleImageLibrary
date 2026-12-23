@@ -513,7 +513,7 @@ work/m.txt.md:0"
   ## with what was measured and the settings involved (UI-04)
   run --keep-empty-lines sed -n '/^# To reload/,/^plasma.png$/p' work/m.txt.err
   assert_line --index 0 "# To reload failed images, try one or more of:"
-  assert_line --index 1 "#   * Increase SHRINK (maximum allowed image size)"
+  assert_line --index 1 "#   * Increase SHRINK (target file size)"
   assert_line --index 2 --partial "#   * Decrease SHRINKMINPSNR ("
   assert_line --index 3 --partial "#   * Decrease SHRINKMINQUAL ("
   assert_line --index 4 ""
@@ -846,7 +846,7 @@ EOF2
   printf 'plasma.png\nSHRINK=lots\nanimated.gif\n' > work/m.txt
   run parseManifest work/m.txt
   assert_failure 1
-  assert_output --partial "Invalid size for SHRINK"
+  assert_output --partial "Invalid file size for SHRINK"
   assert_file_contains work/m.txt.md '^| ADDED | '
   assert_file_contains work/m.txt.md "Stopped early"
 }

@@ -31,7 +31,7 @@ declare -gA _silRunHints=()
 declare -ga _silHintOrder=(SHRINK MAXEDGE MAXVIDEDGE SHRINKVID SHRINKMINPSNR
     SHRINKVIDPSNR SHRINKMINQUAL REFETCHPSNR)
 declare -gA _silHintText=(
-    [SHRINK]="Increase SHRINK (maximum allowed image size)"
+    [SHRINK]="Increase SHRINK (target file size)"
     [MAXEDGE]="Increase MAXEDGE (most pixels allowed along the longest edge)"
     [MAXVIDEDGE]="Increase MAXVIDEDGE (as MAXEDGE, for animations and videos)"
     [SHRINKVID]="Increase SHRINKVID (animation quality: LOW, MEDIUM, HIGH)"
@@ -154,7 +154,7 @@ function setOutcome {
 # as that image (refetchMatches; NOMATCH otherwise). It is then shrunk as
 # now set, held to the same SHRINK checks as any new image, as a changed
 # SHRINK is the usual reason to refetch, and replaces the stored image
-# whatever its size. Temporary files made here are removed; the input
+# whatever its dimensions. Temporary files made here are removed; the input
 # file is left for the caller.
 # Globals:
 #   SIL_THRESHOLD, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
@@ -395,7 +395,7 @@ function updateStored {
 # With no terminal to ask at, they are tried newest first until one
 # downloads. The download must still show the same picture
 # (refetchMatches; NOMATCH otherwise), as a site may now serve something
-# else; it then replaces the image whatever its size, keeping its
+# else; it then replaces the image whatever its dimensions, keeping its
 # tags, date and sources (refetchReplace). SIL_UNTAG and SIL_TAG are then
 # applied, as for FOUND.
 # Globals:

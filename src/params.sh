@@ -248,11 +248,11 @@ function unquote {
 # 1024-based; a bare number is kilobytes.
 #   500 = 500k = 500kb = 512000, 2mb = 2097152, 1.5m, 10b, 1g
 # Arguments:
-#   $1 - Size text
+#   $1 - File size text
 # Outputs:
 #   Integer byte count to STDOUT
 # Returns:
-#   0 if parsed, 1 if not a valid size
+#   0 if parsed, 1 if not a valid file size
 #######################################
 function parseSize {
     local txt="${1,,}"
@@ -439,7 +439,7 @@ function setParamToken {
             [level]="HIGH, MEDIUM, LOW (or H, M, L) or OFF"
             [color]="${_silAccentNames[*]}, or a hex color such as #3a7bd5"
         )
-        msgError "[!] Invalid $type for $canon: '$value'
+        msgError "[!] Invalid ${type/#size/file size} for $canon: '$value'
     Expected eg: ${example[$type]}
     Found in: $src"
     fi
@@ -790,8 +790,8 @@ function reloadParamsForLibrary {
 }
 
 #######################################
-# Describe a parameter's current value for the user: sizes also show
-# a human size, eg '204800 (200.0 KB)'.
+# Describe a parameter's current value for the user: file sizes also show
+# a readable form, eg '204800 (200.0 KB)'.
 # Globals:
 #   _silParamType, SIL_<NAME>
 # Arguments:

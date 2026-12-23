@@ -89,7 +89,7 @@ agent consumption
     retry giving `DUPE` for the rest
 * The page's audio cache ([WEB-34](#web-34)), on generated clips: for each
   kind of drift, one file is changed (art added, metadata rewritten in place
-  at the same size, modification time set back with `touch -r`, the file
+  at the same file size, modification time set back with `touch -r`, the file
   removed) and the next build must read that file only and rewrite only its
   cache file; a changed field list, `SHRINK` or `version` file, or a damaged
   row, reads again. Deleting `web/cache/` gives the same `audioData.js` after
@@ -146,9 +146,9 @@ See also [REQ-02](#req-02) for accepted mechanisms to specify parameters
   * The values actually measured while loading the image
 * This covers:
   * `SHRINKFAIL`, given on three lines: the PSNR and the limit it fell below
-    (`SHRINKMINPSNR`, or `SHRINKVIDPSNR`); the sizes before and after, and the
-    JPEG quality reached or how `MAXEDGE` or `SHRINKMINQUAL` resized the image;
-    then the settings involved, as `NAME=value`:
+    (`SHRINKMINPSNR`, or `SHRINKVIDPSNR`); the file sizes before and after, and
+    the JPEG quality reached or how `MAXEDGE` or `SHRINKMINQUAL` resized the
+    image; then the settings involved, as `NAME=value`:
 
     ```
     [!] [SHRINKFAIL] PSNR 23.4 dB <- below SHRINKMINPSNR
@@ -164,7 +164,7 @@ See also [REQ-02](#req-02) for accepted mechanisms to specify parameters
 
   ```
   To reload failed images, try one or more of:
-    * Increase SHRINK (maximum allowed image size)
+    * Increase SHRINK (target file size)
     * Decrease SHRINKMINPSNR (similarity between original image and altered one)
     * Decrease SHRINKMINQUAL (overall image quality measure)
   ```
@@ -367,12 +367,12 @@ Each stored image has two identifiers with different jobs:
 * The index can be regenerated from the stored images at any time
   ([REQ-09](#req-09))
 
-## Replacing an image with a larger duplicate
+## Replacing an image with a higher resolution duplicate
 
 With `KEEPLARGER` (see [parameters.md](./parameters.md)), a duplicate replaces
-the closest match if it has a larger pixel area, as it would be stored (after
-[REQ-07](#req-07)), and both are still or both animated. Otherwise it is a
-`DUPE`
+the closest match if it has more pixels (width x height), as it would be stored
+(after [REQ-07](#req-07)), and both are still or both animated. Otherwise it is
+a `DUPE`
 
 * The replacement is stored under its own hash, and takes over every tag link
   and source of the old image, whose index entry is removed. Later operations
@@ -563,10 +563,10 @@ For both `MAXVIDEDGE` and `SHRINKVID`:
 
 * An image is only shrunk if it is at least `SHRINK` x `SHRINKTRIGGER` bytes
 * Shrinking re-encodes as JPEG using ImageMagick's `jpeg:extent`, which picks
-  the JPEG quality that fits the target size
+  the JPEG quality that fits the target file size
 * If that quality is under `SHRINKMINQUAL` (unless it is `0`), the image is
-  scaled down, in steps of at least 10%, until the target size is met at
-  `SHRINKMINQUAL` or better. The largest resolution found is kept, encoded at
+  scaled down, in steps of at least 10%, until the target file size is met at
+  `SHRINKMINQUAL` or better. The highest resolution found is kept, encoded at
   the best quality that fits. If resizing fails, or would go under 16 pixels,
   the full resolution JPEG is used, with a warning
 * The original is kept, and the user told why, if:
@@ -578,10 +578,10 @@ For both `MAXVIDEDGE` and `SHRINKVID`:
   if the shrunk image's PSNR against the original (or, with `FLATTEN`, the
   flattened image) is under `SHRINKMINPSNR`, or the two can't be compared. A
   shrunk image of lower resolution (`SHRINKMINQUAL`) is compared with the
-  original scaled to its size. This catches conversions that ImageMagick has
-  damaged. `SHRINKMINPSNR=0` skips the check. In a manifest the image goes to
-  the error log, to retry with a different `SHRINK` (or `SHRINK=0` to store it
-  unshrunk)
+  original scaled to its dimensions. This catches conversions that ImageMagick
+  has damaged. `SHRINKMINPSNR=0` skips the check. In a manifest the image goes
+  to the error log, to retry with a different `SHRINK` (or `SHRINK=0` to store
+  it unshrunk)
 * PSNR replaced an earlier fingerprint comparison, which rejected sound
   shrinks of images with a large flat background: the background's shade can
   sit on the fingerprint's black/white cut, so any re-encoding flipped about
@@ -627,7 +627,7 @@ Successful outcomes, with their status tag:
 | ------- | ----------------------------------------------------------- |
 | ADDED   | Recovered and added to the library                          |
 | SHRINK  | Recovered, shrunk or resized to a pixel limit ([REQ-07](#req-07)), and added |
-| UPGRADED | Recovered and replaced a smaller duplicate (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
+| UPGRADED | Recovered and replaced a duplicate with fewer pixels (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
 | REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a download with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
 | DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
 | FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
@@ -685,7 +685,7 @@ characters.
       files or command line say then
       * The first failure's image parameters (`TAG` first, then `REMOVE` and
         `UNTAG`) follow the others after a blank line
-    * Values are written so they read back the same, eg sizes in bytes
+    * Values are written so they read back the same, eg file sizes in bytes
       (`SHRINK=512000b`) and percents with `%`
     * Relative paths are kept as written; they still work for a renamed copy in
       the same folder
@@ -1054,10 +1054,10 @@ and frameworks that can't show AVIF or other video formats. See
   shared, or its full hash if it has none. A folder in the library is kept out
   of git ([REQ-10](#req-10))
 * A GIF is copied; anything else is converted, keeping its frame times
-* Success reports the file (and, for a named image, its hash), its size against
-  the source (eg `8.7x larger than AVIF`), and the fingerprint bits that differ
-  from the source. A poor match is warned of but never rejected, as exports are
-  used and then discarded
+* Success reports the file (and, for a named image, its hash), its file size
+  against the source's (eg `8.7x the file size of AVIF`), and the fingerprint
+  bits that differ from the source. A poor match is warned of but never
+  rejected, as exports are used and then discarded
 * The library itself is not changed
 * `MAKEGIF` of an audio ID is refused: there is nothing to show
 * [WEB-27](#web-27): WebSIL offers the reserved tag `SILMAKEGIF` to queue
@@ -1962,10 +1962,10 @@ the WEB requirements use them
 * The page loads its data with `<script src>`, as browsers refuse `fetch()` of
   `file://` URLs:
   * `web/imageData.js` - every stored file's hash (an audio file's ID),
-    suffix, size, date added, tag numbers and link name ([REQ-16](#req-16), eg `Duck~2`) if named, plus the
-    tag folders, `LINK` aliases, `SEEALSO` links, `REMAP`s, and how many leading hash characters
-    tell every image apart. Rebuilt only by `BUILDWEB`, as a large library takes
-    a while
+    suffix, file size, date added, tag numbers and link name ([REQ-16](#req-16),
+    eg `Duck~2`) if named, plus the tag folders, `LINK` aliases, `SEEALSO`
+    links, `REMAP`s, and how many leading hash characters tell every image
+    apart. Rebuilt only by `BUILDWEB`, as a large library takes a while
   * `web/silStamp.js` - when a run last changed the library, its command line,
     and when the data was built. Written at exit by each run that changed what
     the page shows (images stored or removed, tags or tag links made or removed)
@@ -2025,7 +2025,8 @@ The WEB requirements name the page's parts as follows
 * **Chip** - one tag in the filter box or the selection bar, with a × that
   removes it
 * **Settings drawer** - the panel the settings button opens under it, holding
-  the date, size and type filters, Sort, Tiles and Layout ([WEB-12](#web-12))
+  the date, file size and type filters, Sort, Tiles and Layout
+  ([WEB-12](#web-12))
 * **Tag tree** - the pane beside the grid listing the library's tags
   ([WEB-21](#web-21))
 * **Selection mode** and **selection bar** - for choosing images, and tagging
@@ -2088,8 +2089,8 @@ The WEB requirements name the page's parts as follows
   its first frame. Videos are labelled with their type, eg `▶ mp4`, and GIFs
   `gif`. A dot in the corner marks an image with queued changes, and a yellow
   outline and tick a selected one ([WEB-31](#web-31)). The tooltip gives its
-  name (and number, eg `Duck~2`), date, size, type and tags, showing a queued
-  name in place of its own. Audio tiles are as [WEB-35](#web-35) says
+  name (and number, eg `Duck~2`), date, file size, type and tags, showing a
+  queued name in place of its own. Audio tiles are as [WEB-35](#web-35) says
 * Clicking a tile opens the full window view ([WEB-04](#web-04)), or in
   selection mode, selects it
 * When no files match, the grid says "No files match these filters."
@@ -2133,10 +2134,10 @@ The WEB requirements name the page's parts as follows
 
 * The info line is one line over the bottom of the image, outlined in black. `I`
   steps it through three levels, saying which in a toast:
-  * Minimal, the default: the name, date, size and tags
-  * Extended: adds the image's place as `n / total` before the name, its size in
-    pixels once loaded, and its type, and gives an image with no name its short
-    hash in place of one
+  * Minimal, the default: the name, date, file size and tags
+  * Extended: adds the image's place as `n / total` before the name, its
+    dimensions in pixels once loaded, and its type, and gives an image with no
+    name its short hash in place of one
   * Hidden
 * The level is kept moving between images, and on leaving the view, so the
   view reopens at it. Only `R` ([WEB-09](#web-09)) resets it
@@ -2224,16 +2225,16 @@ The WEB requirements name the page's parts as follows
 
 * The Library statistics button opens a dialog summarizing the whole library,
   whatever the filters. Counts are of files, of every kind:
-  * The number of files, their total and average size, the number of tags, and
-    the first and last day files were added
+  * The number of files, their total and average file size, the number of tags,
+    and the first and last day files were added
   * How many of the files are images, video (and animations) and audio, with
     the audio's total playing time (and how many of the audio files have no
     known length, if any)
-  * The files shown with the current filters, and their total size
+  * The files shown with the current filters, and their total file size
   * When the data was built, and by which version of SIL
-  * A table by type: files, share of the library, total and average size, the
-    most common type first. Each suffix, under Type, is in its kind's color, so
-    the table is the histogram's legend too
+  * A table by type: files, share of the library, total and average file size,
+    the most common type first. Each suffix, under Type, is in its kind's color,
+    so the table is the histogram's legend too
   * A histogram of file sizes, in bins doubling from under 16 KB to as far as
     the largest file needs, with no "and over" bin (FLAC tracks of 20 to 60 MB
     get bars of their own), from the smallest bin with files to the largest.
@@ -2248,7 +2249,7 @@ The WEB requirements name the page's parts as follows
   from one another and from the colors that mean something already (queued
   green, selected yellow, excluded red, operations purple). The accent is the
   library's choice, so may come close to one
-* Clicking a bar sets the size filter ([WEB-14](#web-14)) to its range and
+* Clicking a bar sets the file size filter ([WEB-14](#web-14)) to its range and
   closes the dialog. It doesn't set the type
 
 <a id="web-11"></a>
@@ -2266,21 +2267,23 @@ The WEB requirements name the page's parts as follows
 <a id="web-12"></a>
 # WEB-12 Settings drawer
 
-* The settings button (tooltip "Dates, size, type, sort, tiles and layout")
+* The settings button (tooltip "Dates, file size, type, sort, tiles and layout")
   opens the settings drawer under it. It closes from its button, Escape
   (wherever the focus is), or a click outside it. Escape closes the calendar
   ([WEB-13](#web-13)) first, if open. The drawer and calendar stay within the
   window, however narrow
-* It holds, in order, the date ([WEB-13](#web-13)), size ([WEB-14](#web-14)) and
-  type ([WEB-15](#web-15)) filters, Sort ([WEB-16](#web-16)), Tiles
-  ([WEB-17](#web-17)) and Layout ([WEB-18](#web-18)). A change applies at once
-* The date, size and type filters combine with the tag filters
+* It holds, in order, the date ([WEB-13](#web-13)), file size
+  ([WEB-14](#web-14)) and type ([WEB-15](#web-15)) filters, Sort
+  ([WEB-16](#web-16)), Tiles ([WEB-17](#web-17)) and Layout ([WEB-18](#web-18)).
+  A change applies at once
+* The date, file size and type filters combine with the tag filters
   ([WEB-19](#web-19)): an image is shown only if it passes them all
-* A dot on the settings button shows while any date, size or type filter is set,
-  so a filter hidden in the drawer isn't forgotten
+* A dot on the settings button shows while any date, file size or type filter is
+  set, so a filter hidden in the drawer isn't forgotten
 * The drawer ends with a summary, `No filters set` or eg `2 filters set` (the
-  dates count as one, as do the sizes), and Reset filters, which clears the
-  date, size, type and tag filters, leaving Sort, Tiles and Layout as they are
+  dates count as one, as do the file sizes), and Reset filters, which clears the
+  date, file size, type and tag filters, leaving Sort, Tiles and Layout as they
+  are
 
 <a id="web-13"></a>
 # WEB-13 Date filter
@@ -2313,8 +2316,8 @@ The WEB requirements name the page's parts as follows
   * Draws a dot behind each day's number, its area growing evenly from 1 image
     to 50, and the same from there on. Days with no images have no dot, and a
     paler number. Hovering a day gives its exact count
-  * Counts the images that pass the other filters (tags, size, type and only
-    selected), whatever the dates
+  * Counts the images that pass the other filters (tags, file size, type and
+    only selected), whatever the dates
   * Has a scale under the days, `Images: 0, 1, 25, 50+`, each number on its dot
   * Outlines today, fills the days chosen with the accent color (blue by
     default), and tints those between them
@@ -2325,14 +2328,14 @@ The WEB requirements name the page's parts as follows
 * In the page's address as `from` and `to` ([WEB-20](#web-20))
 
 <a id="web-14"></a>
-# WEB-14 Size filter
+# WEB-14 File size filter
 
-* Size, min and max, shows images of those sizes and between. Either may be left
-  empty
-* Sizes are read as SIL reads them: 1024-based, a bare number is kilobytes, and
-  `kb`, `mb` or `gb` (any case, `b` optional) may follow, eg `200kb`, `1.5mb`.
-  The tooltip says so
-* A size that can't be read is outlined in red, and not applied
+* File size, min and max, shows images of those file sizes and between. Either
+  may be left empty
+* File sizes are read as SIL reads them: 1024-based, a bare number is kilobytes,
+  and `kb`, `mb` or `gb` (any case, `b` optional) may follow, eg `200kb`,
+  `1.5mb`. The tooltip says so
+* A file size that can't be read is outlined in red, and not applied
 * Clicking a bar of the statistics histogram sets both ([WEB-10](#web-10))
 * In the page's address as `min` and `max`, as typed ([WEB-20](#web-20))
 
@@ -2370,7 +2373,8 @@ The WEB requirements name the page's parts as follows
 <a id="web-16"></a>
 # WEB-16 Sort order
 
-* Sort is Newest (the default), Oldest, Name, Album, Largest, Smallest or Random
+* Sort is Newest (the default), Oldest, Name, Album, Largest file, Smallest
+  file or Random
 * Images added the same day are in name order ([REQ-16](#req-16)), ignoring
   case, for both Newest and Oldest, so a sequence such as `Flan Step 01`, `Flan
   Step 02` keeps its order; unnamed images follow, by hash
@@ -2397,7 +2401,7 @@ The WEB requirements name the page's parts as follows
   Album keeps the current shuffle; the Shuffle button is hidden
 * Name sorts named images alphabetically, ignoring case, then images sharing a
   name by their number, and puts unnamed images last, in Newest order
-* Largest and Smallest break ties by hash
+* Largest file and Smallest file sort by file size, and break ties by hash
 * Random is a new order each time it is chosen. While it is, a Shuffle button in
   the toolbar gives another
 * In the page's address as `sort` ([WEB-20](#web-20)), Album with its underlying
@@ -2451,8 +2455,8 @@ The WEB requirements name the page's parts as follows
 * The filter box starts with a magnifier, then the eraser and the magnet
   ([WEB-22](#web-22)), then the chips
 * The eraser ("Clear tag filters") removes every tag filter, required and
-  excluded, leaving the date, size and type filters as they are. It shows only
-  while the filter box holds at least one chip
+  excluded, leaving the date, file size and type filters as they are. It shows
+  only while the filter box holds at least one chip
 * A filter for a tag already filtered replaces it, so a tag can be switched
   between required and excluded, or recursive and exact
 * `/`, when not typing, goes to the filter box. Backspace in an empty filter box
@@ -2474,7 +2478,7 @@ The WEB requirements name the page's parts as follows
   * `tag` once per filter, as typed in the filter box (`!`, `=` and `*`
     included)
   * `from`, `to`
-  * `min`, `max` as typed
+  * `min`, `max` (file size) as typed
   * `type`
   * `sort` as `newest`, `oldest`, `name`, `album`, `largest`, `smallest` or
     `random`. `album` may be followed by its underlying sort
@@ -3065,7 +3069,7 @@ their metadata and art. Until WebSIL shows audio ([WEB-01](#web-01)'s Audio
 section), the page leaves these rows out
 
 * Audio files are rows of `web/imageData.js` as any stored file is (ID,
-  suffix, size, date added, tags, name), so tag filters, the selection, the
+  suffix, file size, date added, tags, name), so tag filters, the selection, the
   queue and the manifest work on them unchanged: an ID is used wherever a
   hash is ([AUD-02](#aud-02)). The build counts them apart: `12 images and 3
   audio files, 40 MB`
@@ -3113,7 +3117,7 @@ section), the page leaves these rows out
       than mixing rows read under different rules
     * `web/cache/audio/xx.tsv`: one file per ID prefix, as `images/xx/`, two
       comment lines naming the columns, then one row per audio file, sorted
-      by ID: the ID, size, modification time and change time (to the
+      by ID: the ID, file size, modification time and change time (to the
       nanosecond, as `find -printf '%T@ %C@'` gives them), the art's file
       name (or empty), then the values. Tab-separated, with `\` escaped, so
       the values go into the page's data as they are. A build rewrites only
@@ -3128,11 +3132,11 @@ section), the page leaves these rows out
       and a shard left with none is removed
     * A file changed in place, keeping its ID, as only the audio stream is
       hashed ([AUD-02](#aud-02)): art added by `ALBUMFOLDER`, a `REFETCH`, a
-      metadata write, an outside tag editor. Its size, modification time or
+      metadata write, an outside tag editor. Its file size, modification time or
       change time differs. The change time is checked as well because tools
       can set the modification time back (`touch -r`, tag editors that keep
       timestamps) but not the change time, and because an ID3 rewrite within
-      its padding keeps the size. A change of owner or mode also moves it,
+      its padding keeps the file size. A change of owner or mode also moves it,
       which costs one needless probe
     * SIL's fields or cleaning, or the art rule, changed: `version`
     * The library copied, restored or cloned: every row misses once (the
@@ -3151,7 +3155,7 @@ section), the page leaves these rows out
     is scaled down to fit 800 by 800, keeping its shape and format (JPEG at
     the quality ImageMagick estimates for the original). `SHRINK` caps bytes,
     not pixels: a 3000-pixel cover fitting 400 KB would stay 3000 pixels, and
-    the browser would decode it at full size (about 36 MB of memory) for a
+    the browser would decode it at full resolution (about 36 MB of memory) for a
     180-pixel tile. 800 pixels is more than the full window view shows of a
     cover beside its details. Image tiles still decode full images;
     thumbnails for them would be a separate improvement
@@ -3213,8 +3217,8 @@ section), the page leaves these rows out
 * Clicking it opens the full window view ([WEB-36](#web-36)); in selection mode
   it selects. The tick box, the queued dot and the selected outline are as for
   images ([WEB-03](#web-03), [WEB-31](#web-31))
-* The tooltip: the title, `Artist, Year`, the album, `type · length · size`,
-  the date added and the tags, leaving out what the file lacks
+* The tooltip: the title, `Artist, Year`, the album, `type · length · file
+  size`, the date added and the tags, leaving out what the file lacks
 * Tiles out of view don't load their art ([WEB-30](#web-30))
 * A play button, a triangle in a circle, in the bottom right corner, shown
   only while the pointer is over the tile, and always on the tile of the file
@@ -3238,7 +3242,7 @@ section), the page leaves these rows out
   changes it at once
 * Clicking steps, as for images (the left third back)
 * The info line ([WEB-05](#web-05)) as for any file, with the length after the
-  size (`3:07`, or `1:02:09`), and in Extended the type
+  file size (`3:07`, or `1:02:09`), and in Extended the type
 * Arriving at an audio file never plays it
 * The slideshow ([WEB-07](#web-07)) skips audio: it moves to the next image,
   and ends at the last image as now
@@ -3323,7 +3327,7 @@ both. About 430 pixels wide
     with evidence of two or more discs: a total of 2 or more (`1/2`), or a
     disc number of 2 or more (`2`, with no total). Not for `1/1` or a bare
     `1`, so most files say just `Track 7`
-  * `size · length · type`
+  * `file size · length · type`
   * Clicking `ⓘ` pins it, with its own `✕`, until that or `ⓘ` is clicked
 * **Jump:** a crosshair, "Jump to fullscreen view for this file",
   opens the full window view ([WEB-36](#web-36)) at the player's file, from

@@ -8,7 +8,7 @@
 *.txt.err
 *.txt.md
 
-# Images replaced by larger copies (KEEPLARGER)
+# Images replaced by copies with more pixels (KEEPLARGER)
 replacedWithHigherRes/
 
 # Animated GIFs exported by MAKEGIF (GIFFOLDER)

@@ -92,10 +92,12 @@ Fields: @BaseName (file name), @DomainName (site); for audio @Artist,
 
 Shrinking:
   MAXEDGE=PIXELS       Most pixels along a still image's longest edge, eg 1920;
-                       larger ones are scaled down (default 0, off)
-  SHRINK=SIZE          Target size for still images, eg 500kb (default 0, off)
-  SHRINKTRIGGER=N      Only shrink images at least N x SHRINK (default 2)
-  SHRINKMINSAVE=PCT    Keep the original unless this is saved (default 25%)
+                       ones with more are scaled down (default 0, off)
+  SHRINK=SIZE          Target file size for still images, eg 500kb
+                       (default 0, off)
+  SHRINKTRIGGER=N      Only shrink files of at least N x SHRINK (default 2)
+  SHRINKMINSAVE=PCT    Keep the original unless this much file size is
+                       saved (default 25%)
   SHRINKMINQUAL=N      Lowest JPEG quality, 0-100, for SHRINK; below it the
                        resolution is reduced instead (default 40, 0 off)
   SHRINKMINPSNR=DB     Quality check: how close a shrunk image must stay to

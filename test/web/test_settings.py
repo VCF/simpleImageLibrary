@@ -7,7 +7,7 @@ tests' library is built:
   transparent.png  185,564 bytes (181 KB)   Animal/Cat, Meme
   plasma.png       417,106 bytes (407 KB)   Animal/Dog
 The `undated` library is the same, but with plasma.png undated, and the
-`tied` library gives animated.gif the size of transparent.png.
+`tied` library gives animated.gif the file size of transparent.png.
 """
 
 import datetime
@@ -100,7 +100,7 @@ def address(page):
 def test_drawer_opens_from_its_button_and_holds_the_settings_in_order(page):
     opened(page)
     assert page.el("#filterBtn").get_attribute("data-tip") == \
-        "Dates, size, type, sort, tiles and layout"
+        "Dates, file size, type, sort, tiles and layout"
     assert not page.visible("#filterPop")
     page.el("#filterBtn").click()
     assert page.visible("#filterPop")
@@ -108,7 +108,7 @@ def test_drawer_opens_from_its_button_and_holds_the_settings_in_order(page):
     labels = page.driver.execute_script(
         "return [...document.querySelectorAll('#filterPop > label, #filterPop > .lbl')]"
         ".map((l) => l.textContent.trim())")
-    assert labels == ["Added", "Size", "Type", "Sort", "Tiles", "Layout"]
+    assert labels == ["Added", "File size", "Type", "Sort", "Tiles", "Layout"]
     assert page.el("#filterSummary").text == "No filters set"
     page.el("#filterBtn").click()
     assert not page.visible("#filterPop")
@@ -521,7 +521,27 @@ def test_calendar_closes_before_the_drawer(page):
     assert not page.visible("#filterPop")
 
 
-# --- WEB-14 size filter --------------------------------------------------
+# --- WEB-14 file size filter ---------------------------------------------
+
+@pytest.mark.req("WEB-14", "WEB-16")
+def test_labels_say_file_size_not_pixels(page):
+    opened(page)
+    drawer(page)
+    assert page.el("#sizeMin").get_attribute("title").startswith("Smallest file size, eg 200kb")
+    assert page.el("#sizeMax").get_attribute("title").startswith("Largest file size, eg 200kb")
+    for value, label in (("size-desc", "Largest file"), ("size-asc", "Smallest file")):
+        assert page.el(f'#sortSel option[value="{value}"]').text == label
+
+
+@pytest.mark.req("WEB-12", "WEB-13")
+def test_a_date_range_fits_on_one_line(page):
+    opened(page)
+    drawer(page)
+    set_input(page, "dateFrom", "02/01/2021")
+    page.el("#addTo").click()
+    tops = {page.el(f"#{i}").rect["y"] for i in ("dayBack", "dayOn")}
+    assert len(tops) == 1
+
 
 @pytest.mark.req("WEB-14")
 @pytest.mark.parametrize("low, high, expect", [

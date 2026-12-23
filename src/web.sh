@@ -250,7 +250,7 @@ function localTimeZone {
 # library's sil.conf (REQ-02), but not the command line or a manifest,
 # as the manifest is run later without them. Read in a subshell, so the
 # run's own settings are untouched; problems in the files were reported
-# when they were first read. Sizes are given as SIL reads them, eg 400kb,
+# when they were first read. File sizes are given as SIL reads them, eg 400kb,
 # and flags as on or off.
 # Globals:
 #   HOME, SIL_LIBRARY, _silParamType, _silWebImportSettings
@@ -293,7 +293,7 @@ function webImportSettings {
 # Also records "prefix", how many leading hash characters tell every
 # image apart, so the page can show short names. Images arrive sorted by
 # hash, so it is one more than the longest prefix neighbors share. Last
-# comes "bytes", the images' total size, which buildWeb reports. The
+# comes "bytes", the images' total file size, which buildWeb reports. The
 # header also carries "accent", the page's WEBACCENT color, and
 # "timeZone", this computer's (localTimeZone), for browsers that hide theirs,
 # and "pixelRatio", WEBPIXELRATIO or null, "sil", the version of SIL
@@ -342,13 +342,13 @@ function webDataJs {
         function start() {
             if (started++) return
             printf "/*\n * WebSIL data: every image in this library (audio too, its metadata\n"
-            printf " * being in audioData.js), with its size, date added\n"
+            printf " * being in audioData.js), with its file size, date added\n"
             printf " * and tags, and the tag folders, LINK aliases, SEEALSO links and REMAPs,\n"
             printf " * for WebSIL.html.\n"
             printf " * Each image is [hash, suffix, bytes, date added or null, [tag numbers]],\n"
             printf " * the numbers indexing the tags list, then its link name if it has a\n"
             printf " * name (NAME, eg Duck~2). \"prefix\" is how many leading\n"
-            printf " * hash characters tell every image apart; \"bytes\" is their total size.\n"
+            printf " * hash characters tell every image apart; \"bytes\" is their total file size.\n"
             printf " * \"accent\" is the page color, from WEBACCENT.\n"
             printf " * \"timeZone\" is the build computer time zone, for browsers that hide theirs.\n"
             printf " * \"pixelRatio\" is WEBPIXELRATIO, for 1:1 zoom in browsers that hide theirs.\n"
@@ -446,7 +446,7 @@ function webGitNote {
 # Globals:
 #   SIL_LIBRARY, myDir, _silWebFiles, _silWebAudioCount, _silWebAudioRead
 # Outputs:
-#   Progress, then the image and audio counts, total size and time taken,
+#   Progress, then the image and audio counts, total file size and time taken,
 #   how many audio files were read, and the page's location, to STDERR
 # Returns:
 #   0 on success, 1 if any file can't be written

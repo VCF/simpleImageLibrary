@@ -19,7 +19,7 @@ of standard open source tools, and aims to stay simple.
   ready-to-retry list of failures
 * **Duplicate detection** by visual fingerprint, so a rescaled or converted copy
   of an image isn't stored twice, with a separate record of every source. A
-  larger copy can optionally replace the stored image (`KEEPLARGER`)
+  copy with more pixels can optionally replace the stored image (`KEEPLARGER`)
 * **Copy or move images between libraries** from a manifest, with their tags,
   sources and names (`COPY`, `MOVE`)
 * **Tags** as nested folders you can browse, with aliases (`LINK`), "see
@@ -27,8 +27,8 @@ of standard open source tools, and aims to stay simple.
 * **Automatic date tags**, linked from day to day, and an `Untagged` tag, so
   every image can be found
 * **Shrinking** to save disk space: still images are converted to JPEG at a
-  target size, and animations and videos to animated AVIF. A shrunk image is
-  only kept if it still looks like the original
+  target file size, and animations and videos to animated AVIF. A shrunk image
+  is only kept if it still looks like the original
 * **Resizing**: still images with more pixels than you need can be scaled down
   as they are added (`MAXEDGE`), as can videos, keeping their sound
   (`MAXVIDEDGE`)
@@ -38,8 +38,8 @@ of standard open source tools, and aims to stay simple.
   cleanly
 * **Clear reporting**: each image gets a status or a specific reason for failure,
   and the exit status tells scripts if anything failed
-* **WebSIL**, a web page in each library for browsing it by tag, date and size,
-  and queueing tag changes (`BUILDWEB`)
+* **WebSIL**, a web page in each library for browsing it by tag, date and file
+  size, and queueing tag changes (`BUILDWEB`)
 * **One run at a time**: a library is locked while SIL uses it, so a second run
   stops with an error naming the first. The lock frees itself if SIL is killed
   or the power fails. It works across machines on NFS mounts that support locks
@@ -135,8 +135,8 @@ The **Where** column shows where a parameter can be set: **G** `~/.sil.conf`,
 **L** a library's `sil.conf`, **C** the command line, **M** a manifest. Value
 types are:
 
-* **Size**: 1024-based, and a bare number means kilobytes, eg `500`, `500kb`,
-  `1.5mb`
+* **Size**: a file size, 1024-based. A bare number means kilobytes, eg `500`,
+  `500kb`, `1.5mb`
 * **Percent**: 0-100, with or without `%`
 * **Flag**: `NAME` alone or any other value is on; `0`, `no`, `false` or `off`
   is off
@@ -202,7 +202,7 @@ types are:
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
-| `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`, named after the image's `NAME` if it has one, or its hash. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the size against the source, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
+| `MAKEGIF`, `SILMAKEGIF`, `EXPORTGIF`, `GIFEXPORT` | Hash | None | C M | Export the image with this hash, or the only one starting with these characters, as an animated GIF in `GIFFOLDER`, named after the image's `NAME` if it has one, or its hash. For tools and frameworks that can't show AVIF or other video formats; exports are meant to be used and discarded. Reports the file size against the source's, and how closely its fingerprint matches. `SILMAKEGIF` is a reserved tag |
 | `GIFFOLDER` | Path | `gifexport` | G L C M | Where `MAKEGIF` writes. Relative paths are inside the library, and kept out of git by its `.gitignore` |
 
 ### Image and video management
@@ -210,13 +210,13 @@ types are:
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
 | `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
-| `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. A larger one is scaled down, keeping its format and transparency. Applies as images are added, or downloaded again with `REFETCH` |
-| `SHRINK` | Size | `0` (off) | G L C M | Target size for still images, which are re-encoded as JPEG |
-| `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images at least this many times `SHRINK` |
+| `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or downloaded again with `REFETCH` |
+| `SHRINK` | Size | `0` (off) | G L C M | Target file size for still images, which are re-encoded as JPEG |
+| `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images whose file size is at least this many times `SHRINK` |
 | `SHRINKMINSAVE` | Percent | `25%` | G L C M | Keep the original unless shrinking saves at least this much. Also applies to `SHRINKVID` |
 | `SHRINKMINQUAL` | `0`-`100` | `40` | G L C M | Lowest JPEG quality `SHRINK` may use. If the target can't be met at this quality, the image's resolution is reduced until it can. `0` never reduces resolution |
 | `SHRINKMINPSNR` | Decibels | `30` | G L C M | Quality check for `SHRINK`: a shrunk image must stay at least this close to its original (PSNR; higher is closer, 40+ looks identical), or it is not added. `0` turns the check off |
-| `MAXVIDEDGE` | Pixels | `0` (off) | G L C M | As `MAXEDGE`, for animations and videos, eg `1280`. A larger video is scaled down in its own format with its sound, or as `SHRINKVID` converts it. Animated GIF and WebP are only resized by `SHRINKVID` |
+| `MAXVIDEDGE` | Pixels | `0` (off) | G L C M | As `MAXEDGE`, for animations and videos, eg `1280`. A video with more is scaled down in its own format with its sound, or as `SHRINKVID` converts it. Animated GIF and WebP are only resized by `SHRINKVID` |
 | `SHRINKVID` | `HIGH`, `MEDIUM`, `LOW`, `OFF` | `OFF` | G L C M | Convert animated GIF and WebP images, and videos, to animated AVIF at this quality. Removes transparency and sound |
 | `SHRINKVIDPSNR` | Decibels | `18` | G L C M | As `SHRINKMINPSNR`, for `SHRINKVID` and `MAXVIDEDGE`. Lower, as AV1 smooths away GIF dithering and grain, which looks clean but lowers the score |
 | `FLATTEN` | Flag | Off | G L C M | Allow `SHRINK` to shrink images with transparency, by placing them on white |
@@ -276,9 +276,9 @@ not even a network connection.
   characters, across levels: `Animal` with `!Animal/*` finds animals not yet
   given a more specific tag. The `?` button in the filter box explains it all,
   with examples. Images
-  can also be filtered by the date added, size and type, and sorted by date,
-  size or at random, from the filter button beside the tag box. The date
-  filter's calendar shows which days have images, and roughly how many
+  can also be filtered by the date added, file size and type, and sorted by
+  date, file size or at random, from the filter button beside the tag box. The
+  date filter's calendar shows which days have images, and roughly how many
 * **Bookmark** a view: the bookmark button in the filter box puts the
   filters, sort, tiles, layout and tag tree in the page's address, after a `#`, to
   copy or bookmark. Only settings changed from their defaults are written,
@@ -287,9 +287,9 @@ not even a network connection.
   such an address, or editing it, sets the page up to match, without
   reloading; anything it can't use is listed in a note that a click closes.
   The settings are `tag` (once per filter, as typed in the filter box),
-  `from` and `to` (YYYY-MM-DD), `min` and `max` (eg `200kb`), `type`, `sort`
-  (`newest`, `oldest`, `name`, `album`, `largest`, `smallest`, `random`; or
-  `album` over another, eg `album,name`), `tiles` (`fit`,
+  `from` and `to` (YYYY-MM-DD), `min` and `max` file size (eg `200kb`), `type`,
+  `sort` (`newest`, `oldest`, `name`, `album`, `largest`, `smallest`, `random`;
+  or `album` over another, eg `album,name`), `tiles` (`fit`,
   `fill`), `layout` (`grid`, `tags`) and `tree` (`open`)
 * **Bookmark a file**: the bookmark icon in an image's right-click menu does
   the same, and adds the file (`file`, and in By Tag its `section`). Opening
@@ -369,8 +369,8 @@ not even a network connection.
   metadata (see `TAG` above), eg `Audio/@Artist/@Album`. The tag boxes list
   the fields as `@` is typed, and preview what each selected file would get.
   The rule is queued as written, for SIL to fill in when the manifest runs
-* **Summary**: counts and sizes of files by kind (images, video, audio), the
-  total playing time, and a histogram of sizes
+* **Summary**: the number of files of each kind (images, video, audio), their
+  file sizes by type, the total playing time, and a histogram of file sizes
 
 The page's data isn't updated by every run, which would be slow for a large
 library. Instead, each run that changes the library notes the time in

@@ -88,9 +88,9 @@ function encodeShrunk {
 
 #######################################
 # If fitting SHRINK forced the JPEG quality under SHRINKMINQUAL, re-encode
-# at a lower resolution, the largest found at which SHRINK can be met at
-# that quality. Each step estimates the scale from the size at
-# SHRINKMINQUAL, as JPEG size roughly follows pixel count, and is at
+# at a lower resolution, the highest found at which SHRINK can be met at
+# that quality. Each step estimates the scale from the file
+# size at SHRINKMINQUAL, as it roughly follows pixel count, and is at
 # least a 10% reduction, so the search ends. Downscaling packs detail
 # more densely, so the estimate tends to be optimistic and may take a
 # few steps. Helper for encodeShrunk.
@@ -162,7 +162,7 @@ function resizeForQuality {
 # Arguments:
 #   $1 - Reference image the shrunk copy should match
 #   $2 - Shrunk copy
-#   $3 - Size of the original, in bytes
+#   $3 - File size of the original, in bytes
 #   $4 - Parameter that controls this shrink (SHRINK or SHRINKVID), for
 #        advice when the check fails
 # Returns:
@@ -334,7 +334,7 @@ function noteVideoResize {
 #   $1 - Original animation path
 #   $2 - Its format: GIF, WEBP or a video format (eg MP4)
 #   $3 - Output path for the AVIF
-#   $4 - Size of the original, in bytes
+#   $4 - File size of the original, in bytes
 #   $5 - Dimensions of the original if it is over MAXVIDEDGE, so is to be
 #        scaled down too; otherwise empty
 # Outputs:

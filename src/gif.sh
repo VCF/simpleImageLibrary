@@ -91,20 +91,18 @@ function encodeGif {
 }
 
 #######################################
-# Describe how an export's size compares with its source, eg
-# '8.7x larger than AVIF'.
+# Describe how an export's file size compares with its source, eg
+# '8.7x the file size of AVIF'.
 # Arguments:
-#   $1 - Export size, in bytes
-#   $2 - Source size, in bytes
+#   $1 - Export file size, in bytes
+#   $2 - Source file size, in bytes
 #   $3 - Source format, eg AVIF
 # Outputs:
 #   Description to STDOUT
 #######################################
 function gifSizeText {
     awk -v o="$1" -v s="$2" -v f="$3" 'BEGIN {
-        r = (s > 0 ? o / s : 1)
-        if (r >= 1) printf "%.1fx larger than %s\n", r, f
-        else printf "%.1fx the size of %s\n", r, f
+        printf "%.1fx the file size of %s\n", (s > 0 ? o / s : 1), f
     }'
 }
 
@@ -143,7 +141,7 @@ function gifSimilarity {
 # name, numbered if shared, or its full hash if it has none. A GIF is
 # copied as it is; anything else is converted (encodeGif), a still image
 # giving a one-frame GIF. An earlier export of the same file name is
-# replaced. Reports the file (with the hash, if named), its size against
+# replaced. Reports the file (with the hash, if named), its file size against
 # the source, and how well its fingerprint matches. Audio is refused, as
 # there is nothing to show (REQ-15).
 # Globals:

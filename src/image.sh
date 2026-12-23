@@ -211,14 +211,14 @@ function isAnimated {
 }
 
 #######################################
-# Find an image's size in pixels. ffprobe reads videos, which ImageMagick
+# Find an image's dimensions in pixels. ffprobe reads videos, which ImageMagick
 # can't, and a GIF's canvas, which its first frame may not fill.
 # Arguments:
 #   $1 - Image path
 # Outputs:
-#   Size to STDOUT as WIDTHxHEIGHT, eg 640x480
+#   Dimensions to STDOUT as WIDTHxHEIGHT, eg 640x480
 # Returns:
-#   0 on success, 1 if the size can't be read
+#   0 on success, 1 if they can't be read
 #######################################
 function imageDimensions {
     local format dims
@@ -290,9 +290,9 @@ function fingerprintFrame {
 # signal-to-noise ratio) in decibels; higher is closer. One frame of
 # each is compared: a still image, or the frame on screen halfway
 # through an animation (fingerprintFrame); both are placed on white.
-# Images of different sizes are compared at the smaller size, the
-# larger scaled to it, as a resize is intended (SHRINKMINQUAL, or a
-# larger copy fetched again), unless the larger is at most one pixel
+# Images of different dimensions are compared at the smaller, the
+# larger scaled to them, as a resize is intended (SHRINKMINQUAL, or a
+# copy with more pixels fetched again), unless the larger is at most one pixel
 # wider and taller: AVIF pads odd dimensions to even, so that is cropped.
 # Arguments:
 #   $1 - An image, eg the original

@@ -527,8 +527,8 @@ def test_data_without_import_settings_lists_their_names(page):
     menu_add(page, "SILREFETCH")
     toast_says(page, "Queued")
     lines = pending_manifest(page)
-    at = lines.index("# SHRINK=")
-    assert lines[at:at + 9] == [ln.split("=")[0] + "=" for ln in IMPORT_LINES]
+    at = lines.index("# MAXEDGE=")
+    assert lines[at:at + len(IMPORT_LINES)] == [ln.split("=")[0] + "=" for ln in IMPORT_LINES]
 
 
 @pytest.mark.req("WEB-27")

@@ -169,7 +169,7 @@
     'SHRINKMINPSNR', 'FLATTEN', 'MAXVIDEDGE', 'SHRINKVID', 'SHRINKVIDPSNR', 'REFETCHPSNR'];
   /** Target written in COPY and MOVE blocks, for the user to replace. SIL refuses it. */
   const SEND_PLACEHOLDER = 'update/this/path/to/your/desired/destination/library';
-  /** Upper edge of the size histogram's first bin, in bytes; each next one doubles (WEB-10). */
+  /** Upper edge of the file size histogram's first bin, in bytes; each next one doubles (WEB-10). */
   const HIST_FIRST = 16 * 1024;
   /** The statistics' kinds (kindOf), in the order a histogram bar stacks them, with their words. */
   const STAT_KINDS = [['images', 'images'], ['video', 'video'], ['audio', 'audio']];
@@ -214,7 +214,7 @@
    * @property {boolean} video - Plays as a video
    * @property {boolean} audio
    * @property {?AudioMeta} meta - An audio file's metadata; null for others
-   * @property {string} [px] - Size in pixels, eg 1000x520, once the full
+   * @property {string} [px] - Dimensions in pixels, eg 1000x520, once the full
    *   window view has loaded it
    * @property {number} rand  - Position in the random order; see shuffle
    */
@@ -600,7 +600,7 @@
   }
 
   /**
-   * Parse a size the way SIL does: 1024-based, a bare number is kilobytes.
+   * Parse a file size the way SIL does: 1024-based, a bare number is kilobytes.
    * @param {string} text - eg "500", "500kb", "1.5mb"
    * @returns {?number} Bytes, or null if blank or unreadable
    */
@@ -612,7 +612,7 @@
   }
 
   /**
-   * Human readable size, 1024-based.
+   * Human readable file size, 1024-based.
    * @param {number} bytes
    * @returns {string} eg "1.5 MB"
    */
@@ -1867,7 +1867,7 @@
 
   /**
    * An audio file's tooltip: its title, `Artist, Year`, the album,
-   * `type · length · size`, the date added and the tags, leaving out what
+   * `type · length · file size`, the date added and the tags, leaving out what
    * it lacks (WEB-35).
    * @param {Img} im - An audio file
    * @returns {string}
@@ -2271,7 +2271,7 @@
   }
 
   /**
-   * Record an image's size in pixels once its media has loaded, and show it
+   * Record an image's dimensions in pixels once its media has loaded, and show it
    * if the info line is still on that image.
    * @param {Img} im
    * @param {number} w - Width in pixels, 0 if unknown
@@ -5592,8 +5592,8 @@
     body.innerHTML = `
       <div class="stats">
         ${stat(images.length.toLocaleString(), 'files')}
-        ${stat(humanSize(total), 'total size')}
-        ${stat(images.length ? humanSize(total / images.length) : '-', 'average size')}
+        ${stat(humanSize(total), 'total file size')}
+        ${stat(images.length ? humanSize(total / images.length) : '-', 'average file size')}
         ${stat(data.tags.length.toLocaleString(), 'tags')}
         ${stat(dates.length ? `${dates[0]} – ${dates[dates.length - 1]}` : '-', 'added')}
       </div>
@@ -5601,13 +5601,13 @@
       <p class="muted">Shown with current filters: ${matched.length.toLocaleString()} files, ${humanSize(shown)}.
       Data built ${data.builtText}<span id="infoSil"></span>.</p>
       <h3>By type</h3>
-      <table><thead><tr><th>Type</th><th>Files</th><th>Share</th><th>Size</th><th>Average</th></tr></thead><tbody>
+      <table><thead><tr><th>Type</th><th>Files</th><th>Share</th><th>Total file size</th><th>Average file size</th></tr></thead><tbody>
       ${[...byType].sort((a, b) => b[1].n - a[1].n).map(([ext, t]) =>
         `<tr><td class="k-${kindOf(ext)}">${ext}</td><td>${t.n.toLocaleString()}</td><td>${(100 * t.n / images.length).toFixed(1)}%</td>` +
         `<td>${humanSize(t.bytes)}</td><td>${humanSize(t.bytes / t.n)}</td></tr>`).join('')}
       </tbody></table>
       <h3>File sizes</h3>
-      <p class="muted">Click a bar to show only files of that size.</p>`;
+      <p class="muted">Click a bar to show only files in its range.</p>`;
     $('infoKinds').textContent = kindCounts();
     // Data built before SIL had versions has none
     if (data.sil) $('infoSil').textContent = ' by SIL ' + data.sil;
@@ -5648,7 +5648,7 @@
    * An SVG histogram of file sizes, in bins doubling from HIST_FIRST to as
    * far as the largest file needs. Each bar is stacked from its kinds
    * (STAT_KINDS). Hovering a bar shows its counts; clicking one sets the
-   * size filter to its range.
+   * file size filter to its range.
    * @returns {SVGSVGElement}
    */
   function histogram() {
@@ -5677,7 +5677,7 @@
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('class', 'hist');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Number of files by size: ' + bins.map((b) => `${b.label}: ${b.n} (${parts(b) || 'none'})`).join('; '));
+    svg.setAttribute('aria-label', 'Number of files by file size: ' + bins.map((b) => `${b.label}: ${b.n} (${parts(b) || 'none'})`).join('; '));
     const el = (name, attrs, parent = svg) => {
       const e = document.createElementNS(ns, name);
       for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -5721,8 +5721,8 @@
       hit.addEventListener('click', () => {
         tip.hidden = true;
         $('sizeMin').value = b.from ? humanSize(b.from).replace(' ', '').toLowerCase() : '';
-        // The bin's own edge: sizes can't be typed to the byte, so a file of
-        // exactly this size passes the next bin's range too, but none is left out
+        // The bin's own edge: file sizes can't be typed to the byte, so a file of
+        // exactly this file size passes the next bin's range too, but none is left out
         $('sizeMax').value = humanSize(b.to).replace(' ', '').toLowerCase();
         readFilterInputs();
         $('infoDlg').close();
@@ -5857,7 +5857,7 @@
   // ---------------------------------------------------------------- wiring
 
   /**
-   * Read the date, size, type and sort controls into the state, and refilter.
+   * Read the date, file size, type and sort controls into the state, and refilter.
    * @returns {void}
    */
   function readFilterInputs() {
@@ -5866,8 +5866,8 @@
   }
 
   /**
-   * Read the date, size, type and sort controls into the state, marking a
-   * date or size that can't be read. Doesn't refilter.
+   * Read the date, file size, type and sort controls into the state, marking a
+   * date or file size that can't be read. Doesn't refilter.
    * @returns {void}
    */
   function syncFilterInputs() {
@@ -6262,7 +6262,7 @@
     for (const t of state.exclude) add('tag', '!' + termLabel(t));
     if (state.dateFrom) add('from', state.dateFrom);
     if (state.dateTo) add('to', state.dateTo);
-    // Sizes as typed, eg 1.5mb, rather than in bytes
+    // File sizes as typed, eg 1.5mb, rather than in bytes
     if (state.sizeMin !== null) add('min', $('sizeMin').value.trim());
     if (state.sizeMax !== null) add('max', $('sizeMax').value.trim());
     if (state.type) add('type', state.type);
@@ -6386,7 +6386,7 @@
           break;
         case 'min': case 'max':
           if (parseSize(value) !== null) set[key] = value;
-          else no('not a size, eg 200kb or 1.5mb');
+          else no('not a file size, eg 200kb or 1.5mb');
           break;
         case 'type':
           if ([...$('typeSel').options].some((o) => o.value && o.value === value.toLowerCase())) set.type = value.toLowerCase();

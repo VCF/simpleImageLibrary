@@ -97,7 +97,10 @@ def test_statistics_count_files_of_each_kind_and_the_playing_time(page):
     open_audio(page)
     open_info(page)
     assert page.el(".stats .stat b").text == "4"
-    assert page.all(".stats .stat span")[0].text == "files"
+    assert [s.text for s in page.all(".stats .stat span")] == [
+        "files", "total file size", "average file size", "tags", "added"]
+    assert [h.text for h in page.all("#infoBody th")] == [
+        "Type", "Files", "Share", "Total file size", "Average file size"]
     assert page.el("#infoKinds").text == "1 images, 0 video, 3 audio playing 0:08"
     assert "Shown with current filters: 4 files" in page.el("#infoBody").text
     kinds = page.driver.execute_script(

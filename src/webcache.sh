@@ -163,7 +163,7 @@ function webCacheValue {
 function webArtCap {
     local pic="$1" size tmp max="$_silWebArtPixels"
     (( ${SIL_MAXEDGE:-0} > 0 && SIL_MAXEDGE < max )) && max="$SIL_MAXEDGE"
-    requireTool identify imagemagick "cap the size of cover art for the web page"
+    requireTool identify imagemagick "limit the dimensions of cover art for the web page"
     size="$(identify -format '%w %h' -- "${pic}[0]" 2> /dev/null)" || return 1
     (( ${size% *} > max || ${size#* } > max )) || return 0
     tmp="$(silMktemp ".${pic##*.}")" || return 1
@@ -213,7 +213,7 @@ function webCacheArt {
         printf -v "$4" '%s' "${_wcaOld[0]##*/}"
         return 0
     fi
-    webArtCap "$_wcaTmp" || msgNote "[i] Cover art of ${_wcaFile##*/} kept at its size: ImageMagick couldn't scale it"
+    webArtCap "$_wcaTmp" || msgNote "[i] Cover art of ${_wcaFile##*/} kept at its full dimensions: ImageMagick couldn't scale it"
     shrinkImage "$_wcaTmp" _wcaKept || _wcaRc=$?
     if (( _wcaRc == 2 )); then
         msgNote "[i] Cover art of ${_wcaFile##*/} kept as it is: $_silShrinkFailDetail"
@@ -301,7 +301,7 @@ function webCacheRow {
 
 #######################################
 # Bring the cache up to date with the stored audio (WEB-34). A row is
-# kept while its file's size, modification time and change time (to the
+# kept while its file size, modification time and change time (to the
 # nanosecond) match; anything else is a miss, read again (webCacheRow).
 # Rows of files no longer stored are dropped, and art no row names is
 # removed. Only shard files whose rows changed are rewritten, each through
