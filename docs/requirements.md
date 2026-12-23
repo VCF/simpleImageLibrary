@@ -473,12 +473,69 @@ the closest match if it has a larger pixel area, as it would be stored (after
 <a id="req-07"></a>
 # REQ-07 Image shrinking
 
-Optional reduction of image file size, controlled by the `SHRINK`, `SHRINKVID`,
-`SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL`, `SHRINKMINPSNR`,
-`SHRINKVIDPSNR` and `FLATTEN` parameters (see
-[parameters.md](./parameters.md))
+Optional reduction of two separate things, which may be used alone or together
+(see [parameters.md](./parameters.md) for each parameter):
 
-* Shrinking happens after recovery and before fingerprinting ([REQ-05](#req-05))
+* **File size** (kb, mb): `SHRINK`, `SHRINKVID`, `SHRINKTRIGGER`,
+  `SHRINKMINSAVE`, `SHRINKMINQUAL`, `SHRINKMINPSNR`, `SHRINKVIDPSNR` and
+  `FLATTEN`
+* **Width and height** (pixels): `MAXEDGE` for still images, `MAXVIDEDGE` for
+  animations and videos
+
+Both happen after recovery and before fingerprinting ([REQ-05](#req-05))
+
+## Pixel limits (`MAXEDGE`, `MAXVIDEDGE`)
+
+* Each is the most pixels allowed along the longest edge, width or height. A
+  file over it is scaled down until its longest edge is the limit, keeping its
+  proportions. A file within it is never enlarged, nor changed by it
+* Both are off (`0`) by default. A value is a whole number of pixels, 16 or
+  more, with or without `px` (`1920`, `1920px`). A file size (`500kb`) is
+  refused, saying that the value is in pixels
+* The limits are strict: a file over its limit is resized however little file
+  size that saves, or even if it grows. `SHRINKTRIGGER` and `SHRINKMINSAVE`
+  have no say in it
+* They apply only as a file is brought into a library: when added, when copied
+  or moved in from another library ([REQ-14](#req-14)), and by `REFETCH`.
+  Setting one changes nothing already stored
+* `REFETCH` of a hash is how stored files are brought under a limit: the
+  original is downloaded again, checked against the stored image as before any
+  resizing (`REFETCHPSNR`), then resized and shrunk as now set, and replaces
+  the stored image, keeping its tags, date and sources
+* A resized file is reported as `SHRINK` ([REQ-08](#req-08)), with its
+  dimensions before and after, eg `resized 4000x3000 -> 1920x1440`
+* The PSNR checks apply to resized files too, against the original scaled to
+  match: `SHRINKMINPSNR` for still images, `SHRINKVIDPSNR` for animations and
+  videos. A failure is `SHRINKFAIL`
+* If the tool resizing a file fails, the file is kept at its full dimensions,
+  with a warning
+
+### Still images (`MAXEDGE`)
+
+* Works with `SHRINK` off. The image keeps its format and any transparency; a
+  JPEG is encoded at the quality ImageMagick estimates for the original
+* A still AVIF is written by ffmpeg, as the ImageMagick in Ubuntu's repositories
+  reads AVIF but can't write it. One with transparency becomes a PNG, to
+  keep it
+* With `SHRINK` too, the pixel limit comes first: `SHRINKTRIGGER` and
+  `SHRINKMINSAVE` are then measured from the resized image's file size, and
+  where `SHRINK` keeps "the original" (below), it keeps the resized image. A
+  JPEG made by both is encoded once, from the resized pixels, not from an
+  already compressed copy
+* `SHRINKMINQUAL` may still reduce the dimensions further, to meet `SHRINK`
+* Applies to cover art as `SHRINK` does: `ALBUMART` covers
+  ([AUD-04](#aud-04)) and the art in WebSIL's cache, which also has its own cap
+
+### Animations and videos (`MAXVIDEDGE`)
+
+* With `SHRINKVID` on, what it converts to AVIF is scaled in the same encoding
+* With `SHRINKVID` off, a video over the limit is encoded again in its own
+  container, with its sound copied unchanged: MP4 and MOV as H.264, WebM as
+  VP9, at a high quality. Each frame keeps its timing
+* Dimensions are rounded to even numbers, as these encodings need
+* Animated GIF and WebP are only resized when `SHRINKVID` converts them.
+  Otherwise, and for animated AVIF, which is never encoded again, the file is
+  kept as it is and the outcome says that it is over the limit
 
 ## Still images (`SHRINK`)
 
@@ -545,7 +602,7 @@ Successful outcomes, with their status tag:
 | Status  | Meaning                                                     |
 | ------- | ----------------------------------------------------------- |
 | ADDED   | Recovered and added to the library                          |
-| SHRINK  | Recovered, shrunk ([REQ-07](#req-07)) and added                      |
+| SHRINK  | Recovered, shrunk or resized to a pixel limit ([REQ-07](#req-07)), and added |
 | UPGRADED | Recovered and replaced a smaller duplicate (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
 | REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a download with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
 | DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
@@ -2689,9 +2746,10 @@ The WEB requirements name the page's parts as follows
   Before it, after the comments saying what it does, a `# TODO:` comment says
   that the settings below are the library's import settings, which may be
   uncommented and changed, then each of them, commented out, with its value:
-  `SHRINK`, `SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL`, `SHRINKMINPSNR`,
-  `FLATTEN`, `SHRINKVID`, `SHRINKVIDPSNR` and `REFETCHPSNR`. Sizes are written
-  as SIL reads them (eg `400kb`), and `FLATTEN` as `on` or `off`. After the
+  `MAXEDGE`, `SHRINK`, `SHRINKTRIGGER`, `SHRINKMINSAVE`, `SHRINKMINQUAL`,
+  `SHRINKMINPSNR`, `FLATTEN`, `MAXVIDEDGE`, `SHRINKVID`, `SHRINKVIDPSNR` and
+  `REFETCHPSNR`. File sizes are written as SIL reads them (eg `400kb`), pixels
+  as a bare number, and `FLATTEN` as `on` or `off`. After the
   block, which ends the file ([WEB-23](#web-23)), a comment says that a setting
   uncommented stays set to the end of the file, where only refetches follow.
   Eg:
@@ -2700,6 +2758,7 @@ The WEB requirements name the page's parts as follows
   # Download 1 image(s) again from the web addresses they came from. ...
   # TODO: The settings below are the library's import settings. You may wish
   # to uncomment and change some of them, eg SHRINK
+  # MAXEDGE=1920
   # SHRINK=400kb
   # SHRINKTRIGGER=2
   # SHRINKMINSAVE=25
@@ -3025,7 +3084,7 @@ section), the page leaves these rows out
       SHA-1 of what its values depend on: the field list
       (`src/tagFields.tsv`, TAG-05) and the art rule (the pixel cap, and
       `SHRINK` with the parameters it reads, as the configuration files set
-      them). If it differs (SIL upgraded, a field added, `SHRINK` changed in
+      them; `MAXEDGE` too, when set, so an upgrade alone empties no cache). If it differs (SIL upgraded, a field added, `SHRINK` changed in
       `sil.conf`) or can't be read, the cache is emptied, with a note, rather
       than mixing rows read under different rules
     * `web/cache/audio/xx.tsv`: one file per ID prefix, as `images/xx/`, two

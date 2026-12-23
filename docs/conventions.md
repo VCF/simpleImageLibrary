@@ -75,6 +75,20 @@ Messages start with a marker: `[!]` problem, `[?]` unclear input, `[i]` note
 want to fix, eg an ignored manifest line. When the user
 must act, show the command to run and what SIL can't do without it.
 
+## Wording: file size and pixels
+
+"Size" alone is ambiguous, so say which is meant, in documentation, help,
+messages, comments and WebSIL:
+
+* Bytes: "file size", or "size on disk" for the space a library takes. Show
+  units where they help, eg `500kb`, `2mb`
+* Width and height: say "pixels", "dimensions" or "resolution", eg "at most
+  1920 pixels along its longest edge"
+* Prefer "smaller file" or "fewer pixels" to a bare "smaller" or "larger",
+  unless the sentence has already made it plain
+* Names already in use stay as they are, eg the `size` parameter type and
+  WebSIL's address settings, so saved links keep working
+
 ## Adding a parameter
 
 Every new parameter needs all of the following, in the same change:

@@ -14,6 +14,11 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Internal
+
+* Requirements for limits on dimensions in pixels, `MAXEDGE` and `MAXVIDEDGE`
+  ([REQ-07]), and a wording convention separating file size from pixels
+
 ## 2.10.0 - 2026-12-22
 
 Not released: a version tag only.
@@ -513,6 +518,7 @@ The initial release.
 
 <!-- Requirement links -->
 
+[REQ-07]: docs/requirements.md#req-07
 [REQ-11]: docs/requirements.md#req-11
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
