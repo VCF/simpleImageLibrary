@@ -394,7 +394,8 @@ a `DUPE`
 * The same source for the same image is never recorded twice. The same source
   for a different image is (eg a URL whose content has changed)
 * URLs are recorded exactly as given. Local files are recorded as `file:<name>`,
-  without their folders, as the library may be shared
+  without their folders, as the library may be shared. Their full paths are
+  kept apart, out of git ([Local paths](#local-paths), below)
 * Hash URIs are not sources, and are not recorded
 * Sources are the first duplicate check: a URL already recorded for a stored
   image is a `DUPE` of it without being downloaded, unless `REFETCH` is set.
@@ -408,6 +409,57 @@ a `DUPE`
   hash lists an image's sources newest first. Git merges it by union
   ([REQ-10](#req-10)), keeping both sides' lines; a line both sides added is
   repeated, and dropped the next time SIL rewrites the file
+
+### Local paths
+
+The full path of each local source is kept too, so that `REFETCH` can read the
+file again. Paths show folder names, and often a user name, so they are never
+shared through git
+
+* They are kept in `images/localSources.txt`, a plain text file. Lines starting
+  with `#` are comments; every other line is:
+  * `<hash> <absolute path>`
+* The file is made when a path is first recorded. The library's `.gitignore`
+  must list it first (`/images/localSources.txt`): new libraries have the line
+  from their template, others are given it then. If it can't be added, the path
+  isn't recorded, with a warning, and the load goes on
+* A path is recorded whenever a `file:<name>` source is, including for a
+  `DUPE`, and also when that `file:<name>` is already recorded. So loading a
+  file again gives a path to an image stored before paths were kept
+* A relative path is made absolute, from the current folder or its manifest's
+  ([REQ-06](#req-06)). Symlinks in it are kept as given, not resolved
+* A path holding a line break can't be recorded, and is left out with a note
+* The same path for the same image is never recorded twice. Lines are added at
+  the end, so the file runs oldest to newest
+* A path is a record, not a duplicate check: local files are always checked by
+  what they hold, as a file may have changed since
+* Paths follow their image as its other sources do: removed with it (`REMOVE`,
+  [REQ-11](#req-11)), given its new hash by `REBUILD`, `KEEPLARGER` and
+  `REFETCH`, and taken to the other library by `COPY` and `MOVE`
+  ([REQ-14](#req-14))
+* Full paths are never written to `sources.txt`, `ReplacedImages.tsv` or
+  WebSIL's data, which may be shared
+* A clone of the library has no paths, and works without them
+
+### Refetching
+
+`REFETCH` of a hash fetches a stored file again from one of its sources, URL or
+local path. See [parameters.md](./parameters.md)
+
+* URLs and local paths are one list, newest first. A local path takes the place
+  of its `file:<name>` line in `sources.txt`; several with that name are
+  together there, newest first. A path whose name isn't in `sources.txt` comes
+  last
+* A `file:<name>` with no recorded path can't be fetched, so isn't listed
+* With more than one source, SIL asks at the terminal which to use. With no
+  terminal, they are tried in order until one can be fetched. A local file that
+  is gone is `NOFILE`, one that can't be read `UNREADABLE`
+* An image with neither a URL nor a local path is `NOSOURCE`. If it has a
+  `file:<name>`, the message says to load that file again to record its path
+* A local file is held to the same checks as a download, as it may have changed:
+  it must show the same picture (`REFETCHPSNR`), or for audio have the same ID,
+  or it is `NOMATCH`
+* The original is only read, never changed
 
 <a id="req-06"></a>
 # REQ-06 Manifest files
@@ -628,7 +680,7 @@ Successful outcomes, with their status tag:
 | ADDED   | Recovered and added to the library                          |
 | SHRINK  | Recovered, shrunk or resized to a pixel limit ([REQ-07](#req-07)), and added |
 | UPGRADED | Recovered and replaced a duplicate with fewer pixels (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
-| REFETCHED | With `REFETCH`, a hash URI's image was downloaded again from its source and replaced by the download. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a download with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
+| REFETCHED | With `REFETCH`, a hash URI's image was fetched again from its source, a URL or local file, and replaced by the result. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a download with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
 | DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
 | FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
 | REMOVED | The image was removed from the library (`REMOVE`, [REQ-11](#req-11)) |
@@ -654,8 +706,8 @@ characters.
 | UNREADABLE  | Local file exists but cannot be read (permissions)          |
 | NOHASH      | A hash URI ([REQ-03](#req-03)) does not match exactly one image in the library |
 | NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file ([REQ-11](#req-11)); nothing is downloaded |
-| NOSOURCE    | With `REFETCH`, a hash URI's image has no URL source to download again (eg it was added from a local file) |
-| NOMATCH     | With `REFETCH`, a hash URI's image was downloaded again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is. For audio, the download has a different ID ([AUD-02](#aud-02)) |
+| NOSOURCE    | With `REFETCH`, a hash URI's image has no source to fetch again: no URL, and no recorded path of a local file ([REQ-05](#req-05)) |
+| NOMATCH     | With `REFETCH`, a hash URI's image was fetched again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is. For audio, the download has a different ID ([AUD-02](#aud-02)) |
 | STOREFAIL   | The image could not be written into the library (eg disk full) |
 | SHRINKFAIL  | The shrunk copy failed its quality (PSNR) check ([REQ-07](#req-07)), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
 | NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run ([REQ-14](#req-14)) |
@@ -742,6 +794,9 @@ stored images. Run as action parameters, eg `sil CHECK` (see
     stored image
   * A malformed or repeated index line
   * A malformed sources line, or a source for an image that isn't stored
+  * The same for a line of `images/localSources.txt` ([REQ-05](#req-05)), or
+    that file not being listed in `.gitignore`, which `REBUILD` corrects.
+    Whether the paths still exist isn't checked, as a drive may be unplugged
   * A malformed names line, a name for an image that isn't stored, an image
     named more than once, or a name with characters not allowed
     ([REQ-16](#req-16))
@@ -813,8 +868,9 @@ date with `git pull`, and can add images themselves and `git push`
 * A library is git-ready from creation. New libraries (and `REBUILD`, for older
   ones) get these files from `templates/`:
   * `.gitignore` - excludes the `.tmp` folder, manifest log files (`*.txt.err`,
-    `*.txt.md`, [REQ-08](#req-08)) and images replaced by `KEEPLARGER`
-    (`replacedWithHigherRes/`)
+    `*.txt.md`, [REQ-08](#req-08)), images replaced by `KEEPLARGER`
+    (`replacedWithHigherRes/`) and the full paths of local sources
+    (`images/localSources.txt`, [REQ-05](#req-05))
   * `.gitattributes` - merges `images/fingerprints.txt`, `images/sources.txt`,
     `images/.gitignore` (commercial audio, below),
     `images/names.txt`, `RemappedTags.txt` and `ReplacedImages.tsv` with git's
@@ -894,7 +950,7 @@ each
     by fingerprint here, which could act on a similar but different image
 * Removing an image removes, in one step: the stored file; every tag link to it,
   including its date tag ([TAG-02](#tag-02)); its fingerprint index line; its
-  source lines; and its name ([REQ-16](#req-16)). Adding one of its sources
+  source lines and local paths ([REQ-05](#req-05)); and its name ([REQ-16](#req-16)). Adding one of its sources
   later adds it again as new
   * The stored file goes first, so if it can't be removed (`STOREFAIL`, or
     `NOTMOVED` for a `MOVE`) the image is left as it was, with its tags
@@ -1020,7 +1076,7 @@ from a manifest. See [parameters.md](./parameters.md) for both
   [REQ-07](#req-07)), with the target's settings: shrunk, matched by
   fingerprint, and not stored again if a duplicate is there
 * The copy takes the original's user tags (not its date tag), recorded sources
-  and name ([REQ-16](#req-16)), and is dated the day it is copied. A duplicate
+  (with any local paths, [REQ-05](#req-05)) and name ([REQ-16](#req-16)), and is dated the day it is copied. A duplicate
   already in the target gains them, keeping its own date, and its own name if it
   has one. A `NAME` in the block names the next copy instead
 * A copy newly stored in the target is given the target's automatic tags
@@ -1749,9 +1805,9 @@ stream, not of the whole file
   * With `REFETCH` on, an audio URL already recorded as a source is
     downloaded again and identified by ID, as any new file is: `ADDED` or
     `DUPE`
-  * `REFETCH` of an audio ID downloads it again from its recorded URL
-    sources, chosen as for images. Local sources are skipped, as they are
-    recorded by name only; with no URL source it is `NOSOURCE`
+  * `REFETCH` of an audio ID fetches it again from its recorded sources, URL
+    or local path, chosen as for images; with neither it is `NOSOURCE`
+  * A stored track with the CD mark ([AUD-04](#aud-04)) keeps it, and its art
   * A download with the same ID that is identical to the stored file is a
     `DUPE`, and nothing changes. One with the same ID but different bytes
     (e.g. new tags or art) replaces the stored file, which keeps its ID,
@@ -1915,8 +1971,20 @@ filed as `Source/CD` and kept out of git:
   marker comes first ([TAG-05](#tag-05)), so the default automatic tags file
   it under `Source/CD` (the user retags any that weren't from a CD). And it is
   commercial, so listed in `images/.gitignore` ([REQ-10](#req-10)). Being in
-  the file, the mark goes with it through `COPY`, `MOVE`, `REFETCH` and
-  `REBUILD`, as store markers do
+  the file, the mark goes with it through `COPY`, `MOVE` and `REBUILD`, as
+  store markers do
+* `REFETCH` of a stored track with the mark reads the original, which has
+  neither the mark nor art added when it was loaded. Before the two are
+  compared, the fetched copy is given:
+  * The mark, if it has no media tag. One with another value (eg `Vinyl`) is
+    kept, with the warning above
+  * The stored track's art, if it has none of its own, where its format can
+    hold it
+
+  So a refetch never leaves a CD rip shared through git, and an unchanged
+  original changes nothing (`DUPE`). The copy is checked as when loaded, and
+  needs the same tools; if the mark or art can't be added, the stored track is
+  left as it was (`STOREFAIL`)
 
 ## Refused folders and retries
 
@@ -2783,7 +2851,8 @@ The WEB requirements name the page's parts as follows
   Eg:
 
   ```
-  # Download 1 image(s) again from the web addresses they came from. ...
+  # Fetch 1 image(s) again from the web addresses or local files they came
+  # from. ...
   # TODO: The settings below are the library's import settings. You may wish
   # to uncomment and change some of them, eg SHRINK
   # MAXEDGE=1920
