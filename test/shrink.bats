@@ -477,7 +477,7 @@ assert_image() {
   (( $(stat -c %s "$kept") <= SIL_SHRINK ))
   assert_regex "$_silShrinkNote" "^resized 600x400 -> 500x333, .* KB \(saved [0-9]+%, PSNR [0-9.]+ dB\)$"
   run grep jpeg:extent convert.log
-  assert_output --regexp "^[^ ]*\.miff\[0\] "
+  assert_output --regexp "^$TEST_SANDBOX/\.tmp/sil\.[^ /]*\.miff\[0\] "
   run find "$TEST_SANDBOX/.tmp" -type f
   assert_output "$kept"
 }
