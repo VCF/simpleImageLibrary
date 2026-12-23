@@ -494,7 +494,7 @@ spacedLibrary() {
   nameNextSet " Rex  the Dog" "test" 2> /dev/null
   run processURI "my pics/Dog photo.png"
   refute_output --partial "ASKED"
-  assert_output --partial "Name: 'Rex the Dog' (already)"
+  assert_output --partial "Name: 'Rex the Dog' (existing exact name)"
 }
 
 @test "a known source URL bringing an empty NAME asks before removing a name" {

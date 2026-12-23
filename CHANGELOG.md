@@ -14,6 +14,15 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.11.1 - 2026-12-23
+
+Not released: a version tag only.
+
+### Changed
+
+* The message for a `NAME` that an image already has says "(existing exact name)"
+  instead of "(already)" ([REQ-16])
+
 ## 2.11.0 - 2026-12-23
 
 Not released: a version tag only.
@@ -554,6 +563,7 @@ The initial release.
 
 [REQ-07]: docs/requirements.md#req-07
 [REQ-11]: docs/requirements.md#req-11
+[REQ-16]: docs/requirements.md#req-16
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
 [WEB-04]: docs/requirements.md#web-04

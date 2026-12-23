@@ -638,7 +638,7 @@ function applyName {
     old="$(nameOf "$hash")" || old=""
     if [[ "$old" == "$new" ]]; then
         if [[ -n "$new" ]]; then
-            msgInfo "  Name: '$new' (already)$via"
+            msgInfo "  Name: '$new' (existing exact name)$via"
         else
             msgInfo "  Name cleared: it had none$via"
         fi
