@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.11.0 - 2026-12-23
+
+Not released: a version tag only.
+
 ### Added
 
 * `MAXEDGE` limits the dimensions of still images, in pixels along the longest
@@ -33,10 +37,9 @@ See these documents for more detail:
   labels, instead of reducing them to 8 bits. A Dolby Vision video is converted
   from the standard picture beneath it, with a note, or kept as it is if it has
   none ([REQ-07])
-* "Size" now always says which is meant: help, messages, `sil.conf` and the
-  documentation say "file size" for bytes, and "pixels" or "dimensions" for
-  width and height. `MAKEGIF` so reports eg `8.7x the file size of AVIF`. No
-  parameter has changed ([REQ-07])
+* Help, messages, `sil.conf` and the documentation say "file size" for bytes,
+  and "pixels" or "dimensions" for width and height. No parameter has
+  changed ([REQ-07])
 * WebSIL: the Size filter is now "File size", the sort orders Largest and
   Smallest are "Largest file" and "Smallest file", and the statistics say "file
   size" too. Bookmarked addresses work as before ([WEB-10], [WEB-14], [WEB-16])
@@ -48,8 +51,7 @@ See these documents for more detail:
 
 ### Internal
 
-* Requirements for limits on dimensions in pixels, `MAXEDGE` and `MAXVIDEDGE`
-  ([REQ-07]), and a wording convention separating file size from pixels
+* `docs/conventions.md` has a wording rule separating file size from pixels
 
 ## 2.10.0 - 2026-12-22
 
