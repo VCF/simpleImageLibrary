@@ -612,7 +612,7 @@ proportions (see `REQ-07`). `MAXEDGE=1920` stores a 4000x3000 photo as
   `sil MAXEDGE=1920 REFETCH a334a2fde712`
 * Also applies to album covers (`ALBUMFOLDER`), and to the cover art in
   WebSIL's cache
-* Animations and videos are not affected
+* Animations and videos are not affected; see `MAXVIDEDGE`
 * Requires ImageMagick, and ffmpeg for still AVIF images. If one is missing, SIL
   halts with the command to install it
 
@@ -728,7 +728,44 @@ background before conversion to JPEG
   rather than the transparent original, since flattening is an intended change
 * Does not apply to animations: `SHRINKVID` always places them on white
 
-### SHRINKVID
+### MAXVIDEDGE
+
+* Default: `0` (off)
+* Pixels parameter
+
+As `MAXEDGE`, for animations and videos: the most pixels one may have along its
+longest edge, width or height. A larger one is scaled down, keeping its
+proportions (see `REQ-07`). `MAXVIDEDGE=1280` stores a 3840x2160 video as
+1280x720
+
+* This is a number of pixels, not a file size. The limit is strict:
+  `SHRINKMINSAVE` has no say. A file within it is not changed, and never
+  enlarged
+* With `SHRINKVID` on, the file is scaled as it is converted to AVIF
+* With `SHRINKVID` off, a video keeps its container, and its sound is copied
+  unchanged. MP4 and MOV are encoded as H.264, or as HEVC if they have more
+  than 8 bits per color, as HDR has; WebM as VP9
+* Dimensions are rounded to even numbers, never over the limit, as video
+  encoding needs
+* Kept as they are, with the outcome saying that they are over the limit:
+  * Animated GIF and WebP, unless `SHRINKVID` converts them
+  * Animated AVIF, which is never encoded again
+  * MOV with transparency, unless `SHRINKVID` converts it
+  * Dolby Vision video with no standard picture beneath it (eg profile 5)
+* Other Dolby Vision video is resized, but loses the Dolby Vision layer, with a
+  note
+* The resized video must stay close to the original scaled to match
+  (`SHRINKVIDPSNR`), or it is not added (`SHRINKFAIL`)
+* Reported as `SHRINK`, eg `resized 1920x1080 -> 1280x720, 48.0 MB -> 21.3 MB
+  (PSNR 41.0 dB)`
+* Applies only as a file is brought into a library, as `MAXEDGE` does. To bring
+  stored videos under the limit, `REFETCH` their hashes:
+  `sil MAXVIDEDGE=1280 REFETCH a334a2fde712`
+* Encoding favors quality over speed, so a long video can take many minutes
+* Requires ImageMagick and ffmpeg. If one is missing, SIL halts with the command
+  to install it
+
+## SHRINKVID
 
 * Default: `OFF`
 * Level parameter: `HIGH` (alias `HI`, `H`), `MEDIUM` (`MED`, `M`), `LOW`
@@ -749,7 +786,11 @@ re-encoding them as animated AVIF (AV1), an open, royalty-free format (see
 
   Even `LOW` kept very good fidelity to the original
 * Independent of `SHRINK`: either may be set without the other. `SHRINKTRIGGER`
-  does not apply, as there is no target size; `SHRINKMINSAVE` does
+  does not apply, as there is no target size; `SHRINKMINSAVE` does, unless the
+  file is over `MAXVIDEDGE`, and so scaled down too
+* HDR and 10-bit videos become 10-bit AVIFs, and keep their color labels. Dolby
+  Vision is lost, with a note, keeping the standard picture beneath it; a video
+  with none (eg profile 5) is left unchanged, with a warning
 * Transparency is lost: frames are placed on a white background, with a warning
 * Sound is lost, as animated AVIF has none, with a warning. The AVIF loops
   like a GIF
@@ -766,8 +807,8 @@ re-encoding them as animated AVIF (AV1), an open, royalty-free format (see
 * Decibels parameter
 
 The safety check `SHRINKMINPSNR` makes for still images, for animations and
-videos shrunk by `SHRINKVID`: how close the AVIF must stay to the original, as
-PSNR in decibels (see `SHRINKMINPSNR` for what the numbers mean). If it falls
+videos shrunk by `SHRINKVID` or resized to `MAXVIDEDGE`: how close the copy must
+stay to the original, scaled to match, as PSNR in decibels (see `SHRINKMINPSNR` for what the numbers mean). If it falls
 short, the animation is not added (`SHRINKFAIL`)
 
 * Lower than for stills, because AV1 smooths away GIF dithering and film grain.
@@ -913,8 +954,8 @@ Download URLs again even when they are already recorded as a source
 * Local files are always checked by fingerprint: they are recorded by name
   only, so two different files with the same name would be confused
 * A hash URI (`REQ-03`) is downloaded again from the image's recorded URL
-  sources, to replace the stored image, eg with a different `SHRINK` or
-  `MAXEDGE`:
+  sources, to replace the stored image, eg with a different `SHRINK`,
+  `MAXEDGE` or `MAXVIDEDGE`:
   * With more than one URL source, SIL asks at the terminal which to
     download, listing them newest first, as a later source is likely the
     better copy (eg `a) https://...`). With no terminal, eg run from a
@@ -927,7 +968,7 @@ Download URLs again even when they are already recorded as a source
        still be a cat on a chair, not a map. If not, eg the site now serves
        another picture, it is `NOMATCH`, and nothing changes
     2. Is the shrink good enough? It is then resized and shrunk as now set
-       (`MAXEDGE`, `SHRINK`, `SHRINKVID`), and the shrunk copy is held to the same checks as any new
+       (`MAXEDGE`, `SHRINK`, `MAXVIDEDGE`, `SHRINKVID`), and the shrunk copy is held to the same checks as any new
        image (`SHRINKMINSAVE`, `SHRINKMINPSNR`, `SHRINKVIDPSNR`). If it fails
        them, it is `SHRINKFAIL`, and nothing changes. A new `SHRINK` is the
        usual reason to refetch, so its limits always apply
@@ -1260,7 +1301,7 @@ STOPCOPY
   can mark the end clearly
 * Each image is added to the target as a new image would be, with the target's
   settings: its `sil.conf`, then the command line and the manifest's settings
-  so far, as when a manifest sets `LIBRARY`. So the target's `MAXEDGE`, `SHRINK`,
+  so far, as when a manifest sets `LIBRARY`. So the target's `MAXEDGE`, `MAXVIDEDGE`, `SHRINK`,
   `SHRINKVID`, `THRESHOLD` and `KEEPLARGER` apply
   * An image the target already has (by fingerprint, `THRESHOLD`) isn't stored
     again. The one already there gains the copy's tags and sources, and keeps

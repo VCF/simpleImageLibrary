@@ -528,14 +528,36 @@ Both happen after recovery and before fingerprinting ([REQ-05](#req-05))
 
 ### Animations and videos (`MAXVIDEDGE`)
 
-* With `SHRINKVID` on, what it converts to AVIF is scaled in the same encoding
+* With `SHRINKVID` on, what it converts to AVIF is scaled in the same encoding.
+  It is then kept whatever it saves, as the limit is strict
 * With `SHRINKVID` off, a video over the limit is encoded again in its own
   container, with its sound copied unchanged: MP4 and MOV as H.264, WebM as
   VP9, at a high quality. Each frame keeps its timing
+* HDR and 10-bit videos keep their bit depth and color labels ("HDR video",
+  below). An MP4 or MOV is then encoded as HEVC, not H.264, as few players
+  decode 10-bit H.264. Its HDR10 metadata (mastering display and peak
+  brightness) is kept too; WebM loses that, as does the AVIF `SHRINKVID` makes
+* A WebM keeps any transparency. A MOV with transparency is kept as it is, and
+  the outcome says why, as neither H.264 nor HEVC can hold it here
+* The same video resized twice gives the same file, so a repeated `REFETCH`
+  changes nothing
 * Dimensions are rounded to even numbers, as these encodings need
 * Animated GIF and WebP are only resized when `SHRINKVID` converts them.
   Otherwise, and for animated AVIF, which is never encoded again, the file is
   kept as it is and the outcome says that it is over the limit
+
+### HDR video
+
+For both `MAXVIDEDGE` and `SHRINKVID`:
+
+* A video with more than 8 bits per color, as HDR has, is never reduced to 8
+  bits, and keeps the labels saying how its colors are to be read. An AVIF gets
+  10 bits. The exception is a video with transparency converted by `SHRINKVID`,
+  as placing it on white is done in 8 bits
+* Dolby Vision is an extra layer over a standard picture, usually HDR, and is
+  lost by encoding again. The standard picture is kept, and the user told
+* A Dolby Vision video with no standard picture beneath it (eg profile 5) would
+  come out in the wrong colors, so is kept as it is, with a warning
 
 ## Still images (`SHRINK`)
 
@@ -577,8 +599,10 @@ Both happen after recovery and before fingerprinting ([REQ-05](#req-05))
 * Each frame keeps its original duration
 * Frames are placed on a white background, as the AVIF is written without
   transparency. The user is warned when an animation had transparency
+* HDR and 10-bit videos stay 10-bit ("HDR video", above)
 * `SHRINKTRIGGER` does not apply. The original is kept, and the user told why,
-  if ffmpeg fails or the saving is less than `SHRINKMINSAVE`
+  if ffmpeg fails or the saving is less than `SHRINKMINSAVE` (which has no say
+  over an animation resized to `MAXVIDEDGE`)
 * The same PSNR check and `SHRINKFAIL` apply as for still images, comparing
   the middle frames ([REQ-05](#req-05)) of the original and the AVIF, but
   against `SHRINKVIDPSNR`. Animations need a lower bar: AV1 smooths away GIF

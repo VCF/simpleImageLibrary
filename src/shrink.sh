@@ -1,5 +1,5 @@
-## Reduce image dimensions and file size - see MAXEDGE, SHRINK and
-## SHRINKVID in docs/parameters.md
+## Reduce image dimensions and file size - see MAXEDGE, SHRINK, MAXVIDEDGE
+## and SHRINKVID in docs/parameters.md
 
 srcLib "image"
 
@@ -15,8 +15,8 @@ declare -g _silFailHints=""
 ## _silShrinkNote. Empty when it was not resized
 declare -g _silShrinkResize=""
 
-## Set by shrinkImage: how MAXEDGE resized the image, eg 'resized
-## 4000x3000 -> 1920x1440'. Empty when it was not resized
+## Set by shrinkImage: how MAXEDGE or MAXVIDEDGE resized the file, eg
+## 'resized 4000x3000 -> 1920x1440'. Empty when it was not resized
 declare -g _silEdgeResize=""
 
 ## Set by shrinkImage: what resizing and shrinking did, or why the image
@@ -32,6 +32,10 @@ declare -gA _silShrinkVidCrf=(
     [MEDIUM]=30
     [LOW]=40
 )
+
+## Set by probeVideo: what the encoders need to know of a video, by
+## ffprobe's names (eg pix_fmt). Empty for GIF and WebP animations
+declare -gA _silVideo=()
 
 #######################################
 # Re-encode an image as JPEG of about SIL_SHRINK bytes, then check the
@@ -147,12 +151,13 @@ function resizeForQuality {
 #######################################
 # Check a shrunk copy saves at least SHRINKMINSAVE, and that its PSNR
 # against its reference (imagePsnr) is at least SHRINKMINPSNR, or for
-# an animation SHRINKVIDPSNR. Animations need a lower bar: AV1 smooths
+# an animation SHRINKVIDPSNR. An animation resized to MAXVIDEDGE need not
+# save anything, as that limit is strict. Animations need a lower bar: AV1 smooths
 # away GIF dithering and grain, which looks clean but costs PSNR.
 # Globals:
 #   SIL_SHRINK, SIL_SHRINKVID, SIL_SHRINKMINSAVE, SIL_SHRINKMINPSNR,
-#   SIL_SHRINKVIDPSNR, SIL_SHRINKMINQUAL, SIL_MAXEDGE, _silShrinkResize,
-#   _silEdgeResize; sets _silShrinkNote, _silShrinkFailDetail,
+#   SIL_SHRINKVIDPSNR, SIL_SHRINKMINQUAL, SIL_MAXEDGE, SIL_MAXVIDEDGE,
+#   _silShrinkResize, _silEdgeResize; sets _silShrinkNote, _silShrinkFailDetail,
 #   _silFailHints
 # Arguments:
 #   $1 - Reference image the shrunk copy should match
@@ -174,7 +179,8 @@ function verifyShrunk {
     minPsnr="${!minPsnr:-0}"
     outBytes="$(stat -c %s -- "$out")"
     saved=$(( 100 * (srcBytes - outBytes) / srcBytes ))
-    if (( saved < ${SIL_SHRINKMINSAVE:-25} )); then
+    if (( saved < ${SIL_SHRINKMINSAVE:-25} )) \
+        && [[ "$param" != SHRINKVID || -z "$_silEdgeResize" ]]; then
         _silShrinkNote="As is (saves only ${saved}% < SHRINKMINSAVE ${SIL_SHRINKMINSAVE:-25}%)"
         return 1
     fi
@@ -195,6 +201,10 @@ function verifyShrunk {
                 target="SHRINKVID=$SIL_SHRINKVID"
                 _silFailHints="SHRINKVIDPSNR"
                 [[ "$SIL_SHRINKVID" != HIGH ]] && _silFailHints+=" SHRINKVID"
+                if [[ -n "$_silEdgeResize" ]]; then
+                    seen="$_silEdgeResize, $seen"
+                    target+="   MAXVIDEDGE=$SIL_MAXVIDEDGE"
+                fi
             else
                 if [[ -n "$_silShrinkResize" ]]; then
                     seen+="$_silShrinkResize"
@@ -224,22 +234,109 @@ function verifyShrunk {
 
     _silShrinkNote="$(humanSize "$srcBytes") -> $(humanSize "$outBytes")"
     [[ "$param" == SHRINKVID ]] && _silShrinkNote+=" AVIF"
-    _silShrinkNote+=" (saved ${saved}%${psnrNote})"
+    ## A resized animation may be a larger file than its original
+    if (( saved >= 0 )); then
+        _silShrinkNote+=" (saved ${saved}%${psnrNote})"
+    elif [[ -n "$psnrNote" ]]; then
+        _silShrinkNote+=" (${psnrNote#, })"
+    fi
+}
+
+#######################################
+# Read what the encoders need to know of a video, in one ffprobe call: its
+# codec, pixel format, Dolby Vision profile and whether a WebM has
+# transparency.
+# Globals:
+#   Sets _silVideo
+# Arguments:
+#   $1 - Video path
+#######################################
+function probeVideo {
+    local key value
+    _silVideo=()
+    while IFS='=' read -r key value; do
+        [[ -n "$key" ]] && _silVideo[${key,,}]="$value"
+    done < <(ffprobe -v error -select_streams V:0 -show_entries \
+        stream=codec_name,pix_fmt:stream_side_data=dv_profile,dv_bl_signal_compatibility_id:stream_tags=alpha_mode \
+        -of default=nw=1 "file:$1" < /dev/null 2> /dev/null)
+}
+
+#######################################
+# Test whether the video last read by probeVideo has more than 8 bits per
+# color, as HDR video does.
+# Globals:
+#   _silVideo
+# Returns:
+#   0 if it has, 1 otherwise
+#######################################
+function videoIsDeep {
+    [[ "${_silVideo[pix_fmt]:-}" =~ (9|1[0-6])(le|be)$ ]]
+}
+
+#######################################
+# Test whether the video last read by probeVideo has transparency. ffprobe
+# gives it as part of the pixel format, except in WebM, which has a tag.
+# Globals:
+#   _silVideo
+# Returns:
+#   0 if it has, 1 otherwise
+#######################################
+function videoHasAlpha {
+    [[ "${_silVideo[tag:alpha_mode]:-}" == 1 \
+        || "${_silVideo[pix_fmt]:-}" =~ ^(yuva|gbrap|rgba|argb|bgra|abgr|ya[0-9]|ayuv|vuya) ]]
+}
+
+#######################################
+# The ffmpeg filter scaling frames down to MAXVIDEDGE along their longest
+# edge. Both dimensions come out even, as the encoders need. It would
+# enlarge smaller frames, so is only for a file over the limit.
+# Globals:
+#   SIL_MAXVIDEDGE
+# Outputs:
+#   The filter to STDOUT
+#######################################
+function edgeScaleVf {
+    printf 'scale=%d:%d:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos\n' \
+        "$SIL_MAXVIDEDGE" "$SIL_MAXVIDEDGE"
+}
+
+#######################################
+# Record how an animation was resized, for the outcome. A phone's video is
+# often stored on its side with a note to turn it, which ffmpeg does as it
+# encodes, so the original's dimensions are given the same way up.
+# Globals:
+#   Sets _silEdgeResize
+# Arguments:
+#   $1 - Dimensions of the original, eg 1920x1080
+#   $2 - Resized copy
+#######################################
+function noteVideoResize {
+    local from="$1" to
+    to="$(imageDimensions "$2")"
+    if (( (${from%x*} - ${from#*x}) * (${to%x*} - ${to#*x}) < 0 )); then
+        from="${from#*x}x${from%x*}"
+    fi
+    _silEdgeResize="resized $from -> $to"
 }
 
 #######################################
 # Re-encode an animated GIF or WebP, or a video, as animated AVIF (AV1),
 # at the SHRINKVID quality level, then check the result with
 # verifyShrunk. Frames are placed on white, as AVIF is written without
-# transparency, and any sound is dropped.
+# transparency, and any sound is dropped. A video of more than 8 bits per
+# color, eg HDR, becomes a 10-bit AVIF and keeps its color labels; placing
+# on white works in 8-bit RGB, so is skipped unless it has transparency.
 # Helper for shrinkAnimation, which handles cleanup.
 # Globals:
-#   SIL_SHRINKVID, SIL_SHRINKVIDPSNR, _silShrinkVidCrf, _silFlattenVf
+#   SIL_SHRINKVID, SIL_SHRINKVIDPSNR, _silShrinkVidCrf, _silFlattenVf,
+#   _silVideo
 # Arguments:
 #   $1 - Original animation path
 #   $2 - Its format: GIF, WEBP or a video format (eg MP4)
 #   $3 - Output path for the AVIF
 #   $4 - Size of the original, in bytes
+#   $5 - Dimensions of the original if it is over MAXVIDEDGE, so is to be
+#        scaled down too; otherwise empty
 # Outputs:
 #   Warnings to STDERR
 # Returns:
@@ -247,8 +344,8 @@ function verifyShrunk {
 #   failed its check
 #######################################
 function encodeAnimation {
-    local src="$1" format="$2" out="$3" srcBytes="$4"
-    local durations frames="" errTxt rc=0
+    local src="$1" format="$2" out="$3" srcBytes="$4" overDims="$5"
+    local durations frames="" errTxt rc=0 vf="$_silFlattenVf," pixFmt=yuv420p
     local -a input
     durations="$(frameDurations "$src" "$format")"
 
@@ -277,12 +374,17 @@ function encodeAnimation {
     fi
     ## V (not v) skips cover art, which containers store as a video stream
     input+=(-map 0:V:0 -an)
+    if videoIsDeep && ! videoHasAlpha; then
+        vf=""
+        pixFmt=yuv420p10le
+    fi
+    [[ -n "$overDims" ]] && vf+="$(edgeScaleVf),"
 
     msgStatus "  Shrinking $(humanSize "$srcBytes") animation to AVIF (SHRINKVID=$SIL_SHRINKVID)"
     errTxt="$(ffmpeg -v error -y "${input[@]}" -fps_mode passthrough \
-        -vf "$_silFlattenVf,pad=ceil(iw/2)*2:ceil(ih/2)*2" \
+        -vf "${vf}pad=ceil(iw/2)*2:ceil(ih/2)*2" \
         -c:v libaom-av1 -crf "${_silShrinkVidCrf[$SIL_SHRINKVID]}" -b:v 0 \
-        -cpu-used 6 -row-mt 1 -pix_fmt yuv420p -loop 0 \
+        -cpu-used 6 -row-mt 1 -pix_fmt "$pixFmt" -loop 0 \
         -f avif "file:$out" 2>&1 < /dev/null)" || rc=$?
     [[ -n "$frames" ]] && rm -rf -- "$frames"
     if (( rc )) || [[ ! -s "$out" ]]; then
@@ -291,15 +393,103 @@ function encodeAnimation {
         return 1
     fi
 
+    [[ -n "$overDims" ]] && noteVideoResize "$overDims" "$out"
     verifyShrunk "$src" "$out" "$srcBytes" SHRINKVID
 }
 
 #######################################
-# Shrink an animated GIF or WebP, or a video, by re-encoding it as
-# animated AVIF (SHRINKVID). Other animations, eg already AVIF, are left
-# unchanged. Transparency and sound are lost, with a warning.
+# Read a video's HDR10 metadata (the display it was mastered on, and its
+# peak brightness) as libx265 options, as ffmpeg doesn't pass it on.
+# x265 counts color coordinates in 1/50000 and brightness in 1/10000 cd/m2.
+# Arguments:
+#   $1 - Video path
+# Outputs:
+#   Options to STDOUT, each preceded by a colon; nothing if it has none
+#######################################
+function hdr10Params {
+    ffprobe -v error -select_streams V:0 -read_intervals '%+#1' \
+        -show_entries frame=pts:frame_side_data:stream=index:stream_side_data \
+        -of default=nw=1 "file:$1" < /dev/null 2> /dev/null \
+        | awk -F= '
+            function units(key, per,   n) {
+                split(v[key], n, "/")
+                return sprintf("%d", n[1] / (n[2] ? n[2] : 1) * per + 0.5)
+            }
+            function xy(key) { return "(" units(key "_x", 50000) "," units(key "_y", 50000) ")" }
+            !($1 in v) { v[$1] = $2 }
+            END {
+                if ("red_x" in v && "white_point_x" in v && "max_luminance" in v)
+                    printf ":master-display=G%sB%sR%sWP%sL(%s,%s)", xy("green"), xy("blue"), \
+                        xy("red"), xy("white_point"), units("max_luminance", 10000), \
+                        units("min_luminance", 10000)
+                if ("max_content" in v)
+                    printf ":max-cll=%d,%d", v["max_content"], v["max_average"]
+            }'
+}
+
+#######################################
+# Scale a video down to MAXVIDEDGE pixels along its longest edge, in its
+# own container, with its sound copied and each frame's timing kept. WebM
+# is encoded as VP9, with any transparency; MP4 and MOV as H.264, or HEVC
+# if they have more than 8 bits per color, eg HDR, as few players decode
+# such H.264. Bit depth and color labels are kept by ffmpeg.
+# Helper for shrinkAnimation, which handles cleanup.
 # Globals:
-#   SIL_SHRINKVID; sets _silShrinkNote
+#   SIL_MAXVIDEDGE, _silVideo
+# Arguments:
+#   $1 - Video path
+#   $2 - Its format: MP4, MOV or WEBM
+#   $3 - Output path, with the suffix of that format
+#   $4 - Dimensions of the original
+# Outputs:
+#   A warning to STDERR on failure
+# Returns:
+#   As verifyResized: 0 keep the copy, 2 it failed its check; or 1 if it
+#   could not be resized, so to keep the original
+#######################################
+function resizeVideo {
+    local src="$1" format="$2" out="$3" dims="$4" errTxt
+    local -a decoder=() encoder
+    if [[ "$format" == WEBM ]]; then
+        encoder=(-c:v libvpx-vp9 -crf 24 -b:v 0 -deadline good -cpu-used 1 -row-mt 1)
+        ## ffmpeg's own VP8 and VP9 decoders ignore transparency
+        if videoHasAlpha; then
+            decoder=(-c:v libvpx-vp9)
+            [[ "${_silVideo[codec_name]:-}" == vp8 ]] && decoder=(-c:v libvpx)
+        fi
+    elif videoIsDeep; then
+        ## Apple players need the hvc1 tag
+        encoder=(-c:v libx265 -preset slow -crf 18 -tag:v hvc1
+            -x265-params "log-level=error$(hdr10Params "$src")" -movflags +faststart)
+    else
+        encoder=(-c:v libx264 -preset slow -crf 18 -movflags +faststart)
+    fi
+
+    msgStatus "  Resizing $dims video to at most $SIL_MAXVIDEDGE pixels"
+    ## The input's time base keeps uneven frame times exact. Without
+    ## bitexact a WebM holds a random ID, so the same video downloaded twice
+    ## (REFETCH) would be stored as two different files
+    if ! errTxt="$(ffmpeg -v error -y "${decoder[@]}" -i "file:$src" \
+        -map 0:V:0 -map '0:a?' -c:a copy -fps_mode passthrough -enc_time_base -1 \
+        -vf "$(edgeScaleVf)" "${encoder[@]}" -fflags +bitexact "file:$out" 2>&1 < /dev/null)" \
+        || [[ ! -s "$out" ]]; then
+        msgWarn "[!] The video could not be resized to MAXVIDEDGE, keeping its full dimensions
+    $errTxt"
+        return 1
+    fi
+    noteVideoResize "$dims" "$out"
+    verifyResized "$src" "$out" SHRINKVIDPSNR MAXVIDEDGE
+}
+
+#######################################
+# Resize and shrink an animation or video, as set. With SHRINKVID, an
+# animated GIF or WebP, or a video, is re-encoded as animated AVIF, scaled
+# down in the same encoding if over MAXVIDEDGE; transparency and sound are
+# lost, with a note. Without it, a video over MAXVIDEDGE is resized in its
+# own format. Other animations, eg already AVIF, are left unchanged.
+# Globals:
+#   SIL_SHRINKVID, SIL_MAXVIDEDGE, _silVideo; sets _silShrinkNote,
+#   _silShrinkFailDetail
 # Arguments:
 #   $1 - Animation path
 #   $2 - Name of the variable to receive the path to keep, as for
@@ -310,29 +500,71 @@ function encodeAnimation {
 #   As shrinkImage; halts (msgError) if ffmpeg is missing
 #######################################
 function shrinkAnimation {
-    local _src="$1" _resultVar="$2"
-    if [[ "${SIL_SHRINKVID:-OFF}" == OFF ]]; then
-        _silShrinkNote="As is (animated; SHRINKVID is off)"
-        return 0
-    fi
-    local _format
+    local _src="$1" _resultVar="$2" _edge="${SIL_MAXVIDEDGE:-0}"
+    local _format _dims="" _over="" _toAvif=""
+    [[ "${SIL_SHRINKVID:-OFF}" != OFF ]] && _toAvif=1
     _format="$(imageFormat "$_src")"
-    if [[ "$_format" != GIF && "$_format" != WEBP ]] && ! isVideoFormat "$_format"; then
-        _silShrinkNote="As is (animated $_format)"
+    if (( _edge > 0 )); then
+        requireTool ffmpeg ffmpeg "resize animations and videos (MAXVIDEDGE parameter)"
+        _dims="$(imageDimensions "$_src")" || _dims=""
+        if [[ -n "$_dims" ]] && (( ${_dims%x*} > _edge || ${_dims#*x} > _edge )); then
+            _over="; $_dims is over MAXVIDEDGE $_edge"
+        else
+            _dims=""
+        fi
+    fi
+
+    _silVideo=()
+    if isVideoFormat "$_format"; then
+        if [[ -z "$_toAvif" && -z "$_over" ]]; then
+            _silShrinkNote="As is (animated; SHRINKVID is off)"
+            return 0
+        fi
+    elif [[ -z "$_toAvif" ]]; then
+        _silShrinkNote="As is (animated; SHRINKVID is off$_over)"
+        return 0
+    elif [[ "$_format" != GIF && "$_format" != WEBP ]]; then
+        _silShrinkNote="As is (animated $_format$_over)"
         return 0
     fi
     requireTool ffmpeg ffmpeg "shrink animations (SHRINKVID parameter)"
-    if hasTransparency "$_src"; then
-        msgNote "[i] Animation has transparency, which AVIF will lose: placing it on white"
-    fi
-    if isVideoFormat "$_format" && hasAudio "$_src"; then
-        msgNote "[i] Video has sound, which AVIF will lose"
+
+    if isVideoFormat "$_format"; then
+        probeVideo "$_src"
+        if [[ -n "${_silVideo[dv_profile]:-}" ]]; then
+            ## Such video (eg profile 5) has colors only Dolby Vision
+            ## players can read, which any other encoding would get wrong
+            if [[ "${_silVideo[dv_bl_signal_compatibility_id]:-0}" == 0 ]]; then
+                msgWarn "[!] Dolby Vision video with no standard picture beneath it, which SIL can't convert: keeping it as it is"
+                _silShrinkNote="As is (Dolby Vision only$_over)"
+                return 0
+            fi
+            msgNote "[i] Video has Dolby Vision, which will be lost: keeping the standard picture beneath it"
+        fi
+        if [[ -z "$_toAvif" && "$_format" != WEBM ]] && videoHasAlpha; then
+            _silShrinkNote="As is (transparent $_format, which SIL can't write$_over)"
+            return 0
+        fi
     fi
 
-    local _out _rc=0
-    _out="$(silMktemp .avif)" || return 0
+    local _out _rc=0 _suffix=avif
+    [[ -z "$_toAvif" ]] && _suffix="$(formatSuffix "$_format")"
+    _out="$(silMktemp ".$_suffix")" || return 0
     _silShrinkFailDetail=""
-    encodeAnimation "$_src" "$_format" "$_out" "$(stat -c %s -- "$_src")" || _rc=$?
+    if [[ -n "$_toAvif" ]]; then
+        if hasTransparency "$_src"; then
+            msgNote "[i] Animation has transparency, which AVIF will lose: placing it on white"
+        fi
+        if isVideoFormat "$_format" && hasAudio "$_src"; then
+            msgNote "[i] Video has sound, which AVIF will lose"
+        fi
+        encodeAnimation "$_src" "$_format" "$_out" "$(stat -c %s -- "$_src")" "$_dims" || _rc=$?
+        if (( _rc == 0 )) && [[ -n "$_silEdgeResize" ]]; then
+            _silShrinkNote="$_silEdgeResize, $_silShrinkNote"
+        fi
+    else
+        resizeVideo "$_src" "$_format" "$_out" "$_dims" || _rc=$?
+    fi
     if (( _rc == 0 )); then
         printf -v "$_resultVar" '%s' "$_out"
     else
@@ -416,20 +648,26 @@ function resizeToEdge {
 }
 
 #######################################
-# Check a resized copy that is to be kept (MAXEDGE): its PSNR against the
-# original, scaled to match, must be at least SHRINKMINPSNR. Helper for
-# shrinkImage.
+# Check a resized copy that is to be kept (MAXEDGE, MAXVIDEDGE): its PSNR
+# against the original, scaled to match, must be at least SHRINKMINPSNR, or
+# for a video SHRINKVIDPSNR. Helper for shrinkImage and resizeVideo.
 # Globals:
-#   SIL_SHRINKMINPSNR, SIL_MAXEDGE, _silEdgeResize, _silShrinkNote; sets
-#   _silShrinkNote, _silShrinkFailDetail, _silFailHints
+#   SIL_SHRINKMINPSNR, SIL_SHRINKVIDPSNR, SIL_MAXEDGE, SIL_MAXVIDEDGE,
+#   _silEdgeResize, _silShrinkNote; sets _silShrinkNote,
+#   _silShrinkFailDetail, _silFailHints
 # Arguments:
 #   $1 - Original image
 #   $2 - Resized copy
+#   $3 - Parameter giving the lowest PSNR
+#   $4 - Parameter giving the pixel limit
 # Returns:
 #   0 if it should be kept; 2 if it failed the check
 #######################################
 function verifyResized {
-    local psnr psnrNote="" minPsnr="${SIL_SHRINKMINPSNR:-0}" sizes unshrunk=""
+    local psnrParam="$3" edgeParam="$4"
+    local minPsnr="SIL_$psnrParam" edge="SIL_$edgeParam"
+    local psnr psnrNote="" sizes unshrunk=""
+    minPsnr="${!minPsnr:-0}"
     sizes="$(humanSize "$(stat -c %s -- "$1")") -> $(humanSize "$(stat -c %s -- "$2")")"
     if [[ "$minPsnr" != 0 ]]; then
         msgStatus "  Checking the resized copy against the original"
@@ -441,9 +679,9 @@ function verifyResized {
             psnrNote=" (identical)"
         elif awk -v p="$psnr" -v m="$minPsnr" 'BEGIN { exit !(p < m) }'; then
             printf -v _silShrinkFailDetail '%s\n%s\n%s' \
-                "PSNR $psnr dB <- below SHRINKMINPSNR" "$_silEdgeResize, $sizes" \
-                "SHRINKMINPSNR=$minPsnr   MAXEDGE=$SIL_MAXEDGE"
-            _silFailHints="MAXEDGE SHRINKMINPSNR"
+                "PSNR $psnr dB <- below $psnrParam" "$_silEdgeResize, $sizes" \
+                "$psnrParam=$minPsnr   $edgeParam=${!edge}"
+            _silFailHints="$edgeParam $psnrParam"
             return 2
         else
             psnrNote=" (PSNR $psnr dB)"
@@ -502,7 +740,7 @@ function shrinkStill {
 
 #######################################
 # Resize and shrink an image, as set. Animations and videos go to
-# shrinkAnimation (SHRINKVID). Other images over MAXEDGE pixels along
+# shrinkAnimation (SHRINKVID, MAXVIDEDGE). Other images over MAXEDGE pixels along
 # their longest edge are first scaled down to it (resizeToEdge), then
 # re-encoded as JPEG of about SIL_SHRINK bytes (ImageMagick jpeg:extent),
 # at a still lower resolution if that is needed to stay at or above
@@ -515,7 +753,7 @@ function shrinkStill {
 # A kept copy is a new temporary file (silMktemp) that the caller
 # removes when done; the original is never modified.
 # Globals:
-#   SIL_MAXEDGE, SIL_SHRINK, SIL_SHRINKVID, SIL_SHRINKTRIGGER,
+#   SIL_MAXEDGE, SIL_MAXVIDEDGE, SIL_SHRINK, SIL_SHRINKVID, SIL_SHRINKTRIGGER,
 #   SIL_SHRINKMINSAVE, SIL_SHRINKMINQUAL, SIL_FLATTEN; sets
 #   _silShrinkNote, _silEdgeResize, _silShrinkFailDetail
 # Arguments:
@@ -539,7 +777,7 @@ function shrinkImage {
     _silEdgeResize=""
     _silShrinkFailDetail=""
     printf -v "$_resultVar" '%s' "$_src"
-    (( _target > 0 || _edge > 0 )) || [[ "${SIL_SHRINKVID:-OFF}" != OFF ]] || return 0
+    (( _target > 0 || _edge > 0 || ${SIL_MAXVIDEDGE:-0} > 0 )) || [[ "${SIL_SHRINKVID:-OFF}" != OFF ]] || return 0
 
     requireTool convert imagemagick "resize and shrink images (MAXEDGE and SHRINK parameters)"
 
@@ -582,7 +820,7 @@ function shrinkImage {
         return 0
     fi
     if [[ -n "$_sized" ]]; then
-        (( _rc == 2 )) || verifyResized "$_src" "$_sized" || _rc=$?
+        (( _rc == 2 )) || verifyResized "$_src" "$_sized" SHRINKMINPSNR MAXEDGE || _rc=$?
         if (( _rc == 2 )); then
             rm -f -- "$_sized"
         else

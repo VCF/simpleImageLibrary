@@ -746,3 +746,282 @@ assert_image() {
   ## SHRINKVID is already at its best, so only SHRINKVIDPSNR is advised
   assert_equal "$_silFailHints" "SHRINKVIDPSNR"
 }
+
+# --- MAXVIDEDGE --------------------------------------------------------
+
+## Write a 0.8 second test clip, 320x180, with a tone for sound
+# Arguments:
+#   $1 - Output file
+#   $@ - Further ffmpeg output options, eg the codecs
+makeVideo() {
+  local out="$1"
+  shift
+  ffmpeg -v error -nostdin -y -f lavfi -i testsrc=size=320x180:rate=10:duration=0.8 \
+    -f lavfi -i sine=duration=0.8 -pix_fmt yuv420p "$@" "$out"
+}
+
+## Write a clip as a phone records HDR: HEVC, 10-bit, HDR10 metadata
+makeHdr() {
+  makeVideo "$1" -vf scale=out_color_matrix=bt2020 -pix_fmt yuv420p10le -c:v libx265 \
+    -x265-params "log-level=error:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50):max-cll=1000,400" \
+    -color_range tv -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc
+}
+
+## Show a video stream's codec, dimensions and any further entries given
+videoInfo() {
+  ffprobe -v error -select_streams V:0 -show_entries "stream=codec_name,width,height${2:+,$2}" \
+    -of csv=p=0 "$1"
+}
+
+## Show a checksum of a file's sound, as encoded
+soundSum() {
+  ffmpeg -v error -nostdin -i "$1" -map 0:a -c copy -f md5 -
+}
+
+@test "MAXVIDEDGE resizes a video in its own format, copying its sound" {
+  local kind
+  local -A want=([mp4]=h264 [mov]=h264 [webm]=vp9)
+  makeVideo "a  clip.mp4" -c:v libx264
+  makeVideo "a  clip.mov" -c:v libx264 -c:a pcm_s16le
+  makeVideo "a  clip.webm" -c:v libvpx-vp9 -c:a libopus
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  for kind in mp4 mov webm; do
+    shrinkImage "a  clip.$kind" kept
+    assert_equal "$(videoInfo "$kept")" "${want[$kind]},160,90"
+    assert_equal "$(imageFormat "$kept")" "${kind^^}"
+    assert_equal "$(soundSum "$kept")" "$(soundSum "a  clip.$kind")"
+    assert_regex "$_silShrinkNote" "^resized 320x180 -> 160x90, .* -> .* \(PSNR [0-9.]+ dB\)$"
+    rm -- "$kept"
+  done
+  assert_no_temp_files
+}
+
+@test "a video within MAXVIDEDGE, or with it off, is left as it is" {
+  local edge
+  makeVideo v.mp4 -c:v libx264
+  SIL_SHRINK=0
+  for edge in 0 320 4000; do
+    SIL_MAXVIDEDGE="$edge"
+    shrinkImage v.mp4 kept
+    assert_equal "$kept" v.mp4
+  done
+  ## MAXEDGE is for still images
+  SIL_MAXVIDEDGE=0
+  SIL_MAXEDGE=160
+  shrinkImage v.mp4 kept
+  assert_equal "$kept" v.mp4
+  assert_no_temp_files
+}
+
+@test "MAXVIDEDGE leaves still images alone" {
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  shrinkImage big.png kept
+  assert_equal "$kept" big.png
+  assert_no_temp_files
+}
+
+@test "MAXVIDEDGE is strict, and gives even dimensions" {
+  makeVideo v.mp4 -c:v libx264 -crf 45
+  SIL_SHRINK=0
+  SIL_SHRINKMINSAVE=100
+  SIL_MAXVIDEDGE=319
+  shrinkImage v.mp4 kept
+  assert_equal "$(videoInfo "$kept")" h264,318,180
+  ## A better encoding of a poor original: a larger file, yet kept
+  (( $(stat -c %s "$kept") > $(stat -c %s v.mp4) ))
+  SIL_SHRINKVID=HIGH
+  shrinkImage v.mp4 kept 2> /dev/null
+  assert_equal "$(imageFormat "$kept")" AVIF
+  assert_equal "$(videoInfo "$kept")" av1,318,180
+  [[ "$_silShrinkNote" == "resized 320x180 -> 318x180, "* ]]
+  refute_regex "$_silShrinkNote" "saved -"
+}
+
+@test "MAXVIDEDGE keeps uneven frame times" {
+  local kind
+  makeVideo v.mp4 -c:v libx264 -an -enc_time_base 1/10000 -fps_mode passthrough \
+    -vf "setpts='(N*0.0731+N*N*0.01)/TB'"
+  ffmpeg -v error -nostdin -i v.mp4 -fps_mode passthrough -c:v libvpx-vp9 v.webm
+  times() {
+    ffprobe -v error -select_streams V:0 -show_entries packet=pts_time -of csv=p=0 "$1" | sort -n
+  }
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  for kind in mp4 webm; do
+    shrinkImage "v.$kind" kept
+    assert_not_equal "$kept" "v.$kind"
+    assert_equal "$(times "$kept")" "$(times "v.$kind")"
+  done
+}
+
+@test "a video stored on its side is resized upright, and reported so" {
+  makeVideo flat.mp4 -c:v libx264
+  ffmpeg -v error -nostdin -display_rotation 90 -i flat.mp4 -c copy phone.mp4
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  shrinkImage phone.mp4 kept
+  assert_equal "$(videoInfo "$kept")" h264,90,160
+  [[ "$_silShrinkNote" == "resized 180x320 -> 90x160, "* ]]
+}
+
+@test "MAXVIDEDGE keeps HDR: 10-bit HEVC, with its color labels and HDR10 metadata" {
+  local wanted=pix_fmt,color_space,color_transfer,color_primaries
+  makeHdr "h dr.mov"
+  assert_regex "$(hdr10Params "h dr.mov")" "^:master-display=G\(13250,34500\)B\(7500,3000\)R\(34000,16000\)WP\(15635,16450\)L\(10000000,50\):max-cll=1000,400$"
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  shrinkImage "h dr.mov" kept
+  assert_equal "$(videoInfo "$kept" "$wanted")" \
+    hevc,160,90,yuv420p10le,bt2020nc,smpte2084,bt2020
+  assert_equal "$(hdr10Params "$kept")" "$(hdr10Params "h dr.mov")"
+  assert_equal "$(soundSum "$kept")" "$(soundSum "h dr.mov")"
+}
+
+@test "MAXVIDEDGE keeps a 10-bit WebM 10-bit, and a WebM's transparency" {
+  makeVideo ten.webm -c:v libvpx-vp9 -pix_fmt yuv420p10le -c:a libopus
+  makeVideo clear.webm -an -c:v libvpx-vp9 -vf "format=yuva420p,colorchannelmixer=aa=0.5" \
+    -pix_fmt yuva420p
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  shrinkImage ten.webm kept
+  assert_equal "$(videoInfo "$kept" pix_fmt)" vp9,160,90,yuv420p10le
+  shrinkImage clear.webm kept
+  ffmpeg -v error -nostdin -c:v libvpx-vp9 -i "$kept" -frames:v 1 frame.png
+  assert_equal "$(identify -format '%wx%h' frame.png)" 160x90
+  run hasTransparency frame.png
+  assert_success
+}
+
+@test "a MOV with transparency is kept as it is, saying why" {
+  makeVideo clear.mov -an -c:v qtrle -vf format=argb -pix_fmt argb
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  shrinkImage clear.mov kept
+  assert_equal "$kept" clear.mov
+  assert_equal "$_silShrinkNote" "As is (transparent MOV, which SIL can't write; 320x180 is over MAXVIDEDGE 160)"
+  assert_no_temp_files
+}
+
+@test "SHRINKVID scales to MAXVIDEDGE in the same encoding, keeping timing" {
+  makeAnimation "an im.gif"
+  makeAnimation "an im.webp"
+  makeVideo "v id.mp4" -c:v libx264 -crf 10
+  local file
+  SIL_SHRINK=0
+  SIL_SHRINKVID=LOW
+  SIL_MAXVIDEDGE=100
+  for file in "an im.gif" "an im.webp" "v id.mp4"; do
+    shrinkImage "$file" kept 2> /dev/null
+    assert_equal "$(imageFormat "$kept")" AVIF
+    assert_regex "$_silShrinkNote" "^resized [0-9]+x[0-9]+ -> 100x[0-9]+, .* AVIF"
+    [[ "$(videoInfo "$kept")" == av1,100,* ]]
+  done
+  shrinkImage "an im.gif" kept
+  assert_equal "$(frameDurations "$kept" AVIF)" "$(frameDurations "an im.gif" GIF)"
+}
+
+@test "SHRINKVID keeps HDR at 10 bits, with its color labels, resized or not" {
+  local edge
+  makeHdr hdr.mp4
+  SIL_SHRINK=0
+  SIL_SHRINKVID=HIGH
+  for edge in 0:320,180 160:160,90; do
+    SIL_MAXVIDEDGE="${edge%%:*}"
+    ## So small a clip may save nothing, which isn't being tested
+    verifyShrunk() { return 0; }
+    shrinkImage hdr.mp4 kept 2> /dev/null
+    assert_equal "$(videoInfo "$kept" pix_fmt,color_space,color_transfer)" \
+      "av1,${edge#*:},yuv420p10le,bt2020nc,smpte2084"
+  done
+  ## 8-bit videos stay 8-bit
+  makeVideo sdr.mp4 -c:v libx264
+  shrinkImage sdr.mp4 kept 2> /dev/null
+  assert_equal "$(videoInfo "$kept" pix_fmt)" av1,160,90,yuv420p
+}
+
+@test "animations SHRINKVID won't convert are kept, saying they are over MAXVIDEDGE" {
+  makeAnimation anim.gif
+  makeAnimation anim.webp
+  ffmpeg -v error -nostdin -i anim.gif -fps_mode passthrough -c:v libaom-av1 -cpu-used 8 \
+    -pix_fmt yuv420p anim.avif
+  local kind
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=100
+  for kind in gif webp avif; do
+    shrinkImage "anim.$kind" kept
+    assert_equal "$kept" "anim.$kind"
+    assert_equal "$_silShrinkNote" "As is (animated; SHRINKVID is off; 200x150 is over MAXVIDEDGE 100)"
+  done
+  SIL_SHRINKVID=LOW
+  shrinkImage anim.avif kept
+  assert_equal "$kept" anim.avif
+  assert_equal "$_silShrinkNote" "As is (animated AVIF; 200x150 is over MAXVIDEDGE 100)"
+  assert_no_temp_files
+}
+
+@test "Dolby Vision is lost with a note, or kept if nothing standard is beneath it" {
+  makeVideo v.mp4 -c:v libx264
+  ## Nothing in Ubuntu can write Dolby Vision, so stand in for reading it
+  local compat=4
+  probeVideo() {
+    _silVideo=([codec_name]=hevc [pix_fmt]=yuv420p10le [dv_profile]=8
+      [dv_bl_signal_compatibility_id]=$compat)
+  }
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  shrinkImage v.mp4 kept 2> err.txt
+  assert_not_equal "$kept" v.mp4
+  run cat err.txt
+  assert_output --partial "[i] Video has Dolby Vision, which will be lost"
+  rm -- "$kept"
+  compat=0
+  local level
+  for level in OFF LOW; do
+    SIL_SHRINKVID="$level"
+    shrinkImage v.mp4 kept 2> err.txt
+    assert_equal "$kept" v.mp4
+    assert_equal "$_silShrinkNote" "As is (Dolby Vision only; 320x180 is over MAXVIDEDGE 160)"
+    run cat err.txt
+    assert_output --partial "[!] Dolby Vision video with no standard picture"
+  done
+  assert_no_temp_files
+}
+
+# bats test_tags=UI-04
+@test "a resized video too far from the original is rejected, naming MAXVIDEDGE" {
+  makeVideo v.mp4 -c:v libx264
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  SIL_SHRINKVIDPSNR=99
+  local rc=0
+  shrinkImage v.mp4 kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  mapfile -t lines <<< "$_silShrinkFailDetail"
+  assert_regex "${lines[0]}" "^PSNR [0-9.]+ dB <- below SHRINKVIDPSNR$"
+  assert_regex "${lines[1]}" "^resized 320x180 -> 160x90, "
+  assert_equal "${lines[2]}" "SHRINKVIDPSNR=99   MAXVIDEDGE=160"
+  assert_equal "$_silFailHints" "MAXVIDEDGE SHRINKVIDPSNR"
+  SIL_SHRINKVID=LOW
+  rc=0
+  shrinkImage v.mp4 kept 2> /dev/null || rc=$?
+  assert_equal "$rc" 2
+  mapfile -t lines <<< "$_silShrinkFailDetail"
+  assert_regex "${lines[1]}" "^resized 320x180 -> 160x90, .* AVIF$"
+  assert_equal "${lines[2]}" "SHRINKVIDPSNR=99   SHRINKVID=LOW   MAXVIDEDGE=160"
+  assert_no_temp_files
+}
+
+@test "if ffmpeg can't resize a video, it is kept at full dimensions, with a warning" {
+  makeVideo v.mp4 -c:v libx264
+  ffmpeg() { echo "stand-in failure" >&2; return 1; }
+  SIL_SHRINK=0
+  SIL_MAXVIDEDGE=160
+  shrinkImage v.mp4 kept 2> err.txt
+  assert_equal "$kept" v.mp4
+  run cat err.txt
+  assert_output --partial "could not be resized to MAXVIDEDGE, keeping its full dimensions"
+  assert_output --partial "stand-in failure"
+  assert_no_temp_files
+}

@@ -389,6 +389,50 @@ stubFetch() {
   (( $(stat -c %s "$(storedImagePath "$new" jpg)") <= SIL_SHRINK ))
 }
 
+# bats test_tags=REQ-07
+@test "REFETCH of a hash brings a stored video under MAXVIDEDGE, with its sound" {
+  local kind old new url
+  local -a codecs
+  soundSum() { ffmpeg -v error -nostdin -i "$1" -map 0:a -c copy -f md5 -; }
+  stubFetch
+  for kind in mp4 webm; do
+    codecs=(-c:v libx264)
+    [[ "$kind" == webm ]] && codecs=(-c:v libvpx-vp9 -c:a libopus)
+    ffmpeg -v error -nostdin -f lavfi -i testsrc=size=320x180:rate=10:duration=0.8 \
+      -f lavfi -i sine=duration=0.8 -pix_fmt yuv420p "${codecs[@]}" "my clip.$kind"
+    url="https://example.com/a dir/my clip.$kind"
+    SIL_MAXVIDEDGE=0
+    SIL_REFETCH=0
+    ## The two clips look alike
+    SIL_THRESHOLD=100
+    [[ "$kind" == webm ]] && rm -rf -- "$SIL_LIBRARY" && initLibrary "$SIL_LIBRARY" 2> /dev/null
+    processURI "$url" 2> /dev/null
+    old="$(sourceLookup "$url")"
+    SIL_TAG="My  Dog/Big one"; applyTags "$old" 2> /dev/null; SIL_TAG=""
+    ## Setting the limit changes nothing already stored
+    SIL_MAXVIDEDGE=160
+    run processURI "$old"
+    assert_output --partial "[FOUND]"
+    SIL_REFETCH=1
+    run processURI "$old"
+    assert_success
+    assert_output --regexp "\[REFETCHED\] [0-9a-f]{12} - replaced ${old:0:12} \(.*, 320x180 -> 160x90,"
+    assert_not_exists "$(storedImagePath "$old" "$kind")"
+    new="$(sourceLookup "$url")"
+    assert_equal "$(imageDimensions "$(storedImagePath "$new" "$kind")")" 160x90
+    assert_equal "$(soundSum "$(storedImagePath "$new" "$kind")")" "$(soundSum "my clip.$kind")"
+    assert_link_exists "lib/tags/My Dog/Big one/$new.$kind"
+    assert_link_exists "lib/tags/Date/2026/2026-10-31/$new.$kind"
+    assert_exists "lib/replacedWithHigherRes/$old.$kind"
+    ## Again: the same resized file, so nothing changes
+    run processURI "$new"
+    assert_success
+    assert_output --partial "[DUPE] ${new:0:12}"
+    run libraryCheck
+    assert_success
+  done
+}
+
 @test "REFETCH of a hash tries each source until one downloads" {
   stubFetch
   processURI https://example.com/small.png 2> /dev/null

@@ -101,9 +101,12 @@ Shrinking:
   SHRINKMINPSNR=DB     Quality check: how close a shrunk image must stay to
                        its original, in dB; higher is stricter (default 30,
                        0 off)
+  MAXVIDEDGE=PIXELS    As MAXEDGE, for animations and videos; sound is kept
+                       unless SHRINKVID is on (default 0, off)
   SHRINKVID=LEVEL      Convert animations and videos to AVIF, at quality HIGH,
                        MEDIUM, LOW or OFF (default OFF)
-  SHRINKVIDPSNR=DB     As SHRINKMINPSNR, for SHRINKVID (default 18, 0 off)
+  SHRINKVIDPSNR=DB     As SHRINKMINPSNR, for SHRINKVID and MAXVIDEDGE
+                       (default 18, 0 off)
   FLATTEN              Allow SHRINK of transparent images, placed on white
 
 Downloads and duplicates:

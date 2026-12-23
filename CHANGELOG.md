@@ -20,8 +20,19 @@ See these documents for more detail:
   edge, eg `MAXEDGE=1920`. A larger image is scaled down as it is added, keeping
   its format and transparency, with or without `SHRINK`. `REFETCH` of a hash
   brings an image already stored under the limit ([REQ-07])
-* WebSIL: a queued `SILREFETCH` lists `MAXEDGE` among the import settings that
-  can be changed ([WEB-27])
+* `MAXVIDEDGE` does the same for animations and videos. A larger video is scaled
+  down in its own format with its sound kept, or as `SHRINKVID` converts it;
+  animated GIF and WebP are only resized by `SHRINKVID`. HDR and 10-bit videos
+  stay so: an MP4 or MOV is then encoded as HEVC ([REQ-07])
+* WebSIL: a queued `SILREFETCH` lists `MAXEDGE` and `MAXVIDEDGE` among the import
+  settings that can be changed ([WEB-27])
+
+### Changed
+
+* `SHRINKVID` keeps HDR and 10-bit videos at 10 bits per color, with their color
+  labels, instead of reducing them to 8 bits. A Dolby Vision video is converted
+  from the standard picture beneath it, with a note, or kept as it is if it has
+  none ([REQ-07])
 
 ### Fixed
 

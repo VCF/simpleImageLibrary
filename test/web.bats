@@ -83,10 +83,10 @@ function imageRow {
 @test "buildWeb records the import settings of the defaults and conf files" {
   local want
   printf 'SHRINK=1.5mb\nMAXEDGE=1920px\n' > "$HOME/.sil.conf"
-  printf 'FLATTEN\nSHRINKMINQUAL=55\nSHRINKVID=low\n' > "$SIL_LIBRARY/sil.conf"
+  printf 'FLATTEN\nMAXVIDEDGE=1280\nSHRINKMINQUAL=55\nSHRINKVID=low\n' > "$SIL_LIBRARY/sil.conf"
   buildWeb 2> /dev/null
   want='"importSettings":{"MAXEDGE":"1920","SHRINK":"1536kb","SHRINKTRIGGER":"2","SHRINKMINSAVE":"25",'
-  want+='"SHRINKMINQUAL":"55","SHRINKMINPSNR":"30","FLATTEN":"on","SHRINKVID":"LOW",'
+  want+='"SHRINKMINQUAL":"55","SHRINKMINPSNR":"30","FLATTEN":"on","MAXVIDEDGE":"1280","SHRINKVID":"LOW",'
   want+='"SHRINKVIDPSNR":"18","REFETCHPSNR":"18"},'
   grep -qF "$want" "$SIL_LIBRARY/web/imageData.js"
 }

@@ -30,7 +30,8 @@ of standard open source tools, and aims to stay simple.
   target size, and animations and videos to animated AVIF. A shrunk image is
   only kept if it still looks like the original
 * **Resizing**: still images with more pixels than you need can be scaled down
-  as they are added (`MAXEDGE`)
+  as they are added (`MAXEDGE`), as can videos, keeping their sound
+  (`MAXVIDEDGE`)
 * **Maintenance**: `CHECK` finds problems and `REBUILD` repairs them from the
   stored images
 * **Git-ready libraries**, set up so that images added by different people merge
@@ -215,8 +216,9 @@ types are:
 | `SHRINKMINSAVE` | Percent | `25%` | G L C M | Keep the original unless shrinking saves at least this much. Also applies to `SHRINKVID` |
 | `SHRINKMINQUAL` | `0`-`100` | `40` | G L C M | Lowest JPEG quality `SHRINK` may use. If the target can't be met at this quality, the image's resolution is reduced until it can. `0` never reduces resolution |
 | `SHRINKMINPSNR` | Decibels | `30` | G L C M | Quality check for `SHRINK`: a shrunk image must stay at least this close to its original (PSNR; higher is closer, 40+ looks identical), or it is not added. `0` turns the check off |
+| `MAXVIDEDGE` | Pixels | `0` (off) | G L C M | As `MAXEDGE`, for animations and videos, eg `1280`. A larger video is scaled down in its own format with its sound, or as `SHRINKVID` converts it. Animated GIF and WebP are only resized by `SHRINKVID` |
 | `SHRINKVID` | `HIGH`, `MEDIUM`, `LOW`, `OFF` | `OFF` | G L C M | Convert animated GIF and WebP images, and videos, to animated AVIF at this quality. Removes transparency and sound |
-| `SHRINKVIDPSNR` | Decibels | `18` | G L C M | As `SHRINKMINPSNR`, for `SHRINKVID`. Lower, as AV1 smooths away GIF dithering and grain, which looks clean but lowers the score |
+| `SHRINKVIDPSNR` | Decibels | `18` | G L C M | As `SHRINKMINPSNR`, for `SHRINKVID` and `MAXVIDEDGE`. Lower, as AV1 smooths away GIF dithering and grain, which looks clean but lowers the score |
 | `FLATTEN` | Flag | Off | G L C M | Allow `SHRINK` to shrink images with transparency, by placing them on white |
 
 ### WebSIL configuration and building

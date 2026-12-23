@@ -28,11 +28,12 @@ declare -gA _silRunHints=()
 
 ## Reload advice for each parameter a failed check names (UI-04), in the
 ## order it is given
-declare -ga _silHintOrder=(SHRINK MAXEDGE SHRINKVID SHRINKMINPSNR SHRINKVIDPSNR
-    SHRINKMINQUAL REFETCHPSNR)
+declare -ga _silHintOrder=(SHRINK MAXEDGE MAXVIDEDGE SHRINKVID SHRINKMINPSNR
+    SHRINKVIDPSNR SHRINKMINQUAL REFETCHPSNR)
 declare -gA _silHintText=(
     [SHRINK]="Increase SHRINK (maximum allowed image size)"
     [MAXEDGE]="Increase MAXEDGE (most pixels allowed along the longest edge)"
+    [MAXVIDEDGE]="Increase MAXVIDEDGE (as MAXEDGE, for animations and videos)"
     [SHRINKVID]="Increase SHRINKVID (animation quality: LOW, MEDIUM, HIGH)"
     [SHRINKMINPSNR]="Decrease SHRINKMINPSNR (similarity between original image and altered one)"
     [SHRINKVIDPSNR]="Decrease SHRINKVIDPSNR (similarity of altered animation to original)"

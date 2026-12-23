@@ -227,9 +227,12 @@ teardown() {
   local -A cases=([1920]=1920 [1920px]=1920 ['1920 PX']=1920 [16]=16 [0]=0 [0800]=800)
   local in
   assert_equal "$SIL_MAXEDGE" 0
+  assert_equal "$SIL_MAXVIDEDGE" 0
   for in in "${!cases[@]}"; do
     setParamToken "MAXEDGE=$in"
     assert_equal "$SIL_MAXEDGE" "${cases[$in]}"
+    setParamToken "MAXVIDEDGE=$in"
+    assert_equal "$SIL_MAXVIDEDGE" "${cases[$in]}"
   done
 }
 

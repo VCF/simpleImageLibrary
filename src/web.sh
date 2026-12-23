@@ -33,7 +33,8 @@ declare -g _silWebCacheIgnore="/web/cache/"
 ## The import settings a queued SILREFETCH lists for editing (WEB-27), in
 ## the manifest's order
 declare -ga _silWebImportSettings=(MAXEDGE SHRINK SHRINKTRIGGER SHRINKMINSAVE
-    SHRINKMINQUAL SHRINKMINPSNR FLATTEN SHRINKVID SHRINKVIDPSNR REFETCHPSNR)
+    SHRINKMINQUAL SHRINKMINPSNR FLATTEN MAXVIDEDGE SHRINKVID SHRINKVIDPSNR
+    REFETCHPSNR)
 
 #######################################
 # Escape text for use inside a JSON string. Control characters, which
