@@ -355,6 +355,55 @@ EOF
     awk '!/^#/ && !seen[$0]++' >> "$1"
 }
 
+## Line that keeps the full paths of local sources out of git (REQ-10)
+declare -g _silLocalSourcesIgnore="/images/localSources.txt"
+
+#######################################
+# Path of the library's file of full paths of local sources (REQ-05). It
+# is made when a path is first recorded, so may not exist.
+# Globals:
+#   SIL_LIBRARY, _silLocalSourcesIgnore
+# Outputs:
+#   Path to STDOUT
+#######################################
+function localSourcesFile {
+    printf '%s\n' "$SIL_LIBRARY$_silLocalSourcesIgnore"
+}
+
+#######################################
+# Write a local sources file, as sourcesWrite does a sources file.
+# Arguments:
+#   $1 - Path to write to (overwritten)
+# Inputs:
+#   Entry lines on STDIN; comment lines are dropped
+#######################################
+function localSourcesWrite {
+    cat > "$1" << 'EOF'
+# SIL full paths of local image sources - see REQ-05 in docs/requirements.md
+# Each line: <image hash> <absolute path>
+# Private to this copy of the library: .gitignore keeps it out of git
+EOF
+    awk '!/^#/ && !seen[$0]++' >> "$1"
+}
+
+#######################################
+# Add a line to the end of a sources or local sources file, unless it is
+# already there.
+# Arguments:
+#   $1 - The file; made if missing
+#   $2 - Function that writes it: sourcesWrite or localSourcesWrite
+#   $3 - The line
+# Returns:
+#   0 on success, 1 if the file can't be written
+#######################################
+function sourceLineAdd {
+    local file="$1" tmp
+    grep -qxF -- "$3" "$file" 2> /dev/null && return 0
+    tmp="$(silMktemp)" || return 1
+    { [[ -f "$file" ]] && cat -- "$file"; printf '%s\n' "$3"; } | "$2" "$tmp"
+    placeLibraryFile "$tmp" "$file"
+}
+
 #######################################
 # The form in which a source is recorded: URLs as given, local files as
 # file:<name>, without their folders, as the library may be shared.
@@ -394,13 +443,68 @@ function sourceAdd {
 #   0 on success, 1 if the file can't be written
 #######################################
 function sourceRecord {
-    local file tmp
-    file="$(sourcesFile)"
-    grep -qxF -- "$1 $2" "$file" 2> /dev/null && return 0
-    tmp="$(silMktemp)" || return 1
-    { [[ -f "$file" ]] && cat -- "$file"; printf '%s %s\n' "$1" "$2"; } \
-        | sourcesWrite "$tmp"
-    placeLibraryFile "$tmp" "$file"
+    sourceLineAdd "$(sourcesFile)" sourcesWrite "$1 $2"
+}
+
+#######################################
+# Make sure git leaves out the full paths of local sources (REQ-10).
+# Globals:
+#   SIL_LIBRARY, _silLocalSourcesIgnore
+# Returns:
+#   0 on success, 1 if .gitignore can't be written
+#######################################
+function localSourcesIgnore {
+    ensureFileLine "$SIL_LIBRARY/.gitignore" "$_silLocalSourcesIgnore" 2> /dev/null
+}
+
+#######################################
+# Record the full path of an image's local source, unless already
+# recorded. The path is made absolute from the current folder, keeping
+# any symlinks in it as given.
+# Arguments:
+#   $1 - Image hash
+#   $2 - Path of the source, which exists
+# Outputs:
+#   Why the path wasn't recorded, if so, to STDERR
+# Returns:
+#   0 on success, or if the path can't be written as a line; 1 if a file
+#   can't be written
+#######################################
+function localSourceAdd {
+    local path="$2" full
+    [[ "$path" == /* ]] || path="$PWD/$path"
+    if [[ "$path" == *$'\n'* ]]; then
+        msgNote "[i] Full path not recorded, as it holds a line break"
+        return 0
+    fi
+    ## Tidied by text alone, which is wrong for a '..' after a symlink to a
+    ## folder: such a path is kept as it is
+    full="$(realpath -ms -- "$path")"
+    [[ "$full" -ef "$path" ]] || full="$path"
+    localSourceRecord "$1" "$full"
+}
+
+#######################################
+# Record an absolute path as it stands, eg one copied from another
+# library. The file must be listed in .gitignore first, or nothing is
+# recorded, so that a path is never shared.
+# Arguments:
+#   $1 - Image hash
+#   $2 - Absolute path, with no line break
+# Outputs:
+#   A warning to STDERR when it fails
+# Returns:
+#   0 on success, 1 if .gitignore or the file can't be written
+#######################################
+function localSourceRecord {
+    if ! localSourcesIgnore; then
+        msgWarn "[!] Full path of the source not recorded, as $SIL_LIBRARY/.gitignore can't be changed to keep it out of git
+    Fix: make that file writable, then load the file again"
+        return 1
+    fi
+    sourceLineAdd "$(localSourcesFile)" localSourcesWrite "$1 $2" && return 0
+    msgWarn "[!] Could not record the full path of the source in $(localSourcesFile)"
+    return 1
 }
 
 #######################################
@@ -427,6 +531,20 @@ function sourceLookup {
 }
 
 #######################################
+# List an image's entries in a sources or local sources file, oldest
+# first.
+# Arguments:
+#   $1 - The file; may be missing
+#   $2 - Image hash
+# Outputs:
+#   One source or path per line to STDOUT
+#######################################
+function sourceLinesOf {
+    [[ -f "$1" ]] || return 0
+    awk -v h="$2" '$1 == h { print substr($0, 42) }' "$1"
+}
+
+#######################################
 # List the recorded sources of an image, oldest first.
 # Arguments:
 #   $1 - Image hash
@@ -434,43 +552,82 @@ function sourceLookup {
 #   One source per line to STDOUT
 #######################################
 function sourcesOf {
-    local file
-    file="$(sourcesFile)"
-    [[ -f "$file" ]] || return 0
-    awk -v h="$1" '$1 == h { print substr($0, 42) }' "$file"
+    sourceLinesOf "$(sourcesFile)" "$1"
 }
 
 #######################################
-# Forget every source of an image (REMOVE).
+# List the full paths of an image's local sources, oldest first.
+# Arguments:
+#   $1 - Image hash
+# Outputs:
+#   One absolute path per line to STDOUT
+#######################################
+function localSourcesOf {
+    sourceLinesOf "$(localSourcesFile)" "$1"
+}
+
+#######################################
+# Drop an image's lines from a sources or local sources file.
+# Arguments:
+#   $1 - The file; may be missing
+#   $2 - Function that writes it: sourcesWrite or localSourcesWrite
+#   $3 - Image hash
+# Returns:
+#   0 on success, 1 if the file can't be written
+#######################################
+function sourceLinesRemove {
+    local tmp
+    grep -q "^$3 " -- "$1" 2> /dev/null || return 0
+    tmp="$(silMktemp)" || return 1
+    grep -v "^$3 " -- "$1" | "$2" "$tmp"
+    placeLibraryFile "$tmp" "$1"
+}
+
+#######################################
+# Forget every source of an image, and their full paths (REMOVE).
 # Arguments:
 #   $1 - Image hash
 # Returns:
-#   0 on success, 1 if the file can't be written
+#   0 on success, 1 if either file can't be written
 #######################################
 function sourcesRemove {
-    local file tmp
-    file="$(sourcesFile)"
-    grep -q "^$1 " -- "$file" 2> /dev/null || return 0
-    tmp="$(silMktemp)" || return 1
-    grep -v "^$1 " -- "$file" | sourcesWrite "$tmp"
-    placeLibraryFile "$tmp" "$file"
+    local rv=0
+    sourceLinesRemove "$(sourcesFile)" sourcesWrite "$1" || rv=1
+    sourceLinesRemove "$(localSourcesFile)" localSourcesWrite "$1" || rv=1
+    return "$rv"
 }
 
 #######################################
-# Change image hashes in the sources file, keeping every source.
+# Change image hashes in a sources or local sources file.
 # Arguments:
-#   $1 - File of "<old hash> <new hash>" lines
+#   $1 - The file; may be missing
+#   $2 - Function that writes it: sourcesWrite or localSourcesWrite
+#   $3 - File of "<old hash> <new hash>" lines
 # Returns:
 #   0 on success, 1 if the file can't be written
 #######################################
-function sourcesRehash {
-    local file tmp
-    file="$(sourcesFile)"
-    [[ -s "$1" && -f "$file" ]] || return 0
+function sourceLinesRehash {
+    local tmp
+    [[ -s "$3" && -f "$1" ]] || return 0
     tmp="$(silMktemp)" || return 1
     awk 'NR == FNR { map[$1] = $2; next }
          /^#/ { next }
          { h = $1; if (h in map) h = map[h]; print h substr($0, length($1) + 1) }' \
-        "$1" "$file" | sourcesWrite "$tmp"
-    placeLibraryFile "$tmp" "$file"
+        "$3" "$1" | "$2" "$tmp"
+    placeLibraryFile "$tmp" "$1"
+}
+
+#######################################
+# Change image hashes in the sources and local sources files, keeping
+# every source.
+# Arguments:
+#   $1 - File of "<old hash> <new hash>" lines
+# Returns:
+#   0 on success, 1 if either file can't be written
+#######################################
+function sourcesRehash {
+    local rv=0
+    sourceLinesRehash "$(sourcesFile)" sourcesWrite "$1" || rv=1
+    sourceLinesRehash "$(localSourcesFile)" localSourcesWrite "$1" || rv=1
+    return "$rv"
 }

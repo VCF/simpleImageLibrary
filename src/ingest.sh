@@ -464,7 +464,8 @@ function requireImageTools {
 # downloads again from its sources (refetchStored); a URL already
 # recorded as a source is a DUPE of its image, unless REFETCH; any other
 # URL or local path is recovered and added. The URI is recorded as a source of
-# the resulting image (REQ-05), a newly stored image gets today's date
+# the resulting image (REQ-05), with a local file's full path kept apart,
+# out of git (localSourceAdd). A newly stored image gets today's date
 # tag (TAG-02), and tags in SIL_TAG are applied; a newly stored image
 # given none is tagged Untagged (TAG-03). A DUPE or its replacement
 # (KEEPLARGER) keeps the tags already there. The outcome is reported and
@@ -597,6 +598,8 @@ function ingestURI {
 
     sourceAdd "$_silOutcomeHash" "$uri" \
         || msgWarn "[!] Could not record the source in $(sourcesFile)"
+    ## It gives its own warning, and the load goes on without the path
+    [[ "$kind" != path ]] || localSourceAdd "$_silOutcomeHash" "$path" || true
     rv=0
     [[ "$_silOutcome" == ADDED || "$_silOutcome" == SHRINK ]] && isNew=1
     if (( isNew )); then

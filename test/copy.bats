@@ -114,6 +114,39 @@ libHash() {
   assert_output --partial "sources.txt:0"
 }
 
+# bats test_tags=REQ-05
+@test "COPY and MOVE take the full paths of local sources" {
+  local from="$PROJECT_ROOT/test/data/images/plasma.png"
+  mkdir "more  pics"
+  cp "$from" "more  pics/again.png"
+  "$sil" LIBRARY=a "more  pics/again.png" 2> /dev/null
+  printf 'COPY a -> b\n%s\n' "$png" > m.txt
+  "$sil" m.txt 2> /dev/null
+  run grep "^$png " a/images/localSources.txt
+  assert_output "$png $from
+$png $TEST_SANDBOX/more  pics/again.png"
+  run grep "^$png " b/images/localSources.txt
+  assert_output "$png $from
+$png $TEST_SANDBOX/more  pics/again.png"
+  printf 'MOVE a -> b\n%s\n' "$png" > m.txt
+  "$sil" m.txt 2> /dev/null
+  run grep -c "^$png " a/images/localSources.txt b/images/localSources.txt
+  assert_line "a/images/localSources.txt:0"
+  assert_line "b/images/localSources.txt:2"
+}
+
+# bats test_tags=REQ-05
+@test "a MOVE that can't record a path keeps the original" {
+  rm b/.gitignore
+  mkdir b/.gitignore
+  printf 'MOVE a -> b\n%s\n' "$png" > m.txt
+  run "$sil" m.txt
+  assert_failure
+  assert_output --partial "[NOTMOVED]"
+  assert_file_exists "a/images/${png:0:2}/$png.png"
+  grep -q "^$png /" a/images/localSources.txt
+}
+
 # bats test_tags=REQ-08
 @test "a MOVE whose copy is incomplete is NOTMOVED, and a retry finishes it" {
   (( EUID != 0 )) || skip "root can write to any folder"

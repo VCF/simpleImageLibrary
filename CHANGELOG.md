@@ -14,6 +14,16 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* The full path of each local file loaded is kept, in `images/localSources.txt`.
+  Git leaves the file out, as paths can show folder and user names;
+  `images/sources.txt` still has only `file:<name>`. Paths follow their image
+  through `KEEPLARGER`, `REBUILD`, `REMOVE`, `COPY` and `MOVE`. Loading a file
+  again adds the path of an image stored before this version ([REQ-05])
+* `CHECK` reports faulty lines in `images/localSources.txt`, or that file missing
+  from the library's `.gitignore`, which `REBUILD` corrects ([REQ-09])
+
 ## 2.11.1 - 2026-12-23
 
 Not released: a version tag only.
@@ -561,7 +571,9 @@ The initial release.
 
 <!-- Requirement links -->
 
+[REQ-05]: docs/requirements.md#req-05
 [REQ-07]: docs/requirements.md#req-07
+[REQ-09]: docs/requirements.md#req-09
 [REQ-11]: docs/requirements.md#req-11
 [REQ-16]: docs/requirements.md#req-16
 [WEB-01]: docs/requirements.md#web-01

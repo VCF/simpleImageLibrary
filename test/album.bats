@@ -114,6 +114,17 @@ silAlbumRun() {
   assert_output 0
 }
 
+# bats test_tags=REQ-05
+@test "each track's full path is recorded, not that of a prepared copy" {
+  fillAlbum "$ALB" 1 mp3 flac
+  makeCover "$ALB/cover.png"
+  silAlbumRun "ALBUMFOLDER=$ALB/"
+  assert_success
+  run bash -c 'grep -v "^#" "$1" | cut -c 42- | sort' - "$SIL_LIBRARY/images/localSources.txt"
+  assert_output "$ALB/01  track.mp3
+$ALB/02  track.flac"
+}
+
 @test "a track's own art is never replaced, and a track marked by its ripper isn't marked again" {
   local stored
   makeClip mp3 "plain.mp3" -t 0.3 -metadata TMED=CD-R

@@ -417,6 +417,81 @@ $hash file:other.png"
   assert_line --partial " $URL/two"
 }
 
+@test "local files have their full paths kept apart, for a DUPE too" {
+  mkdir -p "a  dir" b
+  cp "$DATA/plasma.png" "a  dir/my  pic.png"
+  cp "$DATA/plasma.png" "b/my  pic.png"
+  processURI "a  dir/my  pic.png" 2> /dev/null
+  processURI "b/my  pic.png" 2> /dev/null
+  processURI "b/my  pic.png" 2> /dev/null
+  local hash
+  hash="$(sha1sum "$DATA/plasma.png" | cut -c1-40)"
+  run grep -v '^#' lib/images/sources.txt
+  assert_output "$hash file:my  pic.png"
+  run localSourcesOf "$hash"
+  assert_output "$TEST_SANDBOX/a  dir/my  pic.png
+$TEST_SANDBOX/b/my  pic.png"
+}
+
+@test "loading a file again gives a path to an image stored without one" {
+  cp "$DATA/plasma.png" "my  pic.png"
+  processURI "my  pic.png" 2> /dev/null
+  rm lib/images/localSources.txt
+  run processURI "my  pic.png"
+  assert_output --partial "[DUPE]"
+  run localSourcesOf "$(fileHash "my  pic.png")"
+  assert_output "$TEST_SANDBOX/my  pic.png"
+}
+
+@test "URLs, failed files and a hash record no local path" {
+  startServer
+  cp "$DATA/plasma.png" www/pic
+  echo "not an image" > "bad  one.png"
+  processURI "$URL/pic" 2> /dev/null
+  run processURI "bad  one.png"
+  assert_failure
+  processURI "$(fileHash www/pic)" 2> /dev/null
+  assert_file_not_exists lib/images/localSources.txt
+}
+
+@test "a load goes on when .gitignore can't list the local paths" {
+  rm lib/.gitignore
+  mkdir lib/.gitignore
+  run processURI "$DATA/plasma.png"
+  assert_success
+  assert_output --partial "[ADDED]"
+  assert_output --partial "[!] Full path of the source not recorded"
+  assert_file_not_exists lib/images/localSources.txt
+  grep -q ' file:plasma.png$' lib/images/sources.txt
+}
+
+# bats test_tags=REQ-06
+@test "a manifest's relative paths are recorded from its own folder" {
+  mkdir -p "My  Lists/pics"
+  cp "$DATA/plasma.png" "My  Lists/pics/a  pic.png"
+  echo "pics/a  pic.png" > "My  Lists/to load.txt"
+  run "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" "My  Lists/to load.txt"
+  assert_success
+  run localSourcesOf "$(fileHash "My  Lists/pics/a  pic.png")"
+  assert_output "$TEST_SANDBOX/My  Lists/pics/a  pic.png"
+}
+
+# bats test_tags=REQ-10
+@test "full paths reach no file that git shares, or WebSIL's data" {
+  mkdir -p "Secret  Folder"
+  cp "$DATA/plasma.png" "Secret  Folder/small.png"
+  convert "Secret  Folder/small.png" -resize 200% "Secret  Folder/big.png"
+  printf 'small.png\nbig.png\n' > "Secret  Folder/list.txt"
+  ## Run from the folder, as web/silStamp.js records the command line (WEB-01)
+  cd "Secret  Folder"
+  "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" KEEPLARGER GITWEB=on BUILDWEB list.txt 2> /dev/null
+  cd "$TEST_SANDBOX"
+  assert_file_exists lib/ReplacedImages.tsv
+  assert_file_exists lib/web/imageData.js
+  run grep -rlF "Secret  Folder" lib
+  assert_output lib/images/localSources.txt
+}
+
 # --- known sources (REFETCH) -----------------------------------------
 # bats file_tags=REQ-05
 

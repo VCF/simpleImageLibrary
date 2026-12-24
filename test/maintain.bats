@@ -373,6 +373,51 @@ $new https://example.com/p2.png"
   assert_output --partial "Fix: correct or remove this line in images/sources.txt"
 }
 
+# bats test_tags=REQ-05
+@test "REBUILD keeps local paths when it renames an image, and CHECK passes them" {
+  localSourceRecord "$plasma" "/unplugged  drive/my pic.png"
+  localSourceRecord "$anim" "/unplugged  drive/anim.gif"
+  convert "$PLASMA" -rotate 90 "$PLASMA"
+  local new
+  new="$(sha1sum "$PLASMA" | cut -c1-40)"
+  libraryRebuild
+  run grep -v '^#' lib/images/localSources.txt
+  assert_output "$new /unplugged  drive/my pic.png
+$anim /unplugged  drive/anim.gif"
+  run libraryCheck
+  assert_success
+}
+
+# bats test_tags=REQ-05
+@test "CHECK reports malformed local paths, and those of images not stored" {
+  localSourceRecord "$plasma" "/my  pics/a.png"
+  localSourceRecord 0123456789abcdef0123456789abcdef01234567 "/my  pics/gone.png"
+  echo "$plasma not/absolute.png" >> lib/images/localSources.txt
+  run libraryCheck
+  assert_failure
+  assert_output --partial "Full path recorded for an image that isn't stored: 0123456789abcdef0123456789abcdef01234567 /my  pics/gone.png"
+  assert_output --regexp "Malformed local sources line [0-9]+: $plasma not/absolute.png"
+  assert_output --partial "remove this line in images/localSources.txt"
+  assert_output --partial "2 problem(s) found"
+}
+
+# bats test_tags=REQ-05,REQ-10
+@test "CHECK reports local paths not listed in .gitignore; REBUILD lists them" {
+  sed -i '/localSources/d' lib/.gitignore
+  run libraryCheck
+  assert_success
+  localSourceRecord "$plasma" "/my  pics/a.png"
+  sed -i '/localSources/d' lib/.gitignore
+  run libraryCheck
+  assert_failure
+  assert_output --partial "images/localSources.txt isn't listed in .gitignore"
+  libraryRebuild
+  run grep -cxF /images/localSources.txt lib/.gitignore
+  assert_output 1
+  run libraryCheck
+  assert_success
+}
+
 @test "CHECK reports an image stored twice; REBUILD keeps one, with its tags" {
   mkdir -p lib/images/zz
   cp "$PLASMA" lib/images/zz/

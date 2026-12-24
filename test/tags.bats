@@ -1279,9 +1279,15 @@ END
   tagImage "$hash" Animal/Dog
   dateTagImage "$hash" 2> /dev/null
   sourceAdd "$hash" https://example.com/a.png
+  localSourceRecord "$hash" "/my  pics/a.png"
   storeImage "$PROJECT_ROOT/test/data/images/animated.gif" other
   sourceAdd "$other" https://example.com/b.gif
+  localSourceRecord "$other" "/my  pics/b.gif"
   removeImage "$hash"
+  run localSourcesOf "$hash"
+  assert_output ""
+  run localSourcesOf "$other"
+  assert_output "/my  pics/b.gif"
   run findStoredImage "$hash"
   assert_failure
   run find lib/tags -name "$hash.*"

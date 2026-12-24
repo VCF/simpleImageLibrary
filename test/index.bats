@@ -231,6 +231,104 @@ $c https://example.com/w"
   assert_output $'file:cat.jpg\nhttps://example.com/cat.jpg'
 }
 
+# --- full paths of local sources -------------------------------------
+
+## The entries of the local sources file
+localLines() {
+  grep -v '^#' lib/images/localSources.txt
+}
+
+@test "localSourceAdd records absolute paths once each, oldest first" {
+  local a=0123456789abcdef0123456789abcdef01234567
+  local b=1123456789abcdef0123456789abcdef01234567
+  mkdir -p "My  Pics/sub"
+  touch "My  Pics/a  cat.png" "My  Pics/b.png"
+  localSourceAdd "$a" "My  Pics/a  cat.png"
+  localSourceAdd "$b" "$TEST_SANDBOX/My  Pics/b.png"
+  cd "My  Pics/sub"
+  localSourceAdd "$a" "./../b.png"
+  localSourceAdd "$a" "$TEST_SANDBOX/My  Pics/a  cat.png"
+  cd "$TEST_SANDBOX"
+  run localLines
+  assert_output "$a $TEST_SANDBOX/My  Pics/a  cat.png
+$b $TEST_SANDBOX/My  Pics/b.png
+$a $TEST_SANDBOX/My  Pics/b.png"
+  run localSourcesOf "$a"
+  assert_output "$TEST_SANDBOX/My  Pics/a  cat.png
+$TEST_SANDBOX/My  Pics/b.png"
+}
+
+@test "localSourceAdd keeps symlinks as given, and paths that reach the file" {
+  local h=0123456789abcdef0123456789abcdef01234567
+  mkdir -p "real  one/deep" links
+  touch "real  one/cat.png"
+  ln -s "../real  one/cat.png" "links/my cat.png"
+  ln -s "../real  one/deep" "links/in  deep"
+  localSourceAdd "$h" "links/my cat.png"
+  ## By text alone this would be links/cat.png, which doesn't exist
+  localSourceAdd "$h" "links/in  deep/../cat.png"
+  run localSourcesOf "$h"
+  assert_output "$TEST_SANDBOX/links/my cat.png
+$TEST_SANDBOX/links/in  deep/../cat.png"
+}
+
+@test "a path with a line break isn't recorded, with a note" {
+  local h=0123456789abcdef0123456789abcdef01234567
+  mkdir -p $'two\nlines'
+  touch $'two\nlines/cat.png'
+  run localSourceAdd "$h" $'two\nlines/cat.png'
+  assert_success
+  assert_output --partial "[i] Full path not recorded, as it holds a line break"
+  assert_file_not_exists lib/images/localSources.txt
+}
+
+@test "sourcesRehash and sourcesRemove act on local paths without a sources line" {
+  local a=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  local b=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  local c=cccccccccccccccccccccccccccccccccccccccc
+  localSourceRecord "$a" "/my  pics/a.png"
+  localSourceRecord "$b" "/my  pics/b.png"
+  localSourceRecord "$c" "/my  pics/a.png"
+  printf '%s %s\n' "$a" "$c" > map.txt
+  sourcesRehash map.txt
+  run localLines
+  assert_output "$c /my  pics/a.png
+$b /my  pics/b.png"
+  sourcesRemove "$c"
+  run localLines
+  assert_output "$b /my  pics/b.png"
+}
+
+# bats test_tags=REQ-10
+@test "git ignores the local paths, in a new library and an older one" {
+  local h=0123456789abcdef0123456789abcdef01234567
+  git -C lib init -q
+  localSourceRecord "$h" "/my  pics/a.png"
+  assert_files_equal lib/.gitignore "$PROJECT_ROOT/templates/gitignore"
+  run git -C lib status --porcelain --untracked-files=all
+  refute_output --partial localSources
+  ## An older library, whose .gitignore also lacks a final newline
+  rm lib/images/localSources.txt
+  printf '.tmp/' > lib/.gitignore
+  localSourceRecord "$h" "/my  pics/a.png"
+  run cat lib/.gitignore
+  assert_output ".tmp/
+/images/localSources.txt"
+  run git -C lib check-ignore images/localSources.txt
+  assert_success
+}
+
+# bats test_tags=REQ-10
+@test "no path is recorded if .gitignore can't list the file" {
+  local h=0123456789abcdef0123456789abcdef01234567
+  rm lib/.gitignore
+  mkdir lib/.gitignore
+  run localSourceRecord "$h" "/my  pics/a.png"
+  assert_failure
+  assert_output --partial "[!] Full path of the source not recorded"
+  assert_file_not_exists lib/images/localSources.txt
+}
+
 # --- finding an image by the start of its hash -----------------------
 # bats file_tags=REQ-15
 

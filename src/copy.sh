@@ -251,10 +251,10 @@ function copyName {
 # duplicate isn't stored again, but gains the copy's tags and sources. A
 # newly stored copy is dated today, and given the target's automatic tags
 # and name (TAG-07, REQ-17). The copy gets every user tag of the
-# original (through the target's REMAP), its recorded sources, and its
-# name (copyName), unless a NAME was given for it. TAG, UNTAG and REMOVE
-# don't apply. A MOVE then removes the original, unless anything about the
-# copy failed.
+# original (through the target's REMAP), its recorded sources with their
+# full local paths, and its name (copyName), unless a NAME was given for
+# it. TAG, UNTAG and REMOVE don't apply. A MOVE then removes the original,
+# unless anything about the copy failed.
 # Globals:
 #   _silCopyMode, _silCopySource, _silCopyTarget, _silCopyProblem; SIL_<NAME>
 #   are changed, then restored; takes any waiting NAME (nameTake)
@@ -273,7 +273,7 @@ function copyStored {
     local hash="${1,,}" lineNum="$2"
     local mode="$_silCopyMode" src="$_silCopySource" tgt="$_silCopyTarget"
     local srcFile srcName tmp source rv=0 isNew=0 fresh="" newHash outcome detail verb
-    local -a tags sources
+    local -a tags sources paths
     local -A _copySaved=()
     shift 2
     nameTake
@@ -297,6 +297,7 @@ function copyStored {
     hash="${hash%%.*}"
     mapfile -t tags < <(userTagPaths "$hash")
     mapfile -t sources < <(sourcesOf "$hash")
+    mapfile -t paths < <(localSourcesOf "$hash")
     srcName="$(nameOf "$hash")" || srcName=""
 
     reloadParamsForLibrary "$tgt" "$@"
@@ -327,6 +328,10 @@ function copyStored {
             rv=1
             break
         fi
+    done
+    ## A MOVE must not lose a path, so is incomplete without them all
+    for source in "${paths[@]}"; do
+        localSourceRecord "$newHash" "$source" || { rv=1; break; }
     done
     _silFieldSource=""
     ## Named before it is tagged, so its new links take the name

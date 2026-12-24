@@ -149,6 +149,13 @@ $BIG file:big.png"
   assert_output "$BIG"
 }
 
+@test "local paths move to the replacement, which adds its own" {
+  upgrade
+  run grep -v '^#' lib/images/localSources.txt
+  assert_output "$BIG $TEST_SANDBOX/small.png
+$BIG $TEST_SANDBOX/big.png"
+}
+
 # --- the log ---------------------------------------------------------
 
 @test "the log has a header, then one tab-separated line" {
@@ -626,6 +633,7 @@ https://example.com/old/small.png"
   processURI bigger.png 2> /dev/null
   run cat lib/.gitignore
   assert_output ".tmp/
+/images/localSources.txt
 replacedWithHigherRes/"
   run cat lib/.gitattributes
   assert_output "ReplacedImages.tsv merge=union"

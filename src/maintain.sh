@@ -5,8 +5,8 @@ srcLib "tags"
 
 #######################################
 # List every file under the library's images folder, except the
-# fingerprint index, sources, layout and names files and the list of
-# commercial audio (images/.gitignore).
+# fingerprint index, sources, local sources, layout and names files and
+# the list of commercial audio (images/.gitignore).
 # Globals:
 #   SIL_LIBRARY
 # Outputs:
@@ -14,7 +14,8 @@ srcLib "tags"
 #######################################
 function listImageFiles {
     find "$SIL_LIBRARY/images" -type f ! -path "$(indexFile)" \
-        ! -path "$(sourcesFile)" ! -path "$(layoutFile "$SIL_LIBRARY")" \
+        ! -path "$(sourcesFile)" ! -path "$(localSourcesFile)" \
+        ! -path "$(layoutFile "$SIL_LIBRARY")" \
         ! -path "$(namesFile)" ! -path "$(audioIgnoreFile)" | sort
 }
 
@@ -527,13 +528,13 @@ function indexRebuild {
 }
 
 #######################################
-# Update the sources and names files for images moved by
+# Update the sources, local sources and names files for images moved by
 # repairStoredImages, so each keeps its sources and name under its new
 # hash.
 # Globals:
 #   _silMoved
 # Returns:
-#   0 on success, 1 if the sources file can't be written
+#   0 on success, 1 if any of the files can't be written
 #######################################
 function retargetSources {
     (( ${#_silMoved[@]} )) || return 0
@@ -574,10 +575,11 @@ function repairPermissions {
 }
 
 #######################################
-# REBUILD (REQ-09): restore missing library files, move images from an
+# REBUILD (REQ-09): restore missing library files, keep the full paths of
+# local sources out of git (localSourcesIgnore), move images from an
 # older layout (REQ-05; stopping there if that fails), relink broken tag
-# links, repair stored image
-# names and places while keeping their tags and sources, correct the
+# links, repair stored image names and places while keeping their tags and
+# sources, correct the
 # Untagged tag (TAG-03), relink the date tag's days, rewrite the list of
 # commercial audio (images/.gitignore, REQ-10), regenerate the
 # fingerprint index, then apply SHARED to the permissions of everything.
@@ -599,6 +601,10 @@ function libraryRebuild {
     started="$(clockMark)"
     msgInfo "Rebuilding library: $SIL_LIBRARY"
     libraryEnsureFiles "$SIL_LIBRARY"
+    if [[ -e "$(localSourcesFile)" ]] && ! localSourcesIgnore; then
+        msgWarn "[!] Could not add $_silLocalSourcesIgnore to $SIL_LIBRARY/.gitignore, so git may share the full paths in it"
+        rv=1
+    fi
     layout="$(libraryLayout "$SIL_LIBRARY")"
     ## Before repairStoredImages, whose record of moves is only for links
     ## that work when it starts. If the move is incomplete, stop: images
@@ -701,6 +707,43 @@ function audioIgnoreCheck {
 }
 
 #######################################
+# Check the lines of a sources or local sources file (REQ-05): each a hash
+# and its source, for an image that is stored.
+# Globals:
+#   SIL_LIBRARY
+# Arguments:
+#   $1 - Name of an associative array whose keys are the hashes stored, or
+#        known to be absent (linkedAbsentAudio)
+#   $2 - The file; may be missing
+#   $3 - Regular expression a source must match in full
+#   $4 - Name of the variable to receive the number of problems found
+# Outputs:
+#   Problems to STDERR
+#######################################
+function sourceLinesCheck {
+    local -n _hashes="$1"
+    local _rel="${2#"$SIL_LIBRARY"/}" _re="^([0-9a-f]{40}) $3\$" _line _lineNum=0 _count=0
+    local _what="sources" _one="Source"
+    [[ "$2" == "$(localSourcesFile)" ]] && _what="local sources" && _one="Full path"
+    printf -v "$4" 0
+    [[ -f "$2" ]] || return 0
+    while IFS= read -r _line || [[ -n "$_line" ]]; do
+        _lineNum=$(( _lineNum + 1 ))
+        [[ "$_line" == \#* ]] && continue
+        if [[ ! "$_line" =~ $_re ]]; then
+            msgWarn "[!] Malformed $_what line $_lineNum: $_line
+    Fix: correct or remove this line in $_rel"
+            _count=$(( _count + 1 ))
+        elif [[ -z "${_hashes[${BASH_REMATCH[1]}]:-}" ]]; then
+            msgWarn "[!] $_one recorded for an image that isn't stored: $_line
+    Fix: if the image was removed on purpose, remove this line from $_rel"
+            _count=$(( _count + 1 ))
+        fi
+    done < "$2"
+    printf -v "$4" '%s' "$_count"
+}
+
+#######################################
 # Check the library for problems (REQ-09), reporting each with a fix.
 # Changes nothing.
 # Globals:
@@ -714,7 +757,7 @@ function libraryCheck {
     local problems=0 indexProblems=0 n=0 oldLayout=0
     local -A stored=() indexed=() audio=() absent=() known=()
     local f rel name hash dir expected actual fix idName
-    local index line lineNum=0 action added=0 dropped=0 nameProblems ignoreProblems
+    local index line lineNum=0 action added=0 dropped=0 nameProblems ignoreProblems sourceProblems
     local -a undated
 
     msgInfo "Checking library: $SIL_LIBRARY"
@@ -820,28 +863,21 @@ function libraryCheck {
         problems=$(( problems + indexProblems ))
     fi
 
-    lineNum=0
-    if [[ -f "$(sourcesFile)" ]]; then
-        while IFS= read -r line || [[ -n "$line" ]]; do
-            lineNum=$(( lineNum + 1 ))
-            [[ "$line" == \#* ]] && continue
-            if [[ ! "$line" =~ ^([0-9a-f]{40})\ .+$ ]]; then
-                msgWarn "[!] Malformed sources line $lineNum: $line
-    Fix: correct or remove this line in images/sources.txt"
-                problems=$(( problems + 1 ))
-            elif [[ -z "${stored[${BASH_REMATCH[1]}]:-}" && -z "${absent[${BASH_REMATCH[1]}]:-}" ]]; then
-                msgWarn "[!] Source recorded for an image that isn't stored: $line
-    Fix: if the image was removed on purpose, remove this line from images/sources.txt"
-                problems=$(( problems + 1 ))
-            fi
-        done < "$(sourcesFile)"
-    fi
-
-    ## Names of absent commercial audio are kept (REQ-10)
+    ## Sources and names of absent commercial audio are kept (REQ-10)
     for hash in "${!stored[@]}" "${!absent[@]}"; do
-        # shellcheck disable=SC2034  # Read by namesCheck, through its name
+        # shellcheck disable=SC2034  # Read by the checks below, through its name
         known[$hash]=1
     done
+    sourceLinesCheck known "$(sourcesFile)" '.+' sourceProblems
+    problems=$(( problems + sourceProblems ))
+    sourceLinesCheck known "$(localSourcesFile)" '/.*' sourceProblems
+    problems=$(( problems + sourceProblems ))
+    if [[ -e "$(localSourcesFile)" ]] \
+        && ! grep -qxF -- "$_silLocalSourcesIgnore" "$SIL_LIBRARY/.gitignore" 2> /dev/null; then
+        msgWarn "[!] images/localSources.txt isn't listed in .gitignore, so git would share the full paths in it
+    Fix: sil REBUILD"
+        problems=$(( problems + 1 ))
+    fi
     namesCheck known nameProblems
     problems=$(( problems + nameProblems ))
 
