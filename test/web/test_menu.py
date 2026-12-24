@@ -490,7 +490,7 @@ def test_refetch_queues_at_once_listing_the_import_settings_to_edit(page):
     h = image_hash(page, "Animal/Dog")
     open_menu(page, tile(page, h))
     menu_add(page, "SILREFETCH")
-    toast_says(page, "Queued: download this image again from source")
+    toast_says(page, "Queued: fetch this image again from source")
     assert not page.all("#refetchDlg")
     assert [(p["op"], p["hashes"]) for p in queued(page)] == [("REFETCH", [h])]
     lines = pending_manifest(page)

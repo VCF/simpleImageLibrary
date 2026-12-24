@@ -155,7 +155,7 @@ function keepLarger {
 }
 
 #######################################
-# Replace the stored image a download matched with that download, whatever
+# Replace the stored image a fetched file matched with that file, whatever
 # its dimensions, as REFETCH of a hash asks (refetchStored). Shown with both
 # file sizes, as a changed SHRINK is the usual reason, and how closely it
 # matched.
@@ -163,7 +163,7 @@ function keepLarger {
 #   _silOutcomeHash, the image matched; sets _silOutcome,
 #   _silOutcomeDetail, _silOutcomeHash
 # Arguments:
-#   $1 - The download, as it would be stored (after any shrinking)
+#   $1 - The fetched file, as it would be stored (after any shrinking)
 #   $2 - Its raw fingerprint
 #   $3 - Fingerprint bits differing from the stored image; '?' if unknown
 #   $4 - Its source, as a URL or local path
@@ -183,7 +183,7 @@ function refetchReplace {
 }
 
 #######################################
-# Replace a stored audio file with a download of the same audio (same ID,
+# Replace a stored audio file with a fetched copy of the same audio (same ID,
 # AUD-02) but different bytes, eg new tags or art, as REFETCH of an ID
 # asks. The file keeps its ID, so its name, tags, date and sources stay as
 # they are. The replaced file is first kept in the replaced folder, named
@@ -195,7 +195,7 @@ function refetchReplace {
 #   SIL_LIBRARY, _silReplacedDir, _silReplacedLog; _silOutcomeHash, its
 #   ID; sets _silOutcome, _silOutcomeDetail
 # Arguments:
-#   $1 - The download
+#   $1 - The fetched file
 #   $2 - Its format
 #   $3 - The stored file
 #   $4 - Its source, as a URL or local path

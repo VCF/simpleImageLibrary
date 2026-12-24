@@ -142,8 +142,9 @@ The tag parameter defines one or more tags within the library
   * `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF`, which
     WebSIL offers as tags to queue SIL operations on images: copying or moving
     them to another library (`COPY`, `MOVE`), removing them (`REMOVE`),
-    downloading them again (`REFETCH`), or exporting them as GIF (`MAKEGIF`). The warning says how to do it instead. Below
-    another tag they are ordinary tags, eg `Misc/SilCopy`
+    fetching them again (`REFETCH`), or exporting them as GIF (`MAKEGIF`). The
+    warning says how to do it instead. Below another tag they are ordinary
+    tags, eg `Misc/SilCopy`
 * A new image given no tags is tagged `Untagged`; giving an image any tag
   removes its `Untagged` tag (`TAG-03`)
 * `TAG=` (empty) clears an earlier `TAG` setting, eg partway through a
@@ -607,7 +608,7 @@ its proportions (see `REQ-07`). `MAXEDGE=1920` stores a 4000x3000 photo as
 * Reported as `SHRINK`, eg
   `resized 4000x3000 -> 1920x1440, 5.1 MB -> 1.3 MB (PSNR 44.2 dB)`
 * Applies only as an image is brought into a library: added, copied or moved in
-  (`COPY`, `MOVE`), or downloaded again. Setting it changes nothing already
+  (`COPY`, `MOVE`), or fetched again. Setting it changes nothing already
   stored. To bring stored images under the limit, `REFETCH` their hashes:
   `sil MAXEDGE=1920 REFETCH a334a2fde712`
 * Also applies to album covers (`ALBUMFOLDER`), and to the cover art in
@@ -944,7 +945,8 @@ absolute path, or one starting `~/`, is used as is. Cleared once used
 * Default: off
 * Flag parameter
 
-Download URLs again even when they are already recorded as a source
+Fetch files again: URLs already recorded as a source, or stored files given by
+hash
 
 * Off: a URL already in `images/sources.txt` for a stored image is a `DUPE` of
   that image without being downloaded. Tags are still applied to it. This saves
@@ -952,22 +954,28 @@ Download URLs again even when they are already recorded as a source
   `RATELIMIT`, eg over Tor
 * On: every URL is downloaded and checked by fingerprint, eg if a site may now
   serve a different image at the same address
-* Local files are always checked by fingerprint: they are recorded by name
-  only, so two different files with the same name would be confused
-* A hash URI (`REQ-03`) is downloaded again from the image's recorded URL
-  sources, to replace the stored image, eg with a different `SHRINK`,
-  `MAXEDGE` or `MAXVIDEDGE`:
-  * With more than one URL source, SIL asks at the terminal which to
-    download, listing them newest first, as a later source is likely the
-    better copy (eg `a) https://...`). With no terminal, eg run from a
-    script, they are tried newest first until one downloads. Local file
-    sources are skipped; an image with no URL source is `NOSOURCE`, and left
-    as it is
+* Local files are always read and checked by what they hold, with or without
+  this, as a file may have changed since it was last loaded
+* A hash URI (`REQ-03`) is fetched again from one of the image's recorded
+  sources, a URL or local file, to replace the stored image, eg with a
+  different `SHRINK`, `MAXEDGE` or `MAXVIDEDGE`:
+  * With more than one source, SIL asks at the terminal which to use, listing
+    URLs and local paths together, newest first, as a later source is likely
+    the better copy (eg `a) https://...`). With no terminal, eg run from a
+    script, they are tried newest first until one can be fetched
+  * Local files are read from the full paths kept in
+    `images/localSources.txt`, and never changed. Git leaves that file out, as
+    paths can show folder and user names, so a clone of the library has no
+    paths
+  * An image with no URL or local path is `NOSOURCE`, and left as it is. Files
+    loaded before version 2.12.0 have no path recorded: load the file again to
+    record it, then `REFETCH`
   * Two checks are made, in turn:
-    1. Is it still the same picture? The download, as downloaded, is compared
+    1. Is it still the same picture? The file, as fetched, is compared
        with the stored image, loosely (`REFETCHPSNR`): a cat on a chair should
        still be a cat on a chair, not a map. If not, eg the site now serves
-       another picture, it is `NOMATCH`, and nothing changes
+       another picture, or the local file has been changed, it is `NOMATCH`,
+       and nothing changes
     2. Is the shrink good enough? It is then resized and shrunk as now set
        (`MAXEDGE`, `SHRINK`, `MAXVIDEDGE`, `SHRINKVID`), and the shrunk copy is held to the same checks as any new
        image (`SHRINKMINSAVE`, `SHRINKMINPSNR`, `SHRINKVIDPSNR`). If it fails
@@ -978,12 +986,13 @@ Download URLs again even when they are already recorded as a source
     closely it matched. As with `KEEPLARGER`, tags (including the date tag) and
     sources move to its new hash, the replaced file is kept in
     `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, and the old
-    hash no longer works as a URI. A download identical to the stored file is a `DUPE`, changing nothing
+    hash no longer works as a URI. A fetched file identical to the stored one
+    is a `DUPE`, changing nothing
   * `TAG` and `UNTAG` then apply to the image, as for `FOUND`. With `REMOVE`,
-    the image is removed instead, and nothing is downloaded
+    the image is removed instead, and nothing is fetched
   * In a manifest, the WebSIL tag `SILREFETCH` queues this as:
-    `SHRINK=500kb`, `REFETCH`, the hashes, `REFETCH=off`, then `SHRINK=` to
-    restore the library's own (`REQ-06`)
+    `REFETCH`, the hashes, `REFETCH=off`, after a list of the library's import
+    settings, commented out, to edit if wanted (`WEB-27`)
 
 
 ### REFETCHPSNR
@@ -991,16 +1000,16 @@ Download URLs again even when they are already recorded as a source
 * Default: `18`
 * Decibels parameter
 
-How closely a fresh download must match the stored image it is to replace,
-with `REFETCH` of a hash, to be taken as the same picture. Otherwise it is
-`NOMATCH` and the stored image is left unchanged. Measured as PSNR in decibels
-(see `SHRINKMINPSNR` for what the numbers mean)
+How closely a freshly fetched file must match the stored image it is to
+replace, with `REFETCH` of a hash, to be taken as the same picture. Otherwise
+it is `NOMATCH` and the stored image is left unchanged. Measured as PSNR in
+decibels (see `SHRINKMINPSNR` for what the numbers mean)
 
 * Lower than `SHRINKMINPSNR`, as the stored image may itself be shrunk, and the
   site may now serve a differently encoded or scaled copy. A copy with
   more pixels is compared at the stored image's dimensions. In testing:
 
-  | Download, against the stored image                          | PSNR     |
+  | Fetched file, against the stored image                      | PSNR     |
   | ----------------------------------------------------------- | -------- |
   | The same picture, with more pixels                          | 42 dB    |
   | The same picture, re-encoded by the site, vs a small shrink | 27 dB    |
@@ -1010,10 +1019,10 @@ with `REFETCH` of a hash, to be taken as the same picture. Otherwise it is
   | A different picture, or an "image removed" placeholder      | 6-12 dB  |
 
   `18` accepts the same picture, even lightly altered, and rejects the rest
-* `0` accepts any download
-* Only decides whether the download is the same picture. Its shrinking is then
-  checked by `SHRINKMINPSNR` or `SHRINKVIDPSNR`, as for any new image
-* Applies only to `REFETCH` of a hash. Other downloads are matched against the
+* `0` accepts any file
+* Only decides whether the fetched file is the same picture. Its shrinking is
+  then checked by `SHRINKMINPSNR` or `SHRINKVIDPSNR`, as for any new image
+* Applies only to `REFETCH` of a hash. Other files are matched against the
   whole library by fingerprint (`THRESHOLD`)
 
 ## SHARED

@@ -20,6 +20,9 @@ of standard open source tools, and aims to stay simple.
 * **Duplicate detection** by visual fingerprint, so a rescaled or converted copy
   of an image isn't stored twice, with a separate record of every source. A
   copy with more pixels can optionally replace the stored image (`KEEPLARGER`)
+* **Refetch** a stored file from where it came from, a URL or local file, eg to
+  shrink it differently (`REFETCH`). Full local paths are recorded for this, but
+  kept out of git
 * **Copy or move images between libraries** from a manifest, with their tags,
   sources and names (`COPY`, `MOVE`)
 * **Tags** as nested folders you can browse, with aliases (`LINK`), "see
@@ -177,7 +180,7 @@ types are:
 | --------- | ----- | ------- | ----- | -------- |
 | `TOR`, `USETOR` | Flag | Off | G L C M | Download through `torsocks`. Onion addresses always are |
 | `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
-| `REFETCH` | Flag | Off | G L C M | Download a URL even if it is already recorded as a source of a stored file. Given a hash, download the file again from its recorded sources and replace it, eg an image with a different `SHRINK` |
+| `REFETCH` | Flag | Off | G L C M | Download a URL even if it is already recorded as a source of a stored file. Given a hash, fetch the file again from one of its recorded sources, a URL or local file, and replace it, eg an image with a different `SHRINK` |
 | `REMOVE` | Flag | Off | C M | Remove files from the library, with their tags and records |
 | `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the files whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags, sources and names. `SOURCE ->` may be left out, for the library in use. Both must exist. A hash may be shortened to 6 or more characters. The block ends at the next line that isn't a hash or a `NAME`, which names the next copy. In the target they are added as new files, with its settings, and dated today. `SILCOPY` is a reserved tag |
 | `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each file from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
@@ -188,7 +191,7 @@ types are:
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
-| `REFETCHPSNR` | Decibels | `18` | G L C M | With `REFETCH` of a hash, how closely the download must match the stored image (PSNR, see `SHRINKMINPSNR`) to replace it; otherwise `NOMATCH`. `0` accepts any |
+| `REFETCHPSNR` | Decibels | `18` | G L C M | With `REFETCH` of a hash, how closely the fetched file must match the stored image (PSNR, see `SHRINKMINPSNR`) to replace it; otherwise `NOMATCH`. `0` accepts any |
 | `KEEPLARGER` | Flag | Off | G L C M | When a duplicate has more pixels than the stored image, replace the stored image, keeping its tags, sources and date. Logged in `ReplacedImages.tsv`, with the old file kept in `replacedWithHigherRes/` |
 
 ### Audio recovery
@@ -210,7 +213,7 @@ types are:
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
 | `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
-| `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or downloaded again with `REFETCH` |
+| `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or fetched again with `REFETCH` |
 | `SHRINK` | Size | `0` (off) | G L C M | Target file size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images whose file size is at least this many times `SHRINK` |
 | `SHRINKMINSAVE` | Percent | `25%` | G L C M | Keep the original unless shrinking saves at least this much. Also applies to `SHRINKVID` |
@@ -339,8 +342,9 @@ not even a network connection.
   library in place of the placeholder before running it; SIL refuses the block
   until then. `SILMOVE` deletes the images from this library once copied
 * **Remove or refetch** images: Add the tag `SILREMOVE` or `SILREFETCH`.
-  `SILREFETCH` offers to change `SHRINK` for the images, then downloads each
-  again from its recorded web source, replacing it if it still matches.
+  `SILREFETCH` fetches each again from a recorded source, a web address or
+  local file, replacing it if it still matches. The manifest lists the
+  library's import settings, eg `SHRINK`, to change first if wanted.
   Each is its own block in the manifest, which ends where its images do
 * **Export as GIF**: Add the tag `SILMAKEGIF`, for a `MAKEGIF=<hash>` line per
   image. For tools that can't show AVIF or other video formats

@@ -544,9 +544,9 @@ work/m.txt.md:0"
   logFinish 2> /dev/null
   run sed -n '/^# To reload/,/^a.png$/p' work/m.txt.err
   assert_output "# To reload failed images, try one or more of:
-#   * Decrease REFETCHPSNR (how closely a download must match)
+#   * Decrease REFETCHPSNR (how closely a fetched file must match)
 
-# NOMATCH: REFETCH of a hash: the download no longer matches the stored image
+# NOMATCH: REFETCH of a hash: the file no longer matches the stored image
 
 # No longer matches 0123456789ab (PSNR 12.5 dB < REFETCHPSNR 18); left unchanged
 a.png"

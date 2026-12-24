@@ -296,7 +296,7 @@ def test_refetch_from_the_gear_queues_at_once(page):
     open_menu(page, tile(page, h))
     open_gear(page)
     gear_pick(page, "SILREFETCH")
-    toast_says(page, "Queued: download this image again from source")
+    toast_says(page, "Queued: fetch this image again from source")
     assert [(p["op"], p["hashes"]) for p in queued(page)] == [("REFETCH", [h])]
     assert page.visible("#tagMenu")
 
@@ -462,7 +462,7 @@ def test_the_name_box_has_a_row_as_wide_as_the_menu(page):
 @pytest.mark.req("WEB-27", "WEB-05")
 @pytest.mark.parametrize("op, undo", [
     ("SILCOPY", "Don't copy to another library"), ("SILMOVE", "Don't move to another library"),
-    ("SILREFETCH", "Don't download again from source"), ("SILMAKEGIF", "Don't export as GIF")])
+    ("SILREFETCH", "Don't fetch again from source"), ("SILMAKEGIF", "Don't export as GIF")])
 def test_every_queued_operation_has_a_purple_chip_whose_cross_unqueues_it(page, op, undo):
     h = open_on(page, "Animal/Dog")
     open_menu(page, page.el("#lbMedia img"))

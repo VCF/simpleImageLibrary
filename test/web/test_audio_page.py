@@ -285,6 +285,6 @@ def test_a_refetch_names_audio_as_files(page):
     open_menu(page, tile(page, "Zed"))
     offered(page, "silrefetch")
     page.el("#complete [role=option]").click()
-    toast_says(page, "Queued: download this audio file again from source")
-    assert "# Download 1 file(s) again from the web addresses they came from. Each" in \
+    toast_says(page, "Queued: fetch this audio file again from source")
+    assert "# Fetch 1 file(s) again from the web addresses or local files they came" in \
         pending_manifest(page)

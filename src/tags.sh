@@ -20,7 +20,7 @@ declare -gA _silOpTags=(
     [SILCOPY]="copy images to another library|put 'COPY <source library> -> <target library>' in a manifest, followed by their hashes"
     [SILMOVE]="move images to another library|put 'MOVE <source library> -> <target library>' in a manifest, followed by their hashes"
     [SILREMOVE]="remove images from the library|use REMOVE with their hashes"
-    [SILREFETCH]="download images again from their sources|use REFETCH with their hashes"
+    [SILREFETCH]="fetch images again from their sources|use REFETCH with their hashes"
     [SILMAKEGIF]="export images as animated GIF|use MAKEGIF with each hash"
 )
 

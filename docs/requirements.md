@@ -553,7 +553,7 @@ Both happen after recovery and before fingerprinting ([REQ-05](#req-05))
   or moved in from another library ([REQ-14](#req-14)), and by `REFETCH`.
   Setting one changes nothing already stored
 * `REFETCH` of a hash is how stored files are brought under a limit: the
-  original is downloaded again, checked against the stored image as before any
+  original is fetched again, checked against the stored image as before any
   resizing (`REFETCHPSNR`), then resized and shrunk as now set, and replaces
   the stored image, keeping its tags, date and sources
 * A resized file is reported as `SHRINK` ([REQ-08](#req-08)), with its
@@ -682,7 +682,7 @@ Successful outcomes, with their status tag:
 | ADDED   | Recovered and added to the library                          |
 | SHRINK  | Recovered, shrunk or resized to a pixel limit ([REQ-07](#req-07)), and added |
 | UPGRADED | Recovered and replaced a duplicate with fewer pixels (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
-| REFETCHED | With `REFETCH`, a hash URI's image was fetched again from its source, a URL or local file, and replaced by the result. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a download with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
+| REFETCHED | With `REFETCH`, a hash URI's image was fetched again from its source, a URL or local file, and replaced by the result. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a fetched file with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
 | DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
 | FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
 | REMOVED | The image was removed from the library (`REMOVE`, [REQ-11](#req-11)) |
@@ -709,7 +709,7 @@ characters.
 | NOHASH      | A hash URI ([REQ-03](#req-03)) does not match exactly one image in the library |
 | NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file ([REQ-11](#req-11)); nothing is downloaded |
 | NOSOURCE    | With `REFETCH`, a hash URI's image has no source to fetch again: no URL, and no recorded path of a local file ([REQ-05](#req-05)) |
-| NOMATCH     | With `REFETCH`, a hash URI's image was fetched again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is. For audio, the download has a different ID ([AUD-02](#aud-02)) |
+| NOMATCH     | With `REFETCH`, a hash URI's image was fetched again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is. For audio, the fetched file has a different ID ([AUD-02](#aud-02)) |
 | STOREFAIL   | The image could not be written into the library (eg disk full) |
 | SHRINKFAIL  | The shrunk copy failed its quality (PSNR) check ([REQ-07](#req-07)), so the image was not added; retry with a different `SHRINK` (or `SHRINKVID`) |
 | NOLIBRARY   | The source or target of a `COPY` or `MOVE` block is missing, not a library, the same library, or in use by another run ([REQ-14](#req-14)) |
@@ -1810,13 +1810,13 @@ stream, not of the whole file
   * `REFETCH` of an audio ID fetches it again from its recorded sources, URL
     or local path, chosen as for images; with neither it is `NOSOURCE`
   * A stored track with the CD mark ([AUD-04](#aud-04)) keeps it, and its art
-  * A download with the same ID that is identical to the stored file is a
+  * A fetched file with the same ID that is identical to the stored file is a
     `DUPE`, and nothing changes. One with the same ID but different bytes
     (e.g. new tags or art) replaces the stored file, which keeps its ID,
     name, tags and date: `REFETCHED`. The replaced file is kept in
     `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, as for
     images
-  * A download with a different ID is `NOMATCH`, and nothing changes: without
+  * A fetched file with a different ID is `NOMATCH`, and nothing changes: without
     fingerprints SIL can't tell a better copy of the same recording from
     different audio. Once fingerprints exist
     ([audioFingerprinting.md](audioFingerprinting.md)), a close match could

@@ -90,8 +90,8 @@
       tip: 'Queues a SILREMOVE manifest operation to delete this file from the library.',
     },
     SILREFETCH: {
-      op: 'REFETCH', note: 'SIL: download again from source', verb: 'download {n} again from source',
-      undo: 'Don\'t download again from source', name: 'Refetch From Source',
+      op: 'REFETCH', note: 'SIL: fetch again from source', verb: 'fetch {n} again from source',
+      undo: 'Don\'t fetch again from source', name: 'Refetch From Source',
       tip: 'Queues a SILREFETCH manifest operation to freshly import this file from its original ' +
         'source. Generally used if you wish to change settings that modify the file on import, such as SHRINK',
     },
@@ -5299,10 +5299,10 @@
       ];
     }
     const lines = [
-      `# Download ${countWords(p.hashes)} again from the web addresses they came from. Each`,
-      '# download replaces its file if it still matches it, keeping its tags and',
-      '# date; the old file is kept in replacedWithHigherRes/. Files with no web',
-      '# address recorded are left as they are (NOSOURCE).',
+      `# Fetch ${countWords(p.hashes)} again from the web addresses or local files they came`,
+      '# from. Each replaces its stored file if it still matches it, keeping its',
+      '# tags and date; the old file is kept in replacedWithHigherRes/. Those with',
+      '# no web address or local path recorded are left as they are (NOSOURCE).',
     ];
     if (p.shrink) {
       lines.push(

@@ -264,7 +264,7 @@ storeOn() {
   assert_failure
   assert_output --partial "'SILREMOVE' is reserved for WebSIL, to remove images from the library - ignored: SilRemove"
   assert_output --partial "Otherwise, use REMOVE with their hashes"
-  assert_output --partial "'SILREFETCH' is reserved for WebSIL, to download images again from their sources - ignored: silrefetch/Sub"
+  assert_output --partial "'SILREFETCH' is reserved for WebSIL, to fetch images again from their sources - ignored: silrefetch/Sub"
   assert_not_exists lib/tags/SilRemove
   assert_not_exists lib/tags/silrefetch
 }

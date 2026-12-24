@@ -38,7 +38,7 @@ declare -gA _silHintText=(
     [SHRINKMINPSNR]="Decrease SHRINKMINPSNR (similarity between original image and altered one)"
     [SHRINKVIDPSNR]="Decrease SHRINKVIDPSNR (similarity of altered animation to original)"
     [SHRINKMINQUAL]="Decrease SHRINKMINQUAL (overall image quality measure)"
-    [REFETCHPSNR]="Decrease REFETCHPSNR (how closely a download must match)"
+    [REFETCHPSNR]="Decrease REFETCHPSNR (how closely a fetched file must match)"
 )
 
 #######################################
@@ -303,14 +303,14 @@ function ingestAudio {
 }
 
 #######################################
-# Test whether a download is still the picture of the stored image it is
+# Test whether a fetched file is still the picture of the stored image it is
 # to replace (REFETCH of a hash): its PSNR against that image (imagePsnr)
-# must be at least REFETCHPSNR. The download is compared as fetched,
+# must be at least REFETCHPSNR. The file is compared as fetched,
 # before any shrinking, as the stored image may itself be shrunk.
 # Globals:
 #   SIL_REFETCHPSNR; sets _silFailHints on a PSNR mismatch
 # Arguments:
-#   $1 - The download
+#   $1 - The fetched file
 #   $2 - Hash of the stored image
 #   $3 - Name of the variable to receive the PSNR, eg 'PSNR 31.2 dB' or
 #        'identical'; on a mismatch, why, for NOMATCH

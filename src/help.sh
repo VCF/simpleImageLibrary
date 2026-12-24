@@ -114,8 +114,9 @@ Shrinking:
 Downloads and duplicates:
   THRESHOLD=PCT        Similarity at which images are duplicates (default 90%)
   REFETCH              Download URLs even if already recorded as a source.
-                       With a hash, download the image again from its
-                       sources and replace it, eg with another SHRINK
+                       With a hash, fetch the file again from one of its
+                       sources, a URL or local file, and replace it, eg
+                       with another SHRINK
   REFETCHPSNR=DB       How closely a REFETCH of a hash must match the stored
                        image, in dB (default 18, 0 off)
   KEEPLARGER           Replace a stored image if a duplicate has more pixels

@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.12.0 - 2026-12-24
+
+Not released: a version tag only.
+
 ### Added
 
 * The full path of each local file loaded is kept, in `images/localSources.txt`.
@@ -34,6 +38,10 @@ See these documents for more detail:
 * WebSIL: the last command line, shown when the library has changed, has only the
   last part of each local path, so `GITWEB` doesn't share folder names
   ([WEB-01])
+* Help, reports and messages about `REFETCH` say "fetch" rather than "download",
+  as the source may be a local file ([REQ-05])
+* WebSIL: so do `SILREFETCH` and the comments it writes in the manifest
+  ([WEB-27])
 
 ## 2.11.1 - 2026-12-23
 
