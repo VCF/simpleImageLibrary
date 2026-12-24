@@ -177,7 +177,7 @@ function webArtCap {
 
 #######################################
 # Put a file's cover picture in the cache's art folder, unless an earlier
-# file brought the same one: copied byte for byte (ffmpeg -c:v copy), named
+# file brought the same one: copied byte for byte (audioArtCopy), named
 # by the copy's SHA-1, then capped (webArtCap) and shrunk by SHRINK as an
 # image would be (shrinkImage). Shrinking that would refuse it leaves it as
 # it is, with a note, as it is a derived copy. Pictures neither JPEG nor
@@ -193,19 +193,11 @@ function webArtCap {
 #   0 with the name set; 1 if the picture can't be copied
 #######################################
 function webCacheArt {
-    local _wcaFile="$1" _wcaIdx="$2" _wcaExt=png _wcaTmp _wcaSha _wcaKept _wcaRc=0 _wcaArt
-    local -a _wcaCodec=(-c:v png) _wcaOld
+    local _wcaFile="$1" _wcaExt _wcaTmp _wcaSha _wcaKept _wcaRc=0 _wcaArt
+    local -a _wcaOld
     _wcaArt="$(webCacheDir)/art"
-    case "$3" in
-        mjpeg) _wcaExt=jpg; _wcaCodec=(-c:v copy) ;;
-        png)   _wcaCodec=(-c:v copy) ;;
-    esac
-    _wcaTmp="$(silMktemp ".$_wcaExt")" || return 1
-    if ! ffmpeg -v error -nostdin -y -i "file:$_wcaFile" -map "0:$_wcaIdx" "${_wcaCodec[@]}" \
-        -frames:v 1 -f image2 "file:$_wcaTmp" < /dev/null 2> /dev/null || [[ ! -s "$_wcaTmp" ]]; then
-        rm -f -- "$_wcaTmp"
-        return 1
-    fi
+    audioArtCopy "$_wcaFile" "$2" "$3" _wcaTmp || return 1
+    _wcaExt="${_wcaTmp##*.}"
     _wcaSha="$(sha1sum < "$_wcaTmp" | cut -c 1-40)"
     _wcaOld=("$_wcaArt/$_wcaSha".*)
     if [[ -f "${_wcaOld[0]}" ]]; then

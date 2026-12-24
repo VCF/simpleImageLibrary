@@ -12,6 +12,7 @@
 ##                      stampChangedLibraries), so the page can tell when
 ##                      its data is out of date
 
+srcLib "fetch"
 srcLib "index"
 srcLib "tags"
 
@@ -70,13 +71,44 @@ function webGitSetting {
     fi
 }
 
+## This run's command line for the web page (webCommandLine), set by sil.sh
+declare -g _silWebCommand=""
+
+#######################################
+# A command line as the web page may record it, as its data can be shared:
+# each local path is cut to its last part, eg 'sil LIBRARY=lib a.jpg' for
+# 'sil LIBRARY=/home/me/lib ~/Pictures/a.jpg'. URLs and tags are kept.
+# Arguments:
+#   $@ - The command line arguments
+# Outputs:
+#   The command line to STDOUT, on one line
+#######################################
+function webCommandLine {
+    local arg name line="sil"
+    for arg in "$@"; do
+        if isParamToken "$arg"; then
+            name="$(paramCanonical "$(trim "${arg%%=*}")")"
+            case "$name" in
+                LIBRARY | ALBUMFOLDER | ALBUMART | GIFFOLDER)
+                    [[ "$arg" != *=* ]] \
+                        || arg="${arg%%=*}=$(basename -- "$(unquote "$(trim "${arg#*=}")")")"
+                    ;;
+            esac
+        elif [[ "$arg" == file://* || "$(uriKind "$arg")" != url ]]; then
+            arg="$(basename -- "$arg")"
+        fi
+        line+=" $arg"
+    done
+    printf '%s\n' "${line//$'\n'/ }"
+}
+
 #######################################
 # Write web/silStamp.js, recording when sil last changed the library, the
-# command that did, when the page data was built, and the GITWEB setting.
+# command that did (webCommandLine), when the page data was built, and the GITWEB setting.
 # Only for libraries with a web page. One value to a line, for people
 # reading or grepping it.
 # Globals:
-#   SIL_LIBRARY, _silCommandLine
+#   SIL_LIBRARY, _silWebCommand
 # Arguments:
 #   $1 - Optional epoch seconds of the change; otherwise the change time
 #        and command are kept from the existing stamp (eg to record GITWEB)
@@ -88,7 +120,7 @@ function webGitSetting {
 function webStamp {
     local web="$SIL_LIBRARY/web" now="${1:-}" built="${2:-}" command tmp
     [[ -d "$web" ]] || return 0
-    command="${_silCommandLine:-sil}"
+    command="${_silWebCommand:-sil}"
     if [[ -z "$built" ]]; then
         built="$(grep -o '"built":[0-9]*' -- "$web/silStamp.js" 2> /dev/null)"
         built="${built#*:}"

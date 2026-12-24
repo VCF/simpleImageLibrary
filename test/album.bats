@@ -114,6 +114,76 @@ silAlbumRun() {
   assert_output 0
 }
 
+# bats test_tags=AUD-02,REQ-05
+@test "REFETCH of unchanged CD tracks changes nothing: the mark and cover are added again first" {
+  local track cover
+  local -a ids=()
+  ## FLAC in Ogg and WebM are marked by ffmpeg, the others by their own tools
+  for cover in png jpg; do
+    fillAlbum "$ALB/$cover" "$(( ${#ids[@]} + 1 ))" mp3 flac vorbis opus weba
+    makeClip oggflac "$ALB/$cover/flac.oga" -t "0.2$(( ${#ids[@]} + 1 ))"
+    makeCover "$ALB/$cover/cover.$cover"
+    silAlbumRun "ALBUMFOLDER=$ALB/$cover"
+    assert_success
+    for track in "$ALB/$cover"/*.{mp3,flac,ogg,opus,weba,oga}; do
+      ids+=("$(audioId "$track" "$(audioFormat "$track")")")
+    done
+  done
+  sha1sum "$ALB"/*/* > before.sha
+  find "$SIL_LIBRARY/images" -type f -name '*.*' ! -name '*.txt' -exec sha1sum {} + > stored.sha
+  silAlbumRun REFETCH "${ids[@]}"
+  assert_success
+  assert_equal "$(grep -c '\[DUPE\] .* - unchanged' <<< "$output")" 12
+  sha1sum -c --quiet before.sha
+  sha1sum -c --quiet stored.sha
+  assert_not_exists "$SIL_LIBRARY/replacedWithHigherRes"
+}
+
+# bats test_tags=AUD-02,REQ-10
+@test "REFETCH of a retagged CD track keeps its mark, cover and place out of git" {
+  local track="$ALB/01  track.flac" stored
+  fillAlbum "$ALB" 1 flac
+  makeCover "$ALB/cover.png"
+  silAlbumRun "ALBUMFOLDER=$ALB"
+  assert_success
+  stored="$(storedTrack "$track")"
+  metaflac --set-tag="TITLE=New  Title" "$track"
+  silAlbumRun REFETCH "$(basename "${stored%.*}")"
+  assert_success
+  assert_output --partial "[REFETCHED]"
+  audioTags "$stored" | grep -qi 'title.New  Title'
+  assert_equal "$(audioMedia "$stored")" CD
+  assert_equal "$(artWidth "$stored")" 64
+  grep -qxF "$(audioIgnoreLine "${stored##*/}")" "$SIL_LIBRARY/images/.gitignore"
+  ## The file's own art and media tag are kept over the stored track's
+  makeCover other.png 48x48
+  metaflac --import-picture-from=other.png --set-tag=MEDIA=Vinyl "$track"
+  silAlbumRun REFETCH "$(basename "${stored%.*}")"
+  assert_success
+  assert_output --partial "Its media tag says 'Vinyl'"
+  assert_equal "$(artWidth "$stored")" 48
+  assert_equal "$(audioMedia "$stored")" Vinyl
+}
+
+# bats test_tags=AUD-02,REQ-08
+@test "REFETCH leaves a CD track as it was if the mark can't be added: STOREFAIL" {
+  local stored sum
+  makeClip aac "$ALB/plain.m4a"
+  ## As a tagger marks it, which ffmpeg writes only this way
+  ffmpeg -v error -nostdin -i "$ALB/plain.m4a" -c copy -movflags use_metadata_tags \
+    -metadata MEDIA=CD "$ALB/marked.m4a"
+  silAlbumRun "$ALB/marked.m4a"
+  assert_success
+  stored="$(storedTrack "$ALB/marked.m4a")"
+  isCdMedia "$(audioMedia "$stored")"
+  sum="$(sha1sum < "$stored")"
+  mv "$ALB/plain.m4a" "$ALB/marked.m4a"
+  silAlbumRun REFETCH "$(basename "${stored%.*}")"
+  assert_failure
+  assert_output --partial "[STOREFAIL] SIL can't write the CD mark into M4A"
+  assert_equal "$(sha1sum < "$stored")" "$sum"
+}
+
 # bats test_tags=REQ-05
 @test "each track's full path is recorded, not that of a prepared copy" {
   fillAlbum "$ALB" 1 mp3 flac

@@ -244,9 +244,10 @@ function ingestFile {
 # album folder (_silAlbumOn, AUD-04) is first given its cover and CD mark
 # (albumPrepare); a DUPE without the mark is left as it is, with a
 # warning. Given a stored
-# file to replace (REFETCH of an ID), the download must have the same ID
-# (NOMATCH otherwise); with different bytes (eg new tags) it then replaces
-# the stored file (refetchAudio).
+# file to replace (REFETCH of an ID), the fetched file must have the same
+# ID (NOMATCH otherwise). It is given the CD mark and art of a stored CD
+# track (albumCarry), as the original may lack them; if its bytes then
+# differ (eg new tags) it replaces the stored file (refetchAudio).
 # Globals:
 #   _silAlbumOn, _silAlbumFail; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
@@ -272,6 +273,12 @@ function ingestAudio {
         fi
         _silOutcomeHash="$id"
         stored="$(findStoredImage "$id")"
+        ## Here, not at the top of this file, as album.sh loads this one
+        srcLib "album"
+        if ! albumCarry "$file" "$format" "$id" "$stored"; then
+            setOutcome STOREFAIL "${_silAlbumFail:-Its CD mark or cover art could not be kept}; ${id:0:12} left unchanged"
+            return
+        fi
         if cmp -s -- "$file" "$stored"; then
             setOutcome DUPE "${id:0:12} - unchanged"
             return
@@ -388,16 +395,47 @@ function updateStored {
 }
 
 #######################################
-# Download a stored image again from its recorded URL sources, and replace
-# it with the download (REFETCH of a hash), with the SHRINK now in force.
+# List the sources a stored image can be fetched from again, newest first:
+# its URLs, and the full paths of its local files. A path takes the place
+# of its file:<name> source; one whose name isn't a source comes last. A
+# file:<name> with no recorded path can't be fetched, so isn't listed.
+# Arguments:
+#   $1 - Image hash
+# Outputs:
+#   One URL or absolute path per line to STDOUT
+#######################################
+function refetchSources {
+    local source i
+    local -a paths
+    mapfile -t paths < <(localSourcesOf "$1" | grep '^/' | tac)
+    {
+        while IFS= read -r source; do
+            if [[ "$source" != file:* || "$source" == file://* ]]; then
+                [[ "$(uriKind "$source")" == url ]] && printf '%s\n' "$source"
+                continue
+            fi
+            for i in "${!paths[@]}"; do
+                [[ "${paths[i]##*/}" == "${source#file:}" ]] || continue
+                printf '%s\n' "${paths[i]}"
+                unset 'paths[i]'
+            done
+        done < <(sourcesOf "$1" | tac)
+        (( ! ${#paths[@]} )) || printf '%s\n' "${paths[@]}"
+    } | awk '!seen[$0]++'
+}
+
+#######################################
+# Fetch a stored image again from its recorded sources, URLs or local
+# files (refetchSources), and replace it with the result (REFETCH of a
+# hash), with the SHRINK now in force.
 # With more than one source, the person running SIL chooses, from a list
 # newest first (askChoice), as a later source is likely the better copy.
-# With no terminal to ask at, they are tried newest first until one
-# downloads. The download must still show the same picture
-# (refetchMatches; NOMATCH otherwise), as a site may now serve something
-# else; it then replaces the image whatever its dimensions, keeping its
-# tags, date and sources (refetchReplace). SIL_UNTAG and SIL_TAG are then
-# applied, as for FOUND.
+# With no terminal to ask at, they are tried newest first until one can
+# be fetched. The file must still show the same picture (refetchMatches;
+# NOMATCH otherwise), as a site may now serve something else, or a local
+# file have changed; it then replaces the image whatever its dimensions,
+# keeping its tags, date and sources (refetchReplace). SIL_UNTAG and
+# SIL_TAG are then applied, as for FOUND.
 # Globals:
 #   SIL_REFETCHPSNR, SIL_TAG, SIL_UNTAG
 # Arguments:
@@ -408,35 +446,37 @@ function updateStored {
 #   0 on success, 1 on failure
 #######################################
 function refetchStored {
-    local hash="$1" url tmp="" rv choice
-    local -a urls
-    mapfile -t urls < <(sourcesOf "$hash" | tac | awk '!seen[$0]++' | while IFS= read -r url; do
-        [[ "$(uriKind "$url")" == url ]] && printf '%s\n' "$url"
-    done)
-    if (( ! ${#urls[@]} )); then
-        reportOutcome NOSOURCE "${hash:0:12} has no URL source to download again; left unchanged" "$hash"
+    local hash="$1" source tmp="" rv choice name
+    local -a sources
+    mapfile -t sources < <(refetchSources "$hash")
+    if (( ! ${#sources[@]} )); then
+        name="$(sourcesOf "$hash" | sed -n 's/^file://p' | tail -n 1)"
+        [[ -z "$name" ]] || name="
+Its local file '$name' was loaded without recording its full path.
+Load that file again to record it, then REFETCH"
+        reportOutcome NOSOURCE "${hash:0:12} has no URL or local path to fetch again; left unchanged$name" "$hash"
         return 1
     fi
-    if (( ${#urls[@]} > 1 )); then
+    if (( ${#sources[@]} > 1 )); then
         if askChoice choice "Multiple sources available for REFETCH on hash ${hash:0:12}.
-Please choose URL to fetch (shown newest to oldest):" "${urls[@]:0:26}"; then
-            urls=("${urls[choice]}")
+Please choose the source to fetch (shown newest to oldest):" "${sources[@]:0:26}"; then
+            sources=("${sources[choice]}")
         else
-            msgInfo "  ${#urls[@]} sources, and no terminal to choose at: trying newest first"
+            msgInfo "  ${#sources[@]} sources, and no terminal to choose at: trying newest first"
         fi
     fi
-    for url in "${urls[@]}"; do
-        msgInfo "  Refetching $url"
-        fetchURI "$url" tmp && break
+    for source in "${sources[@]}"; do
+        msgInfo "  Refetching $source"
+        fetchURI "$source" tmp && break
         msgWarn "  [!] $_silFetchReason: $_silFetchDetail"
         tmp=""
     done
     if [[ -z "$tmp" ]]; then
-        reportOutcome "$_silFetchReason" "No source of ${hash:0:12} could be downloaded; left unchanged" "$hash"
+        reportOutcome "$_silFetchReason" "No source of ${hash:0:12} could be fetched; left unchanged" "$hash"
         return 1
     fi
 
-    ingestFile "$tmp" "$url" "$hash"
+    ingestFile "$tmp" "$source" "$hash"
     rv=$?
     rm -f -- "$tmp"
     reportOutcome "$_silOutcome" "$_silOutcomeDetail" "$_silOutcomeHash"
@@ -461,7 +501,7 @@ function requireImageTools {
 
 #######################################
 # Process one URI (REQ-03): a hash selects a stored image, which REFETCH
-# downloads again from its sources (refetchStored); a URL already
+# fetches again from its sources (refetchStored); a URL already
 # recorded as a source is a DUPE of its image, unless REFETCH; any other
 # URL or local path is recovered and added. The URI is recorded as a source of
 # the resulting image (REQ-05), with a local file's full path kept apart,

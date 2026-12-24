@@ -457,6 +457,34 @@ function isCdMedia {
 }
 
 #######################################
+# Copy a cover picture out of an audio file into a new temporary file, byte
+# for byte. A picture neither JPEG nor PNG is made PNG.
+# Arguments:
+#   $1 - Audio file path
+#   $2 - Stream index of the picture
+#   $3 - Its codec name, as ffprobe gives it
+#   $4 - Name of the variable to receive the temporary file's path, which
+#        ends .jpg or .png
+# Returns:
+#   0 on success; 1 if the picture can't be copied, with nothing left behind
+#######################################
+function audioArtCopy {
+    local _aacExt=png _aacTmp
+    local -a _aacCodec=(-c:v png)
+    case "$3" in
+        mjpeg) _aacExt=jpg; _aacCodec=(-c:v copy) ;;
+        png)   _aacCodec=(-c:v copy) ;;
+    esac
+    _aacTmp="$(silMktemp ".$_aacExt")" || return 1
+    if ! ffmpeg -v error -nostdin -y -i "file:$1" -map "0:$2" "${_aacCodec[@]}" \
+        -frames:v 1 -f image2 "file:$_aacTmp" < /dev/null 2> /dev/null || [[ ! -s "$_aacTmp" ]]; then
+        rm -f -- "$_aacTmp"
+        return 1
+    fi
+    printf -v "$4" '%s' "$_aacTmp"
+}
+
+#######################################
 # Test whether a source marker found later in a file should replace the
 # one found so far (TAG-05): the first marker wins, except that a store's
 # outranks a CD's, so a store's download tagged CD is still the store's.

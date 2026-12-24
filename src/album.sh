@@ -586,6 +586,8 @@ function albumPrepare {
             opustags -i --raw "${cmd[@]}" "$file" < /dev/null > /dev/null 2>&1
             ;;
         WEBA | OGGFLAC)
+            ## Bitexact, as ffmpeg otherwise numbers the stream at random:
+            ## the same track must give the same copy (albumCarry)
             if [[ -n "$art" ]]; then
                 msgNote "  [i] SIL can't add cover art to FLAC in Ogg: stored without it"
                 art=""
@@ -594,7 +596,7 @@ function albumPrepare {
             before="$(audioTags "$file" | grep -v -i -e '^encoder' -e '^duration' | sort)"
             tmp="$(silMktemp)" || return 1
             ffmpeg -v error -nostdin -y -i "file:$file" -map 0:a -c copy -map_metadata 0 \
-                -map_metadata:s:a:0 0:s:a:0 -metadata:s:a:0 MEDIA=CD \
+                -map_metadata:s:a:0 0:s:a:0 -metadata:s:a:0 MEDIA=CD -fflags +bitexact \
                 -f "$([[ "$format" == WEBA ]] && echo webm || echo ogg)" "file:$tmp" 2> /dev/null \
                 && mv -f -- "$tmp" "$file"
             rm -f -- "$tmp"
@@ -605,7 +607,7 @@ function albumPrepare {
             fi
             ;;
         *)
-            _silAlbumFail="SIL can't write the CD mark into $format"
+            _silAlbumFail="SIL can't write $( (( mark )) && echo "the CD mark" || echo "cover art") into $format"
             return 1
             ;;
     esac
@@ -628,4 +630,54 @@ function albumPrepare {
     (( mark )) && added="${added:+$added and }the CD mark"
     msgInfo "  Added: $added"
     return 0
+}
+
+#######################################
+# Give a refetched track what the stored CD track it may replace was given
+# when it was loaded (AUD-04), as its original has neither: the CD mark,
+# if it has no media tag, and the stored track's art, if it has none. So
+# a CD rip stays out of git, and an unchanged original gives the stored
+# file again. Does nothing for a stored track without the mark, or one in
+# another container, which refetchAudio leaves alone.
+# Globals:
+#   Sets _silAlbumFail
+# Arguments:
+#   $1 - The fetched copy, changed in place
+#   $2 - Its format, as from audioFormat
+#   $3 - Its ID, the same as the stored track's
+#   $4 - The stored track
+# Outputs:
+#   What was added, notes and warnings to STDERR
+# Returns:
+#   0 on success, or with nothing to do; 1 if the mark or art can't be
+#   added (see _silAlbumFail). Halts (msgError) if a tool is missing
+#######################################
+function albumCarry {
+    local file="$1" format="$2" id="$3" stored="$4" idx codec art="" rv=0
+    ## albumPrepare reads this, so is given the stored track's art
+    local _silAlbumArt=""
+    _silAlbumFail=""
+    [[ "${stored##*.}" == "$(formatSuffix "$format")" ]] || return 0
+    isCdMedia "$(audioMedia "$stored")" || return 0
+    if ! audioHasArt "$file"; then
+        IFS=, read -r idx codec < <(ffprobe -v error \
+            -show_entries stream=index,codec_name:stream_disposition=attached_pic -of csv=p=0 \
+            "file:$stored" < /dev/null 2> /dev/null | sed -n 's/,1$//p')
+        if [[ -n "$idx" ]] && ! audioArtCopy "$stored" "$idx" "$codec" art; then
+            _silAlbumFail="The stored track's cover art could not be read"
+            return 1
+        fi
+    fi
+    if [[ -n "$art" || -z "$(audioMedia "$file")" ]]; then
+        albumRequireTools "$file"
+        msgInfo "  Stored as a CD track: the fetched copy is given the same mark and art"
+    fi
+    _silAlbumArt="$art"
+    albumPrepare "$file" "$format" "$id" || rv=1
+    if (( ! rv )) && [[ -n "$art" ]] && ! audioHasArt "$file"; then
+        _silAlbumFail="The stored track's cover art could not be kept"
+        rv=1
+    fi
+    [[ -z "$art" ]] || rm -f -- "$art"
+    return "$rv"
 }

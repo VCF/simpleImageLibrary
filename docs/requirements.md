@@ -438,7 +438,9 @@ shared through git
   `REFETCH`, and taken to the other library by `COPY` and `MOVE`
   ([REQ-14](#req-14))
 * Full paths are never written to `sources.txt`, `ReplacedImages.tsv` or
-  WebSIL's data, which may be shared
+  WebSIL's data, which may be shared. WebSIL has only a file's name; a manifest
+  queued there names the image by its hash, and SIL finds the path when it runs
+  the manifest
 * A clone of the library has no paths, and works without them
 
 ### Refetching
@@ -2034,8 +2036,8 @@ the WEB requirements use them
     eg `Duck~2`) if named, plus the tag folders, `LINK` aliases, `SEEALSO`
     links, `REMAP`s, and how many leading hash characters tell every image
     apart. Rebuilt only by `BUILDWEB`, as a large library takes a while
-  * `web/silStamp.js` - when a run last changed the library, its command line,
-    and when the data was built. Written at exit by each run that changed what
+  * `web/silStamp.js` - when a run last changed the library, its command line
+    with each local path cut to its last part ([REQ-05](#req-05)), and when the data was built. Written at exit by each run that changed what
     the page shows (images stored or removed, tags or tag links made or removed)
     in a library that has a `web` folder, so eg a `COPY` source or a `CHECK`
     that finds nothing to fix leaves it alone

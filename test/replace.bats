@@ -440,7 +440,7 @@ stubFetch() {
   done
 }
 
-@test "REFETCH of a hash tries each source until one downloads" {
+@test "REFETCH of a hash tries each source until one can be fetched" {
   stubFetch
   processURI https://example.com/small.png 2> /dev/null
   ## Newest, so tried first
@@ -477,30 +477,95 @@ stubFetch() {
   assert_output --partial "[REFETCHED]"
   run cat asked.txt
   assert_output "Multiple sources available for REFETCH on hash ${SMALL:0:12}.
-Please choose URL to fetch (shown newest to oldest):
+Please choose the source to fetch (shown newest to oldest):
 https://example.com/new/small.png
 https://example.com/mid/small.png
 https://example.com/old/small.png"
 }
 
-@test "REFETCH of a hash fails if no source downloads, leaving it unchanged" {
+@test "REFETCH of a hash fails if no source can be fetched, leaving it unchanged" {
   stubFetch
   processURI small.png 2> /dev/null
+  rm small.png
   sourceAdd "$SMALL" https://example.com/gone/small.png
+  SIL_HEADLESS=1
   SIL_REFETCH=1
   run processURI "$SMALL"
   assert_failure
-  assert_output --partial "[NOTFOUND] No source of ${SMALL:0:12} could be downloaded; left unchanged"
+  ## Newest first, so the local file is the last tried
+  assert_output --regexp "NOTFOUND: HTTP 404.*Refetching $TEST_SANDBOX/small.png.*NOFILE: File not found"
+  assert_output --partial "[NOFILE] No source of ${SMALL:0:12} could be fetched; left unchanged"
   assert_exists "$(storedImagePath "$SMALL" png)"
 }
 
-@test "REFETCH of a hash with only a local source is NOSOURCE" {
-  stubFetch
+@test "REFETCH of a hash with no URL or local path is NOSOURCE, saying how to record one" {
   processURI small.png 2> /dev/null
+  ## As stored before full paths were kept
+  rm lib/images/localSources.txt
   SIL_REFETCH=1
   run processURI "$SMALL"
   assert_failure
-  assert_output --partial "[NOSOURCE] ${SMALL:0:12} has no URL source to download again; left unchanged"
+  assert_output --partial "[NOSOURCE] ${SMALL:0:12} has no URL or local path to fetch again; left unchanged"
+  assert_output --partial "Its local file 'small.png' was loaded without recording its full path."
+  ## Loading it again, as advised, makes it work
+  SIL_REFETCH=0
+  processURI small.png 2> /dev/null
+  SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "[DUPE]"
+}
+
+@test "REFETCH of a hash reads its local file again, shrunk as now set, without changing it" {
+  mkdir -p "My  Pics"
+  cp small.png "My  Pics/a  pic.png"
+  processURI "My  Pics/a  pic.png" 2> /dev/null
+  SIL_SHRINK=$(( 100 * 1024 ))
+  SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "Refetching $TEST_SANDBOX/My  Pics/a  pic.png"
+  assert_output --regexp "\[REFETCHED\] [0-9a-f]{12} - replaced ${SMALL:0:12}"
+  cmp small.png "My  Pics/a  pic.png"
+  ## The path follows the image, and stays out of the shared log
+  local new
+  new="$(sourceLookup "file:a  pic.png")"
+  run localSourcesOf "$new"
+  assert_output "$TEST_SANDBOX/My  Pics/a  pic.png"
+  assert_file_contains lib/ReplacedImages.tsv 'file:a  pic.png$'
+  run grep -c "My  Pics" lib/ReplacedImages.tsv
+  assert_output 0
+  ## So it can be fetched again
+  run processURI "$new"
+  assert_success
+  assert_output --partial "[DUPE]"
+}
+
+@test "REFETCH of a hash whose local file now holds another picture is NOMATCH" {
+  processURI small.png 2> /dev/null
+  convert -size 320x240 gradient:black-white small.png
+  SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_failure
+  assert_output --partial "[NOMATCH] No longer matches ${SMALL:0:12}"
+  assert_exists "$(storedImagePath "$SMALL" png)"
+}
+
+@test "refetchSources lists URLs and local paths together, newest first" {
+  sourceAdd "$SMALL" https://example.com/old.png
+  sourceAdd "$SMALL" "/one  dir/a  pic.png"
+  sourceAdd "$SMALL" https://example.com/new.png
+  sourceAdd "$SMALL" "/lost/no path.png"
+  localSourceRecord "$SMALL" "/one  dir/a  pic.png"
+  localSourceRecord "$SMALL" "/not a source/b.png"
+  localSourceRecord "$SMALL" "/two  dir/a  pic.png"
+  localSourceRecord "$BIG" "/another image/a  pic.png"
+  run refetchSources "$SMALL"
+  assert_output "https://example.com/new.png
+/two  dir/a  pic.png
+/one  dir/a  pic.png
+https://example.com/old.png
+/not a source/b.png"
 }
 
 @test "REFETCH of a hash that now serves another picture is NOMATCH" {

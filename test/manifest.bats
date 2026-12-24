@@ -727,7 +727,7 @@ EOF2
   assert_output --partial "SHRINK = 307200 (300.0 KB), restored; was 2097152 (2.0 MB) (line 3)"
 }
 
-# bats test_tags=WEB-27
+# bats test_tags=WEB-27,REQ-05
 @test "WebSIL blocks end REFETCH and REMOVE for the lines after them" {
   processURI work/plasma.png 2> /dev/null
   processURI work/animated.gif 2> /dev/null
@@ -736,8 +736,10 @@ EOF2
   printf 'SHRINK=500kb\nREFETCH\n%s\nREFETCH=off\nSHRINK=\n%s\nREMOVE\n%s\nREMOVE=off\n%s\n' \
     "$plasma" "$plasma" "$anim" "$plasma" > work/m.txt
   run parseManifest work/m.txt
-  assert_failure
-  assert_output --partial "[NOSOURCE]"
+  assert_success
+  ## The page knows only the hash; SIL finds the recorded path (REQ-05)
+  assert_output --partial "Refetching $TEST_SANDBOX/work/plasma.png"
+  assert_output --partial "[DUPE] ${plasma:0:12}"
   assert_output --partial "SHRINK = 0, restored"
   assert_output --partial "[REMOVED] ${anim:0:12}"
   run grep -c '^| FOUND ' work/m.txt.md

@@ -271,11 +271,21 @@ function imageRow {
 @test "webStamp keeps the build time and records the command" {
   buildWeb 2> /dev/null
   sed -i 's/"built":[0-9]*/"built":123/' "$SIL_LIBRARY/web/silStamp.js"
-  _silCommandLine='sil TAG="Dog" x.jpg'
+  _silWebCommand='sil TAG="Dog" x.jpg'
   webStamp "$(date +%s)"
   run cat "$SIL_LIBRARY/web/silStamp.js"
   assert_output --partial '"built":123,'
   assert_output --partial '"command":"sil TAG=\"Dog\" x.jpg"'
+}
+
+# bats test_tags=WEB-01,REQ-05
+@test "webCommandLine cuts local paths to their last part, keeping URLs and tags" {
+  run webCommandLine "LIBRARY=/home/me/My  Lib/" "library = '/home/me/Other  Lib'" \
+    "CDFOLDER=~/Rips/Get  Nervous" ALBUMART=/scans/front.jpg GIFFOLDER=/tmp/gifs \
+    TAG=Animal/Dog TOR https://example.com/a/b.jpg file:///home/me/c.jpg \
+    "/home/me/My  Pics/d  e.jpg" ../list.txt 0123456789ab
+  assert_output "sil LIBRARY=My  Lib library =Other  Lib CDFOLDER=Get  Nervous ALBUMART=front.jpg\
+ GIFFOLDER=gifs TAG=Animal/Dog TOR https://example.com/a/b.jpg c.jpg d  e.jpg list.txt 0123456789ab"
 }
 
 # bats test_tags=WEB-01

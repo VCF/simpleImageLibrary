@@ -194,8 +194,27 @@ stubFetch() {
   assert_success
 }
 
-@test "REFETCH of an audio ID with only a local source is NOSOURCE" {
+@test "REFETCH of an audio ID reads its local file again" {
   processURI "some  clips/a  song.mp3" 2> /dev/null
+  SIL_REFETCH=1
+  run processURI "$ID"
+  assert_success
+  assert_output --partial "[DUPE] ${ID:0:12} - unchanged"
+  ffmpeg -v error -nostdin -i "some  clips/a  song.mp3" -c copy -metadata "title=Tagged" new.mp3
+  mv new.mp3 "some  clips/a  song.mp3"
+  run processURI "$ID"
+  assert_success
+  assert_output --partial "[REFETCHED] ${ID:0:12}"
+  cmp "$STORED" "some  clips/a  song.mp3"
+  makeClip mp3vbr "some  clips/a  song.mp3"
+  run processURI "$ID"
+  assert_failure
+  assert_output --partial "[NOMATCH]"
+}
+
+@test "REFETCH of an audio ID with no URL or local path is NOSOURCE" {
+  processURI "some  clips/a  song.mp3" 2> /dev/null
+  rm "$SIL_LIBRARY/images/localSources.txt"
   SIL_REFETCH=1
   run processURI "$ID"
   assert_failure

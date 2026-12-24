@@ -482,13 +482,14 @@ $TEST_SANDBOX/b/my  pic.png"
   cp "$DATA/plasma.png" "Secret  Folder/small.png"
   convert "Secret  Folder/small.png" -resize 200% "Secret  Folder/big.png"
   printf 'small.png\nbig.png\n' > "Secret  Folder/list.txt"
-  ## Run from the folder, as web/silStamp.js records the command line (WEB-01)
-  cd "Secret  Folder"
-  "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" KEEPLARGER GITWEB=on BUILDWEB list.txt 2> /dev/null
-  cd "$TEST_SANDBOX"
+  ## The full path given here is in the command line web/silStamp.js records
+  "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" KEEPLARGER GITWEB=on BUILDWEB \
+    "$TEST_SANDBOX/Secret  Folder/list.txt" 2> /dev/null
+  assert_file_contains lib/web/silStamp.js '"command":"sil LIBRARY=lib .* list.txt"'
   assert_file_exists lib/ReplacedImages.tsv
   assert_file_exists lib/web/imageData.js
-  run grep -rlF "Secret  Folder" lib
+  ## .tmp, which git ignores, has the lock's record of the command line
+  run grep -rlF --exclude-dir=.tmp "Secret  Folder" lib
   assert_output lib/images/localSources.txt
 }
 

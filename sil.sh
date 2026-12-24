@@ -44,6 +44,9 @@ srcLib "web"
 srcLib "gif"
 srcLib "album"
 
+## As the web page records it, without the folders of local paths (WEB-01)
+_silWebCommand="$(webCommandLine "$@")"
+
 ## Tell the open web page of any library this run changes that its data
 ## is out of date (BUILDWEB), however the run ends
 trap stampChangedLibraries EXIT

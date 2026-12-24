@@ -21,8 +21,19 @@ See these documents for more detail:
   `images/sources.txt` still has only `file:<name>`. Paths follow their image
   through `KEEPLARGER`, `REBUILD`, `REMOVE`, `COPY` and `MOVE`. Loading a file
   again adds the path of an image stored before this version ([REQ-05])
+* `REFETCH` of a hash or audio ID works for local files, read again from their
+  recorded paths. URLs and paths are offered as one list, newest first
+  ([REQ-05])
 * `CHECK` reports faulty lines in `images/localSources.txt`, or that file missing
   from the library's `.gitignore`, which `REBUILD` corrects ([REQ-09])
+
+### Changed
+
+* `REFETCH` of a track loaded by `ALBUMFOLDER` keeps its CD mark, and its cover
+  art if the fetched file has none, so it stays out of git ([AUD-04])
+* WebSIL: the last command line, shown when the library has changed, has only the
+  last part of each local path, so `GITWEB` doesn't share folder names
+  ([WEB-01])
 
 ## 2.11.1 - 2026-12-23
 
@@ -571,6 +582,7 @@ The initial release.
 
 <!-- Requirement links -->
 
+[AUD-04]: docs/requirements.md#aud-04
 [REQ-05]: docs/requirements.md#req-05
 [REQ-07]: docs/requirements.md#req-07
 [REQ-09]: docs/requirements.md#req-09

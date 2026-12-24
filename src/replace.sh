@@ -1,5 +1,5 @@
 ## Replacing a stored image: with a duplicate that has more pixels
-## (KEEPLARGER), or with a fresh download of its source (REFETCH of a hash)
+## (KEEPLARGER), or with a fresh copy of its source (REFETCH of a hash)
 ## - see docs/parameters.md
 
 srcLib "tags"
@@ -166,7 +166,7 @@ function keepLarger {
 #   $1 - The download, as it would be stored (after any shrinking)
 #   $2 - Its raw fingerprint
 #   $3 - Fingerprint bits differing from the stored image; '?' if unknown
-#   $4 - Its source URL
+#   $4 - Its source, as a URL or local path
 #   $5 - How closely it matched (refetchMatches), eg 'PSNR 31.2 dB'
 # Returns:
 #   0 if the outcome is a success, 1 if replacing failed
@@ -198,7 +198,7 @@ function refetchReplace {
 #   $1 - The download
 #   $2 - Its format
 #   $3 - The stored file
-#   $4 - Its source URL
+#   $4 - Its source, as a URL or local path
 # Returns:
 #   0 if the outcome is a success, 1 if replacing failed
 #######################################
