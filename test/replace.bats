@@ -375,7 +375,7 @@ stubFetch() {
   touch -d 2020-01-01 big.png
   run processURI "$new"
   assert_success
-  assert_output --partial "[DUPE] ${new:0:12}"
+  assert_output --partial "[REFETCHED] ${new:0:12} - same file as before"
   run libraryCheck
   assert_success
 }
@@ -434,7 +434,7 @@ stubFetch() {
     ## Again: the same resized file, so nothing changes
     run processURI "$new"
     assert_success
-    assert_output --partial "[DUPE] ${new:0:12}"
+    assert_output --partial "[REFETCHED] ${new:0:12} - same file as before"
     run libraryCheck
     assert_success
   done
@@ -513,7 +513,7 @@ https://example.com/old/small.png"
   SIL_REFETCH=1
   run processURI "$SMALL"
   assert_success
-  assert_output --partial "[DUPE]"
+  assert_output --partial "same file as before"
 }
 
 @test "REFETCH of a hash reads its local file again, shrunk as now set, without changing it" {
@@ -538,7 +538,7 @@ https://example.com/old/small.png"
   ## So it can be fetched again
   run processURI "$new"
   assert_success
-  assert_output --partial "[DUPE]"
+  assert_output --partial "same file as before"
 }
 
 @test "REFETCH of a hash whose local file now holds another picture is NOMATCH" {
@@ -651,13 +651,50 @@ https://example.com/old.png
   assert_output --partial "[REFETCHED]"
 }
 
-@test "REFETCH of a hash to an identical file is a DUPE, unchanged" {
+@test "REFETCH of a hash to an identical file is REFETCHED, replacing nothing" {
   stubFetch
   processURI https://example.com/small.png 2> /dev/null
   SIL_REFETCH=1
+  ## Only accepts or refuses a shrink, so can't change the result
+  SIL_SHRINKMINPSNR=10
   run processURI "$SMALL"
   assert_success
-  assert_output --partial "[DUPE] ${SMALL:0:12} - already in library, unchanged"
+  assert_output --partial "[REFETCHED] ${SMALL:0:12} - same file as before; the current settings made no difference"
+  assert_files_equal "$(storedImagePath "$SMALL" png)" small.png
+  assert_not_exists lib/replacedWithHigherRes
+  assert_not_exists lib/ReplacedImages.tsv
+}
+
+# bats test_tags=REQ-11,REQ-16
+@test "REFETCH of a hash to an identical file still applies tags and a name" {
+  stubFetch
+  SIL_TAG="Old  Tag"
+  processURI https://example.com/small.png 2> /dev/null
+  SIL_REFETCH=1
+  SIL_TAG="My  Dog/Big one"
+  SIL_UNTAG="Old Tag"
+  nameNextSet "My  Pic"
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "[REFETCHED] ${SMALL:0:12} - same file as before"
+  run find lib/tags -type l -path '*/My Dog/Big one/*'
+  assert_equal "${#lines[@]}" 1
+  assert_not_exists "lib/tags/Old Tag"
+  run nameOf "$SMALL"
+  assert_output "My Pic"
+}
+
+@test "REFETCH of a hash giving another stored image is a DUPE of it" {
+  stubFetch
+  processURI https://example.com/small.png 2> /dev/null
+  ## Stored despite looking the same
+  storeImage big.png hash "$(imageFingerprint big.png)"
+  cp big.png small.png
+  SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "[DUPE] ${BIG:0:12} - already in library, unchanged"
+  assert_exists "$(storedImagePath "$SMALL" png)"
   assert_not_exists lib/replacedWithHigherRes
 }
 

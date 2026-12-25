@@ -14,6 +14,12 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Changed
+
+* `REFETCH` of a hash or audio ID that gives the same file as before is reported
+  as `REFETCHED`, saying so, rather than as a `DUPE`. Nothing is replaced or
+  logged, and tags and names still apply ([REQ-05], [AUD-02])
+
 ## 2.12.0 - 2026-12-24
 
 Not released: a version tag only.
@@ -590,6 +596,7 @@ The initial release.
 
 <!-- Requirement links -->
 
+[AUD-02]: docs/requirements.md#aud-02
 [AUD-04]: docs/requirements.md#aud-04
 [REQ-05]: docs/requirements.md#req-05
 [REQ-07]: docs/requirements.md#req-07

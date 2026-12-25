@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1364 tests (938 BATS, 426 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 68/68 named, outcomes 31/31 named.
+1366 tests (940 BATS, 426 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 68/68 named, outcomes 31/31 named.
 
 ## Gaps
 
@@ -28,18 +28,18 @@ None.
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
-| REQ-05 | Image hashing, fingerprints and storage | 153 | album 2, copy 3, image 34, index 23, ingest 19, maintain 19, manifest 2, replace 45, sil 5, web 1 |
+| REQ-05 | Image hashing, fingerprints and storage | 155 | album 2, copy 3, image 34, index 23, ingest 19, maintain 19, manifest 2, replace 47, sil 5, web 1 |
 | REQ-06 | Manifest files | 49 | gif 2, ingest 1, manifest 33, sil 8, web 5 |
 | REQ-07 | Image shrinking | 81 | album 1, copy 1, ingest 2, manifest 1, replace 4, shrink 71, webcache 1 |
-| REQ-08 | Handling issues and problems during image processing | 93 | album 1, audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 29, replace 24, sil 2 |
+| REQ-08 | Handling issues and problems during image processing | 95 | album 1, audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 29, replace 26, sil 2 |
 | REQ-09 | Library maintenance | 54 | audioLoad 2, maintain 52 |
 | REQ-10 | Git-friendly libraries | 38 | album 1, audio 6, audioLoad 6, copy 1, gif 2, index 2, ingest 1, library 3, maintain 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 108 | copy 1, ingest 9, manifest 8, replace 1, sil 7, tags 79, utils 1, web/test_treemenu 2 |
+| REQ-11 | Changing and removing images | 109 | copy 1, ingest 9, manifest 8, replace 2, sil 7, tags 79, utils 1, web/test_treemenu 2 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 39 | copy 37, fields 1, tags 1 |
 | REQ-15 | Exporting as GIF | 28 | gif 21, index 4, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 92 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 1, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
+| REQ-16 | Image names | 93 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 2, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 13 | audioFields 6, fields 6, params 1 |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 12 | ingest 2, maintain 2, replace 1, tags 7 |
@@ -129,14 +129,14 @@ None.
 | MOVE | 23 | MV (1), SILMOVE (7) |
 | NAME | 60 | RENAME (5) |
 | REBUILD | 47 |  |
-| REFETCH | 36 |  |
+| REFETCH | 38 |  |
 | REFETCHPSNR | 5 |  |
 | REMAP | 26 | MAP (10), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 34 |  |
 | SEEALSO | 21 |  |
 | SHARED | 11 |  |
 | SHRINK | 87 |  |
-| SHRINKMINPSNR | 13 |  |
+| SHRINKMINPSNR | 14 |  |
 | SHRINKMINQUAL | 12 |  |
 | SHRINKMINSAVE | 11 |  |
 | SHRINKTRIGGER | 10 |  |
@@ -145,11 +145,11 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 206 | TAGS (8) |
+| TAG | 207 | TAGS (8) |
 | TAGRENAME | 36 | RENAMETAG (17) |
 | THRESHOLD | 17 |  |
 | TOR | 16 | USETOR (3) |
-| UNTAG | 31 | UNTAGS (1) |
+| UNTAG | 32 | UNTAGS (1) |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
 
@@ -160,8 +160,8 @@ None.
 | ADDED | success | 51 |
 | SHRINK | success | 87 |
 | UPGRADED | success | 6 |
-| REFETCHED | success | 15 |
-| DUPE | success | 47 |
+| REFETCHED | success | 19 |
+| DUPE | success | 39 |
 | FOUND | success | 19 |
 | REMOVED | success | 20 |
 | COPIED | success | 10 |

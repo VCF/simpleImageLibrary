@@ -154,8 +154,8 @@ function setOutcome {
 # as that image (refetchMatches; NOMATCH otherwise). It is then shrunk as
 # now set, held to the same SHRINK checks as any new image, as a changed
 # SHRINK is the usual reason to refetch, and replaces the stored image
-# whatever its dimensions. Temporary files made here are removed; the input
-# file is left for the caller.
+# whatever its dimensions, unless identical to it. Temporary files made
+# here are removed; the input file is left for the caller.
 # Globals:
 #   SIL_THRESHOLD, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
@@ -247,7 +247,8 @@ function ingestFile {
 # file to replace (REFETCH of an ID), the fetched file must have the same
 # ID (NOMATCH otherwise). It is given the CD mark and art of a stored CD
 # track (albumCarry), as the original may lack them; if its bytes then
-# differ (eg new tags) it replaces the stored file (refetchAudio).
+# differ (eg new tags) it replaces the stored file (refetchAudio), and if
+# not it is REFETCHED with nothing changed.
 # Globals:
 #   _silAlbumOn, _silAlbumFail; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
@@ -280,7 +281,7 @@ function ingestAudio {
             return
         fi
         if cmp -s -- "$file" "$stored"; then
-            setOutcome DUPE "${id:0:12} - unchanged"
+            setOutcome REFETCHED "${id:0:12} - same file as before"
             return
         fi
         refetchAudio "$file" "$format" "$stored" "$source"

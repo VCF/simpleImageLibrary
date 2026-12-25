@@ -156,7 +156,7 @@ stubFetch() {
   assert_output --partial "[DUPE] ${ID:0:12} - already in library (same audio ID)"
 }
 
-@test "REFETCH of an ID: identical is a DUPE, new tags REFETCHED, other audio NOMATCH" {
+@test "REFETCH of an ID: REFETCHED if identical or with new tags, other audio NOMATCH" {
   stubFetch
   cp "some  clips/a  song.mp3" served/song.mp3
   SIL_TAG="Road  Trip"
@@ -165,7 +165,15 @@ stubFetch() {
   SIL_REFETCH=1
   run processURI "$ID"
   assert_success
-  assert_output --partial "[DUPE] ${ID:0:12} - unchanged"
+  assert_output --partial "[REFETCHED] ${ID:0:12} - same file as before"
+  assert_not_exists "$SIL_LIBRARY/replacedWithHigherRes"
+  assert_not_exists "$SIL_LIBRARY/ReplacedImages.tsv"
+  SIL_TAG="Late  Tag"
+  run processURI "$ID"
+  assert_success
+  assert_output --partial "same file as before"
+  assert_link_exists "$SIL_LIBRARY/tags/Late Tag/$ID.mp3"
+  SIL_TAG=""
 
   local before
   before="$(sha1sum < "$STORED" | cut -c1-12)"
@@ -199,7 +207,7 @@ stubFetch() {
   SIL_REFETCH=1
   run processURI "$ID"
   assert_success
-  assert_output --partial "[DUPE] ${ID:0:12} - unchanged"
+  assert_output --partial "[REFETCHED] ${ID:0:12} - same file as before"
   ffmpeg -v error -nostdin -i "some  clips/a  song.mp3" -c copy -metadata "title=Tagged" new.mp3
   mv new.mp3 "some  clips/a  song.mp3"
   run processURI "$ID"

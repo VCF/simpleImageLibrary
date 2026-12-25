@@ -739,7 +739,7 @@ EOF2
   assert_success
   ## The page knows only the hash; SIL finds the recorded path (REQ-05)
   assert_output --partial "Refetching $TEST_SANDBOX/work/plasma.png"
-  assert_output --partial "[DUPE] ${plasma:0:12}"
+  assert_output --partial "[REFETCHED] ${plasma:0:12} - same file as before"
   assert_output --partial "SHRINK = 0, restored"
   assert_output --partial "[REMOVED] ${anim:0:12}"
   run grep -c '^| FOUND ' work/m.txt.md

@@ -986,9 +986,16 @@ hash
     closely it matched. As with `KEEPLARGER`, tags (including the date tag) and
     sources move to its new hash, the replaced file is kept in
     `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, and the old
-    hash no longer works as a URI. A fetched file identical to the stored one
-    is a `DUPE`, changing nothing
-  * `TAG` and `UNTAG` then apply to the image, as for `FOUND`. With `REMOVE`,
+    hash no longer works as a URI
+  * If the result is byte for byte the stored file, it is still `REFETCHED`, but
+    reported as the same file as before: nothing is replaced, copied to
+    `replacedWithHigherRes/` or logged. For an image, this means the current
+    settings made no difference. For example, `SHRINKMINPSNR` only accepts or
+    refuses a shrunk copy, so changing it alone never gives a different file
+  * If the result is already stored as another image, it is a `DUPE` of that one,
+    and nothing is replaced
+  * `TAG`, `UNTAG` and `NAME` then apply to the image, as for `FOUND`, whether or
+    not its file changed. With `REMOVE`,
     the image is removed instead, and nothing is fetched
   * In a manifest, the WebSIL tag `SILREFETCH` queues this as:
     `REFETCH`, the hashes, `REFETCH=off`, after a list of the library's import

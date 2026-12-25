@@ -133,7 +133,7 @@ silAlbumRun() {
   find "$SIL_LIBRARY/images" -type f -name '*.*' ! -name '*.txt' -exec sha1sum {} + > stored.sha
   silAlbumRun REFETCH "${ids[@]}"
   assert_success
-  assert_equal "$(grep -c '\[DUPE\] .* - unchanged' <<< "$output")" 12
+  assert_equal "$(grep -c '\[REFETCHED\] .* - same file as before' <<< "$output")" 12
   sha1sum -c --quiet before.sha
   sha1sum -c --quiet stored.sha
   assert_not_exists "$SIL_LIBRARY/replacedWithHigherRes"

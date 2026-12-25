@@ -158,7 +158,8 @@ function keepLarger {
 # Replace the stored image a fetched file matched with that file, whatever
 # its dimensions, as REFETCH of a hash asks (refetchStored). Shown with both
 # file sizes, as a changed SHRINK is the usual reason, and how closely it
-# matched.
+# matched. A file identical to the stored one is REFETCHED too, but nothing is
+# replaced, kept or logged.
 # Globals:
 #   _silOutcomeHash, the image matched; sets _silOutcome,
 #   _silOutcomeDetail, _silOutcomeHash
@@ -175,6 +176,10 @@ function refetchReplace {
     local file="$1" fp="$2" bits="${3:-?}" source="$4" psnr="$5"
     local oldFile oldDims newDims sizes
     oldFile="$(findStoredImage "$_silOutcomeHash")" || return 0
+    if cmp -s -- "$file" "$oldFile"; then
+        setOutcome REFETCHED "${_silOutcomeHash:0:12} - same file as before; the current settings made no difference"
+        return
+    fi
     oldDims="$(imageDimensions "$oldFile")" || oldDims="?"
     newDims="$(imageDimensions "$file")" || newDims="?"
     sizes="$(humanSize "$(stat -c %s -- "$oldFile")") -> $(humanSize "$(stat -c %s -- "$file")")"
