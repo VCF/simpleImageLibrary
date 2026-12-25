@@ -19,6 +19,7 @@ live in [requirements.md](./requirements.md); parameter specs in
 | `test/traceability.sh` | `make trace`: the requirement coverage report, `docs/traceability.md` |
 | `test/coverage.sh`   | `make coverage`: functions in `sil.sh` and `src/` no BATS test enters, and commands never run, traced through a hook at the top of `src/utils.sh` |
 | `test/jobs.sh`       | How many tests `make test`, `test-spaces` and `webtest` run at once, from the cores and installed runners |
+| `test/quick.sh`      | `make test-quick`: picks and runs the BATS files for what changed |
 | `test/runTimed.sh`   | Times suite runs and estimates finish times (`make eta`), per suite and job count |
 | `test/bashCommands.awk` | The commands in a bash file, by line, for `make coverage` |
 | `test/web/jscoverage.py` | `make webcoverage`: functions, lines and branches in `websil.js` no browser test runs, counted by Chromium |
@@ -155,7 +156,19 @@ Google Shell Style Guide header, omitting sections that don't apply:
 
 ## Testing
 
-* Run `make test` and `make lint` before considering work done; both must pass
+Run tests in tiers, so that full runs aren't repeated mid-work:
+
+| When | Run |
+| ---- | --- |
+| While editing | `make test-quick`: only the BATS files for what changed |
+| Before considering work done | `make test` and `make lint`; both must pass. Also `make webtest` if WebSIL or the data it reads changed (see [Web page tests](#web-page-tests)) |
+| Before tagging a version, or after changing how paths reach external tools | Also `make test-spaces`: the whole suite under a folder with a space in its name |
+
+* `make test-quick` compares with the last commit; add `SINCE=HEAD~3`, say, to
+  include work already committed. It doesn't follow calls between libraries,
+  so passing it doesn't mean the work is done
+* When a library's tests aren't only in `test/<name>.bats`, or a test reads
+  another file of the repository, add that to `testsFor` in `test/quick.sh`
 * Prefer fixing a lint warning over silencing it. When silencing is right, use
   an inline `# shellcheck disable=SCxxxx` with a reason, not `.shellcheckrc`
 * Every `src/` function with logic gets a test in `test/<name>.bats`
@@ -165,8 +178,6 @@ Google Shell Style Guide header, omitting sections that don't apply:
 * Tests make no network requests. Use the local web server in `ingest.bats`, a
   stand-in function (see `fetch.bats`), or `http://127.0.0.1:1/` for a connection
   that is refused at once
-* `make test-spaces` runs the whole suite under a folder with a space in its
-  name. Run it after changing how paths reach external tools
 * Use `run` to test failures and `msgError`, since `msgError` exits the shell
 * Tests run in parallel, in any order, so each must stand alone: make its
   own files in its sandbox, and never write into the repo or a fixed path.

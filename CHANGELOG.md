@@ -14,6 +14,12 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Internal
+
+* `make test-quick` runs only the tests for the files that changed, for use
+  while editing; `docs/conventions.md` says when to run which tests
+  ([TECH-02])
+
 ## 2.13.0 - 2026-12-25
 
 Not released: a version tag only.
@@ -629,6 +635,7 @@ The initial release.
 [REQ-17]: docs/requirements.md#req-17
 [TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
+[TECH-02]: docs/requirements.md#tech-02
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
 [WEB-04]: docs/requirements.md#web-04

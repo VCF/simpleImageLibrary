@@ -33,6 +33,8 @@ agent consumption
   Selenium for WebSIL in a headless browser
 * `make test` runs the BATS tests, and `make test-spaces` runs them again under
   a folder with a space in its name; `make webtest` runs the browser tests
+* `make test-quick` runs only the BATS tests for the files that changed, for use
+  while editing
 * `make trace` writes `docs/traceability.md`: which requirements, parameters and
   outcomes the tests cover, and the gaps. Items no test could sensibly cover are
   listed, with why, in `test/traceExempt.txt`

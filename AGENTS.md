@@ -31,7 +31,9 @@ You are assisting a human programmer with a goal to:
 
 * Testing Engine: BATS-core (Vendored locally via git submodules in
   ./test/libs).
-* Execution Command: Run `make test` to execute tests.
+* Execution Command: Run `make test-quick` while editing, and `make test`
+  once before the work is done. See the tiers in `docs/conventions.md`
+  (Testing).
 * Context Lookup: Custom assertions exist in
   `test/libs/bats-assert`. Always load `test_helper` in `.bats` files.
 * Sandbox Isolation: Use `setup_sandbox` inside tests to create a

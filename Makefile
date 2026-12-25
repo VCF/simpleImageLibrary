@@ -1,4 +1,4 @@
-.PHONY: test test-spaces webtest eta lint trace coverage webcoverage
+.PHONY: test test-quick test-spaces webtest eta lint trace coverage webcoverage
 
 # Suite runs are timed by test/runTimed.sh, which prints an estimated finish
 # time from the last run and logs this one to test/.runTimes.tsv.
@@ -7,6 +7,12 @@
 test:
 	./test/runTimed.sh run bats ./test/libs/bats-core/bin/bats \
 	  $$(./test/jobs.sh flags bats) test/
+
+# Only the BATS files for what changed since the last commit, or since
+# another: make test-quick SINCE=HEAD~3. For use while editing; run `test`
+# before the work is done
+test-quick:
+	SINCE="$(SINCE)" ./test/quick.sh run
 
 # The whole suite with every sandbox under a folder with a space in its name.
 # The folder is left in place, empty, as bats removes its own sandboxes
@@ -54,6 +60,7 @@ webcoverage:
 
 lint:
 	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash \
-	  test/traceability.sh test/runTimed.sh test/coverage.sh test/jobs.sh
+	  test/traceability.sh test/runTimed.sh test/coverage.sh test/jobs.sh \
+	  test/quick.sh
 	flake8 test/web
 	pydocstyle --convention=google test/web
