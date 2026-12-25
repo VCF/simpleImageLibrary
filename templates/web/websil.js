@@ -7196,7 +7196,7 @@
    * @returns {void}
    */
   function run() {
-    document.title = 'WebSIL · ' + (libraryPath.split('/').pop() || 'library');
+    document.title = (libraryPath.split('/').pop() || 'library') + ' · WebSIL';
     $('brand').dataset.tip = document.title;
     loadData();
     buildTree();

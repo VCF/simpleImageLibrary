@@ -25,6 +25,9 @@ See these documents for more detail:
 * `REFETCH` of a hash or audio ID that gives the same file as before is reported
   as `REFETCHED`, saying so, rather than as a `DUPE`. Nothing is replaced or
   logged, and tags and names still apply ([REQ-05], [AUD-02])
+* WebSIL: the browser tab is titled `<library folder> · WebSIL`, rather than
+  `WebSIL · <library folder>`, so that libraries can be told apart when many
+  tabs cut titles short. The logo's tooltip follows it ([WEB-03])
 
 ## 2.12.0 - 2026-12-24
 

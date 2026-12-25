@@ -17,7 +17,8 @@ from selenium.webdriver.common.keys import Keys
 @pytest.mark.req("WEB-03")
 def test_page_shows_every_image(page):
     page.open()
-    assert page.driver.title == "WebSIL · lib"
+    assert page.driver.title == "lib · WebSIL"
+    assert page.el("#brand").get_attribute("data-tip") == "lib · WebSIL"
     page.wait_count("3")
     assert len(page.all("#grid .tile")) == 3
     assert not page.visible("#empty")
