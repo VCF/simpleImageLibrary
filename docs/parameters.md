@@ -945,20 +945,34 @@ absolute path, or one starting `~/`, is used as is. Cleared once used
 * Default: off
 * Flag parameter
 
-Fetch files again: URLs already recorded as a source, or stored files given by
-hash
+Fetch stored files again and replace them, eg with a different `SHRINK`,
+`MAXEDGE` or `MAXVIDEDGE`. Give a URL or local path they were loaded from, or
+their hashes
 
 * Off: a URL already in `images/sources.txt` for a stored image is a `DUPE` of
   that image without being downloaded. Tags are still applied to it. This saves
   time and bandwidth, and avoids repeat requests that might trigger
   `RATELIMIT`, eg over Tor
-* On: every URL is downloaded and checked by fingerprint, eg if a site may now
-  serve a different image at the same address
-* Local files are always read and checked by what they hold, with or without
+* On: every URL is downloaded. Local files are always read, with or without
   this, as a file may have changed since it was last loaded
+* On, a URL or local path may replace a stored image, eg
+  `sil SHRINK=500kb REFETCH ~/Pictures/cat.png`:
+  * Only an image that already records that URL, or that full path, as a source
+    (`images/sources.txt`, `images/localSources.txt`). The same file name in
+    another folder isn't enough, so a thumbnail can't replace a better image
+    that it happens to match. In a clone of the library, which has no paths, or
+    for a file loaded before version 2.12.0, the first load records the path,
+    and the next replaces the image
+  * The file must still show the same picture (`REFETCHPSNR`). If several images
+    record the source, eg as a site has changed what it serves, the closest is
+    replaced, the newest of equals
+  * If no image records the source, or none matches, the file is loaded as any
+    other: `ADDED`, `SHRINK`, or a `DUPE` of an image it matches by fingerprint
+  * Audio is matched by its ID: the stored file with the same ID is replaced if
+    it records the source. Tracks loaded by `ALBUMFOLDER` go the same way. One
+    stored with the CD mark keeps its mark and art; one without isn't given them
 * A hash URI (`REQ-03`) is fetched again from one of the image's recorded
-  sources, a URL or local file, to replace the stored image, eg with a
-  different `SHRINK`, `MAXEDGE` or `MAXVIDEDGE`:
+  sources, a URL or local file, to replace the stored image:
   * With more than one source, SIL asks at the terminal which to use, listing
     URLs and local paths together, newest first, as a later source is likely
     the better copy (eg `a) https://...`). With no terminal, eg run from a
@@ -970,12 +984,19 @@ hash
   * An image with no URL or local path is `NOSOURCE`, and left as it is. Files
     loaded before version 2.12.0 have no path recorded: load the file again to
     record it, then `REFETCH`
+  * `TAG`, `UNTAG` and `NAME` then apply to the image, as for `FOUND`, whether or
+    not its file changed. With `REMOVE`, the image is removed instead, and
+    nothing is fetched
+  * In a manifest, the WebSIL tag `SILREFETCH` queues this as:
+    `REFETCH`, the hashes, `REFETCH=off`, after a list of the library's import
+    settings, commented out, to edit if wanted (`WEB-27`)
+* However it was given, a file is then handled alike:
   * Two checks are made, in turn:
     1. Is it still the same picture? The file, as fetched, is compared
        with the stored image, loosely (`REFETCHPSNR`): a cat on a chair should
        still be a cat on a chair, not a map. If not, eg the site now serves
-       another picture, or the local file has been changed, it is `NOMATCH`,
-       and nothing changes
+       another picture, or the local file has been changed, a hash is `NOMATCH`
+       and nothing changes, and a URL or local path loads as any other file
     2. Is the shrink good enough? It is then resized and shrunk as now set
        (`MAXEDGE`, `SHRINK`, `MAXVIDEDGE`, `SHRINKVID`), and the shrunk copy is held to the same checks as any new
        image (`SHRINKMINSAVE`, `SHRINKMINPSNR`, `SHRINKVIDPSNR`). If it fails
@@ -994,23 +1015,17 @@ hash
     refuses a shrunk copy, so changing it alone never gives a different file
   * If the result is already stored as another image, it is a `DUPE` of that one,
     and nothing is replaced
-  * `TAG`, `UNTAG` and `NAME` then apply to the image, as for `FOUND`, whether or
-    not its file changed. With `REMOVE`,
-    the image is removed instead, and nothing is fetched
-  * In a manifest, the WebSIL tag `SILREFETCH` queues this as:
-    `REFETCH`, the hashes, `REFETCH=off`, after a list of the library's import
-    settings, commented out, to edit if wanted (`WEB-27`)
-
 
 ### REFETCHPSNR
 
 * Default: `18`
 * Decibels parameter
 
-How closely a freshly fetched file must match the stored image it is to
-replace, with `REFETCH` of a hash, to be taken as the same picture. Otherwise
-it is `NOMATCH` and the stored image is left unchanged. Measured as PSNR in
-decibels (see `SHRINKMINPSNR` for what the numbers mean)
+How closely a file fetched by `REFETCH` must match the stored image it is to
+replace, to be taken as the same picture. Otherwise the stored image is left
+unchanged: a hash is `NOMATCH`, and a URL or local path is loaded as any other
+file. Measured as PSNR in decibels (see `SHRINKMINPSNR` for what the numbers
+mean)
 
 * Lower than `SHRINKMINPSNR`, as the stored image may itself be shrunk, and the
   site may now serve a differently encoded or scaled copy. A copy with
@@ -1029,8 +1044,9 @@ decibels (see `SHRINKMINPSNR` for what the numbers mean)
 * `0` accepts any file
 * Only decides whether the fetched file is the same picture. Its shrinking is
   then checked by `SHRINKMINPSNR` or `SHRINKVIDPSNR`, as for any new image
-* Applies only to `REFETCH` of a hash. Other files are matched against the
-  whole library by fingerprint (`THRESHOLD`)
+* Applies only to stored images given by hash, or recording the URL or local
+  path given. Other files are matched against the whole library by fingerprint
+  (`THRESHOLD`)
 
 ## SHARED
 
@@ -1066,7 +1082,9 @@ the stored image with it
   replace animations. Fingerprints come from one frame, so a still can match an
   animation; such a match stays a `DUPE`
 * A URL already recorded as a source is still not downloaded, so nothing is
-  compared, unless `REFETCH` is also set
+  compared, unless `REFETCH` is also set. `REFETCH` then replaces the image
+  recording that URL (or local path) whatever its pixels, as `REFETCHED`.
+  `KEEPLARGER` still decides for a file that matches any other image
 * The replacement has a new hash, as a hash identifies one file. Tags (including
   the date tag) and sources move to it, and the old hash no longer works as a URI
 * A different image can match by fingerprint, eg a meme from the same template,

@@ -180,7 +180,7 @@ types are:
 | --------- | ----- | ------- | ----- | -------- |
 | `TOR`, `USETOR` | Flag | Off | G L C M | Download through `torsocks`. Onion addresses always are |
 | `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
-| `REFETCH` | Flag | Off | G L C M | Download a URL even if it is already recorded as a source of a stored file. Given a hash, fetch the file again from one of its recorded sources, a URL or local file, and replace it, eg an image with a different `SHRINK` |
+| `REFETCH` | Flag | Off | G L C M | Fetch stored files again and replace them, eg with a different `SHRINK`. Given a URL or local path that a stored file records as its source, that file is replaced; one not recorded loads as usual. Given a hash, the file is fetched from one of its recorded sources |
 | `REMOVE` | Flag | Off | C M | Remove files from the library, with their tags and records |
 | `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the files whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags, sources and names. `SOURCE ->` may be left out, for the library in use. Both must exist. A hash may be shortened to 6 or more characters. The block ends at the next line that isn't a hash or a `NAME`, which names the next copy. In the target they are added as new files, with its settings, and dated today. `SILCOPY` is a reserved tag |
 | `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each file from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
@@ -191,7 +191,7 @@ types are:
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
-| `REFETCHPSNR` | Decibels | `18` | G L C M | With `REFETCH` of a hash, how closely the fetched file must match the stored image (PSNR, see `SHRINKMINPSNR`) to replace it; otherwise `NOMATCH`. `0` accepts any |
+| `REFETCHPSNR` | Decibels | `18` | G L C M | With `REFETCH`, how closely the fetched file must match the stored image (PSNR, see `SHRINKMINPSNR`) to replace it. Otherwise a hash is `NOMATCH`, and a URL or local file loads as any other. `0` accepts any |
 | `KEEPLARGER` | Flag | Off | G L C M | When a duplicate has more pixels than the stored image, replace the stored image, keeping its tags, sources and date. Logged in `ReplacedImages.tsv`, with the old file kept in `replacedWithHigherRes/` |
 
 ### Audio recovery

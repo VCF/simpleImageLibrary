@@ -381,3 +381,25 @@ fakeStored() {
   findStoredPrefix "${hash:0:6}" found
   assert_equal "$found" "$SIL_LIBRARY/images/${hash:0:2}/$hash.png"
 }
+
+# bats test_tags=REQ-05
+@test "sourceHashes lists every stored image recording a source, oldest first" {
+  local a b url='https://example.com/a\b  c.png'
+  convert -size 20x20 xc:red a.png
+  convert -size 20x20 xc:blue b.png
+  storeImage a.png a
+  storeImage b.png b
+  sourceAdd 0123456789abcdef0123456789abcdef01234567 "$url"
+  sourceAdd "$b" "$url"
+  sourceAdd "$a" "$url"
+  sourceAdd "$a" "$url/more"
+  run sourceHashes "$(sourcesFile)" "$url"
+  assert_success
+  assert_output "$b
+$a"
+  run sourceLookup "$url"
+  assert_output "$b"
+  run sourceHashes "$SIL_LIBRARY/no such file.txt" "$url"
+  assert_success
+  assert_output ""
+}

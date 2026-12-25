@@ -519,8 +519,8 @@ $TEST_SANDBOX/b/my  pic.png"
   processURI "$URL/pic" 2> /dev/null
   SIL_REFETCH=1
   run processURI "$URL/pic"
-  assert_output --partial "[DUPE]"
-  assert_output --partial "0 of 256 bits differ"
+  assert_output --partial "[REFETCHED]"
+  assert_output --partial "same file as before"
   rm www/pic
   run processURI "$URL/pic"
   assert_output --partial "[NOTFOUND]"

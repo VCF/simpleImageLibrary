@@ -1,5 +1,5 @@
 ## Replacing a stored image: with a duplicate that has more pixels
-## (KEEPLARGER), or with a fresh copy of its source (REFETCH of a hash)
+## (KEEPLARGER), or with a fresh copy of its source (REFETCH)
 ## - see docs/parameters.md
 
 srcLib "tags"
@@ -156,7 +156,7 @@ function keepLarger {
 
 #######################################
 # Replace the stored image a fetched file matched with that file, whatever
-# its dimensions, as REFETCH of a hash asks (refetchStored). Shown with both
+# its dimensions, as REFETCH asks (ingestFile). Shown with both
 # file sizes, as a changed SHRINK is the usual reason, and how closely it
 # matched. A file identical to the stored one is REFETCHED too, but nothing is
 # replaced, kept or logged.
@@ -189,8 +189,7 @@ function refetchReplace {
 
 #######################################
 # Replace a stored audio file with a fetched copy of the same audio (same ID,
-# AUD-02) but different bytes, eg new tags or art, as REFETCH of an ID
-# asks. The file keeps its ID, so its name, tags, date and sources stay as
+# AUD-02) but different bytes, eg new tags or art, as REFETCH asks. The file keeps its ID, so its name, tags, date and sources stay as
 # they are. The replaced file is first kept in the replaced folder, named
 # with the start of its sha1sum as several may share an ID, and logged.
 # The same audio in another container (eg Opus in WebM, not Ogg) is left

@@ -113,12 +113,11 @@ Shrinking:
 
 Downloads and duplicates:
   THRESHOLD=PCT        Similarity at which images are duplicates (default 90%)
-  REFETCH              Download URLs even if already recorded as a source.
-                       With a hash, fetch the file again from one of its
-                       sources, a URL or local file, and replace it, eg
-                       with another SHRINK
-  REFETCHPSNR=DB       How closely a REFETCH of a hash must match the stored
-                       image, in dB (default 18, 0 off)
+  REFETCH              Fetch stored files again and replace them, eg with
+                       another SHRINK. Give a URL or local file loaded
+                       before, or a hash, fetched from one of its sources
+  REFETCHPSNR=DB       How closely a file fetched by REFETCH must match the
+                       stored image to replace it, in dB (default 18, 0 off)
   KEEPLARGER           Replace a stored image if a duplicate has more pixels
   TOR                  Download through torsocks (alias USETOR)
 

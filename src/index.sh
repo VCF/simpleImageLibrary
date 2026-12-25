@@ -458,9 +458,26 @@ function localSourcesIgnore {
 }
 
 #######################################
+# The form in which a local source's full path is recorded: absolute, from
+# the current folder, keeping any symlinks in it as given.
+# Arguments:
+#   $1 - Path of the source, which exists
+# Outputs:
+#   The absolute path to STDOUT
+#######################################
+function localSourcePath {
+    local path="$1" full
+    [[ "$path" == /* ]] || path="$PWD/$path"
+    ## Tidied by text alone, which is wrong for a '..' after a symlink to a
+    ## folder: such a path is kept as it is
+    full="$(realpath -ms -- "$path")"
+    [[ "$full" -ef "$path" ]] || full="$path"
+    printf '%s\n' "$full"
+}
+
+#######################################
 # Record the full path of an image's local source, unless already
-# recorded. The path is made absolute from the current folder, keeping
-# any symlinks in it as given.
+# recorded (localSourcePath).
 # Arguments:
 #   $1 - Image hash
 #   $2 - Path of the source, which exists
@@ -471,17 +488,11 @@ function localSourcesIgnore {
 #   can't be written
 #######################################
 function localSourceAdd {
-    local path="$2" full
-    [[ "$path" == /* ]] || path="$PWD/$path"
-    if [[ "$path" == *$'\n'* ]]; then
+    if [[ "$2" == *$'\n'* || ( "$2" != /* && "$PWD" == *$'\n'* ) ]]; then
         msgNote "[i] Full path not recorded, as it holds a line break"
         return 0
     fi
-    ## Tidied by text alone, which is wrong for a '..' after a symlink to a
-    ## folder: such a path is kept as it is
-    full="$(realpath -ms -- "$path")"
-    [[ "$full" -ef "$path" ]] || full="$path"
-    localSourceRecord "$1" "$full"
+    localSourceRecord "$1" "$(localSourcePath "$2")"
 }
 
 #######################################
@@ -508,7 +519,28 @@ function localSourceRecord {
 }
 
 #######################################
-# Find a stored image already recorded with a given source.
+# List the stored images that a sources or local sources file records with
+# a given source, oldest first. Lines whose image is gone are passed over.
+# Arguments:
+#   $1 - The file; may be missing
+#   $2 - Source, exactly as recorded: a URL, or in a local sources file an
+#        absolute path
+# Outputs:
+#   One image hash per line to STDOUT
+#######################################
+function sourceHashes {
+    local hash
+    [[ -f "$1" ]] || return 0
+    ## ENVIRON, not -v, so backslashes in the source are not interpreted
+    while IFS= read -r hash; do
+        findStoredImage "$hash" > /dev/null && printf '%s\n' "$hash"
+    done < <(SIL_SOURCE="$2" awk '!/^#/ && substr($0, 42) == ENVIRON["SIL_SOURCE"] { print $1 }' "$1")
+    return 0
+}
+
+#######################################
+# Find a stored image already recorded with a given source: the oldest, if
+# several are.
 # Arguments:
 #   $1 - Source, exactly as recorded (eg a URL)
 # Outputs:
@@ -517,17 +549,10 @@ function localSourceRecord {
 #   0 if a stored image has this source, 1 otherwise
 #######################################
 function sourceLookup {
-    local file hash
-    file="$(sourcesFile)"
-    [[ -f "$file" ]] || return 1
-    ## ENVIRON, not -v, so backslashes in the source are not interpreted
-    while IFS= read -r hash; do
-        if findStoredImage "$hash" > /dev/null; then
-            printf '%s\n' "$hash"
-            return 0
-        fi
-    done < <(SIL_SOURCE="$1" awk '!/^#/ && substr($0, 42) == ENVIRON["SIL_SOURCE"] { print $1 }' "$file")
-    return 1
+    local hash
+    hash="$(sourceHashes "$(sourcesFile)" "$1")"
+    [[ -n "$hash" ]] || return 1
+    printf '%s\n' "${hash%%$'\n'*}"
 }
 
 #######################################

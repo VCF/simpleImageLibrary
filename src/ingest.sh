@@ -154,8 +154,11 @@ function setOutcome {
 # as that image (refetchMatches; NOMATCH otherwise). It is then shrunk as
 # now set, held to the same SHRINK checks as any new image, as a changed
 # SHRINK is the usual reason to refetch, and replaces the stored image
-# whatever its dimensions, unless identical to it. Temporary files made
-# here are removed; the input file is left for the caller.
+# whatever its dimensions, unless identical to it. Given instead the images
+# that record its source (REFETCH of a URL or path), the file replaces the
+# closest that shows the same picture (refetchClosest) in the same way; if
+# none does, it is added as any other. Temporary files made here are
+# removed; the input file is left for the caller.
 # Globals:
 #   SIL_THRESHOLD, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
@@ -163,11 +166,13 @@ function setOutcome {
 #   $1 - Recovered file (in the library's temp folder, no suffix)
 #   $2 - The URI it came from, for the record of any replacement
 #   $3 - Hash of the stored image it should replace (optional)
+#   $4 - Hashes of stored images it may replace, newest first, separated by
+#        whitespace (optional; refetchCandidates)
 # Returns:
 #   0 if added or matched, 1 on failure
 #######################################
 function ingestFile {
-    local file="$1" source="$2" replace="${3:-}"
+    local file="$1" source="$2" replace="${3:-}" candidates="${4:-}"
     local format rc kept fp match hash mime psnr
     _silOutcomeHash=""
     _silFailHints=""
@@ -188,7 +193,7 @@ function ingestFile {
             ;;
     esac
     if isAudioFormat "$format"; then
-        ingestAudio "$file" "$format" "$source" "$replace"
+        ingestAudio "$file" "$format" "$source" "$replace" "$candidates"
         return
     fi
 
@@ -198,6 +203,9 @@ function ingestFile {
             setOutcome NOMATCH "No longer matches ${replace:0:12} ($psnr); left unchanged"
             return
         fi
+    elif [[ -n "$candidates" ]]; then
+        msgStatus "  Comparing with the stored image"
+        refetchClosest "$file" "$candidates" replace psnr || true
     fi
 
     if ! shrinkImage "$file" kept; then
@@ -242,13 +250,14 @@ function ingestFile {
 # Add a recovered audio file to the library (AUD-02): stored as it is,
 # under its ID, or a DUPE of the stored file with that ID. A track of an
 # album folder (_silAlbumOn, AUD-04) is first given its cover and CD mark
-# (albumPrepare); a DUPE without the mark is left as it is, with a
-# warning. Given a stored
+# (albumPrepare); one stored without the mark is left without it, with a
+# warning (albumWarnUnmarked). Given a stored
 # file to replace (REFETCH of an ID), the fetched file must have the same
 # ID (NOMATCH otherwise). It is given the CD mark and art of a stored CD
 # track (albumCarry), as the original may lack them; if its bytes then
 # differ (eg new tags) it replaces the stored file (refetchAudio), and if
-# not it is REFETCHED with nothing changed.
+# not it is REFETCHED with nothing changed. So too if the stored file with
+# its ID is one that records its source (REFETCH of a URL or path).
 # Globals:
 #   _silAlbumOn, _silAlbumFail; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
@@ -257,6 +266,8 @@ function ingestFile {
 #   $2 - Its format, as from audioFormat
 #   $3 - The URI it came from
 #   $4 - ID of the stored audio it should replace (optional)
+#   $5 - Hashes of stored files it may replace, separated by whitespace
+#        (optional; refetchCandidates)
 # Returns:
 #   0 if added or matched, 1 on failure
 #######################################
@@ -267,6 +278,7 @@ function ingestAudio {
         setOutcome BADIMAGE "Damaged $format audio: no audio ID could be computed"
         return
     fi
+    [[ -z "$replace" && " ${5//$'\n'/ } " == *" $id "* ]] && replace="$id"
     if [[ -n "$replace" ]]; then
         if [[ "$id" != "$replace" ]]; then
             setOutcome NOMATCH "No longer the same audio as ${replace:0:12} (its ID is now ${id:0:12}); left unchanged"
@@ -282,17 +294,16 @@ function ingestAudio {
         fi
         if cmp -s -- "$file" "$stored"; then
             setOutcome REFETCHED "${id:0:12} - same file as before"
-            return
+        else
+            refetchAudio "$file" "$format" "$stored" "$source" || return
         fi
-        refetchAudio "$file" "$format" "$stored" "$source"
-        return
+        albumWarnUnmarked "$stored"
+        return 0
     fi
     if stored="$(findStoredImage "$id")"; then
         _silOutcomeHash="$id"
         setOutcome DUPE "${id:0:12} - already in library (same audio ID)"
-        if (( ${_silAlbumOn:-0} )) && ! isCdMedia "$(audioMedia "$stored")"; then
-            msgWarn "  [!] Stored before without the CD mark, and left as it is: it stays shared through git"
-        fi
+        albumWarnUnmarked "$stored"
     elif (( ${_silAlbumOn:-0} )) && ! albumPrepare "$file" "$format" "$id"; then
         setOutcome STOREFAIL "$_silAlbumFail"
     elif storeImage "$file" id; then
@@ -304,8 +315,24 @@ function ingestAudio {
 }
 
 #######################################
+# While an album folder is loaded, warn that a track already stored has no
+# CD mark (AUD-04), as only a newly stored track is given one.
+# Globals:
+#   _silAlbumOn
+# Arguments:
+#   $1 - The stored track
+# Outputs:
+#   The warning to STDERR
+#######################################
+function albumWarnUnmarked {
+    (( ${_silAlbumOn:-0} )) || return 0
+    isCdMedia "$(audioMedia "$1")" \
+        || msgWarn "  [!] Stored before without the CD mark, and left without it: it stays shared through git"
+}
+
+#######################################
 # Test whether a fetched file is still the picture of the stored image it is
-# to replace (REFETCH of a hash): its PSNR against that image (imagePsnr)
+# to replace (REFETCH): its PSNR against that image (imagePsnr)
 # must be at least REFETCHPSNR. The file is compared as fetched,
 # before any shrinking, as the stored image may itself be shrunk.
 # Globals:
@@ -333,6 +360,59 @@ function refetchMatches {
     printf -v "$_var" 'PSNR %s dB < REFETCHPSNR %s' "$_psnr" "$_min"
     _silFailHints="REFETCHPSNR"
     return 1
+}
+
+#######################################
+# List the stored files that a URL or local path may replace under REFETCH:
+# those already recording that URL, or that full path, as a source. A
+# file:<name> alone isn't enough, as many files can share a name.
+# Arguments:
+#   $1 - URI kind, from uriKind: url or path
+#   $2 - The URL, or the local path (resolved against any base folder)
+# Outputs:
+#   One hash per line to STDOUT, newest first
+#######################################
+function refetchCandidates {
+    if [[ "$1" == url ]]; then
+        sourceHashes "$(sourcesFile)" "$2"
+    else
+        sourceHashes "$(localSourcesFile)" "$(localSourcePath "$2")"
+    fi | tac
+}
+
+#######################################
+# Choose which stored image a fetched file replaces, of those recording its
+# source: the closest that still shows the same picture (refetchMatches),
+# the newest of equals. Several can record one, eg a URL whose content has
+# changed. Stored audio is passed over.
+# Globals:
+#   Clears _silFailHints, as no match is not a failure
+# Arguments:
+#   $1 - The fetched file
+#   $2 - Hashes of the images, newest first, separated by whitespace
+#   $3 - Name of the variable to receive the hash chosen
+#   $4 - Name of the variable to receive how closely it matched, eg
+#        'PSNR 31.2 dB' or 'identical'
+# Returns:
+#   0 if one matches; 1 if none does, with neither variable set
+#######################################
+function refetchClosest {
+    local _rcHash _rcMatch _rcScore _rcBest=-1
+    for _rcHash in $2; do
+        isAudioFile "$(findStoredImage "$_rcHash")" && continue
+        refetchMatches "$1" "$_rcHash" _rcMatch || continue
+        ## Tenths of a dB, as imagePsnr gives one decimal place
+        _rcScore=1000000
+        if [[ "$_rcMatch" =~ ([0-9]+)\.([0-9]) ]]; then
+            _rcScore=$(( 10#${BASH_REMATCH[1]}${BASH_REMATCH[2]} ))
+        fi
+        (( _rcScore > _rcBest )) || continue
+        _rcBest="$_rcScore"
+        printf -v "$3" '%s' "$_rcHash"
+        printf -v "$4" '%s' "$_rcMatch"
+    done
+    _silFailHints=""
+    (( _rcBest >= 0 ))
 }
 
 #######################################
@@ -504,7 +584,8 @@ function requireImageTools {
 # Process one URI (REQ-03): a hash selects a stored image, which REFETCH
 # fetches again from its sources (refetchStored); a URL already
 # recorded as a source is a DUPE of its image, unless REFETCH; any other
-# URL or local path is recovered and added. The URI is recorded as a source of
+# URL or local path is recovered and added, or with REFETCH may replace a
+# stored file that records it (refetchCandidates). The URI is recorded as a source of
 # the resulting image (REQ-05), with a local file's full path kept apart,
 # out of git (localSourceAdd). A newly stored image gets today's date
 # tag (TAG-02), and tags in SIL_TAG are applied; a newly stored image
@@ -580,7 +661,7 @@ function processURI {
 #######################################
 function ingestURI {
     local uri="$1" base="${2:-}" lineNum="${3:-}"
-    local kind path tmp hash stored rv isNew=0 fresh=""
+    local kind path tmp hash stored rv isNew=0 fresh="" candidates=""
     msgInfo "${lineNum:+[$lineNum] }$uri"
     requireImageTools
 
@@ -631,7 +712,8 @@ function ingestURI {
         return 1
     fi
 
-    ingestFile "$tmp" "$uri"
+    flagIsSet REFETCH && candidates="$(refetchCandidates "$kind" "$path")"
+    ingestFile "$tmp" "$uri" "" "$candidates"
     rv=$?
     rm -f -- "$tmp"
     reportOutcome "$_silOutcome" "$_silOutcomeDetail" "$_silOutcomeHash"
@@ -657,7 +739,7 @@ function ingestURI {
             msgWarn "[!] Could not apply the $_silUntaggedTag tag"
             rv=1
         fi
-    elif [[ "$_silOutcome" == DUPE ]]; then
+    elif [[ "$_silOutcome" == DUPE || "$_silOutcome" == REFETCHED ]]; then
         dateIfUndated "$_silOutcomeHash" || rv=1
     fi
     return "$rv"

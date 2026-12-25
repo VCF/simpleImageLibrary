@@ -141,7 +141,7 @@ stubFetch() {
   assert_link_exists "$SIL_LIBRARY/tags/Found/$ID.mp3"
 }
 
-@test "an audio URL already recorded is a DUPE without downloading; REFETCH identifies it again" {
+@test "an audio URL already recorded is a DUPE without downloading; REFETCH replaces it" {
   stubFetch
   cp "some  clips/a  song.mp3" served/song.mp3
   run processURI https://example.com/song.mp3
@@ -153,7 +153,37 @@ stubFetch() {
     served/song.mp3
   SIL_REFETCH=1
   run processURI https://example.com/song.mp3
+  assert_success
+  assert_output --partial "[REFETCHED] ${ID:0:12} - replaced its file with the same audio"
+  cmp "$STORED" served/song.mp3
+  run processURI https://example.com/song.mp3
+  assert_output --partial "[REFETCHED] ${ID:0:12} - same file as before"
+}
+
+@test "REFETCH of a local audio path replaces only audio recording that path" {
+  processURI "some  clips/a  song.mp3" 2> /dev/null
+  mkdir "other  clips"
+  ffmpeg -v error -nostdin -i "some  clips/a  song.mp3" -c copy -metadata "title=Tagged" \
+    "other  clips/a  song.mp3"
+  SIL_REFETCH=1
+  ## The same name in another folder
+  run processURI "other  clips/a  song.mp3"
+  assert_success
   assert_output --partial "[DUPE] ${ID:0:12} - already in library (same audio ID)"
+  cmp "$STORED" "some  clips/a  song.mp3"
+  cp "other  clips/a  song.mp3" "some  clips/a  song.mp3"
+  SIL_TAG="Late  Tag"
+  run processURI "some  clips/a  song.mp3"
+  assert_success
+  assert_output --partial "[REFETCHED] ${ID:0:12} - replaced its file with the same audio"
+  cmp "$STORED" "other  clips/a  song.mp3"
+  assert_link_exists "$SIL_LIBRARY/tags/Late Tag/$ID.mp3"
+  ## Other audio at the path is new, not NOMATCH
+  makeClip mp3vbr "some  clips/a  song.mp3"
+  run processURI "some  clips/a  song.mp3"
+  assert_success
+  assert_output --partial "[ADDED]"
+  cmp "$STORED" "other  clips/a  song.mp3"
 }
 
 @test "REFETCH of an ID: REFETCHED if identical or with new tags, other audio NOMATCH" {

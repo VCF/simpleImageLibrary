@@ -299,7 +299,7 @@ file:again.png"
   assert_success
 }
 
-@test "REFETCH of a known URL can upgrade its image" {
+@test "REFETCH of a known URL replaces its image, with or without KEEPLARGER" {
   ## A stand-in download: the site now serves a larger copy
   # shellcheck disable=SC2317 # stand-in, called by fetchURI
   fetchURL() { cp big.png "$2"; }
@@ -310,7 +310,7 @@ file:again.png"
   assert_output --partial "[DUPE] ${SMALL:0:12} - known source"
   SIL_REFETCH=1
   run processURI https://example.com/pic
-  assert_output --partial "[UPGRADED] ${BIG:0:12}"
+  assert_output --partial "[REFETCHED] ${BIG:0:12} - replaced ${SMALL:0:12}"
   run sourceLookup https://example.com/pic
   assert_output "$BIG"
 }
@@ -694,6 +694,213 @@ https://example.com/old.png
   run processURI "$SMALL"
   assert_success
   assert_output --partial "[DUPE] ${BIG:0:12} - already in library, unchanged"
+  assert_exists "$(storedImagePath "$SMALL" png)"
+  assert_not_exists lib/replacedWithHigherRes
+}
+
+# --- REFETCH of a URL or local path --------------------------------------
+# bats file_tags=REQ-05,REQ-08
+
+@test "REFETCH of a local path replaces the image recording it, shrunk as now set" {
+  mkdir -p "My  Pics"
+  cp small.png "My  Pics/a  pic.png"
+  SIL_TAG="Old  Tag"
+  processURI "My  Pics/a  pic.png" 2> /dev/null
+  SIL_TAG="My  Dog/Big one"
+  _silToday=2026-11-06
+  SIL_SHRINK=$(( 100 * 1024 ))
+  SIL_REFETCH=1
+  ## The same path, given another way
+  run processURI "./My  Pics/../My  Pics/a  pic.png"
+  assert_success
+  assert_output --regexp "\[REFETCHED\] [0-9a-f]{12} - replaced ${SMALL:0:12} \(407\.3 KB -> [0-9.]+ KB, 320x240 -> 320x240, "
+  cmp small.png "My  Pics/a  pic.png"
+  assert_not_exists "$(storedImagePath "$SMALL" png)"
+  assert_exists "lib/replacedWithHigherRes/$SMALL.png"
+  local new
+  new="$(sourceLookup "file:a  pic.png")"
+  assert_link_exists "lib/tags/Old Tag/$new.jpg"
+  assert_link_exists "lib/tags/My Dog/Big one/$new.jpg"
+  assert_link_exists "lib/tags/Date/2026/2026-10-31/$new.jpg"
+  assert_dir_not_exists lib/tags/Date/2026/2026-11-06
+  run localSourcesOf "$new"
+  assert_output "$TEST_SANDBOX/My  Pics/a  pic.png"
+  run libraryCheck
+  assert_success
+}
+
+# bats test_tags=REQ-06
+@test "REFETCH of a path relative to its manifest finds the image recording it" {
+  mkdir -p "My  Pics"
+  cp small.png "My  Pics/a  pic.png"
+  processURI "a  pic.png" "$TEST_SANDBOX/My  Pics" 2> /dev/null
+  SIL_SHRINK=$(( 100 * 1024 ))
+  SIL_REFETCH=1
+  run processURI "a  pic.png" "$TEST_SANDBOX/My  Pics"
+  assert_success
+  assert_output --partial "- replaced ${SMALL:0:12}"
+}
+
+@test "REFETCH of a URL or path replaces an image with a smaller result" {
+  stubFetch
+  cp big.png pic.png
+  processURI https://example.com/pic.png 2> /dev/null
+  processURI pic.png 2> /dev/null
+  cp small.png pic.png
+  SIL_KEEPLARGER=1
+  SIL_REFETCH=1
+  run processURI https://example.com/pic.png
+  assert_success
+  assert_output --regexp "\[REFETCHED\] ${SMALL:0:12} - replaced ${BIG:0:12} \(.*, 640x480 -> 320x240, "
+  convert small.png -resize 50% pic.png
+  run processURI pic.png
+  assert_success
+  assert_output --regexp "\[REFETCHED\] [0-9a-f]{12} - replaced ${SMALL:0:12} \(.*, 320x240 -> 160x120, "
+}
+
+@test "REFETCH doesn't replace an image that records only the file's name" {
+  mkdir -p "one  dir" "two  dir"
+  cp big.png "one  dir/a  pic.png"
+  cp small.png "two  dir/a  pic.png"
+  processURI "one  dir/a  pic.png" 2> /dev/null
+  SIL_REFETCH=1
+  run processURI "two  dir/a  pic.png"
+  assert_success
+  assert_output --partial "[DUPE] ${BIG:0:12} - already in library"
+  assert_exists "$(storedImagePath "$BIG" png)"
+  assert_not_exists lib/replacedWithHigherRes
+}
+
+@test "REFETCH of a file whose path wasn't recorded records it, then replaces its image" {
+  processURI small.png 2> /dev/null
+  ## As stored before full paths were kept
+  rm lib/images/localSources.txt
+  cp big.png small.png
+  SIL_REFETCH=1
+  run processURI small.png
+  assert_success
+  assert_output --partial "[DUPE] ${SMALL:0:12}"
+  run processURI small.png
+  assert_success
+  assert_output --partial "[REFETCHED] ${BIG:0:12} - replaced ${SMALL:0:12}"
+}
+
+@test "REFETCH of a URL not recorded loads it as any other" {
+  stubFetch
+  processURI small.png 2> /dev/null
+  SIL_REFETCH=1
+  run processURI https://example.com/big.png
+  assert_success
+  assert_output --partial "[DUPE] ${SMALL:0:12} - already in library"
+  SIL_KEEPLARGER=1
+  run processURI https://example.com/other/big.png
+  assert_output --partial "[UPGRADED] ${BIG:0:12}"
+}
+
+@test "REFETCH of a path that now holds another picture adds it, with no NOMATCH" {
+  processURI small.png 2> /dev/null
+  convert -size 320x240 -seed 99 plasma:fractal small.png
+  SIL_REFETCH=1
+  run processURI small.png
+  assert_success
+  assert_output --partial "[ADDED]"
+  assert_exists "$(storedImagePath "$SMALL" png)"
+  assert_not_exists lib/replacedWithHigherRes
+}
+
+@test "REFETCHPSNR sets how closely a URL's file must match to replace its image" {
+  stubFetch
+  cp small.png pic.png
+  processURI https://example.com/pic.png 2> /dev/null
+  convert small.png -quality 60 jpeg:pic.png
+  SIL_REFETCH=1
+  SIL_REFETCHPSNR=99
+  processURI https://example.com/pic.png 2> /dev/null
+  assert_equal "$_silLastOutcome" DUPE
+  assert_equal "$_silLastHints" ""
+  SIL_REFETCHPSNR=18
+  run processURI https://example.com/pic.png
+  assert_output --partial "[REFETCHED]"
+}
+
+@test "REFETCH replaces the closest of the images recording a URL" {
+  stubFetch
+  local other
+  cp small.png pic.png
+  processURI https://example.com/pic.png 2> /dev/null
+  ## Newer, and another picture
+  convert -size 320x240 -seed 99 plasma:fractal other.png
+  processURI other.png 2> /dev/null
+  other="$_silLastHash"
+  sourceAdd "$other" https://example.com/pic.png
+  cp big.png pic.png
+  SIL_REFETCH=1
+  ## Accepts any picture, so only closeness decides
+  SIL_REFETCHPSNR=0
+  run processURI https://example.com/pic.png
+  assert_success
+  assert_output --partial "[REFETCHED] ${BIG:0:12} - replaced ${SMALL:0:12}"
+  assert_exists "$(storedImagePath "$other" png)"
+}
+
+@test "refetchClosest takes the first of equals, passes over audio, and gives no hint" {
+  local hash="" psnr="" same audio
+  ## The same pixels in another file
+  convert small.png -define png:compression-level=1 -set comment other same.png
+  storeImage small.png hash
+  storeImage same.png same
+  refute [ "$same" = "$SMALL" ]
+  makeClip mp3 "a  song.mp3"
+  storeImage "a  song.mp3" audio
+  hash=""
+  refetchClosest small.png "$audio $same $SMALL" hash psnr
+  assert_equal "$hash" "$same"
+  assert_equal "$psnr" identical
+  refetchClosest small.png "$SMALL $same" hash psnr
+  assert_equal "$hash" "$SMALL"
+  convert -size 320x240 -seed 99 plasma:fractal other.png
+  hash=""
+  refute refetchClosest other.png "$audio $same $SMALL" hash psnr
+  assert_equal "$hash" ""
+  assert_equal "$_silFailHints" ""
+}
+
+# bats test_tags=REQ-11,REQ-16
+@test "REFETCH of a path to an identical file is REFETCHED, and still applies tags and a name" {
+  processURI small.png 2> /dev/null
+  SIL_REFETCH=1
+  SIL_TAG="My  Dog/Big one"
+  nameNextSet "My  Pic"
+  run processURI small.png
+  assert_success
+  assert_output --partial "[REFETCHED] ${SMALL:0:12} - same file as before; the current settings made no difference"
+  run nameOf "$SMALL"
+  assert_output "My Pic"
+  run find "lib/tags/My Dog/Big one" -type l
+  assert_equal "${#lines[@]}" 1
+  assert_not_exists lib/replacedWithHigherRes
+  assert_not_exists lib/ReplacedImages.tsv
+}
+
+# bats test_tags=TAG-02
+@test "REFETCH of a path dates an image left with no date tag, as a DUPE does" {
+  processURI small.png 2> /dev/null
+  rm -r lib/tags/Date
+  SIL_REFETCH=1
+  run processURI small.png
+  assert_success
+  assert_output --partial "[REFETCHED]"
+  assert_output --partial "Dated 2026-10-31, as it had no date tag"
+}
+
+@test "REFETCH of a path whose shrink fails its check is SHRINKFAIL, changing nothing" {
+  processURI small.png 2> /dev/null
+  SIL_REFETCH=1
+  SIL_SHRINK=$(( 20 * 1024 ))
+  SIL_SHRINKMINPSNR=90
+  run processURI small.png
+  assert_failure
+  assert_output --partial "[SHRINKFAIL]"
   assert_exists "$(storedImagePath "$SMALL" png)"
   assert_not_exists lib/replacedWithHigherRes
 }

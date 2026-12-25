@@ -165,6 +165,41 @@ silAlbumRun() {
   assert_equal "$(audioMedia "$stored")" Vinyl
 }
 
+# bats test_tags=AUD-02,REQ-05
+@test "ALBUMFOLDER with REFETCH replaces its stored tracks, keeping their mark and cover" {
+  local stored other
+  fillAlbum "$ALB" 1 flac mp3
+  makeCover "$ALB/cover.png"
+  silAlbumRun "ALBUMFOLDER=$ALB"
+  assert_success
+  stored="$(storedTrack "$ALB/01  track.flac")"
+  other="$(sha1sum < "$(storedTrack "$ALB/02  track.mp3")")"
+  metaflac --set-tag="TITLE=New  Title" "$ALB/01  track.flac"
+  silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_output --regexp "\[REFETCHED\] [0-9a-f]{12} - replaced its file with the same audio"
+  assert_output --regexp "\[REFETCHED\] [0-9a-f]{12} - same file as before"
+  refute_output --partial "without the CD mark"
+  audioTags "$stored" | grep -qi 'title.New  Title'
+  assert_equal "$(audioMedia "$stored")" CD
+  assert_equal "$(artWidth "$stored")" 64
+  assert_equal "$(sha1sum < "$(storedTrack "$ALB/02  track.mp3")")" "$other"
+}
+
+# bats test_tags=AUD-02,REQ-10
+@test "ALBUMFOLDER with REFETCH warns of a track stored without the mark, not adding it" {
+  local stored
+  fillAlbum "$ALB" 1 mp3
+  silAlbumRun "$ALB/01  track.mp3"
+  assert_success
+  stored="$(storedTrack "$ALB/01  track.mp3")"
+  silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_output --partial "same file as before"
+  assert_output --partial "Stored before without the CD mark, and left without it"
+  cmp "$stored" "$ALB/01  track.mp3"
+}
+
 # bats test_tags=AUD-02,REQ-08
 @test "REFETCH leaves a CD track as it was if the mark can't be added: STOREFAIL" {
   local stored sum
@@ -297,7 +332,7 @@ $ALB/02  track.flac"
   silAlbumRun "ALBUMFOLDER=$ALB"
   assert_success
   assert_output --partial "[DUPE]"
-  assert_output --partial "Stored before without the CD mark, and left as it is: it stays shared through git"
+  assert_output --partial "Stored before without the CD mark, and left without it: it stays shared through git"
   cmp "$stored" before.mp3
 }
 

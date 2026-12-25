@@ -16,6 +16,12 @@ See these documents for more detail:
 
 ### Changed
 
+* `REFETCH` of a URL or local path replaces the stored image or audio that
+  records it as a source, as a hash does, eg with a new `SHRINK`, even if the
+  result has fewer pixels. Before, it was a `DUPE`. The file must still show the
+  same picture (`REFETCHPSNR`) or have the same audio ID; if not, or if its
+  source isn't recorded, it loads as any other. `ALBUMFOLDER` goes the same way
+  ([REQ-05], [AUD-02], [AUD-04])
 * `REFETCH` of a hash or audio ID that gives the same file as before is reported
   as `REFETCHED`, saying so, rather than as a `DUPE`. Nothing is replaced or
   logged, and tags and names still apply ([REQ-05], [AUD-02])
