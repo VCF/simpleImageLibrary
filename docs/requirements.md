@@ -463,6 +463,36 @@ local path. See [parameters.md](./parameters.md)
   or it is `NOMATCH`
 * The original is only read, never changed
 
+With `REFETCH` on, a URL or local path is fetched too, and may replace a stored
+image as a hash does
+
+* It may only replace an image that already records that URL, or that full path,
+  as a source. A `file:<name>` alone isn't enough. So a thumbnail loaded with
+  `REFETCH` on can't replace a better image it happens to match. A local file
+  loaded before paths were kept has its path recorded by the first load, and
+  replaces its image from the next
+* The fetched file, before any shrinking, must show the same picture as that
+  image (`REFETCHPSNR`). If several images record the source (eg a URL whose
+  content has changed), the closest match is replaced, the newest of equals
+* If none matches, the file is loaded as any other: `ADDED`, `SHRINK`, or a
+  `DUPE` of another image. It isn't `NOMATCH`, which is only for a hash
+
+Both ways, a match is then replaced:
+
+* The file is resized and shrunk as now set, and replaces the image even if it
+  is smaller or has fewer pixels. The replaced file is kept in
+  `replacedWithHigherRes/`
+* If the result is byte for byte the stored file, there is nothing to replace.
+  It is still `REFETCHED`, saying that the file is the same as before, and so
+  that the current settings made no difference (eg only `SHRINKMINPSNR` was
+  changed, which accepts or refuses a result but never alters it). No copy is
+  kept and nothing is logged in `ReplacedImages.tsv`
+* If the result is already stored as another image, it is a `DUPE` of that one,
+  and nothing is replaced
+* `REFETCH` is for a file's data. Tags, names and sources given with it are
+  applied by the usual rules for a stored image, whether or not the data
+  changed
+
 <a id="req-06"></a>
 # REQ-06 Manifest files
 
@@ -552,7 +582,7 @@ Both happen after recovery and before fingerprinting ([REQ-05](#req-05))
 * They apply only as a file is brought into a library: when added, when copied
   or moved in from another library ([REQ-14](#req-14)), and by `REFETCH`.
   Setting one changes nothing already stored
-* `REFETCH` of a hash is how stored files are brought under a limit: the
+* `REFETCH` is how stored files are brought under a limit: the
   original is fetched again, checked against the stored image as before any
   resizing (`REFETCHPSNR`), then resized and shrunk as now set, and replaces
   the stored image, keeping its tags, date and sources
@@ -682,7 +712,7 @@ Successful outcomes, with their status tag:
 | ADDED   | Recovered and added to the library                          |
 | SHRINK  | Recovered, shrunk or resized to a pixel limit ([REQ-07](#req-07)), and added |
 | UPGRADED | Recovered and replaced a duplicate with fewer pixels (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
-| REFETCHED | With `REFETCH`, a hash URI's image was fetched again from its source, a URL or local file, and replaced by the result. Reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a fetched file with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
+| REFETCHED | With `REFETCH`, a stored image was fetched again from its source, a URL or local file, and replaced by the result. The URI is its hash, or a source it records ([REQ-05](#req-05)). If the result is the same file as before, it says so, and nothing is replaced. Otherwise reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a fetched file with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
 | DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
 | FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
 | REMOVED | The image was removed from the library (`REMOVE`, [REQ-11](#req-11)) |
@@ -1805,18 +1835,21 @@ stream, not of the whole file
   ([REQ-09](#req-09))
 * `REFETCH` ([REQ-05](#req-05) and `parameters.md`):
   * With `REFETCH` on, an audio URL already recorded as a source is
-    downloaded again and identified by ID, as any new file is: `ADDED` or
-    `DUPE`
+    downloaded again and identified by ID, as any new file is. If the stored
+    file with that ID records the URL as a source, it is replaced as below; so
+    too for a local file whose full path it records. Otherwise the file is
+    `ADDED` or a `DUPE`
   * `REFETCH` of an audio ID fetches it again from its recorded sources, URL
     or local path, chosen as for images; with neither it is `NOSOURCE`
   * A stored track with the CD mark ([AUD-04](#aud-04)) keeps it, and its art
-  * A fetched file with the same ID that is identical to the stored file is a
-    `DUPE`, and nothing changes. One with the same ID but different bytes
+  * A fetched file with the same ID that is identical to the stored file is
+    `REFETCHED`, saying that it is the same as before, and nothing is replaced.
+    One with the same ID but different bytes
     (e.g. new tags or art) replaces the stored file, which keeps its ID,
     name, tags and date: `REFETCHED`. The replaced file is kept in
     `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, as for
     images
-  * A fetched file with a different ID is `NOMATCH`, and nothing changes: without
+  * With `REFETCH` of an ID, a fetched file with a different ID is `NOMATCH`, and nothing changes: without
     fingerprints SIL can't tell a better copy of the same recording from
     different audio. Once fingerprints exist
     ([audioFingerprinting.md](audioFingerprinting.md)), a close match could
@@ -1966,8 +1999,8 @@ filed as `Source/CD` and kept out of git:
       M4A rips: tag them `MEDIA=CD` with a tagger such as Picard and load them
       as ordinary files, which files them under `Source/CD` and keeps them
       out of git; or convert ALAC tracks to FLAC
-* A track already stored (`DUPE`) is left as it is: no art or mark is added
-  to the stored file. If it has no mark, a warning says that it stays shared
+* A track already stored (`DUPE`) is left as it is, unless `REFETCH` replaces it
+  (below): no art or mark is added to the stored file. If it has no mark, a warning says that it stays shared
   through git
 * With the mark, the track is a CD rip: `@Source` gives `CD`, unless a store
   marker comes first ([TAG-05](#tag-05)), so the default automatic tags file
@@ -1984,7 +2017,7 @@ filed as `Source/CD` and kept out of git:
     hold it
 
   So a refetch never leaves a CD rip shared through git, and an unchanged
-  original changes nothing (`DUPE`). The copy is checked as when loaded, and
+  original changes nothing (`REFETCHED`, the same file as before). The copy is checked as when loaded, and
   needs the same tools; if the mark or art can't be added, the stored track is
   left as it was (`STOREFAIL`)
 
@@ -2131,7 +2164,8 @@ The WEB requirements name the page's parts as follows
 
 ## Layout
 
-* The browser tab is titled `WebSIL · <library folder>`
+* The browser tab is titled `<library folder> · WebSIL`, so that the libraries
+  can be told apart when a full row of tabs cuts titles short
 * The toolbar floats at the top centre, at most 1040 pixels wide, over the grid,
   which scrolls beneath it. From left to right it holds:
   * The tag tree button ([WEB-21](#web-21))
