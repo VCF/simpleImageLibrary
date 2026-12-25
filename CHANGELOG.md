@@ -25,6 +25,10 @@ See these documents for more detail:
 * `REFETCH` of a hash or audio ID that gives the same file as before is reported
   as `REFETCHED`, saying so, rather than as a `DUPE`. Nothing is replaced or
   logged, and tags and names still apply ([REQ-05], [AUD-02])
+* `REFETCH` gives a file the automatic tags (`AUTOTAG`, `AUDIOAUTOTAG`,
+  `IMAGEAUTOTAG`) and, if it has no name, the automatic name (`AUTOTITLE` etc)
+  that a first load would, even if its data didn't change. Its own tags, name
+  and date are kept ([REQ-05], [TAG-07], [REQ-17])
 * WebSIL: the browser tab is titled `<library folder> · WebSIL`, rather than
   `WebSIL · <library folder>`, so that libraries can be told apart when many
   tabs cut titles short. The logo's tooltip follows it ([WEB-03])
@@ -612,6 +616,8 @@ The initial release.
 [REQ-09]: docs/requirements.md#req-09
 [REQ-11]: docs/requirements.md#req-11
 [REQ-16]: docs/requirements.md#req-16
+[REQ-17]: docs/requirements.md#req-17
+[TAG-07]: docs/requirements.md#tag-07
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
 [WEB-04]: docs/requirements.md#web-04

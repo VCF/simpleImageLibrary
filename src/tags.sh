@@ -393,7 +393,7 @@ function hasDateTag {
 }
 
 #######################################
-# Date a stored image found again (eg a DUPE) that has no date tag, as
+# Date a stored image found again (eg a DUPE or REFETCHED) that has no date tag, as
 # the run that stored it failed before dating it: today's date tag, and
 # Untagged (TAG-03) if it has no user tags. Without this, a retry would
 # leave it undated, as a DUPE is never dated.
@@ -531,8 +531,8 @@ function parseUserTags {
 
 #######################################
 # Apply every tag in SIL_TAG to a stored image, its fields filled from the
-# image (TAG-04), and for a newly stored image the automatic tags for its
-# kind (TAG-07). An image given any tag loses its Untagged tag (TAG-03). A
+# image (TAG-04), and for a newly stored or REFETCHED image the automatic
+# tags for its kind (TAG-07). An image given any tag loses its Untagged tag (TAG-03). A
 # tag with a field refused is left out, and recorded in _silTagFieldFault
 # (BADTAGFIELD).
 # Globals:
@@ -540,7 +540,8 @@ function parseUserTags {
 #   _silTagFieldFault
 # Arguments:
 #   $1 - Image hash
-#   $2 - 'new' if the image has just been stored, for automatic tags
+#   $2 - 'new' if the image has just been stored or REFETCHED, for
+#        automatic tags
 # Outputs:
 #   Applied tags, as the library has them (after REMAP, LINK and the
 #   case of existing folders), marking any the image already had

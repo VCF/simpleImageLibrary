@@ -489,9 +489,24 @@ Both ways, a match is then replaced:
   kept and nothing is logged in `ReplacedImages.tsv`
 * If the result is already stored as another image, it is a `DUPE` of that one,
   and nothing is replaced
-* `REFETCH` is for a file's data. Tags, names and sources given with it are
-  applied by the usual rules for a stored image, whether or not the data
-  changed
+* `REFETCH` is for a file's data: it processes the file again as if first
+  stored, and its metadata is secondary. So everything a first load does is
+  done for a `REFETCHED` file, but only adds to the metadata it has, and never
+  replaces it. This is so for images, video and audio, given a hash, audio ID,
+  URL or path, and whether or not the data changed:
+  * Automatic tags ([TAG-07](#tag-07)) are added beside its tags, and none are
+    removed. One the user had removed comes back
+  * An automatic name ([REQ-17](#req-17)) is given only if it has no name
+  * Its date tag is kept. One without is dated, as a `DUPE` is
+    ([TAG-02](#tag-02))
+  * If it still has no tags, it is `Untagged` ([TAG-03](#tag-03))
+* Fields are filled from the file as now stored, and from the source it was
+  fetched from ([TAG-06](#tag-06))
+* A `TAG`, `UNTAG` or `NAME` given with it is applied by the usual rules for a
+  stored image. `UNTAG` comes first, so an automatic tag it removes is added
+  again
+* A result that isn't `REFETCHED` (eg a `DUPE` of another image) gets no
+  automatic tags or name, unless newly stored
 
 <a id="req-06"></a>
 # REQ-06 Manifest files
@@ -1235,9 +1250,10 @@ load: `AUTOTITLE=@BaseName`
 * The value is one name, not a list: `,` is literal text, as REQ-16 allows it
   in names, and there are no levels, so a literal fallback runs to the end of
   the value (`@BaseName|Untitled, live`)
-* An automatic name is given only when a file is first stored (`ADDED` or
-  `SHRINK`). Not to a `DUPE`, a hash URI (`FOUND`) or a `REFETCHED` file,
-  whatever its fields, and nothing is asked
+* An automatic name is given when a file is first stored (`ADDED` or
+  `SHRINK`), or `REFETCHED` without a name ([REQ-05](#req-05), "Refetching").
+  Not to a `DUPE`, a hash URI (`FOUND`) or a file that has a name, whatever its
+  fields, and nothing is asked
 * A `NAME` given for the file in the same load is used instead, as REQ-16 says
 * A `COPY` or `MOVE` ([REQ-14](#req-14)) gives the copy the original's name, as
   REQ-16 says. A copy newly stored in the target without a name is given the
@@ -1292,7 +1308,7 @@ library browsable by date
   folders created as needed. A `DUPE` gets no new date tag
   * Unless it has none, as the run that stored it failed before dating it.
     Retrying finds it as a `DUPE`, and dates it that day; with no other tags, it
-    is also tagged `Untagged` ([TAG-03](#tag-03))
+    is also tagged `Untagged` ([TAG-03](#tag-03)). So too for a `REFETCHED` file
 * Each day folder links to its neighbouring days, for browsing:
   * `previous-YYYY-MM-DD` - links to the most recent earlier day folder
   * `next-YYYY-MM-DD` - links to the next later day folder
@@ -1312,7 +1328,8 @@ Every image can be found through `tags`, even one never given a tag
 * `Untagged` is a reserved top-level tag, at `tags/Untagged`. An image is linked
   there exactly when it has no tags other than its date tag ([TAG-02](#tag-02))
   * A new image (`ADDED` or `SHRINK`) given no tags is tagged `Untagged`, and
-    reported like any other tag (`Tagged: Untagged`). A `DUPE` is left as it is
+    reported like any other tag (`Tagged: Untagged`). So is a `REFETCHED` file
+    left with none. A `DUPE` is left as it is
   * Giving an image any tag removes its `Untagged` tag
   * `UNTAG` removing an image's last tag, or `UNTAG=*` removing them all, tags
     it `Untagged`
@@ -1662,8 +1679,9 @@ a manifest can file downloads by site, or files by their names:
   `media_example_com`, and `https://www.example.com:8080/a.jpg` gives
   `example_com`. A local file has no domain name
 * The source is the one given in this load: the local file or URL a `DUPE`
-  arrived from, not the stored file's first source. For a hash URI, which
-  isn't a source, and for a copy ([REQ-14](#req-14)), it is the file's most
+  arrived from, not the stored file's first source. For a hash URI with
+  `REFETCH`, it is the source the file was fetched from. For any other hash
+  URI, which isn't a source, and for a copy ([REQ-14](#req-14)), it is the file's most
   recent line in `images/sources.txt` ([REQ-05](#req-05)). A local file is
   recorded there as `file:<name>`, which still gives a base name
 * `CLEANUNDERSCORE` turns underscores into spaces in names taken from file
@@ -1707,11 +1725,12 @@ Tags a library applies to every file it loads, filled from the file's fields
   [REQ-02](#req-02)), as they are rules for a library rather than for one file.
   They can also be set on the command line and in manifests, and each, like any
   parameter, replaces its earlier value
-* Automatic tags are applied only when a file is first stored (`ADDED` or
-  `SHRINK`), alongside any `TAG`. A file already in the library gets none: not
-  a `DUPE`, a hash URI (`FOUND`) or a `REFETCHED` file. Files stored before a
-  rule was set are tagged explicitly, with the same value as a `TAG` in a
-  manifest of their hashes ([TAG-04](#tag-04))
+* Automatic tags are applied when a file is first stored (`ADDED` or
+  `SHRINK`), alongside any `TAG`, and when it is `REFETCHED`, beside the tags it
+  has ([REQ-05](#req-05), "Refetching"). Any other file already in the library
+  gets none: not a `DUPE` or a hash URI (`FOUND`). Files stored before a
+  rule was set are tagged by `REFETCH`, or explicitly, with the same value as a
+  `TAG` in a manifest of their hashes ([TAG-04](#tag-04))
 * A `COPY` or `MOVE` ([REQ-14](#req-14)) is first storage in the target: a copy
   newly stored there gets the target's automatic tags, from the target's
   settings, as it is shrunk by them. A duplicate already in the target gets
@@ -1849,6 +1868,9 @@ stream, not of the whole file
     name, tags and date: `REFETCHED`. The replaced file is kept in
     `replacedWithHigherRes/` and logged in `ReplacedImages.tsv`, as for
     images
+  * Either way, automatic tags are added beside its own, filled from the file as
+    now stored, and it is given an automatic name if it has none
+    ([REQ-05](#req-05), "Refetching")
   * With `REFETCH` of an ID, a fetched file with a different ID is `NOMATCH`, and nothing changes: without
     fingerprints SIL can't tell a better copy of the same recording from
     different audio. Once fingerprints exist

@@ -893,6 +893,144 @@ https://example.com/old.png
   assert_output --partial "Dated 2026-10-31, as it had no date tag"
 }
 
+# --- REFETCH does what a first load does ---------------------------------
+# bats file_tags=REQ-05,TAG-07,REQ-17
+
+@test "REFETCH adds automatic tags and a name, for a path or hash, though the file is the same" {
+  local uri
+  cp small.png "a  pic.png"
+  for uri in "a  pic.png" "$SMALL"; do
+    SIL_AUTOTAG="" SIL_AUTOTITLE="" SIL_TAG="Old  Tag" SIL_REFETCH=0
+    _silToday=2026-10-31
+    processURI "a  pic.png" 2> /dev/null
+    SIL_AUTOTAG="Auto/@BaseName" SIL_AUTOTITLE="My @BaseName" SIL_TAG="" SIL_REFETCH=1
+    _silToday=2026-11-06
+    run processURI "$uri"
+    assert_success
+    assert_output --partial "same file as before"
+    assert_output --partial "Tagged: Auto/a pic"
+    assert_output --partial "Named: 'My a pic' (AUTOTITLE)"
+    assert_link_exists "lib/tags/Auto/a pic/My a pic.png"
+    assert_link_exists "lib/tags/Old Tag/My a pic.png"
+    assert_link_exists "lib/tags/Date/2026/2026-10-31/My a pic.png"
+    assert_dir_not_exists lib/tags/Date/2026/2026-11-06
+    removeImage "$SMALL"
+  done
+}
+
+@test "REFETCH that replaces an image keeps its name and tags, adding automatic tags" {
+  stubFetch
+  SIL_TAG="Old  Tag"
+  nameNextSet "My  Pic"
+  processURI https://example.com/small.png 2> /dev/null
+  cp big.png small.png
+  SIL_TAG="Typed  Tag" SIL_AUTOTAG="Sites/@DomainName" SIL_AUTOTITLE="@BaseName" SIL_REFETCH=1
+  run processURI https://example.com/small.png
+  assert_success
+  assert_output --partial "[REFETCHED] ${BIG:0:12} - replaced ${SMALL:0:12}"
+  assert_output --partial "Tagged: Typed Tag, Sites/example_com"
+  refute_output --partial "Named:"
+  assert_link_exists "lib/tags/Old Tag/My Pic.png"
+  assert_link_exists "lib/tags/Typed Tag/My Pic.png"
+  assert_link_exists "lib/tags/Sites/example_com/My Pic.png"
+  run libraryCheck
+  assert_success
+}
+
+@test "a NAME given with REFETCH is used instead of the automatic name" {
+  processURI small.png 2> /dev/null
+  SIL_REFETCH=1 SIL_AUTOTITLE="@BaseName"
+  nameNextSet "My  Pic"
+  run processURI small.png
+  assert_success
+  assert_output --partial "Named: 'My Pic'"
+  refute_output --partial "(AUTOTITLE)"
+}
+
+# bats test_tags=TAG-06
+@test "REFETCH of a hash fills fields from the source fetched, not the newest" {
+  stubFetch
+  processURI https://example.com/small.png 2> /dev/null
+  sourceAdd "$SMALL" https://other.example.org/gone/small.png
+  SIL_REFETCH=1 SIL_AUTOTAG="Sites/@DomainName"
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "Tagged: Sites/example_com"
+}
+
+# bats test_tags=REQ-11
+@test "UNTAG comes before the automatic tags of a REFETCH" {
+  SIL_TAG="Old  Tag"
+  processURI small.png 2> /dev/null
+  SIL_TAG="" SIL_UNTAG="*" SIL_REFETCH=1 SIL_AUTOTAG="Auto  Tag"
+  run processURI "$SMALL"
+  assert_success
+  assert_link_exists "lib/tags/Auto Tag/$SMALL.png"
+  assert_not_exists "lib/tags/Old Tag"
+  assert_not_exists lib/tags/Untagged
+}
+
+# bats test_tags=TAG-02,TAG-03
+@test "REFETCH leaves a file with no tags Untagged, and dates one with no date" {
+  local uri
+  processURI small.png 2> /dev/null
+  SIL_REFETCH=1
+  for uri in small.png "$SMALL"; do
+    rm -r lib/tags/Untagged
+    run processURI "$uri"
+    assert_success
+    assert_output --partial "Tagged: Untagged"
+    assert_link_exists "lib/tags/Untagged/$SMALL.png"
+    run processURI "$uri"
+    refute_output --partial "Tagged:"
+    rm -r lib/tags/Date
+    run processURI "$uri"
+    assert_output --partial "Dated 2026-10-31, as it had no date tag"
+  done
+}
+
+@test "REFETCH giving a DUPE of another image adds no automatic tags or name" {
+  stubFetch
+  processURI https://example.com/small.png 2> /dev/null
+  storeImage big.png hash "$(imageFingerprint big.png)"
+  cp big.png small.png
+  SIL_REFETCH=1 SIL_AUTOTAG=Auto SIL_AUTOTITLE="@BaseName"
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "[DUPE] ${BIG:0:12}"
+  refute_output --partial "Named:"
+  assert_not_exists lib/tags/Auto
+}
+
+@test "a SILREFETCH block uses the library's automatic tags; a refused one halts it" {
+  processURI small.png 2> /dev/null
+  printf 'REFETCH\n%s\nREFETCH=off\n%s\n' "$SMALL" "$SMALL" > "my list.txt"
+  printf 'AUTOTAG=Auto/@BaseName\n' >> lib/sil.conf
+  run "$PROJECT_ROOT/sil" LIBRARY=lib HEADLESS "my list.txt"
+  assert_success
+  assert_output --partial "Tagged: Auto/small"
+  assert_equal "$(grep -c 'Tagged:' <<< "$output")" 1
+  assert_not_exists lib/tags/Untagged
+  run "$PROJECT_ROOT/sil" LIBRARY=lib HEADLESS "AUTOTAG=Pics/@Nope" "my list.txt"
+  assert_failure
+  assert_output --partial "SIL stopped: an automatic tag applies"
+  refute_output --partial "[REFETCHED]"
+}
+
+@test "REFETCH of a video adds automatic tags and a name" {
+  cp "$PROJECT_ROOT/test/data/images/animated.gif" "my  clip.gif"
+  ffmpeg -v error -nostdin -i "my  clip.gif" -pix_fmt yuv420p -vf "scale=64:64" "my  clip.mp4"
+  processURI "my  clip.mp4" 2> /dev/null
+  SIL_REFETCH=1 SIL_AUTOTAG="Auto  Tag" SIL_AUTOTITLE="@BaseName"
+  run processURI "my  clip.mp4"
+  assert_success
+  assert_output --partial "[REFETCHED]"
+  assert_link_exists "lib/tags/Auto Tag/my clip.mp4"
+}
+
+# --- REFETCH that fails --------------------------------------------------
+# bats file_tags=REQ-05,REQ-08
+
 @test "REFETCH of a path whose shrink fails its check is SHRINKFAIL, changing nothing" {
   processURI small.png 2> /dev/null
   SIL_REFETCH=1

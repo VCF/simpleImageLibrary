@@ -197,7 +197,7 @@ function refetchReplace {
 # images/.gitignore follows any change to its store markers (REQ-10).
 # Globals:
 #   SIL_LIBRARY, _silReplacedDir, _silReplacedLog; _silOutcomeHash, its
-#   ID; sets _silOutcome, _silOutcomeDetail
+#   ID; sets _silOutcome, _silOutcomeDetail; clears _silFieldHash
 # Arguments:
 #   $1 - The fetched file
 #   $2 - Its format
@@ -233,6 +233,8 @@ function refetchAudio {
         setOutcome STOREFAIL "Could not write to the library"
         return
     fi
+    ## Replaced under the same ID, so its tag fields (TAG-04) are read again
+    _silFieldHash=""
     if ! isCommercialAudio "$stored" && ! audioIgnoreRemove "$id"; then
         setOutcome STOREFAIL "Replaced ${id:0:12}, but could not update $(audioIgnoreFile)"
         return

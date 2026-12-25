@@ -492,14 +492,18 @@ below a tag
 * Default: empty
 * Tags, as for `TAG`, with `@Field`s
 
-Tags given to every file when it is first stored (`TAG-07`), filled from its
-fields, so a library files its images without a `TAG` on each load:
+Tags given to every file when it is first stored or `REFETCHED` (`TAG-07`),
+filled from its fields, so a library files its images without a `TAG` on each load:
 `AUTOTAG=Sites/@DomainName|Local`
 
-* Applied only to a newly stored file (`ADDED` or `SHRINK`), alongside any
+* Applied to a newly stored file (`ADDED` or `SHRINK`), alongside any
   `TAG`, and to a copy newly stored by `COPY` or `MOVE`, from the target's
-  settings. Not to a `DUPE`, a hash or a `REFETCH`: to tag files already
-  stored, use the same value as a `TAG` with their hashes
+  settings
+* Applied by `REFETCH` too, beside the tags the file has, even if its data
+  didn't change. None are removed, but an automatic tag you had removed comes
+  back
+* Not to a `DUPE`, or a hash without `REFETCH`: to tag files already stored,
+  use the same value as a `TAG` with their hashes
 * `IMAGEAUTOTAG` (images and videos) or `AUDIOAUTOTAG` (audio) is used in its
   place when it has a value. With the defaults, images and videos get nothing,
   and audio is filed by `AUDIOAUTOTAG`'s default
@@ -539,12 +543,13 @@ audio fields are `@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`,
 * Default: empty
 * A name, as for `NAME`, with `@Field`s
 
-The name given to every file when it is first stored without a `NAME`
-(`REQ-17`), filled from its fields: `AUTOTITLE=@BaseName` names an image after
+The name given to every file when it is first stored without a `NAME`, or
+`REFETCHED` when it has no name (`REQ-17`), filled from its fields: `AUTOTITLE=@BaseName` names an image after
 its file
 
-* Applied only to a newly stored file (`ADDED` or `SHRINK`), and to a copy
-  newly stored by `COPY` or `MOVE` whose original has no name. A `NAME` given
+* Applied to a newly stored file (`ADDED` or `SHRINK`), to a copy
+  newly stored by `COPY` or `MOVE` whose original has no name, and by `REFETCH`
+  to a file with no name. It never replaces a name. A `NAME` given
   for the file is used instead
 * `IMAGEAUTOTITLE` (images and videos) or `AUDIOAUTOTITLE` (audio) is used in
   its place when it has a value
@@ -1015,6 +1020,13 @@ their hashes
     refuses a shrunk copy, so changing it alone never gives a different file
   * If the result is already stored as another image, it is a `DUPE` of that one,
     and nothing is replaced
+  * A `REFETCHED` file is given what a first load would, whether or not its data
+    changed, but keeps the metadata it has. Automatic tags (`AUTOTAG` and its
+    image and audio forms) are added beside its tags, and it gets an automatic
+    name (`AUTOTITLE`) only if it has none. Its date tag stays
+  * `UNTAG` is applied before the automatic tags, so one that it removes is added
+    again. To refetch without automatic tags, clear them for that run, eg
+    `AUTOTAG=` (`AUDIOAUTOTAG=` for audio)
 
 ### REFETCHPSNR
 

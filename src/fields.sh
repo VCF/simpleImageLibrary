@@ -914,7 +914,8 @@ function paramCheckAutoTitle {
 }
 
 #######################################
-# Name a newly stored file from its fields (REQ-17), by the automatic
+# Name a newly stored file, or a REFETCHED one that has no name (as the
+# caller checks), from its fields (REQ-17), by the automatic
 # name parameter that applies to its kind (autoFieldParam). The filled name
 # is cleaned by REQ-16's rules, with a note for a change; a name that
 # REQ-16 refuses leaves the file unnamed, with a note. A name holding a

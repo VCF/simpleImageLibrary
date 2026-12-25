@@ -306,6 +306,45 @@ Curator: Someone"
   assert_link_exists "$SIL_LIBRARY/tags/Audio/Unknown Artist/Unknown Album/Big Song.ogg"
 }
 
+# bats test_tags=REQ-05,AUD-02
+@test "REFETCH of audio adds automatic tags read from the new file, keeping its own tags and name" {
+  local song="in put/my  song.mp3" id uri
+  makeClip mp3 "$song" -metadata title=Joy -metadata artist=Able
+  id="$(audioId "$song" MP3)"
+  silAudioRun "$song"
+  assert_success
+  for uri in "$id" "$song"; do
+    ffmpeg -v error -nostdin -y -i "$song" -c copy -metadata title=Other \
+      -metadata "artist=Baker ${#uri}" new.mp3
+    mv new.mp3 "$song"
+    silAudioRun REFETCH "$uri"
+    assert_success
+    assert_output --partial "replaced its file with the same audio"
+    refute_output --partial "Named:"
+    assert_link_exists "$SIL_LIBRARY/tags/Audio/Able/Unknown Album/Joy.mp3"
+    assert_link_exists "$SIL_LIBRARY/tags/Audio/Baker ${#uri}/Unknown Album/Joy.mp3"
+  done
+  ## Unnamed, and the same file as before
+  silAudioRun "NAME=" "$id"
+  silAudioRun REFETCH "$id"
+  assert_success
+  assert_output --partial "same file as before"
+  assert_output --partial "Named: 'Other' (AUDIOAUTOTITLE)"
+}
+
+# bats test_tags=REQ-05,TAG-04
+@test "fields are read again when one run loads audio, then replaces it under its ID" {
+  local song="in put/my  song.mp3" id
+  makeClip mp3 "$song" -metadata title=Joy -metadata artist=Able
+  id="$(audioId "$song" MP3)"
+  processURI "$song" 2> /dev/null
+  ffmpeg -v error -nostdin -i "$song" -c copy -metadata artist=Baker new.mp3
+  mv new.mp3 "$song"
+  SIL_REFETCH=1
+  processURI "$song" 2> /dev/null
+  assert_link_exists "$SIL_LIBRARY/tags/Audio/Baker/Unknown Album/Joy.mp3"
+}
+
 @test "images get none of the audio defaults" {
   cp "$PROJECT_ROOT/test/data/images/plasma.png" "in put/Joy.png"
   silAudioRun "in put/Joy.png"

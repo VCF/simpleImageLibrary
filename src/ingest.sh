@@ -14,9 +14,9 @@ declare -gA _silOutcomes=()
 ## Set by ingestFile: outcome tag, explanation, and image hash
 declare -g _silOutcome="" _silOutcomeDetail="" _silOutcomeHash=""
 
-## Set by ingestURI: 1 if the URI's file was newly stored (ADDED or
-## SHRINK), for automatic names (REQ-17)
-declare -g _silStoredNew=0
+## Set by ingestURI: 1 if the URI's file may be given an automatic name
+## (REQ-17): newly stored (ADDED or SHRINK), or REFETCHED with no name
+declare -g _silAutoNameDue=0
 
 ## Set by reportOutcome: the most recent URI's outcome, for manifest logs
 declare -g _silLastOutcome="" _silLastDetail="" _silLastHash=""
@@ -506,6 +506,37 @@ function refetchSources {
 }
 
 #######################################
+# Give a REFETCHED file what a first load would (REQ-05, "Refetching"),
+# keeping the metadata it has: SIL_TAG and the automatic tags beside its
+# own tags, a date tag if it has none, and Untagged if left with no tags.
+# An automatic name is left to processURI, as a NAME takes its place.
+# Globals:
+#   Sets _silAutoNameDue if it has no name
+# Arguments:
+#   $1 - Hash of the file, as now stored
+# Outputs:
+#   What was done, and problems, to STDERR
+# Returns:
+#   0 on success, 1 if a tag could not be applied
+#######################################
+function refetchedMetadata {
+    local hash="$1" link rv=0
+    [[ -n "$(nameOf "$hash")" ]] || _silAutoNameDue=1
+    applyTags "$hash" new || rv=1
+    dateIfUndated "$hash" || rv=1
+    if ! hasUserTags "$hash" \
+        && ! { link="$(tagLinkPath "$hash" "$_silUntaggedTag")" && [[ -L "$link" ]]; }; then
+        if markUntagged "$hash"; then
+            msgInfo "  Tagged: $_silUntaggedTag"
+        else
+            msgWarn "[!] Could not apply the $_silUntaggedTag tag"
+            rv=1
+        fi
+    fi
+    return "$rv"
+}
+
+#######################################
 # Fetch a stored image again from its recorded sources, URLs or local
 # files (refetchSources), and replace it with the result (REFETCH of a
 # hash), with the SHRINK now in force.
@@ -515,10 +546,12 @@ function refetchSources {
 # be fetched. The file must still show the same picture (refetchMatches;
 # NOMATCH otherwise), as a site may now serve something else, or a local
 # file have changed; it then replaces the image whatever its dimensions,
-# keeping its tags, date and sources (refetchReplace). SIL_UNTAG and
-# SIL_TAG are then applied, as for FOUND.
+# keeping its tags, date and sources (refetchReplace). SIL_UNTAG is then
+# applied, and SIL_TAG with what a first load would add
+# (refetchedMetadata); SIL_TAG alone if the result was a DUPE.
 # Globals:
-#   SIL_REFETCHPSNR, SIL_TAG, SIL_UNTAG
+#   SIL_REFETCHPSNR, SIL_TAG, SIL_UNTAG; sets _silFieldSource to the
+#   source fetched
 # Arguments:
 #   $1 - Image hash
 # Outputs:
@@ -563,8 +596,13 @@ Please choose the source to fetch (shown newest to oldest):" "${sources[@]:0:26}
     reportOutcome "$_silOutcome" "$_silOutcomeDetail" "$_silOutcomeHash"
     (( rv == 0 )) || return 1
     rv=0
+    _silFieldSource="$source"
     applyUntags "$_silOutcomeHash" || rv=1
-    applyTags "$_silOutcomeHash" || rv=1
+    if [[ "$_silOutcome" == REFETCHED ]]; then
+        refetchedMetadata "$_silOutcomeHash" || rv=1
+    else
+        applyTags "$_silOutcomeHash" || rv=1
+    fi
     return "$rv"
 }
 
@@ -590,19 +628,21 @@ function requireImageTools {
 # out of git (localSourceAdd). A newly stored image gets today's date
 # tag (TAG-02), and tags in SIL_TAG are applied; a newly stored image
 # given none is tagged Untagged (TAG-03). A DUPE or its replacement
-# (KEEPLARGER) keeps the tags already there. The outcome is reported and
+# (KEEPLARGER) keeps the tags already there, as does a REFETCHED file,
+# which is also given what a first load would add (refetchedMetadata). The outcome is reported and
 # counted.
 # With REMOVE or UNTAG, the URI must identify an image already stored
 # (knownImage), which is then removed or untagged; nothing is downloaded.
 # A NAME waiting for the next image (nameNextSet) is taken by this one,
-# and applied once it succeeds (applyName, REQ-16); a newly stored image
-# without one is given its automatic name (applyAutoName, REQ-17). A tag
+# and applied once it succeeds (applyName, REQ-16); without one, a newly
+# stored image, or a REFETCHED one that has no name, is given its
+# automatic name (applyAutoName, REQ-17). A tag
 # whose fields were refused (TAG-04) makes the outcome BADTAGFIELD, though
 # the image keeps its other tags.
 # Globals:
 #   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_REFETCH,
 #   SIL_KEEPLARGER; _silNameNext, _silNameNextSet; _silTagFieldFault,
-#   _silStoredNew
+#   _silAutoNameDue
 # Arguments:
 #   $1 - URI
 #   $2 - Folder that relative paths are relative to (default: current
@@ -621,9 +661,9 @@ function processURI {
     _silLastOutcome=""
     _silLastHash=""
     _silTagFieldFault=""
-    _silStoredNew=0
+    _silAutoNameDue=0
     ingestURI "$@" || rv=1
-    if (( _silStoredNew && ! _silNameUsedSet )); then
+    if (( _silAutoNameDue && ! _silNameUsedSet )); then
         applyAutoName "$_silLastHash" || rv=1
     elif (( _silNameUsedSet )); then
         if flagIsSet REMOVE; then
@@ -724,10 +764,14 @@ function ingestURI {
     ## It gives its own warning, and the load goes on without the path
     [[ "$kind" != path ]] || localSourceAdd "$_silOutcomeHash" "$path" || true
     rv=0
+    if [[ "$_silOutcome" == REFETCHED ]]; then
+        refetchedMetadata "$_silOutcomeHash"
+        return
+    fi
     [[ "$_silOutcome" == ADDED || "$_silOutcome" == SHRINK ]] && isNew=1
     if (( isNew )); then
         _silNameMode="set"
-        _silStoredNew=1
+        _silAutoNameDue=1
         fresh=new
         dateTagImage "$_silOutcomeHash" || { msgWarn "[!] Could not apply the date tag"; rv=1; }
     fi
@@ -739,7 +783,7 @@ function ingestURI {
             msgWarn "[!] Could not apply the $_silUntaggedTag tag"
             rv=1
         fi
-    elif [[ "$_silOutcome" == DUPE || "$_silOutcome" == REFETCHED ]]; then
+    elif [[ "$_silOutcome" == DUPE ]]; then
         dateIfUndated "$_silOutcomeHash" || rv=1
     fi
     return "$rv"

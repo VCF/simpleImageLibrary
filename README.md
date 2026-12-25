@@ -160,10 +160,10 @@ types are:
 | --------- | ----- | ------- | ----- | -------- |
 | `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF` are reserved. `@Field` fills a level from the file, eg `Sites/@DomainName`; `@BaseName|Unnamed` falls back to the next with a value |
 | `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag. Takes `@Field`s as `TAG` does |
-| `AUTOTAG` | Tags | None | G L C M | Tags, as `TAG` with `@Field`s, given to every file when first stored, unless the setting for its kind below has a value |
+| `AUTOTAG` | Tags | None | G L C M | Tags, as `TAG` with `@Field`s, given to every file when first stored or refetched (`REFETCH`), unless the setting for its kind below has a value |
 | `IMAGEAUTOTAG` | Tags | None | G L C M | As `AUTOTAG`, for images and videos, in its place |
 | `AUDIOAUTOTAG` | Tags | `Audio/@Artist/@Album,Audio/Year/@OriginalYear\|@PublishedYear\|Unknown Year,Source/@Source` | G L C M | As `AUTOTAG`, for audio files, in its place. Audio fields: `@Artist`, `@AlbumArtist`, `@Album`, `@Disc`, `@Track`, `@Title`, `@Genre`, `@Composer`, `@PublishedYear`, `@OriginalYear`, `@Source` |
-| `AUTOTITLE` | Name | None | G L C M | A name, as `NAME` with `@Field`s, given to every file when first stored without a `NAME`, unless the setting for its kind below has a value, eg `@BaseName` |
+| `AUTOTITLE` | Name | None | G L C M | A name, as `NAME` with `@Field`s, given to every file when first stored without a `NAME`, or refetched (`REFETCH`) with no name, unless the setting for its kind below has a value, eg `@BaseName` |
 | `IMAGEAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for images and videos, in its place |
 | `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |
 | `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
@@ -180,7 +180,7 @@ types are:
 | --------- | ----- | ------- | ----- | -------- |
 | `TOR`, `USETOR` | Flag | Off | G L C M | Download through `torsocks`. Onion addresses always are |
 | `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
-| `REFETCH` | Flag | Off | G L C M | Fetch stored files again and replace them, eg with a different `SHRINK`. Given a URL or local path that a stored file records as its source, that file is replaced; one not recorded loads as usual. Given a hash, the file is fetched from one of its recorded sources |
+| `REFETCH` | Flag | Off | G L C M | Fetch stored files again and replace them, eg with a different `SHRINK`. Given a URL or local path that a stored file records as its source, that file is replaced; one not recorded loads as usual. Given a hash, the file is fetched from one of its recorded sources. Tags and names are kept, and automatic ones added as on a first load |
 | `REMOVE` | Flag | Off | C M | Remove files from the library, with their tags and records |
 | `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the files whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags, sources and names. `SOURCE ->` may be left out, for the library in use. Both must exist. A hash may be shortened to 6 or more characters. The block ends at the next line that isn't a hash or a `NAME`, which names the next copy. In the target they are added as new files, with its settings, and dated today. `SILCOPY` is a reserved tag |
 | `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each file from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
