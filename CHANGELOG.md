@@ -20,8 +20,12 @@ See these documents for more detail:
   records it as a source, as a hash does, eg with a new `SHRINK`, even if the
   result has fewer pixels. Before, it was a `DUPE`. The file must still show the
   same picture (`REFETCHPSNR`) or have the same audio ID; if not, or if its
-  source isn't recorded, it loads as any other. `ALBUMFOLDER` goes the same way
-  ([REQ-05], [AUD-02], [AUD-04])
+  source isn't recorded, it loads as any other ([REQ-05], [AUD-02])
+* `ALBUMFOLDER` with `REFETCH` replaces its stored tracks in the same way, and
+  gives them what a first load would: the CD mark, so they are filed under
+  `Source/CD` and kept out of git, and the folder's cover, if neither the file
+  nor the stored track has art. So tracks first loaded as ordinary files can be
+  made CD tracks. `REFETCH` of a single track adds neither ([AUD-02], [AUD-04])
 * `REFETCH` of a hash or audio ID that gives the same file as before is reported
   as `REFETCHED`, saying so, rather than as a `DUPE`. Nothing is replaced or
   logged, and tags and names still apply ([REQ-05], [AUD-02])

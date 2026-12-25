@@ -924,6 +924,18 @@ with guidance
 
 * `sil 'ALBUMFOLDER=~/Rips/Pat Benatar - Get Nervous/'`
 * `sil TAG=Driving 'ALBUMFOLDER=~/Rips/Get Nervous/'` tags every track
+* `sil REFETCH 'ALBUMFOLDER=~/Rips/Get Nervous/'` loads it again, for tracks
+  stored before without the CD mark or cover, eg as ordinary files:
+  * Each stored track that records the file's full path is replaced by a copy
+    with the CD mark, so it is filed under `Source/CD` and kept out of git. A
+    track whose media tag says something else, eg `Vinyl`, keeps that, with a
+    warning
+  * It is given the folder's cover only if neither the file nor the stored
+    track has art
+  * If the path isn't recorded, the track is a `DUPE`, and its path is recorded:
+    run it once more to replace it
+* Without `REFETCH`, a track already stored is a `DUPE` and left as it is, with
+  a warning if it has no CD mark
 * `NAME` can't be used with it
 * On the command line, one per run, loaded before any URIs; in a manifest, at
   its line, as many as needed
@@ -974,8 +986,11 @@ their hashes
   * If no image records the source, or none matches, the file is loaded as any
     other: `ADDED`, `SHRINK`, or a `DUPE` of an image it matches by fingerprint
   * Audio is matched by its ID: the stored file with the same ID is replaced if
-    it records the source. Tracks loaded by `ALBUMFOLDER` go the same way. One
-    stored with the CD mark keeps its mark and art; one without isn't given them
+    it records the source. A track stored with the CD mark keeps its mark and
+    art. One without isn't given them, except by `ALBUMFOLDER`
+  * `ALBUMFOLDER` with `REFETCH` replaces its stored tracks in the same way, and
+    gives them the CD mark and the folder's cover if they lack them
+    (see `ALBUMFOLDER`)
 * A hash URI (`REQ-03`) is fetched again from one of the image's recorded
   sources, a URL or local file, to replace the stored image:
   * With more than one source, SIL asks at the terminal which to use, listing

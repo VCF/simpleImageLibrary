@@ -250,14 +250,15 @@ function ingestFile {
 # Add a recovered audio file to the library (AUD-02): stored as it is,
 # under its ID, or a DUPE of the stored file with that ID. A track of an
 # album folder (_silAlbumOn, AUD-04) is first given its cover and CD mark
-# (albumPrepare); one stored without the mark is left without it, with a
+# (albumPrepare); a DUPE stored without the mark is left without it, with a
 # warning (albumWarnUnmarked). Given a stored
 # file to replace (REFETCH of an ID), the fetched file must have the same
 # ID (NOMATCH otherwise). It is given the CD mark and art of a stored CD
-# track (albumCarry), as the original may lack them; if its bytes then
-# differ (eg new tags) it replaces the stored file (refetchAudio), and if
-# not it is REFETCHED with nothing changed. So too if the stored file with
-# its ID is one that records its source (REFETCH of a URL or path).
+# track, or those of the album folder being loaded (albumCarry), as the
+# original may lack them; if its bytes then differ (eg new tags) it replaces
+# the stored file (refetchAudio), and if not it is REFETCHED with nothing
+# changed. So too if the stored file with its ID is one that records its
+# source (REFETCH of a URL or path).
 # Globals:
 #   _silAlbumOn, _silAlbumFail; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
@@ -297,7 +298,9 @@ function ingestAudio {
         else
             refetchAudio "$file" "$format" "$stored" "$source" || return
         fi
-        albumWarnUnmarked "$stored"
+        ## Left as it was, in another container. Otherwise albumCarry has
+        ## added the mark, or warned of another media tag
+        [[ "$_silOutcome" != DUPE ]] || albumWarnUnmarked "$stored"
         return 0
     fi
     if stored="$(findStoredImage "$id")"; then
@@ -315,8 +318,8 @@ function ingestAudio {
 }
 
 #######################################
-# While an album folder is loaded, warn that a track already stored has no
-# CD mark (AUD-04), as only a newly stored track is given one.
+# While an album folder is loaded, warn that a track already stored, and
+# not replaced (DUPE), has no CD mark (AUD-04).
 # Globals:
 #   _silAlbumOn
 # Arguments:

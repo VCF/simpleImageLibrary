@@ -87,6 +87,8 @@ agent consumption
   * `ALBUMART` relative and absolute, and cleared after one folder
   * a failed track writing the `ALBUMFOLDER` line to the `.err` file, and the
     retry giving `DUPE` for the rest
+  * `REFETCH` adding the mark and cover to stored tracks without them, keeping
+    art already stored; a single track's `REFETCH` adding neither
 * The page's audio cache ([WEB-34](#web-34)), on generated clips: for each
   kind of drift, one file is changed (art added, metadata rewritten in place
   at the same file size, modification time set back with `touch -r`, the file
@@ -1860,7 +1862,8 @@ stream, not of the whole file
     `ADDED` or a `DUPE`
   * `REFETCH` of an audio ID fetches it again from its recorded sources, URL
     or local path, chosen as for images; with neither it is `NOSOURCE`
-  * A stored track with the CD mark ([AUD-04](#aud-04)) keeps it, and its art
+  * A stored track with the CD mark ([AUD-04](#aud-04)) keeps it, and its art.
+    One without it is given the mark only by `ALBUMFOLDER`
   * A fetched file with the same ID that is identical to the stored file is
     `REFETCHED`, saying that it is the same as before, and nothing is replaced.
     One with the same ID but different bytes
@@ -2022,8 +2025,8 @@ filed as `Source/CD` and kept out of git:
       as ordinary files, which files them under `Source/CD` and keeps them
       out of git; or convert ALAC tracks to FLAC
 * A track already stored (`DUPE`) is left as it is, unless `REFETCH` replaces it
-  (below): no art or mark is added to the stored file. If it has no mark, a warning says that it stays shared
-  through git
+  (below): no art or mark is added to the stored file. If it has no mark, a
+  warning says that it stays shared through git
 * With the mark, the track is a CD rip: `@Source` gives `CD`, unless a store
   marker comes first ([TAG-05](#tag-05)), so the default automatic tags file
   it under `Source/CD` (the user retags any that weren't from a CD). And it is
@@ -2039,9 +2042,25 @@ filed as `Source/CD` and kept out of git:
     hold it
 
   So a refetch never leaves a CD rip shared through git, and an unchanged
-  original changes nothing (`REFETCHED`, the same file as before). The copy is checked as when loaded, and
-  needs the same tools; if the mark or art can't be added, the stored track is
-  left as it was (`STOREFAIL`)
+  original changes nothing (`REFETCHED`, the same file as before). The copy is
+  checked as when loaded, and needs the same tools; if the mark or art can't be
+  added, the stored track is left as it was (`STOREFAIL`)
+* `ALBUMFOLDER` with `REFETCH` goes further, as if each track were first stored
+  ([REQ-05](#req-05), "Refetching"). A stored track that records the track's
+  full path as a source is replaced by a copy given:
+  * The mark, by the same rule, even if the stored track has none, eg as it was
+    loaded as an ordinary file. It is then a CD rip: tagged `Source/CD` and
+    listed in `images/.gitignore`. Only the fetched file's own media tag counts,
+    not the stored track's
+  * Art, if it has none of its own: the stored track's, or, if that has none
+    either, the folder's cover. So art already stored is never replaced by the
+    cover
+
+  A stored track that doesn't record the path is a `DUPE`, as above, but the
+  path is then recorded, so the next `REFETCH` replaces it
+* `REFETCH` of a single track, by ID, URL or path, adds neither the mark nor art
+  to a stored track without the mark: only `ALBUMFOLDER` says that it is from a
+  CD
 
 ## Refused folders and retries
 

@@ -633,14 +633,16 @@ function albumPrepare {
 }
 
 #######################################
-# Give a refetched track what the stored CD track it may replace was given
-# when it was loaded (AUD-04), as its original has neither: the CD mark,
-# if it has no media tag, and the stored track's art, if it has none. So
-# a CD rip stays out of git, and an unchanged original gives the stored
-# file again. Does nothing for a stored track without the mark, or one in
-# another container, which refetchAudio leaves alone.
+# Give a refetched track the CD mark and art it should be stored with
+# (AUD-04), as its original may have neither: the mark, if it has no media
+# tag, and the stored track's art, if it has none. So a CD rip stays out of
+# git, and an unchanged original gives the stored file again. While an album
+# folder is loaded, a stored track without the mark is treated alike, and
+# the folder's cover is used if neither file has art. Otherwise does nothing
+# for a stored track without the mark, nor ever for one in another
+# container, which refetchAudio leaves alone.
 # Globals:
-#   Sets _silAlbumFail
+#   _silAlbumOn, _silAlbumArt; sets _silAlbumFail
 # Arguments:
 #   $1 - The fetched copy, changed in place
 #   $2 - Its format, as from audioFormat
@@ -653,12 +655,11 @@ function albumPrepare {
 #   added (see _silAlbumFail). Halts (msgError) if a tool is missing
 #######################################
 function albumCarry {
-    local file="$1" format="$2" id="$3" stored="$4" idx codec art="" rv=0
-    ## albumPrepare reads this, so is given the stored track's art
-    local _silAlbumArt=""
+    local file="$1" format="$2" id="$3" stored="$4" idx codec art="" marked=0 rv=0
     _silAlbumFail=""
     [[ "${stored##*.}" == "$(formatSuffix "$format")" ]] || return 0
-    isCdMedia "$(audioMedia "$stored")" || return 0
+    isCdMedia "$(audioMedia "$stored")" && marked=1
+    (( marked || ${_silAlbumOn:-0} )) || return 0
     if ! audioHasArt "$file"; then
         IFS=, read -r idx codec < <(ffprobe -v error \
             -show_entries stream=index,codec_name:stream_disposition=attached_pic -of csv=p=0 \
@@ -670,9 +671,12 @@ function albumCarry {
     fi
     if [[ -n "$art" || -z "$(audioMedia "$file")" ]]; then
         albumRequireTools "$file"
-        msgInfo "  Stored as a CD track: the fetched copy is given the same mark and art"
+        (( ! marked )) \
+            || msgInfo "  Stored as a CD track: the fetched copy is given the same mark and art"
     fi
-    _silAlbumArt="$art"
+    ## albumPrepare reads this: the stored track's art comes before the
+    ## folder's cover, which is "" outside an album folder
+    local _silAlbumArt="${art:-$_silAlbumArt}"
     albumPrepare "$file" "$format" "$id" || rv=1
     if (( ! rv )) && [[ -n "$art" ]] && ! audioHasArt "$file"; then
         _silAlbumFail="The stored track's cover art could not be kept"

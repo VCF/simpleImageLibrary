@@ -187,17 +187,115 @@ silAlbumRun() {
 }
 
 # bats test_tags=AUD-02,REQ-10
-@test "ALBUMFOLDER with REFETCH warns of a track stored without the mark, not adding it" {
+@test "ALBUMFOLDER with REFETCH adds the mark and cover to tracks stored without them" {
+  local track stored
+  fillAlbum "$ALB" 1 mp3 flac vorbis opus weba
+  silAlbumRun "$ALB"/*track*
+  assert_success
+  assert_not_exists "$SIL_LIBRARY/tags/Source/CD"
+  sha1sum "$ALB"/* > before.sha
+  makeCover "$ALB/cover.png"
+  silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_equal "$(grep -c '\[REFETCHED\] .* - replaced its file with the same audio' <<< "$output")" 5
+  refute_output --partial "without the CD mark"
+  refute_output --partial "Stored as a CD track"
+  sha1sum -c --quiet before.sha
+  for track in "$ALB"/*track*; do
+    stored="$(storedTrack "$track")"
+    assert_equal "$(audioMedia "$stored")" CD
+    grep -qxF "$(audioIgnoreLine "${stored##*/}")" "$SIL_LIBRARY/images/.gitignore"
+    [[ "$track" == *.weba ]] || assert_equal "$(artWidth "$stored")" 64
+  done
+  assert_equal "$(find "$SIL_LIBRARY/tags/Source/CD" -type l | wc -l)" 5
+  ## Again, there is nothing left to add
+  silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_equal "$(grep -c '\[REFETCHED\] .* - same file as before' <<< "$output")" 5
+}
+
+# bats test_tags=AUD-02
+@test "ALBUMFOLDER with REFETCH gives the cover only if neither the file nor the stored track has art" {
+  local stored
+  ## 1: marked, no art. 2: marked, its art only in the stored track.
+  ## 3: unmarked, likewise. 4: unmarked, the file has its own art
+  fillAlbum "$ALB" 1 flac flac flac flac
+  makeCover "$TEST_SANDBOX/own  art.png" 48x48
+  cp "$ALB/02  track.flac" "$ALB/03  track.flac" "$TEST_SANDBOX"
+  metaflac "--import-picture-from=$TEST_SANDBOX/own  art.png" \
+    "$ALB/02  track.flac" "$ALB/03  track.flac" "$ALB/04  track.flac"
+  silAlbumRun "$ALB/03  track.flac" "$ALB/04  track.flac"
+  assert_success
+  mkdir "$TEST_SANDBOX/aside"
+  mv "$ALB/03  track.flac" "$ALB/04  track.flac" "$TEST_SANDBOX/aside"
+  silAlbumRun "ALBUMFOLDER=$ALB"
+  assert_success
+  mv "$TEST_SANDBOX/aside"/* "$ALB"
+  mv "$TEST_SANDBOX/02  track.flac" "$TEST_SANDBOX/03  track.flac" "$ALB"
+  makeCover "$ALB/cover.png"
+  silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_equal "$(grep -c '\[REFETCHED\]' <<< "$output")" 4
+  assert_equal "$(artWidth "$(storedTrack "$ALB/01  track.flac")")" 64
+  for stored in 02 03 04; do
+    stored="$(storedTrack "$ALB/$stored  track.flac")"
+    assert_equal "$(artWidth "$stored")" 48
+    assert_equal "$(audioMedia "$stored")" CD
+  done
+}
+
+# bats test_tags=AUD-02,REQ-10
+@test "ALBUMFOLDER with REFETCH keeps another media tag, with one warning, and adds the cover" {
+  local stored
+  makeClip mp3 "$ALB/01 vinyl.mp3" -t 0.3 -metadata TMED=Vinyl
+  silAlbumRun "$ALB/01 vinyl.mp3"
+  assert_success
+  makeCover "$ALB/cover.png"
+  silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_output --partial "[REFETCHED]"
+  assert_equal "$(grep -c "Its media tag says 'Vinyl'" <<< "$output")" 1
+  refute_output --partial "Stored before without the CD mark"
+  stored="$(storedTrack "$ALB/01 vinyl.mp3")"
+  assert_equal "$(audioMedia "$stored")" Vinyl
+  assert_equal "$(artWidth "$stored")" 64
+  ## Never made, as nothing stored is commercial
+  assert_not_exists "$SIL_LIBRARY/images/.gitignore"
+}
+
+# bats test_tags=AUD-02,REQ-10
+@test "REFETCH of a single track stored without the mark adds neither mark nor cover" {
+  local stored uri
+  fillAlbum "$ALB" 1 mp3
+  makeCover "$ALB/cover.png"
+  silAlbumRun "$ALB/01  track.mp3"
+  assert_success
+  stored="$(storedTrack "$ALB/01  track.mp3")"
+  for uri in "$ALB/01  track.mp3" "$(basename "${stored%.*}")"; do
+    silAlbumRun REFETCH "$uri"
+    assert_success
+    assert_output --partial "same file as before"
+    cmp "$stored" "$ALB/01  track.mp3"
+  done
+}
+
+# bats test_tags=AUD-02,REQ-05
+@test "ALBUMFOLDER with REFETCH of a track whose path isn't recorded is a DUPE, then replaces it" {
   local stored
   fillAlbum "$ALB" 1 mp3
-  silAlbumRun "$ALB/01  track.mp3"
+  cp "$ALB/01  track.mp3" "$TEST_SANDBOX/else  where.mp3"
+  silAlbumRun "$TEST_SANDBOX/else  where.mp3"
   assert_success
   stored="$(storedTrack "$ALB/01  track.mp3")"
   silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
   assert_success
-  assert_output --partial "same file as before"
+  assert_output --partial "[DUPE]"
   assert_output --partial "Stored before without the CD mark, and left without it"
   cmp "$stored" "$ALB/01  track.mp3"
+  silAlbumRun REFETCH "ALBUMFOLDER=$ALB"
+  assert_success
+  assert_output --partial "[REFETCHED]"
+  assert_equal "$(audioMedia "$stored")" CD
 }
 
 # bats test_tags=AUD-02,REQ-08
