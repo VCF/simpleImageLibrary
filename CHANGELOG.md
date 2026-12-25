@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.13.0 - 2026-12-25
+
+Not released: a version tag only.
+
 ### Changed
 
 * `REFETCH` of a URL or local path replaces the stored image or audio that
@@ -33,6 +37,8 @@ See these documents for more detail:
   `IMAGEAUTOTAG`) and, if it has no name, the automatic name (`AUTOTITLE` etc)
   that a first load would, even if its data didn't change. Its own tags, name
   and date are kept ([REQ-05], [TAG-07], [REQ-17])
+* `REFETCH` of a hash or audio ID fills `@BaseName` and `@DomainName` from the
+  source it fetched, rather than the newest one recorded ([TAG-06])
 * WebSIL: the browser tab is titled `<library folder> · WebSIL`, rather than
   `WebSIL · <library folder>`, so that libraries can be told apart when many
   tabs cut titles short. The logo's tooltip follows it ([WEB-03])
@@ -621,6 +627,7 @@ The initial release.
 [REQ-11]: docs/requirements.md#req-11
 [REQ-16]: docs/requirements.md#req-16
 [REQ-17]: docs/requirements.md#req-17
+[TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
