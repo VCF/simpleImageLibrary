@@ -23,8 +23,9 @@ of standard open source tools, and aims to stay simple.
 * **Batch loading** with manifest files, which also write a report and a
   ready-to-retry list of failures
 * **Duplicate detection** by visual fingerprint, confirmed by comparing the
-  pictures, so a rescaled or converted copy of an image isn't stored twice, with a separate record of every source. A
-  copy with more pixels can optionally replace the stored image (`KEEPLARGER`)
+  pictures, so a rescaled or converted copy of an image isn't stored twice, with
+  a separate record of every source. A copy with more pixels can optionally
+  replace the stored image (`KEEPLARGER`)
 * **Refetch** a stored file from where it came from, a URL or local file, eg to
   shrink it differently (`REFETCH`). Full local paths are recorded for this, but
   kept out of git
@@ -510,9 +511,14 @@ simpleImageLibrary/tools/auditDupes.sh ~/Pictures/sil
 It compares each local file the library recorded, if still there, with the
 stored image it was matched to. Those that look different are written to a
 manifest, `auditDupes.txt` in the current folder (or a file you name after the
-library). Images recorded from two or more URLs are listed there too, but not
-compared, as nothing is downloaded. The library isn't changed. Review the
-manifest, delete any lines you don't want, then load the rest with
+library). A file edited since it was loaded is listed too. The library isn't
+changed, and nothing is downloaded.
+
+Images recorded from two or more URLs are also listed, though not compared, as
+that needs the URLs fetched again. Loading the manifest does this: a true copy
+is discarded again, and a different picture is stored as a new image.
+
+Review the manifest, delete any lines you don't want, then load the rest with
 `sil auditDupes.txt`.
 
 ## Cover art in file managers

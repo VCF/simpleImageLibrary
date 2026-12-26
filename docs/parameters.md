@@ -1312,7 +1312,8 @@ the stored image with it
 * The duplicate must first be confirmed as the same picture (`DUPEPSNR`), so an
   unrelated image never replaces the stored one. A nearly identical one, eg a
   meme from the same template, still could. A high `THRESHOLD` or `DUPEPSNR`
-  makes this less likely. There is no undo command, but what's needed to undo one is kept:
+  makes this less likely
+* There is no undo command, but what's needed to undo a replacement is kept:
   * `replacedWithHigherRes/<oldHash>.<suffix>` is the replaced file. This folder
     is not shared through git, and can be deleted at any time
   * `ReplacedImages.tsv` in the library records each replacement, as tab-separated
@@ -1366,12 +1367,17 @@ decibels (see `SHRINKMINPSNR` for what the numbers mean, and `REQ-05`)
   are, and the new image is tagged for review (`DUPETAG`)
 * A stored image that can't be compared, eg as its file is missing, is not a
   match, and a warning names it
+* A file that would be stored exactly as an image already is, byte for byte, is a
+  `DUPE` without being compared
 * Raise it to keep more alike images apart. Lower it if altered copies are stored
   twice: a cropped, bordered or recolored copy may score under `18`
 * Nearly blank pictures, eg pages of text, may score over `18` though they differ
 * `0` turns this off: the most similar fingerprint is the match
 * Doesn't apply to a URL already recorded as a source, which isn't fetched (see
   `REFETCH`), nor to audio
+* Images discarded before version 2.15.0, which added this, aren't looked at
+  again. `tools/auditDupes.sh` finds those that may have been wrong: see
+  "Checking for past false duplicates" in the README
 
 ## DUPETAG
 
