@@ -716,6 +716,8 @@ function ingestURI {
 
     kind="$(uriKind "$uri" "$base")"
     path="$uri"
+    # shellcheck disable=SC2088  # Matching a literal, unexpanded '~'
+    [[ "$kind" == path && "$path" == "~/"* ]] && path="$HOME${path:1}"
     if [[ "$kind" == path && -n "$base" && "$path" != /* ]]; then
         path="$base/$path"
     fi

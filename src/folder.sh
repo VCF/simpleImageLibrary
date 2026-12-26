@@ -35,11 +35,16 @@ declare -gA _silFolderImageMime=(
 
 ## What folderScan found: the files to load, in order, and the kind of
 ## each (still, moving, audio or unreadable); folders that can't be read;
-## libraries skipped; how many links to folders; and the number of files
-## ignored, by '<reason><_silSep><suffix>'
+## libraries skipped; links to folders; and the files ignored, each as
+## '<reason><_silSep><path>', and their number by '<reason><_silSep><suffix>'
 declare -ga _silFsFiles=() _silFsKinds=() _silFsClosed=() _silFsLibraries=()
-declare -g _silFsLinks=0
+declare -ga _silFsLinks=() _silFsPassed=()
 declare -gA _silFsIgnored=()
+
+## The files folderScan found, as folderSort divides them for a preview:
+## those a manifest can list, those that can't be read, and those whose
+## path can't be a manifest line
+declare -ga _silFsListed=() _silFsUnreadable=() _silFsUnlisted=()
 
 #######################################
 # Resolve a folder given to ALBUMFOLDER or a media folder parameter, and
@@ -160,7 +165,7 @@ function folderFileKind {
 # to report. Needs no library.
 # Globals:
 #   _silFolderKinds; sets _silFsFiles, _silFsKinds, _silFsClosed,
-#   _silFsLibraries, _silFsLinks, _silFsIgnored
+#   _silFsLibraries, _silFsLinks, _silFsPassed, _silFsIgnored
 # Arguments:
 #   $1 - Folder path, absolute
 #   $2 - The parameter, eg IMAGEFOLDER
@@ -173,7 +178,8 @@ function folderScan {
     _silFsKinds=()
     _silFsClosed=()
     _silFsLibraries=()
-    _silFsLinks=0
+    _silFsLinks=()
+    _silFsPassed=()
     _silFsIgnored=()
     link="$(silMktemp)" || return 1
 
@@ -203,7 +209,7 @@ function folderScan {
         case "$rec" in
             C*) _silFsClosed+=("$path"); continue ;;
             S*) _silFsLibraries+=("$path"); continue ;;
-            L*) _silFsLinks=$(( _silFsLinks + 1 )); continue ;;
+            L*) _silFsLinks+=("$path"); continue ;;
             U*) kind=unreadable ;;
             *)
                 folderFileKind "$path" "${mimes[i * 2 + 1]:-}" kind "$link"
@@ -220,6 +226,7 @@ function folderScan {
             unsupported) reason="format not supported" ;;
             *) reason="not ${_silFolderKindText[$2]}" ;;
         esac
+        _silFsPassed+=("$reason$_silSep$path")
         name="${path##*/}"
         suffix="no suffix"
         [[ "$name" =~ \.([A-Za-z0-9]{1,10})$ ]] && suffix=".${BASH_REMATCH[1],,}"
@@ -243,8 +250,8 @@ function folderScanNotes {
     for path in "${_silFsLibraries[@]}"; do
         msgNote "[i] Skipped, as a SIL library: $path"
     done
-    (( _silFsLinks == 0 )) \
-        || msgNote "[i] Links to folders not followed: $_silFsLinks"
+    (( ${#_silFsLinks[@]} == 0 )) \
+        || msgNote "[i] Links to folders not followed: ${#_silFsLinks[@]}"
     (( ${#_silFsIgnored[@]} )) || return 0
     while IFS= read -r key; do
         reason="${key%%"$_silSep"*}"
@@ -296,6 +303,33 @@ function folderRefuse {
     logRow FOLDERFAIL "" "$2"
     logFailure "$nameLine$1=$2" FOLDERFAIL "$detail" "" 1
     return 1
+}
+
+#######################################
+# Refuse a media folder if REMOVE or UNTAG is set, so that one line can't
+# undo many files.
+# Globals:
+#   SIL_REMOVE, SIL_UNTAG
+# Arguments:
+#   $1 - The parameter, eg FILEFOLDER
+#   $2 - The folder, as given
+# Outputs:
+#   Any refusal to STDERR
+# Returns:
+#   0 if it may be loaded, 1 if refused
+#######################################
+function folderAllowed {
+    local what=UNTAG off="clear it with 'UNTAG='"
+    if flagIsSet REMOVE; then
+        what=REMOVE
+        off="turn it off with 'REMOVE=off'"
+    elif [[ -z "${SIL_UNTAG:-}" ]]; then
+        return 0
+    fi
+    folderRefuse "$1" "$2" "$what is set" \
+        "$1 only loads files, so that one line can't remove or untag many.
+To load it: $off. To remove or untag files, give
+their paths or hashes"
 }
 
 #######################################
@@ -422,7 +456,7 @@ libraries are skipped"
 #######################################
 function folderLoad {
     local param="$1" given="$2" base="${3:-$PWD}" lineNum="${4:-}"
-    local what off path rv=0 i total name named nameFrom nameLine
+    local path rv=0 i total name named nameFrom nameLine
     local -a files kinds closed added=()
     msgInfo "${lineNum:+[$lineNum] }$param $given"
     requireImageTools
@@ -433,19 +467,7 @@ function folderLoad {
     named="$_silNameUsedSet"
     nameFrom="$_silNameUsedFrom"
     folderNameLine nameLine
-    if flagIsSet REMOVE || [[ -n "${SIL_UNTAG:-}" ]]; then
-        what=UNTAG
-        off="clear it with 'UNTAG='"
-        if flagIsSet REMOVE; then
-            what=REMOVE
-            off="turn it off with 'REMOVE=off'"
-        fi
-        folderRefuse "$param" "$given" "$what is set" \
-            "$param only loads files, so that one line can't remove or untag many.
-To load it: $off. To remove or untag files, give
-their paths or hashes"
-        return 1
-    fi
+    folderAllowed "$param" "$given" || return 1
     folderFind "$param" "$given" "$base" "$nameLine" || return 1
     files=("${_silFsFiles[@]}")
     kinds=("${_silFsKinds[@]}")
@@ -483,50 +505,52 @@ their paths or hashes"
 }
 
 #######################################
-# List the files one folder parameter would load (PREVIEW, REQ-18), changing
-# nothing. The list can be run as a manifest, so has only what one can load:
-# a file that can't be read, or a path that can't be a line, is a warning.
+# Divide the files folderScan found into those a manifest can list, those
+# that can't be read, and those whose path can't be a manifest line.
 # Globals:
-#   _silStatusTty, _silFsFiles, _silFsKinds, _silFsClosed
-# Arguments:
-#   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
-#   $2 - The folder, as given, relative to the current folder
-# Outputs:
-#   Full paths to STDOUT, one per line in load order; notes, then the number
-#   and total file size of each kind, to STDERR
-# Returns:
-#   0 on success, 1 if the folder, or any file in it, would fail to load as
-#   it can't be read, or the folder would be refused
+#   _silFsFiles, _silFsKinds; sets _silFsListed, _silFsUnreadable,
+#   _silFsUnlisted
 #######################################
-function folderPreview {
+function folderSort {
+    local i path
+    _silFsListed=()
+    _silFsUnreadable=()
+    _silFsUnlisted=()
+    for i in "${!_silFsFiles[@]}"; do
+        path="${_silFsFiles[i]}"
+        if [[ "${_silFsKinds[i]}" == unreadable ]]; then
+            _silFsUnreadable+=("$path")
+        elif folderPathFitsLine "$path"; then
+            _silFsListed+=("$path")
+        else
+            _silFsUnlisted+=("$path")
+        fi
+    done
+}
+
+#######################################
+# Tell the user what a preview found in a folder (folderSort): what can't be
+# read or listed, then the number of files and their total file size by kind.
+# Globals:
+#   _silFsFiles, _silFsKinds, _silFsClosed, _silFsUnreadable, _silFsUnlisted
+# Outputs:
+#   Warnings and totals to STDERR
+# Returns:
+#   0, or 1 if a file or folder can't be read, so would fail to load
+#######################################
+function folderTell {
     local i path kind bytes rv=0
-    local -a unlisted=() closed paths
+    local -a paths
     local -A kindText=(
         [still]="Still images"
         [moving]="Animations and videos"
         [audio]="Audio"
     )
-    msgInfo "PREVIEW $1 $2"
-    folderFind "$1" "$2" "$PWD" "" || return 1
-    closed=("${_silFsClosed[@]}")
-    ## The list may share the terminal with the status line
-    (( _silStatusTty )) && >&2 printf '\r\033[K'
-    for i in "${!_silFsFiles[@]}"; do
-        path="${_silFsFiles[i]}"
-        if [[ "${_silFsKinds[i]}" == unreadable ]]; then
-            closed+=("$path")
-        elif folderPathFitsLine "$path"; then
-            printf '%s\n' "$path"
-        else
-            unlisted+=("$path")
-        fi
-    done
-
-    for path in "${closed[@]}"; do
+    for path in "${_silFsClosed[@]}" "${_silFsUnreadable[@]}"; do
         msgWarn "  [!] Can't be read, so would fail to load: $path"
         rv=1
     done
-    for path in "${unlisted[@]}"; do
+    for path in "${_silFsUnlisted[@]}"; do
         msgWarn "  [!] Would be loaded, but not listed, as a manifest can't hold its path: ${path//$'\n'/ }"
     done
     for kind in still moving audio; do
@@ -540,6 +564,32 @@ function folderPreview {
         msgInfo "  ${kindText[$kind]}: ${#paths[@]} ($(humanSize "$bytes"))"
     done
     return "$rv"
+}
+
+#######################################
+# List the files one folder parameter would load (PREVIEW, REQ-18), changing
+# nothing. The list can be run as a manifest, so has only what one can load:
+# a file that can't be read, or a path that can't be a line, is a warning.
+# Globals:
+#   _silStatusTty, _silFsListed
+# Arguments:
+#   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
+#   $2 - The folder, as given, relative to the current folder
+# Outputs:
+#   Full paths to STDOUT, one per line in load order; notes, then the number
+#   and total file size of each kind, to STDERR
+# Returns:
+#   0 on success, 1 if the folder, or any file in it, would fail to load as
+#   it can't be read, or the folder would be refused
+#######################################
+function folderPreview {
+    msgInfo "PREVIEW $1 $2"
+    folderFind "$1" "$2" "$PWD" "" || return 1
+    folderSort
+    ## The list may share the terminal with the status line
+    (( _silStatusTty )) && >&2 printf '\r\033[K'
+    (( ! ${#_silFsListed[@]} )) || printf '%s\n' "${_silFsListed[@]}"
+    folderTell
 }
 
 #######################################

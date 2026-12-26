@@ -57,7 +57,7 @@ set in them; SIL warns and ignores those lines:
   `COPY`, `MOVE`, `STOPCOPY`, `STOPMOVE`, `ALBUMFOLDER`, `ALBUMART`,
   `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` and `PREVIEW` - in neither file.
   They apply to individual images or are one-time actions; use the command line
-  or, for all but `PREVIEW`, a manifest
+  or a manifest
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
 
 Unlike `TAG` and `NAME`, the automatic tags and names (`AUTOTAG`,
@@ -1055,11 +1055,14 @@ several frames. These are what `SHRINKVID` and `MAXVIDEDGE` apply to
 
 * Default: off
 * Flag parameter
-* Can't be set in configuration files or in a manifest: it is a one-time action,
-  for the command line
+* Can't be set in configuration files: it is a one-time action
 
-Lists the files that the `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER` given with
-it would load, and changes nothing (`REQ-18`)
+In a manifest, eg `foo.txt`, nothing from the `PREVIEW` line on is carried out.
+The rest is written to `foo.txt.preview`, a manifest to review, edit and run, with
+its media folders replaced by the files they would load (`REQ-18`)
+
+On the command line, lists the files that the `FILEFOLDER`, `IMAGEFOLDER` or
+`VIDEOFOLDER` given with it would load, and changes nothing:
 
 * `sil PREVIEW 'FILEFOLDER=~/Pictures'`
 * Only the files' full paths go to STDOUT, one per line in load order, so the

@@ -8,6 +8,7 @@ srcLib "copy"
 srcLib "gif"
 srcLib "album"
 srcLib "folder"
+srcLib "preview"
 
 ## Parameters that can't change within a manifest
 declare -gA _silManifestBlocked=(
@@ -18,7 +19,6 @@ declare -gA _silManifestBlocked=(
     [WEBACCENT]="it colors the web page, built by BUILDWEB; set it in sil.conf"
     [CLEANTREE]="it applies to the whole library's tags; set it in sil.conf"
     [WEBPIXELRATIO]="it sets the web page's 1:1 zoom, built by BUILDWEB; set it in sil.conf"
-    [PREVIEW]="it lists a folder's files, loading nothing; run eg sil PREVIEW 'FILEFOLDER=~/Pictures'"
 )
 
 ## Settings as the manifest found them, once its library is chosen: what
@@ -43,6 +43,8 @@ declare -gA _silManifestBase=()
 # NAME, or a line in quotes ("Duck"), names the next image only (REQ-16),
 # or every file of the next folder tree (REQ-18).
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
+# PREVIEW does too, writing them to <manifest>.preview (manifestPreview,
+# REQ-18). If nothing was carried out before it, earlier logs are kept.
 # A COPY or MOVE line starts a block: the hashes (or their first 6 or
 # more characters) on the lines after it are copied or moved to another
 # library (copyStored), until any other line (comments, blank lines and
@@ -70,7 +72,7 @@ declare -gA _silManifestBase=()
 function parseManifest {
     local path="$1"
     local base line lineNum=0 canon lib home was now rv=0 urisSeen=0
-    local mode value token artFrom=""
+    local mode value token artFrom="" previewed=0
     local -a tokens=()
 
     if [[ ! -f "$path" || ! -r "$path" ]]; then
@@ -93,6 +95,7 @@ function parseManifest {
     fi
     saveParams _silManifestBase
 
+    # shellcheck disable=SC2094  # PREVIEW writes <manifest>.preview instead
     while IFS= read -r line || [[ -n "$line" ]]; do
         lineNum=$(( lineNum + 1 ))
         ## Only whole lines starting with '#' are comments, so URLs
@@ -132,6 +135,17 @@ function parseManifest {
     Reason: ${_silManifestBlocked[$canon]}
     Found in: $path line $lineNum"
                 continue
+            fi
+            if [[ "$canon" == PREVIEW ]]; then
+                setParamToken "$line" "$path line $lineNum"
+                flagIsSet PREVIEW || continue
+                previewed=1
+                ## It reads the rest of the manifest, from STDIN
+                manifestPreview "$path" "$base" "$lineNum" "$urisSeen" "${tokens[@]}" || rv=1
+                ## Still waiting, but now in the preview
+                _silNameNextSet=0
+                SIL_ALBUMART=""
+                break
             fi
             if [[ "$canon" == LIBRARY ]]; then
                 if (( urisSeen )); then
@@ -239,6 +253,7 @@ function parseManifest {
                     rv=1
                     continue
                 fi
+                logErrBegin
                 setParamToken "$line" "$path line $lineNum"
                 msgInfo "  MAKEGIF $SIL_MAKEGIF (line $lineNum)"
                 makeGif "$SIL_MAKEGIF" || rv=1
@@ -253,6 +268,7 @@ function parseManifest {
                     rv=1
                     continue
                 fi
+                logErrBegin
                 setParamToken "$line" "$path line $lineNum"
                 msgInfo "  GITWEB (line $lineNum)"
                 srcLib "web"
@@ -325,7 +341,11 @@ function parseManifest {
         rv=1
     fi
     closeCopyBlock
-    logFinish
+    if (( previewed && ! _silErrBegun )); then
+        logDrop
+    else
+        logFinish
+    fi
     _silHaltHook=""
     restoreParams
     return "$rv"

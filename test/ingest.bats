@@ -254,6 +254,16 @@ assert_no_temp_files() {
   assert_no_temp_files
 }
 
+@test "a path starting ~/ is in the home folder, whatever the base folder" {
+  mkdir -p "$HOME/My  Pics"
+  cp "$DATA/plasma.png" "$HOME/My  Pics/a  b.png"
+  # shellcheck disable=SC2088  # SIL expands it
+  run processURI "~/My  Pics/a  b.png" "$TEST_SANDBOX"
+  assert_success
+  assert_output --partial "[ADDED]"
+  assert_equal "$(cut -d ' ' -f 2- lib/images/localSources.txt | tail -n 1)" "$HOME/My  Pics/a  b.png"
+}
+
 @test "relative paths resolve against a base folder" {
   mkdir sub
   cp "$DATA/plasma.png" sub/pic.png

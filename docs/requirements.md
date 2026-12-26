@@ -208,7 +208,8 @@ See also [UI-03](#ui-03) for more details on parameters
 SIL will locate images through the following URIs:
 
 * URLs, either standard web or onion links
-* Local file paths, either relative or absolute
+* Local file paths, either relative or absolute, or starting `~/` for the home
+  folder
   * On the command line, relative paths are relative to the current folder
   * In a manifest, relative paths are relative to the manifest's folder
     ([REQ-06](#req-06))
@@ -240,7 +241,8 @@ SIL will locate images through the following URIs:
 * All temporary files SIL makes, for any operation, are kept in the library's
   own `.tmp` folder, never the system temp folder. This keeps them on the same
   disk as the library, so moving finished files into place is instant, and
-  leftovers are easy to find. `.tmp` is excluded from git ([REQ-10](#req-10)).
+  leftovers are easy to find. The one exception is a manifest's preview
+  ([REQ-18](#req-18)), completed beside the manifest. `.tmp` is excluded from git ([REQ-10](#req-10)).
   Leftovers from a run that was killed are removed by the next run
   ([REQ-12](#req-12))
 * Image hashes simply identify an already-ingested file for further operations
@@ -1454,6 +1456,8 @@ The preview holds, in order:
   * A `LIBRARY` line that the manifest would have ignored, as URIs came before it
     above `PREVIEW`. It is made a comment, or files would go to another library
   * Lines after `STOPSIL`, which are copied with nothing expanded
+  * An empty value (eg `SHRINK=`) restoring one given on the command line. That
+    value is written after it, as in the preview it is a setting like any other
 
 Each `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER` line becomes a block:
 

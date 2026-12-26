@@ -46,6 +46,13 @@ declare -g _silErrLog="" _silMdLog="" _silLogName=""
 ## Whether this manifest's error log has replaced any from an earlier run
 declare -g _silErrBegun=0
 
+## Whether logStart created the error log, there being none before
+declare -g _silErrMade=0
+
+## Where the rest of a manifest ended by PREVIEW went (REQ-18), for the
+## report; empty if none did
+declare -g _silLogRest=""
+
 ## Why the run halted part way, if it did (logHalted): the first line of
 ## the message, and the whole message
 declare -g _silLogHaltNote="" _silLogHaltText=""
@@ -130,7 +137,8 @@ EOF
 # by a library's lock, and those logs may belong to the run holding it.
 # Globals:
 #   Sets _silErrLog, _silMdLog, _silLogName, _silErrBegun, _silErrWritten,
-#   _silLogRows, _silErrRows, _silErrSettings, _silLogHaltNote
+#   _silLogRows, _silErrRows, _silErrSettings, _silLogHaltNote, _silErrMade,
+#   _silLogRest
 # Arguments:
 #   $1 - Manifest path
 # Returns:
@@ -149,6 +157,9 @@ function logStart {
     _silErrHints=()
     _silErrKeep=()
     _silLogHaltNote=""
+    _silLogRest=""
+    _silErrMade=0
+    [[ -e "$_silErrLog" ]] || _silErrMade=1
     ## Braces, so that the error from the redirection itself is hidden too
     if ! { : >> "$_silErrLog"; } 2> /dev/null; then
         msgWarn "[!] Can't write logs beside the manifest: $_silErrLog"
@@ -156,6 +167,20 @@ function logStart {
         _silMdLog=""
         return 1
     fi
+}
+
+#######################################
+# End logging for a manifest that carried nothing out (PREVIEW, REQ-18),
+# leaving any logs from an earlier run as they were.
+# Globals:
+#   _silErrMade; clears _silErrLog, _silMdLog
+#######################################
+function logDrop {
+    if [[ -n "$_silErrLog" ]] && (( _silErrMade )); then
+        rm -f -- "$_silErrLog"
+    fi
+    _silErrLog=""
+    _silMdLog=""
 }
 
 #######################################
@@ -476,7 +501,8 @@ function logHalted {
 # Finish the logs: write the markdown report, regroup the error log by
 # reason, and report both paths. Both note if the run halted part way.
 # Globals:
-#   _silMdLog, _silErrLog, _silLogName, _silLogRows, _silLogHaltNote
+#   _silMdLog, _silErrLog, _silLogName, _silLogRows, _silLogHaltNote,
+#   _silLogRest
 # Outputs:
 #   The report file; log paths to STDERR
 #######################################
@@ -496,6 +522,7 @@ function logFinish {
             printf '**Stopped early; the rest of the manifest did not run:** %s\n\n' \
                 "$_silLogHaltNote"
         fi
+        [[ -z "$_silLogRest" ]] || printf '%s\n\n' "$_silLogRest"
         if (( ${#_silLogRows[@]} > nFailed )); then
             logLegend success "${_silLogRows[@]}"
             printf '\n| Status | Hash | URI |\n| --- | --- | --- |\n'

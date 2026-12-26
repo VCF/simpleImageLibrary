@@ -739,17 +739,12 @@ sandboxState() {
 }
 
 # bats test_tags=REQ-02,REQ-06
-@test "PREVIEW is ignored with a warning in manifests and configuration files" {
+@test "PREVIEW is ignored with a warning in configuration files" {
   makeStill "$PICS/1.png" 1
-  printf '%s\n' PREVIEW "$PICS/1.png" > list.txt
-  silFolderRun list.txt
-  assert_success
-  assert_output --partial "PREVIEW can't be set in a manifest - ignored"
-  assert_output --partial "[ADDED]"
   printf 'PREVIEW\n' > "$HOME/.sil.conf"
-  silFolderRun REFETCH "IMAGEFOLDER=$PICS"
+  silFolderRun "IMAGEFOLDER=$PICS"
   assert_success
   assert_output --partial "PREVIEW can't be set in a configuration file - ignored"
-  assert_output --partial "Set it on the command line instead"
-  assert_output --partial "[REFETCHED]"
+  assert_output --partial "Set it on the command line or in a manifest instead"
+  assert_output --partial "[ADDED]"
 }
