@@ -67,6 +67,9 @@ Tags and images:
   PREVIEW              List the files that FILEFOLDER, IMAGEFOLDER or
                        VIDEOFOLDER would load, changing nothing. The list can
                        be saved as a manifest: sil PREVIEW ... > list.txt
+                       With foo.txt, or as a line in it: write what it, or the
+                       rest of it, would do to foo.txt.preview instead, as a
+                       manifest to review and run
   LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST; 'SRC -> !DEST'
                        removes the alias
   SEEALSO='SRC -> DEST'

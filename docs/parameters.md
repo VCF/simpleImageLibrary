@@ -227,7 +227,8 @@ hash (`REQ-16`). The stored file in `images` keeps its hash name
   * In a manifest, the next image or folder line. `NAME` is not a setting that
     lasts, so is not restored at the end. A `NAME` with no image or folder after
     it (another `NAME`, a `COPY` or `MOVE` line, or the end of the manifest) is
-    ignored with a warning
+    ignored with a warning. One waiting at a [PREVIEW](#preview) line is kept in
+    the preview, where a folder's is repeated above each of its files
   * Inside a `COPY` or `MOVE` block, the next hash's copy, in place of the
     original's name. It doesn't end the block
 * In a manifest, a line in double or single quotes is the same as `NAME`:
@@ -1057,41 +1058,99 @@ several frames. These are what `SHRINKVID` and `MAXVIDEDGE` apply to
 * Flag parameter
 * Can't be set in configuration files: it is a one-time action
 
-In a manifest, eg `foo.txt`, nothing from the `PREVIEW` line on is carried out.
-The rest is written to `foo.txt.preview`, a manifest to review, edit and run, with
-its media folders replaced by the files they would load (`REQ-18`)
+Shows what would be loaded, without loading it (`REQ-18`): the files in a media
+folder (`FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER`), or what a manifest, or
+the rest of one, would do
 
-On the command line, lists the files that the `FILEFOLDER`, `IMAGEFOLDER` or
-`VIDEOFOLDER` given with it would load, and changes nothing:
+| | Previews | Written to |
+| --- | --- | --- |
+| `sil PREVIEW 'FILEFOLDER=~/Pictures'` | The folder's files | The screen (STDOUT) |
+| `sil PREVIEW foo.txt` | The whole manifest | `foo.txt.preview` |
+| A `PREVIEW` line in `foo.txt` | The manifest from that line on | `foo.txt.preview` |
 
-* `sil PREVIEW 'FILEFOLDER=~/Pictures'`
-* Only the files' full paths go to STDOUT, one per line in load order, so the
-  list can be saved as a manifest, edited, then run:
+#### Previewing a manifest
 
+Put `PREVIEW` where the manifest should stop, and run it as usual. Lines above
+are carried out, and nothing from there on is:
+
+```text
+TAG=Travel
+PREVIEW
+"My vacation"
+FILEFOLDER=~/My Vacation
+```
+
+`foo.txt.preview`, beside the manifest, is itself a manifest. After a comment
+saying how to run it, it has:
+
+* The settings in effect at `PREVIEW` (here `LIBRARY` and `TAG`), from the
+  command line and the lines above. Those from configuration files aren't
+  written, as they apply again when it is run
+* The remaining lines as you wrote them, comments too, but with each media
+  folder replaced by the files it would load, one per line:
+
+  ```text
+  ## FILEFOLDER=~/My Vacation (files: 2)
+  "My vacation"
+  ~/My Vacation/beach.jpg
+  "My vacation"
+  ~/My Vacation/sunset.jpg
+
+  ## Ignored during FILEFOLDER processing (not media):
+  # ~/My Vacation/packing list.txt
   ```
-  sil PREVIEW 'FILEFOLDER=~/Pictures/Sunsets' > list.txt
-  sil TAG=Wallpaper list.txt
-  ```
+
+Edit it, eg to remove files or change a title, then rename it to end in `.txt`,
+in the same folder, and run that:
+
+```
+mv foo.txt.preview review.txt && sil review.txt
+```
+
+* `NAME`, or a line in quotes, for a folder is repeated above each of its files.
+  When removing a file, remove its title too, or it names the next file
+* For a file already stored under another name, running the preview asks before
+  replacing it, where the folder itself would keep the old name. With `HEADLESS`,
+  the old name is kept, and the file listed in the error log
+* A folder that can't be loaded keeps its line, after a comment saying why. So
+  does every folder while `REMOVE` or `UNTAG` is set
+* Each run replaces `foo.txt.preview`, so rename one you have edited
+* `sil PREVIEW foo.txt` carries the settings given with it into the preview, and
+  touches no library. `LIBRARY` is only in it if given on the command line
+* `PREVIEW=off` in a manifest does nothing, so the line can be left in place
+
+#### Previewing a folder
+
+Only the files' full paths go to STDOUT, one per line in load order, so the list
+can be saved as a manifest, edited, then run:
+
+```
+sil PREVIEW 'FILEFOLDER=~/Pictures/Sunsets' > list.txt
+sil TAG=Wallpaper list.txt
+```
 
 * What the load would skip or ignore, and the number of files and their total
   file size for each kind, are shown as messages (STDERR)
 * No library is needed, created or changed, so it doesn't say which files are
   already stored, or would be `DUPE`
-* A manifest is previewed whole, as if `PREVIEW` were its first line:
-  `sil PREVIEW foo.txt` writes `foo.txt.preview`, with the settings given on the
-  command line. Folders given with it are listed first
-* Halts, doing nothing, if given with a URI, `REMOVE`, `UNTAG` or any other
-  action, eg `CHECK`, or with neither a folder nor a manifest
 * Settings such as `TAG` and `SHRINK` are allowed, so `PREVIEW` can be added
   to a command to see what it would load. They aren't in the list, so give them
-  again when running it. A manifest's preview does include them
+  again when running it
 * `NAME` isn't in the list either, and a note says so, as in a manifest it would
-  name one file only. Load the folder itself to use it. For an edited list, use
-  `AUTOTITLE`: `sil 'AUTOTITLE=Sunset wallpaper' list.txt` names each newly
-  stored image or video (for audio, `AUDIOAUTOTITLE`)
+  name one file only. To use it, load the folder itself, or put both in a
+  manifest and preview that. For an edited list, use `AUTOTITLE`:
+  `sil 'AUTOTITLE=Sunset wallpaper' list.txt` names each newly stored image or
+  video (for audio, `AUDIOAUTOTITLE`)
+* A path that can't be a manifest line, as it holds a line break or ends in a
+  space, is a warning, and isn't listed
+
+#### On the command line
+
+* Folders and manifests can be given together; the folders are listed first
+* Halts, doing nothing, if given with a URI, `REMOVE`, `UNTAG` or any other
+  action, eg `CHECK`, or with neither a folder nor a manifest
 * A file or folder that can't be read is a warning, and the exit status is 1, as
-  it would be for the load. A path that can't be a manifest line, as it holds a
-  line break or ends in a space, is also a warning, and isn't listed
+  it would be for the load
 
 ## REFETCH
 

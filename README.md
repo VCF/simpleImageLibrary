@@ -16,8 +16,10 @@ of standard open source tools, and aims to stay simple.
 * **Formats**: JPEG, PNG, GIF, WebP, BMP, TIFF and AVIF images, plus MP4, WebM
   and MOV videos. The format is judged by content, never by file suffix
 * **Folder loading**: every supported file in a folder tree (`FILEFOLDER`), or
-  only its images or videos (`IMAGEFOLDER`, `VIDEOFOLDER`). `PREVIEW` lists the
-  files first
+  only its images or videos (`IMAGEFOLDER`, `VIDEOFOLDER`)
+* **Look before loading** (`PREVIEW`): list the files a folder would load, or
+  have a manifest rewritten with its folders expanded into files, to review,
+  edit and run
 * **Batch loading** with manifest files, which also write a report and a
   ready-to-retry list of failures
 * **Duplicate detection** by visual fingerprint, so a rescaled or converted copy
@@ -132,6 +134,7 @@ The two differ in these ways:
 | Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
 | `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `ALBUMFOLDER`, `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
+| `PREVIEW` | Nothing is loaded: folders given are listed on screen, and each manifest is previewed whole | Nothing from its line on is carried out: the rest is written as a preview |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
 | Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun |
 
@@ -192,7 +195,7 @@ types are:
 | `FILEFOLDER` | Path | None | C M | Load every supported file (images, videos, audio) in a folder and those below it, each as if its path had been given, with the settings in effect. Hidden files, links to folders and SIL libraries are skipped, and files that aren't media are ignored, with a note. A `NAME` given with it names every file, numbered. Can't be used with `REMOVE` or `UNTAG` (`FOLDERFAIL`) |
 | `IMAGEFOLDER` | Path | None | C M | As `FILEFOLDER`, for still images only |
 | `VIDEOFOLDER` | Path | None | C M | As `FILEFOLDER`, for what moves: videos, and GIF, WebP and AVIF images with several frames |
-| `PREVIEW` | Flag | Off | C | List the full paths of the files that the `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER` given with it would load, changing nothing and needing no library. `sil PREVIEW 'FILEFOLDER=~/Pictures' > list.txt` makes a manifest you can edit, then run. `sil PREVIEW foo.txt` previews a whole manifest, as `foo.txt.preview`. Halts if given with a URI or any other action |
+| `PREVIEW` | Flag | Off | C M | Show what would be loaded, without loading it. In a manifest, eg `foo.txt`, nothing from its line on is carried out: the rest is written to `foo.txt.preview`, a manifest to review, edit and run, with the settings in effect, and each media folder replaced by the files it would load. `sil PREVIEW foo.txt` does so for the whole manifest. `sil PREVIEW 'FILEFOLDER=~/Pictures' > list.txt` lists a folder's files, by full path, as a manifest. On the command line it changes no library and needs none, and halts if given with a URI or any other action |
 
 ### Image recovery
 

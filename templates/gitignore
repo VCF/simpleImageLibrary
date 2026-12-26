@@ -8,6 +8,9 @@
 *.txt.err
 *.txt.md
 
+# Previews of manifests, written beside them (PREVIEW, REQ-18)
+*.txt.preview
+
 # Full paths of local sources, which show folder and user names (REQ-05)
 /images/localSources.txt
 

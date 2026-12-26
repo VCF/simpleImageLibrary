@@ -29,14 +29,14 @@ Not released: a version tag only.
   loaded from it, numbered. Files that already have a name keep it, without a
   question. If the load is stopped early, the files loaded so far are still
   named ([REQ-18], [REQ-16])
-* `PREVIEW` lists the files that `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER`
-  would load, changing nothing and needing no library. The list can be saved as
-  a manifest, edited, then run ([REQ-18])
-* A `PREVIEW` line in a manifest, eg `foo.txt`, stops it there: nothing from that
-  line on is carried out. The rest is written to `foo.txt.preview`, a manifest to
-  review, edit and run, with the settings in effect, and each media folder
-  replaced by the files it would load. `sil PREVIEW foo.txt` does so for the
-  whole manifest, without touching a library ([REQ-18], [REQ-06])
+* `PREVIEW` shows what would be loaded, without loading it ([REQ-18], [REQ-06]):
+  * As a line in a manifest, eg `foo.txt`, it stops the run there. The rest is
+    written to `foo.txt.preview`, a manifest to review, edit and run, with the
+    settings in effect, and each media folder replaced by the files it would load
+  * `sil PREVIEW foo.txt` does the same for the whole manifest, touching no
+    library
+  * `sil PREVIEW 'FILEFOLDER=~/Pictures' > list.txt` lists the files in a folder,
+    as a manifest. It needs no library
 * A local file's path can start `~/` in a manifest, for the home folder, as a
   folder's can ([REQ-03])
 * `@FolderName`, or `@DirName`, is the name of the folder a local file was loaded
