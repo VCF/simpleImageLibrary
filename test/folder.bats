@@ -193,6 +193,19 @@ silFolderRun() {
   grep -qF "$PICS/a  still.png" "$SIL_LIBRARY/images/localSources.txt"
 }
 
+# bats test_tags=TAG-06
+@test "@FolderName tags and names each file by the folder it is in" {
+  mkdir -p "$PICS/Rome/Old_Town"
+  makeStill "$PICS/top.png" 1
+  makeStill "$PICS/Rome/a.png" 2
+  makeStill "$PICS/Rome/Old_Town/b.png" 3
+  silFolderRun CLEANUNDERSCORE "TAG=Trips/@FolderName" "AUTOTITLE=@DirName - @BaseName" "FILEFOLDER=$PICS"
+  assert_success
+  assert_file_exists "$SIL_LIBRARY/tags/Trips/My Pics/My Pics - top.png"
+  assert_file_exists "$SIL_LIBRARY/tags/Trips/Rome/Rome - a.png"
+  assert_file_exists "$SIL_LIBRARY/tags/Trips/Old Town/Old Town - b.png"
+}
+
 @test "similar files in a folder are DUPE, and KEEPLARGER keeps the one with most pixels" {
   makeStill "$PICS/1.png" 1
   convert "$PICS/1.png" -resize 200% "$PICS/2.png"

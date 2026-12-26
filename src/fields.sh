@@ -3,7 +3,7 @@
 ## A '@Field' in a TAG or UNTAG value, an automatic tag (TAG-07) or an
 ## automatic name (REQ-17) is filled from the file it is applied to: from
 ## the file's metadata, by the field list (src/tagFields.tsv), or from
-## where the file came from (Base Name, Domain Name; TAG-06).
+## where the file came from (Base Name, Folder Name, Domain Name; TAG-06).
 ##
 ## Field keys are field names in lower case without their spaces, as they
 ## are requested: 'Album Artist' is 'albumartist', requested as
@@ -24,8 +24,17 @@ declare -ga _silFieldContexts=(Image Video Audio)
 ## SIL's own fields, read by SIL rather than named in the field list: key
 ## -> name. Each is for every kind of file (TAG-06's), unless
 ## _silFieldOwnKind names the one it is for (TAG-05's Source)
-declare -gA _silFieldOwn=([basename]="Base Name" [domainname]="Domain Name" [source]="Source")
+declare -gA _silFieldOwn=(
+    [basename]="Base Name"
+    [foldername]="Folder Name"
+    [domainname]="Domain Name"
+    [source]="Source"
+)
 declare -gA _silFieldOwnKind=([source]=Audio)
+
+## Other names a field can be requested by: key as requested -> field key.
+## They aren't listed in guidance, and placeholders use the field's name
+declare -gA _silFieldAlias=([dirname]=foldername)
 
 ## Fields whose value is read from the metadata by a function of their own
 ## (TAG-05): key -> 'function|what it reads', the second for the note when
@@ -59,9 +68,9 @@ declare -ga _silFieldMetaNames=()
 ## field used in several tags and a name is noted once
 declare -gA _silFieldNoted=()
 
-## The source given in this load, for TAG-06 (set by ingestURI): a URL or
-## local path. Empty for a hash or a copy, whose most recent recorded
-## source is used instead
+## The source given in this load, for TAG-06 (set by ingestURI): a URL, or
+## a local file's absolute path (localSourcePath). Empty for a hash or a
+## copy, whose most recent recorded source is used instead
 declare -g _silFieldSource=""
 
 ## Set by fieldFillText when it refuses: why, and for an unrecognized
@@ -135,7 +144,7 @@ function fieldsLoad {
 # Check the field list and the ignore list against the rules of TAG-04 and
 # TAG-06, for a test (or CHECK) to refuse lists that break them.
 # Globals:
-#   _silFieldContexts, _silFieldOwn
+#   _silFieldContexts, _silFieldOwn, _silFieldAlias
 # Arguments:
 #   $1 - Field list (default: _silFieldListFile)
 #   $2 - Ignore list (default: _silFieldIgnoreFile)
@@ -166,7 +175,7 @@ function fieldListProblems {
         fi
         key="${field// /}"
         key="${key,,}"
-        if [[ -n "${_silFieldOwn[$key]:-}" ]]; then
+        if [[ -n "${_silFieldOwn[$key]:-}${_silFieldAlias[$key]:-}" ]]; then
             printf "%s: '%s' is SIL's own field, not for the list\n" "$where" "$field"
             rv=1
         fi
@@ -284,9 +293,31 @@ function fileMetadata {
 }
 
 #######################################
+# A stored file's most recent recorded source, for TAG-06. A local file is
+# recorded there by name alone, so is given by its full path if one with
+# that name is recorded for it (localSourcesOf), the newest if several.
+# Arguments:
+#   $1 - Hash of the stored file
+# Outputs:
+#   A URL, an absolute path, or file:<name> to STDOUT; nothing if the file
+#   has no recorded source
+#######################################
+function latestSource {
+    local src path full=""
+    src="$(sourcesOf "$1" | tail -n 1)"
+    if [[ "$src" == file:* && "$src" != file://* ]]; then
+        while IFS= read -r path; do
+            [[ "$path" == /* && "${path##*/}" == "${src#file:}" ]] && full="$path"
+        done < <(localSourcesOf "$1")
+    fi
+    printf '%s\n' "${full:-$src}"
+}
+
+#######################################
 # Make a stored file the one fields are read from: its kind, its metadata,
 # and its source, as given in this load (_silFieldSource) or else its most
-# recent recorded one. Kept until another file or source is asked for.
+# recent recorded one (latestSource). Kept until another file or source is
+# asked for.
 # Globals:
 #   _silFieldSource; sets _silFieldHash, _silFieldSrc, _silFieldFileKind,
 #   _silFieldMeta, _silFieldMetaNames, _silFieldStore
@@ -297,7 +328,7 @@ function fileMetadata {
 #######################################
 function fieldsFor {
     local hash="$1" src="$_silFieldSource" file name value store
-    [[ -n "$src" ]] || src="$(sourcesOf "$hash" | tail -n 1)"
+    [[ -n "$src" ]] || src="$(latestSource "$hash")"
     [[ "$hash" == "$_silFieldHash" && "$src" == "$_silFieldSrc" ]] && return 0
     file="$(findStoredImage "$hash")" || return 1
     fieldsLoad
@@ -367,6 +398,30 @@ function sourceBaseName {
 }
 
 #######################################
+# The folder name a source gives (TAG-06): that of the folder holding a
+# local file, without the path above it. With CLEANUNDERSCORE, '_' becomes
+# a space. Not yet cleaned.
+# Arguments:
+#   $1 - Source: a URL, an absolute path, or file:<name> as recorded
+#   $2 - Name of the variable to receive the folder name
+# Returns:
+#   0 if the source has one, 1 if not (a URL, a file directly in '/', or
+#   one whose path isn't known)
+#######################################
+function sourceFolderName {
+    local _d
+    [[ "$1" == /* ]] || return 1
+    _d="${1%/*}"
+    ## localSourcePath keeps a path untidied if it has a '..' after a link
+    ## to a folder
+    [[ "$_d" == */ || "$_d" == */. || "$_d" == */.. ]] && _d="$(realpath -m -- "$_d")"
+    _d="${_d##*/}"
+    flagIsSet CLEANUNDERSCORE && _d="${_d//_/ }"
+    [[ -n "$_d" ]] || return 1
+    printf -v "$2" '%s' "$_d"
+}
+
+#######################################
 # The domain name of a URL source (TAG-06): its host, in lower case,
 # without a leading 'www.', a port, or a user name or password, with its
 # dots as '_', as tags don't allow '.'.
@@ -424,6 +479,7 @@ function fieldRaw {
     local -a _srcs
     case "$_key" in
         basename)   sourceBaseName "$_silFieldSrc" _v || return 1 ;;
+        foldername) sourceFolderName "$_silFieldSrc" _v || return 1 ;;
         domainname) sourceDomain "$_silFieldSrc" _v || return 1 ;;
         source)     _v="$_silFieldStore" ;;
         *)
@@ -463,9 +519,9 @@ function fieldCleanText {
 # A field's value, cleaned for a tag level (TAG-04: '/', ':' and ','
 # never make a new level or tag) or a name (REQ-17). A field with a reader
 # of its own (_silFieldReader, eg a year from a date) has it read first,
-# and has none, with a note, if it can't be (TAG-05). A base name is first
-# cleaned as a name, and has none if REQ-16 refuses it (TAG-06). A change
-# is a note, as the user didn't type the value.
+# and has none, with a note, if it can't be (TAG-05). A base or folder
+# name is first cleaned as a name, and has none if REQ-16 refuses it
+# (TAG-06). A change is a note, as the user didn't type the value.
 # Arguments:
 #   $1 - Field key
 #   $2 - 'tag' or 'name'
@@ -488,7 +544,7 @@ function fieldValue {
         fi
         _fvRaw="$_fvV"
     fi
-    if [[ "$_fvKey" == basename ]]; then
+    if [[ "$_fvKey" == basename || "$_fvKey" == foldername ]]; then
         cleanName "$_fvV" _fvV quiet || return 1
     fi
     fieldCleanText "$_fvMode" "$_fvV" _fvV
@@ -559,6 +615,7 @@ function fieldFillText {
             _name="${BASH_REMATCH[1]}"
             _rest="${BASH_REMATCH[2]}"
             _key="${_name,,}"
+            _key="${_silFieldAlias[$_key]:-$_key}"
             if [[ -z "${_silFieldName[$_key]:-}" ]]; then
                 _silFieldFault="unrecognized @$_name tag field"
                 _silFieldUnknown="$_name"
@@ -667,6 +724,13 @@ function fieldGuidance {
         printf '* Base Name: %s\n' "$v"
     else
         printf '* Base Name: none\n'
+    fi
+    if fieldRaw foldername v; then
+        printf '* Folder Name: %s\n' "$v"
+    elif [[ "$_silFieldSrc" == file:* && "$_silFieldSrc" != file://* ]]; then
+        printf "* Folder Name: none (the file's full path isn't recorded)\n"
+    else
+        printf '* Folder Name: none\n'
     fi
     if fieldRaw domainname v; then
         printf '* Domain Name: %s\n' "$v"

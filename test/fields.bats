@@ -73,13 +73,15 @@ tagDirs() {
 @test "fieldListProblems refuses lists that break the rules" {
   printf 'Image\tMaker\tmake\nImage\tmaker\tother\nImage\tMaker\tx\n' > f1.tsv
   printf 'Image\tBase Name\tbn\nPhone\tModel\tmodel\nImage\tTwo  Spaces\ta\n' >> f1.tsv
-  printf 'Image\tLens\tlens*\nImage\tKit\tmake\nImage\tShort\nAudio\tSource\tsrc\n' >> f1.tsv
+  printf 'Image\tLens\tlens*\nImage\tKit\tmake\nImage\tShort\nAudio\tSource\tsrc\nAudio\tDir Name\tdn\nAudio\tFolder Name\tfn\n' >> f1.tsv
   printf 'Image\tsoftware*,le*ns\nImage\tlens*\nImage\tMAKE\n' > i1.tsv
   run fieldListProblems f1.tsv i1.tsv
   assert_failure
   assert_line --partial "'maker' is the same field as 'Maker'"
   assert_line --partial "'Maker' already has a row for Image"
   assert_line --partial "'Base Name' is SIL's own field"
+  assert_line --partial "'Dir Name' is SIL's own field"
+  assert_line --partial "'Folder Name' is SIL's own field"
   assert_line --partial "'Source' is SIL's own field"
   assert_line --partial "context 'Phone' isn't one of"
   assert_line --partial "field 'Two  Spaces' must be letters and digits"
@@ -190,6 +192,7 @@ tagDirs() {
   assert_line "Did you mean @Band?"
   assert_line "Tag fields related to this file:"
   assert_line "* Base Name: Star Boogie"
+  assert_line "* Folder Name: me"
   assert_line "* Domain Name: none (a local file)"
   assert_line "* Supported fields not in this file: Maker"
   assert_line "* Unsupported fields in this file: TPE1, PX1"
@@ -291,6 +294,119 @@ EOF
   assert_equal "$out" "Unknown Base Name"
 }
 
+@test "sourceFolderName takes only the folder holding a local file" {
+  local src want
+  while IFS='|' read -r src want; do
+    out=""
+    sourceFolderName "$src" out
+    assert_equal "$out" "$want"
+  done <<'EOF'
+/home/me/My  Photos/Rome 2.0/a.jpg|Rome 2.0
+/home/me/Big_Red/a.jpg|Big_Red
+/Top/a.jpg|Top
+/home/me/Trip//a.jpg|Trip
+EOF
+  for src in /a.jpg //a.jpg "file:a.jpg" "https://example.com/Rome/a.jpg" "file:///Rome/a.jpg" ""; do
+    run sourceFolderName "$src" out
+    assert_failure
+  done
+  SIL_CLEANUNDERSCORE=1
+  sourceFolderName "/home/me/Big_Red/a.jpg" out
+  assert_equal "$out" "Big Red"
+}
+
+@test "a folder reached by '..' after a link to a folder has its real name" {
+  mkdir -p "Real One/below" "links here"
+  ln -s "../Real One/below" "links here/in"
+  cp "$DATA/transparent.png" "Real One/x.png"
+  silRun "TAG=In/@FolderName" "links here/in/../x.png"
+  assert_success
+  assert_output --partial "Tagged: In/Real One"
+}
+
+@test "@FolderName, in any case or as @DirName, is cleaned as @BaseName is" {
+  _silFieldSource="/home/me/Rome: Day 2.0!/a.png"
+  fieldsFor "$plasma"
+  for text in @FolderName @foldername @DirName @DIRNAME; do
+    fieldFillText "$text" tag out 2> /dev/null
+    assert_equal "$out" "Rome Day 20"
+  done
+  fieldFillText "@DirName" name out 2> /dev/null
+  assert_equal "$out" "Rome Day 2.0"
+
+  ## None: a folder name that a name can't be, a URL, and a file in '/'
+  for _silFieldSource in "/x/CON/a.png" "https://example.com/Rome/a.png" "/a.png"; do
+    fieldsFor "$plasma"
+    fieldFillText "Trips - @DirName" tag out 2> /dev/null
+    assert_equal "$out" "Trips - Unknown Folder Name"
+    fieldFillText "@DirName|Elsewhere" tag out 2> /dev/null
+    assert_equal "$out" "Elsewhere"
+  done
+}
+
+@test "@FolderName of a relative path is its folder, or the current one" {
+  silRun "TAG=In/@FolderName" "in put/Clear One.png"
+  assert_success
+  assert_output --partial "Tagged: In/in put"
+  cd "in put"
+  silRun "TAG=Here/@DirName" "Clear One.png"
+  assert_success
+  assert_output --partial "[DUPE]"
+  assert_output --partial "Tagged: Here/in put"
+}
+
+@test "@FolderName in a manifest is from the manifest's folder, not the current one" {
+  mkdir -p "My Trips"
+  cp "$DATA/transparent.png" "My Trips/one.png"
+  printf 'TAG=In/@FolderName\none.png\n' > "My Trips/list.txt"
+  silRun "My Trips/list.txt"
+  assert_success
+  assert_output --partial "Tagged: In/My Trips"
+}
+
+@test "a stored file's @FolderName is from its latest recorded path, and none without it" {
+  mkdir -p "Rome" "Oslo"
+  cp "$DATA/transparent.png" "Rome/a b.png"
+  cp "$DATA/transparent.png" "Oslo/a b.png"
+  silRun "Rome/a b.png" "Oslo/a b.png"
+  assert_success
+  local hash
+  hash="$(sed -n 's/^\([0-9a-f]*\) .*Rome.*/\1/p' "$SIL_LIBRARY/images/localSources.txt")"
+  silRun "TAG=In/@FolderName" "$hash"
+  assert_success
+  assert_output --partial "Tagged: In/Oslo"
+
+  ## A path of another name isn't that source's
+  sourceRecord "$hash" "file:other.png"
+  run latestSource "$hash"
+  assert_output "file:other.png"
+  ## A URL recorded later is the source, and has no folder
+  sourceRecord "$hash" "https://example.com/Bergen/a%20b.png"
+  run latestSource "$hash"
+  assert_output "https://example.com/Bergen/a%20b.png"
+
+  ## As in a clone of the library
+  rm "$SIL_LIBRARY/images/localSources.txt"
+  sourceRecord "$hash" "file:last.png"
+  silRun "TAG=Clone/@FolderName, Bad/@Nope" "$hash"
+  assert_failure
+  assert_output --partial "Tagged: Clone/Unknown Folder Name"
+  assert_output --partial "* Folder Name: none (the file's full path isn't recorded)"
+}
+
+@test "the same file under one source name is read again when its path changes" {
+  sourceRecord "$plasma" "file:a.png"
+  localSourceRecord "$plasma" "/x/Rome/a.png"
+  _silFieldSource=""
+  fieldsFor "$plasma"
+  fieldFillText "@FolderName" tag out
+  assert_equal "$out" "Rome"
+  localSourceRecord "$plasma" "/x/Oslo/a.png"
+  fieldsFor "$plasma"
+  fieldFillText "@FolderName" tag out
+  assert_equal "$out" "Oslo"
+}
+
 # --- automatic tags ---------------------------------------------------
 # bats file_tags=TAG-07
 
@@ -345,6 +461,8 @@ EOF
   assert_failure
   assert_output --partial "[!] AUTOTAG 'Pics/@Artst': unrecognized @Artst tag field"
   assert_output --partial "Supported fields: Album, Album Artist, Artist, Base Name, Composer,"
+  assert_output --partial "Folder Name,"
+  refute_output --partial "Dir Name"
   assert_output --partial "Set in: command line"
   assert_output --partial "SIL stopped: an automatic tag applies to every file that follows"
   refute_output --partial "[ADDED]"

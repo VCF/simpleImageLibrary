@@ -155,9 +155,14 @@ The tag parameter defines one or more tags within the library
 * `@Field` fills a level, or part of one, from the image being tagged
   (`TAG-04`): `TAG=Sites/@DomainName` tags an image from
   `https://www.example.com/a.jpg` as `Sites/example_com`
-  * The fields: `@BaseName`, the source's file name without its suffix, and
-    `@DomainName`, a URL's host with its dots as `_` (`TAG-06`). Names match
-    in any case
+  * The fields: `@BaseName`, the source's file name without its suffix;
+    `@FolderName` (alias `@DirName`), the name of the folder holding a local
+    file; and `@DomainName`, a URL's host with its dots as `_` (`TAG-06`).
+    Names match in any case
+  * `@FolderName` is that folder's name only, never the path above it. For an
+    image already stored, it needs the full path SIL recorded when loading it,
+    which stays out of git, so a clone of the library doesn't have it. The tag
+    itself is shared as any other is
   * Fields mix with literal text: `TAG=Files/@DomainName - @BaseName`
   * `|` joins alternatives, the first with a value used:
     `@BaseName|@DomainName`. The last may be literal text, used when none has a
@@ -586,8 +591,8 @@ The default names a song by its title tag, or else by its file name
 
 Read underscores as spaces in names SIL takes from file names and URLs
 
-* On: `@BaseName` (`TAG-06`), wherever it is used, has `_` replaced by a space
-  before it is cleaned. `Pat_Benatar_-_Shadows.png` gives `Pat Benatar -
+* On: `@BaseName` and `@FolderName` (`TAG-06`), wherever they are used, have `_`
+  replaced by a space before they are cleaned. `Pat_Benatar_-_Shadows.png` gives `Pat Benatar -
   Shadows`
 * Underscores typed in `TAG`, `NAME` and other values, and those in a file's
   metadata, are always kept
@@ -1001,6 +1006,13 @@ each as if its path had been given: images, animations, videos and audio
 * Audio is loaded as single files are, with no cover or CD mark added, so tracks
   without a mark of a CD or store will be shared through git (`REQ-10`). One
   warning counts them. For ripped CDs, use `ALBUMFOLDER`
+
+#### Tagging by subfolder
+
+`sil 'TAG=Trips/@FolderName' 'FILEFOLDER=~/Photos'` tags each file with the name
+of the folder it is in: `~/Photos/Rome/a.jpg` is tagged `Trips/Rome`. Only the
+last folder counts, so `~/Photos/Rome/Food/b.jpg` is tagged `Trips/Food`, and a
+file directly in `~/Photos` is tagged `Trips/Photos`
 
 #### Naming a folder's files
 

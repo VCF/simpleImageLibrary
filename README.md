@@ -161,7 +161,7 @@ types are:
 
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
-| `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF` are reserved. `@Field` fills a level from the file, eg `Sites/@DomainName`; `@BaseName|Unnamed` falls back to the next with a value |
+| `TAG`, `TAGS` | Tags | None | C M | Tags to apply, comma separated. `/` or `:` separates levels of a hierarchy, eg `Animal/Dog`. Case-insensitive. `Date`, `Untagged`, `SILCOPY`, `SILMOVE`, `SILREMOVE`, `SILREFETCH` and `SILMAKEGIF` are reserved. `@Field` fills a level from the file, eg `Sites/@DomainName`, or `Trips/@FolderName` for a local file's folder; `@BaseName|Unnamed` falls back to the next with a value |
 | `UNTAG`, `UNTAGS` | Tags | None | C M | Tags to remove from images already in the library. `*` removes all but the date tag. Takes `@Field`s as `TAG` does |
 | `AUTOTAG` | Tags | None | G L C M | Tags, as `TAG` with `@Field`s, given to every file when first stored or refetched (`REFETCH`), unless the setting for its kind below has a value |
 | `IMAGEAUTOTAG` | Tags | None | G L C M | As `AUTOTAG`, for images and videos, in its place |
@@ -169,7 +169,7 @@ types are:
 | `AUTOTITLE` | Name | None | G L C M | A name, as `NAME` with `@Field`s, given to every file when first stored without a `NAME`, or refetched (`REFETCH`) with no name, unless the setting for its kind below has a value, eg `@BaseName` |
 | `IMAGEAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for images and videos, in its place |
 | `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |
-| `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
+| `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names, folders and URLs (`@BaseName`, `@FolderName`) |
 | `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only, or to every file of the next folder (`FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER`). `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE`. `SOURCE -> !TARGET` removes the alias |
 | `SEEALSO` | `SOURCE -> TARGET` | None | C M | Put a "see also" link to tag `TARGET` in tag `SOURCE`'s folder, eg `SOURCE/See also - Sad`, pointing the way to a related tag. Not an alias: holds and counts no images. `SOURCE -> !TARGET` removes it |

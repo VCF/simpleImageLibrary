@@ -110,6 +110,7 @@ def test_at_lists_the_fields_a_file_has_with_values_then_those_it_lacks(page):
         # Cleaned as SIL will make it
         ("@Composer", "Composer: Ann OBrienSmith", False),
         ("@BaseName", "Base Name: filled in by SIL", False),
+        ("@FolderName", "Folder Name: filled in by SIL", False),
         ("@DomainName", "Domain Name: filled in by SIL", False),
         ("@AlbumArtist", "Album Artist: none", True),
         ("@Genre", "Genre: none", True),
@@ -126,10 +127,11 @@ def test_at_lists_the_fields_a_file_has_with_values_then_those_it_lacks(page):
 def test_fields_no_target_file_supports_come_last_dimmed(page):
     open_audio(page)
     listed = menu_type(page, "", "@")
-    assert listed[:2] == [("@BaseName", "Base Name: filled in by SIL", False),
+    assert listed[:3] == [("@BaseName", "Base Name: filled in by SIL", False),
+                          ("@FolderName", "Folder Name: filled in by SIL", False),
                           ("@DomainName", "Domain Name: filled in by SIL", False)]
-    assert listed[2] == ("@Artist", "Artist: audio only", True)
-    assert all(dim for _, _, dim in listed[2:])
+    assert listed[3] == ("@Artist", "Artist: audio only", True)
+    assert all(dim for _, _, dim in listed[3:])
 
 
 def test_for_several_files_each_field_gives_the_share_having_it(page):
@@ -217,6 +219,8 @@ def test_a_refused_field_tag_typed_in_the_selection_bar_is_not_queued(page, text
     ("Zed", "@Genre|@Album", "→ Unknown Genre"),
     # Parts the page can't know stay as written
     ("Zed", "Files/@BaseName", "→ Files/@BaseName"),
+    ("Zed", "Trips/@FolderName", "→ Trips/@FolderName"),
+    ("Zed", "@Album|@DirName|None", "→ @FolderName|None"),
     ("Zed", "@Title|@BaseName", "→ Zed"),
     ("Zed", "@Album|@BaseName", "→ @BaseName"),
     # The library's spelling of a tag it already has
@@ -235,6 +239,17 @@ def test_field_names_are_queued_in_sils_spelling(page):
     page.el("#tmInput").send_keys(Keys.ENTER)
     page.wait(lambda d: not page.visible("#tagMenu"))
     assert queued(page)[0]["tags"] == ["audio/@Artist"]
+
+
+def test_dirname_is_not_listed_but_is_queued_as_foldername(page):
+    open_audio(page)
+    # Typed in full, it is only the field tag, which Enter takes
+    assert menu_type(page, "Zed", "Trips/@dirname") == [
+        ("Trips/@FolderName", "→ Trips/@FolderName", False)]
+    page.el("#tmInput").send_keys(Keys.ENTER)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    assert queued(page)[0]["tags"] == ["Trips/@FolderName"]
+    assert "TAG=Trips/@FolderName" in pending_manifest(page)
 
 
 def test_the_selection_bar_shows_a_field_tag_chip_with_its_previews(page):

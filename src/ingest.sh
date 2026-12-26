@@ -715,13 +715,17 @@ function ingestURI {
     requireImageTools
 
     kind="$(uriKind "$uri" "$base")"
-    ## The source fields (TAG-06) take a hash's recorded source instead
-    _silFieldSource="$uri"
-    [[ "$kind" == hash ]] && _silFieldSource=""
     path="$uri"
     if [[ "$kind" == path && -n "$base" && "$path" != /* ]]; then
         path="$base/$path"
     fi
+    ## For the source fields (TAG-06), which take a hash's recorded source
+    ## instead, and need a local file's folder
+    case "$kind" in
+        hash) _silFieldSource="" ;;
+        path) _silFieldSource="$(localSourcePath "$path")" ;;
+        *)    _silFieldSource="$uri" ;;
+    esac
 
     if [[ "$kind" == hash ]]; then
         if ! findStoredPrefix "$uri" stored; then

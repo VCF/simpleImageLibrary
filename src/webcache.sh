@@ -388,7 +388,7 @@ function webCacheUpdate {
 # The supported tag fields, as JSON, for the page to check and preview
 # field tags (WEB-33): each [name as SIL spells it, [kinds of file], [source
 # names]], in the field list's order, then SIL's own (Source, Base Name,
-# Domain Name), which have no source names.
+# Folder Name, Domain Name), which have no source names.
 # Globals:
 #   _silFieldListFile, _silFieldName, _silFieldKind, _silFieldSources,
 #   _silFieldOwn, _silFieldContexts
@@ -407,7 +407,7 @@ function webFieldsJs {
         [[ -n "${seen[$key]:-}" ]] || keys+=("$key")
         seen[$key]=1
     done < "$_silFieldListFile"
-    keys+=(source basename domainname)
+    keys+=(source basename foldername domainname)
     for key in "${keys[@]}"; do
         kinds=""
         srcs=""

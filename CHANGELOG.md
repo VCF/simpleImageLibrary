@@ -28,6 +28,16 @@ See these documents for more detail:
 * `PREVIEW` lists the files that `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER`
   would load, changing nothing and needing no library. The list can be saved as
   a manifest, edited, then run ([REQ-18])
+* `@FolderName`, or `@DirName`, is the name of the folder a local file was loaded
+  from, for tags and automatic names: `TAG=Trips/@FolderName` with `FILEFOLDER`
+  tags files by subfolder. Never the path above it. `CLEANUNDERSCORE` applies to
+  it ([TAG-06])
+* WebSIL: `@FolderName` can be queued as a tag, as `@BaseName` can ([WEB-33])
+
+### Changed
+
+* The next `BUILDWEB` reads every audio file again, once, as the list of tag
+  fields has changed ([WEB-34])
 
 ### Fixed
 
@@ -676,6 +686,8 @@ The initial release.
 [WEB-26]: docs/requirements.md#web-26
 [WEB-27]: docs/requirements.md#web-27
 [WEB-32]: docs/requirements.md#web-32
+[WEB-33]: docs/requirements.md#web-33
+[WEB-34]: docs/requirements.md#web-34
 [WEB-35]: docs/requirements.md#web-35
 [WEB-39]: docs/requirements.md#web-39
 [WEB-40]: docs/requirements.md#web-40

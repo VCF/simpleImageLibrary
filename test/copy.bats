@@ -135,6 +135,18 @@ $png $TEST_SANDBOX/more  pics/again.png"
   assert_line "b/images/localSources.txt:2"
 }
 
+# bats test_tags=TAG-06
+@test "a copy's @FolderName is from the path recorded for its latest source" {
+  mkdir "more  pics"
+  cp "$PROJECT_ROOT/test/data/images/plasma.png" "more  pics/again.png"
+  "$sil" LIBRARY=a "more  pics/again.png" 2> /dev/null
+  printf 'AUTOTAG=From/@FolderName\n' >> b/sil.conf
+  printf 'COPY a -> b\n%s\n' "$png" > m.txt
+  run "$sil" m.txt
+  assert_success
+  assert_link_exists "b/tags/From/more pics/$png.png"
+}
+
 # bats test_tags=REQ-05
 @test "a MOVE that can't record a path keeps the original" {
   rm b/.gitignore

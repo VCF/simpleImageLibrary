@@ -82,9 +82,9 @@ Tags and images:
 
 Fields: @Field in TAG, UNTAG and the automatic settings is filled from the
 file, eg TAG=Sites/@DomainName; @BaseName|Unnamed uses the first with a value.
-Fields: @BaseName (file name), @DomainName (site); for audio @Artist,
-  @AlbumArtist, @Album, @Disc, @Track, @Title, @Genre, @Composer,
-  @PublishedYear, @OriginalYear, @Source (store)
+Fields: @BaseName (file name), @FolderName (its folder's name; alias @DirName),
+  @DomainName (site); for audio @Artist, @AlbumArtist, @Album, @Disc, @Track,
+  @Title, @Genre, @Composer, @PublishedYear, @OriginalYear, @Source (store)
   AUTOTAG=TAGS         Tags given to every file when first stored, or
                        fetched again by REFETCH
   IMAGEAUTOTAG=TAGS    As AUTOTAG, for images and videos, in its place
@@ -97,7 +97,8 @@ Fields: @BaseName (file name), @DomainName (site); for audio @Artist,
   IMAGEAUTOTITLE=NAME  As AUTOTITLE, for images and videos, in its place
   AUDIOAUTOTITLE=NAME  As AUTOTITLE, for audio, in its place (default
                        @Title|@BaseName)
-  CLEANUNDERSCORE      Read _ as a space in @BaseName (default off)
+  CLEANUNDERSCORE      Read _ as a space in @BaseName and @FolderName
+                       (default off)
 
 Shrinking:
   MAXEDGE=PIXELS       Most pixels along a still image's longest edge, eg 1920;

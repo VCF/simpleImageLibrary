@@ -10,8 +10,9 @@
 #            commas, in order of preference. Matched in any case
 #
 # A field may have one row per context. Within one context, a source name
-# belongs to one field at most. Base Name and Domain Name are SIL's own
-# (TAG-06), and can't be listed here. test/fields.bats checks these rules
+# belongs to one field at most. Base Name, Folder Name (also requested
+# as Dir Name) and Domain Name are SIL's own (TAG-06), and can't be listed
+# here. test/fields.bats checks these rules
 Audio	Artist	artist,TPE1,©ART
 Audio	Album Artist	album_artist,albumartist,album artist,TPE2,aART
 Audio	Album	album,TALB,©alb

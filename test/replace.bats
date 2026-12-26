@@ -918,6 +918,17 @@ https://example.com/old.png
   done
 }
 
+# bats test_tags=TAG-06
+@test "REFETCH of a hash fills @FolderName from the path it fetched" {
+  mkdir "My  Trip"
+  cp small.png "My  Trip/a.png"
+  processURI "My  Trip/a.png" 2> /dev/null
+  SIL_AUTOTAG="In/@FolderName" SIL_REFETCH=1
+  run processURI "$SMALL"
+  assert_success
+  assert_output --partial "Tagged: In/My Trip"
+}
+
 @test "REFETCH that replaces an image keeps its name and tags, adding automatic tags" {
   stubFetch
   SIL_TAG="Old  Tag"

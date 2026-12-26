@@ -736,6 +736,8 @@
    */
   /** @type {Map<string, Field>} Fields by key, the requested name lowercased, as SIL keys them. */
   const fields = new Map();
+  /** Other names a field can be requested by, as SIL's _silFieldAlias: key as typed -> field key. */
+  const FIELD_ALIAS = new Map([['dirname', 'foldername']]);
   /** Lowercased source name -> field key, to suggest @Artist for @TPE1. */
   const fieldBySource = new Map();
   /** Rule text -> parseRule's answer, as previews ask often. */
@@ -767,6 +769,16 @@
       fields.set(key, { name, req, kinds: new Set(kinds) });
       for (const src of sources) if (!fieldBySource.has(src.toLowerCase())) fieldBySource.set(src.toLowerCase(), key);
     }
+  }
+
+  /**
+   * The key of a field as typed, in any case, or by another name for it.
+   * @param {string} name - eg 'DirName', without the '@'
+   * @returns {string} eg 'foldername'; may be no field's key
+   */
+  function fieldKey(name) {
+    const key = name.toLowerCase();
+    return FIELD_ALIAS.get(key) || key;
   }
 
   /**
@@ -813,8 +825,8 @@
    * @param {Img} im
    * @param {string} key - Field key
    * @returns {(string|null|undefined)} null if the file has none;
-   *     undefined if the page can't know (Base Name and Domain Name come
-   *     from where the file was loaded, which the page doesn't have)
+   *     undefined if the page can't know (Base Name, Folder Name and Domain
+   *     Name come from where the file was loaded, which the page doesn't have)
    */
   function fieldRaw(im, key) {
     const m = im.meta;
@@ -859,7 +871,7 @@
       const keys = [];
       let fb = null;
       for (;;) {
-        const key = m[1].toLowerCase();
+        const key = fieldKey(m[1]);
         if (!fields.has(key)) {
           const hint = fieldBySource.get(key);
           return { fault: `@${m[1]} isn't a tag field` + (hint ? `. Did you mean @${fields.get(hint).req}?` : '') };
@@ -897,7 +909,8 @@
   /**
    * Check and clean a field tag as typed (TAG-04): levels split on '/' or
    * ':', spaces tidied, literal text cleaned as a new tag is, and fields
-   * written with SIL's spelling, so '@ARTIST' and '@Artist' queue as one.
+   * written with SIL's spelling, so '@ARTIST' and '@Artist' queue as one,
+   * as do '@DirName' and '@FolderName'.
    * @param {string} text
    * @returns {{rule: string, levels: Object[][], fault: ?string}} The
    *     rule, its levels' parts, and why SIL would refuse it (null if not)
@@ -1567,7 +1580,7 @@
         const start = caret - m[2].length - 1;
         const entries = fieldEntries(m[2], opts.fields()).map((it) => ({ ...it, start, end: caret }));
         // A name matching no field shows why SIL would refuse it
-        return fields.has(m[2].toLowerCase()) || !entries.length ? [whole(), ...entries] : entries;
+        return fields.has(fieldKey(m[2])) || !entries.length ? [whole(), ...entries] : entries;
       }
       return isFieldTag(raw) ? [whole()] : null;
     }

@@ -1570,6 +1570,7 @@ fields themselves are added by other requirements ([TAG-05](#tag-05),
         @Producer tag field.
         Tag fields related to this file:
         * Base Name: Star Boogie
+        * Folder Name: Pictures
         * Domain Name: none (a local file)
   ```
 
@@ -1812,7 +1813,8 @@ a manifest can file downloads by site, or files by their names:
   * It is cleaned as Base Name is. A URL, or a file directly in `/`, has none
   * For a stored file, it comes from the full path recorded for that source in
     `images/localSources.txt` ([REQ-05](#req-05)). With no path recorded (eg in
-    a clone) it has none
+    a clone) it has none. If several recorded paths have that source's file
+    name, the newest is used
   * Full paths are kept out of git, but a tag is shared as any other is, so a
     folder name is shared only when the user asks for it as a tag or name
   * `@DirName` is the same field by another name, so its placeholder is also
@@ -1899,7 +1901,7 @@ Tags a library applies to every file it loads, filled from the file's fields
 
     ```
     [!] AUTOTAG 'Sites/@Domian': unrecognized @Domian tag field
-        Supported fields: Base Name, Domain Name
+        Supported fields: Base Name, Folder Name, Domain Name
         Set in: ~/Pictures/sil/sil.conf line 3
         SIL stopped: an automatic tag applies to every file that follows
     ```

@@ -130,7 +130,7 @@ function mp3WithCover {
   fields="$(grep '^"fields":' "$SIL_LIBRARY/web/audioData.js")"
   assert_regex "$fields" '^"fields":\[\["Artist",\["Audio"\],\["artist","TPE1","©ART"\]\],'
   assert_regex "$fields" '\["Album Artist",\["Audio"\],\["album_artist","albumartist","album artist","TPE2","aART"\]\]'
-  assert_regex "$fields" ',\["Source",\["Audio"\],\[\]\],\["Base Name",\["Image","Video","Audio"\],\[\]\],\["Domain Name",\["Image","Video","Audio"\],\[\]\]\],$'
+  assert_regex "$fields" ',\["Source",\["Audio"\],\[\]\],\["Base Name",\["Image","Video","Audio"\],\[\]\],\["Folder Name",\["Image","Video","Audio"\],\[\]\],\["Domain Name",\["Image","Video","Audio"\],\[\]\]\],$'
 }
 
 @test "a library without audio gets an empty audioData.js and no audio counts" {
