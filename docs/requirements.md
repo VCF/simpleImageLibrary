@@ -367,19 +367,63 @@ Each stored image has two identifiers with different jobs:
     under git ([REQ-10](#req-10))
 * It contains hashes, not paths, so a library can be moved or renamed freely
 * A new image is compared against every fingerprint in the index at the
-  `THRESHOLD` similarity
-  * No match: the image is new, and is stored and added to the index
-  * One or more matches: the image is a `DUPE` ([REQ-08](#req-08)) of the
-    closest match (fewest differing bits). The existing image is kept, the new
+  `THRESHOLD` similarity. Matches are only candidates, each confirmed by
+  comparing the pictures themselves ([Confirming a match](#confirming-a-match),
+  below)
+  * No confirmed match: the image is new, and is stored and added to the index
+  * One or more: the image is a `DUPE` ([REQ-08](#req-08)) of the closest
+    confirmed match (fewest differing bits). The existing image is kept, the new
     one discarded, and remaining operations (eg tagging) apply to the existing
     image, unless `KEEPLARGER` replaces it (below)
 * The index can be regenerated from the stored images at any time
   ([REQ-09](#req-09))
 
+## Confirming a match
+
+A fingerprint keeps only which parts of a picture are lighter than the rest, so
+unrelated pictures can match: a drawing on a pale gradient and a night landscape
+are both "light above, dark below", and differed by 12 bits. A stricter
+`THRESHOLD` can't separate them, as true duplicates differ by up to 25 bits. The
+pictures' PSNR does: 2 dB for that pair, 33 dB or more for true duplicates
+
+* Candidates are taken closest first (fewest differing bits). The first whose
+  PSNR against the new file is at least `DUPEPSNR` is the match, and the rest
+  aren't compared
+* The new file is compared as fetched, before any shrinking, as `REFETCH` does,
+  with the same frame and scaling (`imagePsnr`, [REQ-07](#req-07))
+* A file whose result, as it would be stored, is byte for byte a stored image is
+  a `DUPE` of it, without a comparison
+* `KEEPLARGER` acts only on a confirmed match, so a different picture never
+  replaces a stored image
+* A `DUPE` found this way is reported with its PSNR beside the bits that differ,
+  as is an `UPGRADED`
+* If no candidate is confirmed, the file is stored as new (`ADDED` or `SHRINK`).
+  A note for each candidate gives its hash, the bits differing and the PSNR, and
+  the new file is given the `DUPETAG` tag, for review. If a later candidate is
+  confirmed, those passed over aren't mentioned
+* A candidate that can't be compared (eg its file is missing or unreadable) is
+  not a match, as a spare duplicate is easier to put right than a lost picture.
+  A warning names it, and if the file is stored as new it is given `DUPETAG` too
+* `DUPEPSNR=0` turns this off: the closest candidate is the match, uncompared,
+  and nothing is given `DUPETAG`
+* `DUPETAG` is a tag, by default `Check - Potential Duplicates`, or several, as
+  `TAG` takes them. It is applied with any `TAG` and automatic tags
+  ([TAG-07](#tag-07)), only to the newly stored file, and is a tag like any
+  other: `REMAP` and `LINK` apply, and the file isn't `Untagged`. Empty
+  (`DUPETAG=`), no tag is given, but the notes are still shown
+* It can be set in configuration files. A value refused as an automatic tag
+  would be (TAG-07) halts SIL in the same way
+* It covers `COPY` and `MOVE` ([REQ-14](#req-14)) too, with the target's
+  settings
+* It doesn't cover a URL already recorded as a source, which is a `DUPE` without
+  being fetched, nor audio, which is matched by ID ([AUD-02](#aud-02))
+* Limits: a cropped, bordered or recolored copy may be stored as new, and nearly
+  blank pictures (eg pages of text) may still be confirmed though they differ
+
 ## Replacing an image with a higher resolution duplicate
 
 With `KEEPLARGER` (see [parameters.md](./parameters.md)), a duplicate replaces
-the closest match if it has more pixels (width x height), as it would be stored
+its confirmed match if it has more pixels (width x height), as it would be stored
 (after [REQ-07](#req-07)), and both are still or both animated. Otherwise it is
 a `DUPE`
 
@@ -742,7 +786,7 @@ Successful outcomes, with their status tag:
 | SHRINK  | Recovered, shrunk or resized to a pixel limit ([REQ-07](#req-07)), and added |
 | UPGRADED | Recovered and replaced a duplicate with fewer pixels (`KEEPLARGER`, [REQ-05](#req-05)). Reported with the new hash and the old one |
 | REFETCHED | With `REFETCH`, a stored image was fetched again from its source, a URL or local file, and replaced by the result. The URI is its hash, or a source it records ([REQ-05](#req-05)). If the result is the same file as before, it says so, and nothing is replaced. Otherwise reported with the new hash and the old one, both file sizes, and how closely they matched (PSNR and fingerprint bits). For audio, a fetched file with the same ID but different bytes (eg new tags) replaced it ([AUD-02](#aud-02)) |
-| DUPE    | Already in the library: recovered and matched by fingerprint (reported with how many bits differ) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
+| DUPE    | Already in the library: recovered, matched by fingerprint and confirmed by PSNR (`DUPEPSNR`, [REQ-05](#req-05); reported with how many bits differ, and the PSNR) or, for audio, by ID ([AUD-02](#aud-02)), or a URL already recorded as a source and not downloaded (`REFETCH`). Reported with the existing image's hash; remaining operations (eg tagging) apply to the existing image |
 | FOUND   | A hash URI ([REQ-03](#req-03)) matched a stored image, or with `UNTAG` a known source or identical file did ([REQ-11](#req-11)); remaining operations apply to it |
 | REMOVED | The image was removed from the library (`REMOVE`, [REQ-11](#req-11)) |
 | COPIED  | The image was copied to another library (`COPY`, [REQ-14](#req-14)). Reported with the copy's hash, and its outcome in the target (eg `ADDED`, `DUPE`) |
@@ -1496,6 +1540,40 @@ exit status is 1 if a line above failed, a folder would be refused or isn't
 found, or a file or folder can't be read. If nothing above `PREVIEW` was carried
 out, logs from an earlier run ([REQ-08](#req-08)) are left as they are;
 otherwise the report says where the rest went
+
+<a id="req-19"></a>
+# REQ-19 Auditing past duplicates
+
+Before `DUPEPSNR` ([REQ-05](#req-05)), a file could be discarded as a duplicate
+of an unrelated picture. `tools/auditDupes.sh <library>` finds local files this
+may have happened to, and writes a manifest that loads them again
+
+* A utility script beside SIL, not a parameter: it is for a one-time review. It
+  uses SIL's own functions to compare pictures and find stored images
+* It never changes the library. It writes only the manifest, in the current
+  folder, or at a path given as a second argument. An existing file isn't
+  overwritten
+* Every path in `images/localSources.txt` is compared with each image recording
+  it. A path is a suspect if its PSNR is under `DUPEPSNR` (the library's setting,
+  or the default) for all of them. So a suspect loaded again, and now
+  stored as itself, isn't listed by a later audit
+* The manifest starts with comments saying what it is and how to use it, then
+  `LIBRARY=` as an absolute path. Suspects follow, grouped by the image they
+  were matched to, least alike first
+  * Before each group, comments give the stored image's hash, name and path
+  * Before each suspect, a comment gives its PSNR and the fingerprint bits
+    differing
+  * A suspect is a plain line, so the manifest can be run once reviewed. Lines
+    not wanted are deleted or commented out
+* Listed as comments, as they can't be judged: paths whose file is gone or can't
+  be read, and how many images have several sources with a URL among them, which
+  the audit doesn't fetch
+* Audio is skipped, as it is matched by ID ([AUD-02](#aud-02))
+* The stored image keeps the wrong source and any tags the discarded file gave
+  it, which SIL can't tell apart from its own. The manifest's header says so
+* It exits with 0 whether or not suspects are found, and 1 if the library can't
+  be read or the manifest can't be written. With no suspects, no manifest is
+  written
 
 # TAG-01 Tagging
 

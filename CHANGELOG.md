@@ -14,6 +14,15 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.15.0 - 2026-12-26
+
+Not released: a version tag only.
+
+### Internal
+
+* Requirements for confirming fingerprint matches by PSNR (`DUPEPSNR`,
+  `DUPETAG`) and for auditing past duplicates ([REQ-05], [REQ-19])
+
 ## 2.14.0 - 2026-12-26
 
 Not released: a version tag only.
@@ -681,6 +690,7 @@ The initial release.
 [REQ-16]: docs/requirements.md#req-16
 [REQ-17]: docs/requirements.md#req-17
 [REQ-18]: docs/requirements.md#req-18
+[REQ-19]: docs/requirements.md#req-19
 [TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
 [TECH-02]: docs/requirements.md#tech-02
