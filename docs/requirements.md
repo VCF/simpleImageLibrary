@@ -570,7 +570,9 @@ Both ways, a match is then replaced:
   after it is ignored with a warning, as `NAME` is
 * `FILEFOLDER`, `IMAGEFOLDER` and `VIDEOFOLDER` are likewise carried out at their
   line ([REQ-18](#req-18)), with the settings, and any `NAME`, given before it.
-  `PREVIEW` can't be set in a manifest, and is ignored with a warning
+* `PREVIEW` ends the run of a manifest at its line: nothing from there on is
+  carried out. The rest is written as a new manifest, `foo.txt.preview`, with its
+  media folders expanded ([REQ-18](#req-18)). `PREVIEW=off` has no effect
 * A line shaped like `NAME=VALUE` with an unrecognized `NAME` is reported and
   ignored, rather than treated as a file
 * A failed URI is reported and processing continues with the next line
@@ -926,7 +928,8 @@ date with `git pull`, and can add images themselves and `git push`
 * A library is git-ready from creation. New libraries (and `REBUILD`, for older
   ones) get these files from `templates/`:
   * `.gitignore` - excludes the `.tmp` folder, manifest log files (`*.txt.err`,
-    `*.txt.md`, [REQ-08](#req-08)), images replaced by `KEEPLARGER`
+    `*.txt.md`, [REQ-08](#req-08)) and previews (`*.txt.preview`,
+    [REQ-18](#req-18)), images replaced by `KEEPLARGER`
     (`replacedWithHigherRes/`) and the full paths of local sources
     (`images/localSources.txt`, [REQ-05](#req-05))
   * `.gitattributes` - merges `images/fingerprints.txt`, `images/sources.txt`,
@@ -1408,15 +1411,80 @@ each as if its path had been given:
   for each kind (still images, animations and videos, audio), go to STDERR
 * It needs no library, and neither creates, locks nor changes one. So it doesn't
   say which files are already stored
-* It is only for these three parameters. Given with a URI, a manifest or any
-  other action, SIL halts before doing anything, so a run with `PREVIEW` never
-  changes a library. For the same reason a manifest can't set it, and nor can
-  configuration files
+* It is only for these three parameters, and manifests (below). Given with a URI
+  or any other action, SIL halts before doing anything, so a run with `PREVIEW`
+  on the command line never changes a library. Configuration files can't set it
 * Settings (`TAG`, `SHRINK`, `LIBRARY` ...) are allowed and have no effect, so
   that `PREVIEW` can be added to the command it is a preview of
 * A `NAME` is allowed likewise, with a note that it isn't in the list: it can't
   be, as a `NAME` line names only the next file, and the list has only paths
 * A folder that would be refused, or isn't found, is reported as for a load
+
+## Preview of a manifest
+
+`PREVIEW` in a manifest means "look before acting": SIL does nothing from that
+line on, and writes what it would have done as a new manifest, to be reviewed,
+edited and run
+
+* For `foo.txt` the preview is `foo.txt.preview`, in the same folder, so relative
+  paths still work. The suffix stops it being run by accident, as `.err` does
+  ([REQ-08](#req-08)). It replaces any earlier one, once complete
+* Lines above `PREVIEW` are carried out as usual, and aren't in the preview
+* `sil PREVIEW foo.txt` previews the whole manifest, as if `PREVIEW` were its
+  first line, for each manifest given. It neither creates, locks nor changes a
+  library
+* A `PREVIEW` line is for its own manifest only: others on the command line run
+* If the preview can't be written, that is a failure, and still nothing from
+  `PREVIEW` on is carried out
+
+The preview holds, in order:
+
+* A comment header: the manifest, the date, how to run it, and that a title above
+  a file already stored under another name asks before replacing it, where the
+  folder itself would keep the old name. With `HEADLESS` the old name is kept
+  without asking, and the file listed in the error log
+* The settings in effect at `PREVIEW`, so that running the preview gives what the
+  rest of the manifest would have: `LIBRARY` first, if one is in use, then those
+  set by the command line or the lines above. Values from configuration files
+  aren't written, as they apply again when it is run. A `NAME` or `ALBUMART`
+  still waiting for its image or folder is kept for it
+* Every line below `PREVIEW` as it is written, comments and blank lines too, but
+  for media folders (below) and:
+  * Further `PREVIEW` lines, which are left out, or the preview couldn't be run
+  * A `LIBRARY` line that the manifest would have ignored, as URIs came before it
+    above `PREVIEW`. It is made a comment, or files would go to another library
+  * Lines after `STOPSIL`, which are copied with nothing expanded
+
+Each `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER` line becomes a block:
+
+* A comment with the line itself and the number of files, then the files in load
+  order, one per line. Paths start `~/` if the folder's did, and are otherwise
+  full paths
+* A `NAME` or quoted line for the folder is written above each file instead of
+  once, as in a manifest it names only the next file
+* Last, as comments, the files found but not loaded, by reason:
+
+  ```
+  ## Ignored during IMAGEFOLDER processing (not still images):
+  # ~/My Vacation/ferris wheel.mov
+  # ~/My Vacation/music/oktoberfest.mp3
+  ```
+
+  Likewise files that aren't media, formats not supported, files and folders
+  that can't be read, paths that can't be a manifest line, SIL libraries, and
+  links to folders. Hidden files aren't listed, as a load has no note of them
+* A folder that would be refused, or isn't found, keeps its line, and any `NAME`,
+  after a comment saying why. This matters most with `REMOVE` or `UNTAG` in
+  effect: the folder is refused, but a list of its files would remove or untag
+  them. So those two are followed through the preview, as a run would
+
+Messages give the preview's name, the number of files and total file size by
+kind, as for a folder, and that nothing from `PREVIEW` on was carried out. The
+exit status is 1 if a line above failed, a folder would be refused or isn't
+found, or a file or folder can't be read. If nothing above `PREVIEW` was carried
+out, logs from an earlier run ([REQ-08](#req-08)) are left as they are;
+otherwise the report says where the rest went
+
 # TAG-01 Tagging
 
 Tags are the core of SIL. Core image storage is not conducive for browsing, as
