@@ -44,6 +44,7 @@ srcLib "web"
 srcLib "gif"
 srcLib "album"
 srcLib "folder"
+srcLib "preview"
 
 ## As the web page records it, without the folders of local paths (WEB-01)
 _silWebCommand="$(webCommandLine "$@")"
@@ -60,10 +61,10 @@ trap 'trap - INT; kill -INT $$' INT
 ## line < manifest
 loadParams "$@"
 
-## PREVIEW only lists files (REQ-18), so ends here, before any library is
-## chosen, created or locked
+## PREVIEW only shows what would be done (REQ-18), so ends here, before any
+## library is chosen, created or locked
 if flagIsSet PREVIEW; then
-    previewFolders
+    previewCommandLine
     exit
 fi
 

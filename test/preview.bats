@@ -1,12 +1,15 @@
 #!/usr/bin/env bats
 ## Tests for src/preview.sh: PREVIEW in a manifest (REQ-18), which ends its run
-## and writes the rest as a new manifest
+## and writes the rest as a new manifest, or given with one on the command line.
+## PREVIEW of folders alone is in folder.bats
 
 # Each bats test runs in its own subshell, which is intended, and SIL_*
 # parameters are read by the sourced code
 # shellcheck disable=SC2030,SC2031,SC2034
 
 load test_helper
+
+bats_require_minimum_version 1.5.0
 
 setup() {
   setup_sandbox
@@ -473,4 +476,169 @@ x.png"
   assert_success
   assert_exists "$MF.preview"
   assert_not_exists "far  away/link.txt.preview"
+}
+
+# --- a whole manifest, from the command line --------------------------
+
+@test "PREVIEW with a manifest previews all of it, carrying the settings given" {
+  fillPics
+  manifest "# My  notes" TAG=Dog PREVIEW '"Sun  set"' "IMAGEFOLDER=My  Pics" "LINK=A -> B" \
+    SHRINK=50kb SHRINK= "x  y.png"
+  run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=my  lib" SHRINK=100kb "TAG=Big  Sky" PREVIEW "$MF"
+  assert_success
+  assert_output ""
+  [[ "$stderr" == *"Nothing in the manifest was carried out"* ]]
+  [[ "$stderr" != *"line 0"* ]]
+  assert_equal "$(stored)" 0
+  assert_not_exists "$LIB/tags/A"
+  run body
+  assert_output "LIBRARY=$LIB
+SHRINK=102400b
+TAG=Big  Sky
+# My  notes
+TAG=Dog
+## IMAGEFOLDER=My  Pics (files: 2)
+\"Sun  set\"
+$PICS/a  one.png
+\"Sun  set\"
+$PICS/day  2/b two.png
+LINK=A -> B
+SHRINK=50kb
+SHRINK=
+# Restored to its value on the command line:
+SHRINK=102400b
+x  y.png"
+}
+
+## The state of every file in the sandbox but previews, to show that nothing
+## else was changed. Their folder's own times change with them
+otherState() {
+  find "$TEST_SANDBOX" ! -name '*.preview' ! -path "$TEST_SANDBOX" -printf '%p %s %T@ %C@\n' | sort
+}
+
+@test "PREVIEW previews each manifest given, after listing any folders" {
+  local before
+  fillPics
+  export TMPDIR="$BATS_TEST_TMPDIR/temp  files"
+  mkdir -p "$TMPDIR" "far  away"
+  manifest "IMAGEFOLDER=My  Pics/day  2"
+  ## Relative to its own folder, and one of its folders is missing
+  printf '%s\n' "IMAGEFOLDER=../My  Pics" "IMAGEFOLDER=no  such" > "far  away/second  list.TXT"
+  before="$(otherState)"
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW TAG=Dog "IMAGEFOLDER=My  Pics" \
+    "far  away/second  list.TXT" "$MF"
+  assert_failure
+  assert_output "$PICS/a  one.png
+$PICS/day  2/b two.png"
+  [[ "$stderr" == *"Preview: far  away/second  list.TXT.preview"* ]]
+  [[ "$stderr" == *"Preview: $MF.preview"* ]]
+  ## The folder on the command line isn't a setting, so isn't carried
+  run body
+  assert_output "TAG=Dog
+## IMAGEFOLDER=My  Pics/day  2 (files: 1)
+$PICS/day  2/b two.png"
+  run cat "far  away/second  list.TXT.preview"
+  assert_line "$PICS/a  one.png"
+  assert_line "IMAGEFOLDER=no  such"
+  run find "$TMPDIR" -mindepth 1
+  assert_output ""
+  ## The folder holding the second preview has a new time, and only it
+  assert_equal "$(otherState | grep -v '/far  away [0-9]')" \
+    "$(grep -v '/far  away [0-9]' <<< "$before")"
+}
+
+# bats test_tags=REQ-12
+@test "PREVIEW with a manifest neither creates a library, nor waits for a locked one" {
+  local before
+  fillPics
+  manifest "IMAGEFOLDER=$PICS" "LIBRARY=other  new" "x  y.png"
+  run "$PROJECT_ROOT/sil" "LIBRARY=new  lib" PREVIEW "$MF"
+  assert_success
+  assert_not_exists "new  lib"
+  assert_not_exists "other  new"
+  run body
+  assert_line --index 0 "LIBRARY=$TEST_SANDBOX/new  lib"
+  ## A run would have ignored it, as files came first
+  assert_line "# LIBRARY=other  new"
+  mkdir -p "$LIB/.tmp"
+  exec 8> "$LIB/.tmp/library.lock"
+  flock 8
+  before="$(find "$LIB" -printf '%p %s %T@ %C@\n' | sort)"
+  run "$PROJECT_ROOT/sil" "LIBRARY=$LIB" PREVIEW "$MF"
+  exec 8>&-
+  assert_success
+  assert_equal "$(find "$LIB" -printf '%p %s %T@ %C@\n' | sort)" "$before"
+  run body
+  assert_line --index 0 "LIBRARY=$LIB"
+}
+
+# bats test_tags=REQ-02
+@test "LIBRARY is in a whole manifest's preview only if given, but a late LIBRARY line is still checked" {
+  fillPics
+  printf 'LIBRARY=%s\nSHRINK=1mb\n' "$TEST_SANDBOX/conf  lib" > "$HOME/.sil.conf"
+  manifest "IMAGEFOLDER=$PICS/day  2" "LIBRARY=conf  lib" "LIBRARY=other  lib"
+  run "$PROJECT_ROOT/sil" PREVIEW "$MF"
+  assert_success
+  assert_not_exists "conf  lib"
+  run body
+  assert_output "## IMAGEFOLDER=$PICS/day  2 (files: 1)
+$PICS/day  2/b two.png
+LIBRARY=conf  lib
+# Not used, as LIBRARY must come before the first URI:
+# LIBRARY=other  lib"
+  ## A manifest inside a library uses that one, whatever is configured
+  MF="$LIB/in  coming/list  one.txt"
+  mkdir "$LIB/in  coming"
+  manifest "IMAGEFOLDER=$PICS/day  2" "LIBRARY=$LIB" "LIBRARY=$TEST_SANDBOX/conf  lib"
+  run "$PROJECT_ROOT/sil" PREVIEW "$MF"
+  assert_success
+  run body
+  assert_line "LIBRARY=$LIB"
+  assert_line "# LIBRARY=$TEST_SANDBOX/conf  lib"
+}
+
+# bats test_tags=REQ-08
+@test "PREVIEW with a manifest leaves its earlier logs as they are" {
+  manifest "x  y.png"
+  printf 'old errors\n' > "$MF.err"
+  printf 'old report\n' > "$MF.md"
+  run "$PROJECT_ROOT/sil" "LIBRARY=$LIB" PREVIEW "$MF"
+  assert_success
+  assert_equal "$(cat "$MF.err")" "old errors"
+  assert_equal "$(cat "$MF.md")" "old report"
+}
+
+# bats test_tags=REQ-16
+@test "a NAME given with only manifests to preview is ignored with a warning" {
+  manifest "x  y.png"
+  run "$PROJECT_ROOT/sil" "LIBRARY=$LIB" "NAME=My  duck" PREVIEW "$MF"
+  assert_failure
+  assert_output --partial "NAME ignored"
+  run body
+  assert_output "LIBRARY=$LIB
+x  y.png"
+}
+
+@test "a manifest that can't be read is reported, and the others are still previewed" {
+  (( EUID )) || skip "root can read any file"
+  manifest "x  y.png"
+  printf 'x\n' > "shut  list.txt"
+  chmod 000 "shut  list.txt"
+  run "$PROJECT_ROOT/sil" PREVIEW "shut  list.txt" "$MF"
+  assert_failure
+  assert_output --partial "Manifest not readable: shut  list.txt"
+  assert_not_exists "shut  list.txt.preview"
+  assert_exists "$MF.preview"
+}
+
+@test "the preview of a whole manifest runs, giving what the manifest would have" {
+  fillPics
+  manifest PREVIEW TAG=Sky '"Sun set"' "IMAGEFOLDER=My  Pics"
+  run "$PROJECT_ROOT/sil" "LIBRARY=new  lib" PREVIEW "$MF"
+  assert_success
+  mv "$MF.preview" "my  review.txt"
+  run "$PROJECT_ROOT/sil" "my  review.txt"
+  assert_success
+  assert_output --partial "Done: 2 ADDED"
+  assert_equal "$(find "new  lib/tags/Sky" -type l -name 'Sun set~*' | wc -l)" 2
 }

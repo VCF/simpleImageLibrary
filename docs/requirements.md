@@ -1416,8 +1416,12 @@ each as if its path had been given:
 * It is only for these three parameters, and manifests (below). Given with a URI
   or any other action, SIL halts before doing anything, so a run with `PREVIEW`
   on the command line never changes a library. Configuration files can't set it
-* Settings (`TAG`, `SHRINK`, `LIBRARY` ...) are allowed and have no effect, so
-  that `PREVIEW` can be added to the command it is a preview of
+* Folders and manifests can be given together, as in a load: the folders are
+  listed first, then each manifest is previewed. STDOUT has only the folders'
+  files, as each manifest's preview is a file of its own
+* Settings (`TAG`, `SHRINK`, `LIBRARY` ...) are allowed, so that `PREVIEW` can be
+  added to the command it is a preview of. They have no effect on the list, and
+  are carried into a manifest's preview
 * A `NAME` is allowed likewise, with a note that it isn't in the list: it can't
   be, as a `NAME` line names only the next file, and the list has only paths
 * A folder that would be refused, or isn't found, is reported as for a load
@@ -1434,7 +1438,11 @@ edited and run
 * Lines above `PREVIEW` are carried out as usual, and aren't in the preview
 * `sil PREVIEW foo.txt` previews the whole manifest, as if `PREVIEW` were its
   first line, for each manifest given. It neither creates, locks nor changes a
-  library
+  library, and leaves the manifest's logs as they are. `LIBRARY` is written to
+  the preview only if given on the command line, as a full path: otherwise
+  running the preview finds the library as running the manifest would. A `NAME`
+  given with manifests only is ignored with a warning, as in a run, and the exit
+  status is 1
 * A `PREVIEW` line is for its own manifest only: others on the command line run
 * If the preview can't be written, that is a failure, and still nothing from
   `PREVIEW` on is carried out

@@ -660,12 +660,13 @@ sandboxState() {
   assert_equal "$(find "$SIL_LIBRARY/tags/Untagged" -name 'Sun set~*' | wc -l)" 2
 }
 
-@test "PREVIEW halts if given with a URI, a manifest or another action" {
+@test "PREVIEW halts if given with a URI or another action, even with a manifest" {
   local arg
   makeStill "$PICS/1.png" 1
-  printf '%s\n' "$PICS/1.png" > list.txt
-  for arg in "$PICS/1.png" list.txt https://example.com/a.jpg; do
-    run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW "FILEFOLDER=$PICS" "$arg"
+  printf '%s\n' "$PICS/1.png" > "my  list.txt"
+  for arg in "$PICS/1.png" "no  such.txt" https://example.com/a.jpg; do
+    run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW "FILEFOLDER=$PICS" \
+      "my  list.txt" "$arg"
     assert_failure
     assert_output ""
     [[ "$stderr" == *"PREVIEW can't be used with: $arg"* ]]
@@ -673,18 +674,20 @@ sandboxState() {
   for arg in REMOVE "UNTAG=*" CHECK REBUILD BUILDWEB GITWEB "LINK=A -> B" \
     "SEEALSO=A -> B" "REMAP=A -> B" "TAGRENAME=A -> B" MAKEGIF=abcdef \
     "ALBUMFOLDER=$PICS" ALBUMART=a.jpg; do
-    run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW "$arg" "FILEFOLDER=$PICS"
+    run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW "$arg" "FILEFOLDER=$PICS" \
+      "my  list.txt"
     assert_failure
     assert_output ""
     [[ "$stderr" == *"PREVIEW can't be used with: ${arg%%=*}"* ]]
   done
   assert_not_exists new
+  assert_not_exists "my  list.txt.preview"
 }
 
-@test "PREVIEW needs a folder, and turned off, or with other actions off, is as if not given" {
+@test "PREVIEW needs a folder or manifest, and turned off, or with other actions off, is as if not given" {
   run "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW
   assert_failure
-  assert_output --partial "PREVIEW needs a folder"
+  assert_output --partial "PREVIEW needs a folder or a manifest"
   assert_not_exists new
   makeStill "$PICS/1.png" 1
   run "$PROJECT_ROOT/sil" PREVIEW CHECK=off REMOVE=no "FILEFOLDER=$PICS"

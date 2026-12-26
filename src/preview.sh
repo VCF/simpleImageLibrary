@@ -1,5 +1,6 @@
-## Preview of a manifest: what the rest of it would do, written as a new
-## manifest to review, edit and run - see "Preview of a manifest" in REQ-18
+## PREVIEW: what media folders would load, listed, and what a manifest, or the
+## rest of one, would do, written as a new manifest to review, edit and run -
+## see "Preview" and "Preview of a manifest" in REQ-18
 
 srcLib "params"
 srcLib "library"
@@ -220,17 +221,38 @@ function previewWrite {
 }
 
 #######################################
-# Preview the rest of a manifest (REQ-18), carrying out none of it: write
-# <manifest>.preview, holding the settings in effect, then the remaining
+# The library a run of a manifest would start with (parseManifest), found
+# without opening it.
+# Globals:
+#   SIL_LIBRARY, PWD
+# Arguments:
+#   $1 - The manifest's folder
+# Outputs:
+#   Absolute library path to STDOUT; it may not exist yet
+# Returns:
+#   0 if there is one, 1 otherwise
+#######################################
+function previewLibrary {
+    local lib
+    ! cliHasParam LIBRARY && findLibrary "$1" && return 0
+    lib="$(chooseLibrary)" || return 1
+    libraryPath "$lib"
+}
+
+#######################################
+# Preview a manifest, or the rest of one (REQ-18), carrying out none of it:
+# write <manifest>.preview, holding the settings in effect, then the remaining
 # lines as they are, but with each media folder expanded into the files it
-# would load. REMOVE and UNTAG are followed, as they refuse a folder.
+# would load. REMOVE and UNTAG are followed, as they refuse a folder. For a
+# whole manifest no library is open, so none is touched, and LIBRARY is only
+# carried into the preview if given on the command line.
 # Globals:
 #   _silManifestBase, _silNameNext, _silNameNextSet, SIL_<NAME>; sets
 #   _silLogRest
 # Arguments:
 #   $1 - Manifest path
 #   $2 - The manifest's folder, which relative paths are relative to
-#   $3 - Number of the last line read, that of PREVIEW
+#   $3 - Number of the last line read, that of PREVIEW; 0 for a whole manifest
 #   $4 - 1 if the manifest has had a URI, after which LIBRARY is ignored
 #   $@ - The settings the manifest has made, as NAME=VALUE tokens
 # Inputs:
@@ -244,18 +266,29 @@ function previewWrite {
 function manifestPreview {
     local path="$1" given="$1" base="$2" lineNum="$3" seen="$4" from="$3"
     local raw line canon value library="${SIL_LIBRARY:-}" stopped=0 rv=0
+    local nothing="Nothing from PREVIEW (line $3) on"
     ## Followed through the preview, so kept from the caller's settings
     # shellcheck disable=SC2034  # Read by flagIsSet
     local SIL_REMOVE="${SIL_REMOVE:-0}" SIL_UNTAG="${SIL_UNTAG:-}" SIL_STOPSIL=0
     local -a rest
     shift 4
     mapfile -t rest
-    msgInfo "PREVIEW: nothing from here on is carried out (line $from)"
+    if (( from )); then
+        msgInfo "PREVIEW: nothing from here on is carried out (line $from)"
+    else
+        nothing="Nothing in the manifest"
+        msgInfo "PREVIEW $given"
+        library="$(previewLibrary "$base")" || library=""
+        local SIL_LIBRARY=""
+        ! cliHasParam LIBRARY || SIL_LIBRARY="$library"
+    fi
     requireImageTools
     ## Relative paths are from the manifest's real folder
     [[ ! -L "$path" ]] || path="$(realpath -- "$path")"
 
     mapfile -t _silPvOut < <(previewSettings "$@")
+    ## Temporary files would otherwise go in it, creating it
+    (( from )) || SIL_LIBRARY=""
     _silPvNameAt=-1
     (( ! _silNameNextSet )) || previewNameWaits "NAME=$_silNameNext" "$_silNameNext"
     (( ! ${#_silPvOut[@]} )) || _silPvOut+=("")
@@ -341,12 +374,100 @@ function manifestPreview {
 
     if ! previewWrite "$path.preview" "${path##*/}"; then
         msgWarn "[!] Can't write the preview: $path.preview
-    Still, nothing from PREVIEW (line $from) on was carried out"
+    Still, ${nothing,} was carried out"
         _silLogRest="Nothing from \`PREVIEW\` (line $from) on was carried out, and its preview couldn't be written"
         return 1
     fi
     _silLogRest="Nothing from \`PREVIEW\` (line $from) on was carried out. It is in \`${path##*/}.preview\`, to review and run"
     msgInfo "Preview: $path.preview"
-    msgNote "[i] Nothing from PREVIEW (line $from) on was carried out. The preview says how to run it"
+    msgNote "[i] $nothing was carried out. The preview says how to run it"
+    return "$rv"
+}
+
+#######################################
+# Preview a whole manifest (REQ-18), as if PREVIEW were its first line. Its
+# logs from an earlier run are left as they are.
+# Globals:
+#   Sets _silManifestBase
+# Arguments:
+#   $1 - Manifest path, relative to the current folder
+# Outputs:
+#   <manifest>.preview; messages to STDERR
+# Returns:
+#   As manifestPreview, or 1 if the manifest can't be read
+#######################################
+function previewManifest {
+    if [[ ! -r "$1" ]]; then
+        msgWarn "[!] Manifest not readable: $1"
+        return 1
+    fi
+    saveParams _silManifestBase
+    # shellcheck disable=SC2094  # It writes <manifest>.preview instead
+    manifestPreview "$1" "$(dirname -- "$(realpath -- "$1")")" 0 0 < "$1"
+}
+
+#######################################
+# Carry out a command line with PREVIEW (REQ-18): list what each media folder
+# given would load, then preview each manifest. Anything else to act on halts
+# it before it starts, so that a run with PREVIEW never changes a library.
+# Settings are allowed, so PREVIEW can be added to the command it is a preview
+# of: they have no effect on a list, and are carried into a manifest's preview.
+# Globals:
+#   _silArgs, _silParamType, _silParamScope, SIL_<NAME>
+# Outputs:
+#   The list to STDOUT; manifests' previews to files; messages to STDERR
+# Returns:
+#   0 on success, 1 if a folder or manifest couldn't be fully previewed.
+#   Halts (msgError) if given with a URI or another action, or with neither a
+#   folder nor a manifest
+#######################################
+function previewCommandLine {
+    local canon var arg others="" folders=0 rv=0
+    for canon in $(printf '%s\n' "${!_silParamType[@]}" | sort); do
+        var="SIL_$canon"
+        ## Off is as good as not given, eg CHECK=off
+        [[ -n "${!var:-}" ]] || continue
+        [[ "${_silParamType[$canon]}" == flag && "${!var}" == 0 ]] && continue
+        case "$canon" in
+            PREVIEW) ;;
+            FILEFOLDER | IMAGEFOLDER | VIDEOFOLDER) folders=1 ;;
+            REMOVE | UNTAG) others+=", $canon" ;;
+            *) [[ "${_silParamScope[$canon]:-}" != action ]] || others+=", $canon" ;;
+        esac
+    done
+    for arg in "${_silArgs[@]}"; do
+        [[ -f "$arg" && "${arg,,}" == *.txt ]] && continue
+        others+=", $arg"
+        break
+    done
+    if [[ -n "$others" ]]; then
+        msgError "[!] PREVIEW can't be used with: ${others#, }
+    It shows what FILEFOLDER, IMAGEFOLDER, VIDEOFOLDER or a manifest (an
+    existing .txt file) would load, and does nothing else. Nothing was done"
+    elif (( ! folders && ! ${#_silArgs[@]} )); then
+        msgError "[!] PREVIEW needs a folder or a manifest, eg:
+      sil PREVIEW 'FILEFOLDER=~/Pictures'
+      sil PREVIEW my-list.txt
+    The folder can be given with FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER"
+    fi
+    requireImageTools
+    for canon in FILEFOLDER IMAGEFOLDER VIDEOFOLDER; do
+        var="SIL_$canon"
+        [[ -z "${!var:-}" ]] || folderPreview "$canon" "${!var}" || rv=1
+    done
+    if cliHasParam NAME; then
+        if (( folders )); then
+            msgNote "[i] NAME isn't in the list, which has only paths. To use it: load the
+    folder itself, without PREVIEW"
+        else
+            msgWarn "[!] NAME ignored: it names one image, and no image was given
+    In a manifest, put NAME on the line before the image"
+            rv=1
+        fi
+    fi
+    for arg in "${_silArgs[@]}"; do
+        previewManifest "$arg" || rv=1
+    done
+    msgInfo "Preview only: nothing was loaded"
     return "$rv"
 }

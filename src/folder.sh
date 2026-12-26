@@ -571,7 +571,8 @@ function folderTell {
 # nothing. The list can be run as a manifest, so has only what one can load:
 # a file that can't be read, or a path that can't be a line, is a warning.
 # Globals:
-#   _silStatusTty, _silFsListed
+#   _silStatusTty, _silFsListed; SIL_LIBRARY (hidden, as temporary files
+#   would otherwise go in it, creating it)
 # Arguments:
 #   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
 #   $2 - The folder, as given, relative to the current folder
@@ -583,6 +584,8 @@ function folderTell {
 #   it can't be read, or the folder would be refused
 #######################################
 function folderPreview {
+    # shellcheck disable=SC2034  # Read by silTempDir
+    local SIL_LIBRARY=""
     msgInfo "PREVIEW $1 $2"
     folderFind "$1" "$2" "$PWD" "" || return 1
     folderSort
@@ -590,56 +593,4 @@ function folderPreview {
     (( _silStatusTty )) && >&2 printf '\r\033[K'
     (( ! ${#_silFsListed[@]} )) || printf '%s\n' "${_silFsListed[@]}"
     folderTell
-}
-
-#######################################
-# Carry out a command line with PREVIEW (REQ-18): list what each media folder
-# given would load. Anything else to act on halts it before it starts, so
-# that a run with PREVIEW never changes a library. Settings are allowed and
-# have no effect, so PREVIEW can be added to the command it is a preview of.
-# Globals:
-#   _silArgs, _silParamType, _silParamScope, SIL_<NAME>; SIL_LIBRARY (unset,
-#   as temporary files would otherwise go in it, creating it)
-# Outputs:
-#   The list to STDOUT; messages to STDERR
-# Returns:
-#   0 on success, 1 if any folder couldn't be fully listed. Halts (msgError)
-#   if given with a URI, a manifest or another action, or with no folder
-#######################################
-function previewFolders {
-    local canon var others="" given=0 rv=0
-    for canon in $(printf '%s\n' "${!_silParamType[@]}" | sort); do
-        var="SIL_$canon"
-        ## Off is as good as not given, eg CHECK=off
-        [[ -n "${!var:-}" ]] || continue
-        [[ "${_silParamType[$canon]}" == flag && "${!var}" == 0 ]] && continue
-        case "$canon" in
-            PREVIEW) ;;
-            FILEFOLDER | IMAGEFOLDER | VIDEOFOLDER) given=1 ;;
-            REMOVE | UNTAG) others+=", $canon" ;;
-            *) [[ "${_silParamScope[$canon]:-}" != action ]] || others+=", $canon" ;;
-        esac
-    done
-    (( ${#_silArgs[@]} == 0 )) || others+=", ${_silArgs[0]}"
-    if [[ -n "$others" ]]; then
-        msgError "[!] PREVIEW can't be used with: ${others#, }
-    It lists what FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER would load, and does
-    nothing else. Nothing was done"
-    elif (( ! given )); then
-        msgError "[!] PREVIEW needs a folder to list, eg:
-      sil PREVIEW 'FILEFOLDER=~/Pictures'
-    It works with FILEFOLDER, IMAGEFOLDER and VIDEOFOLDER"
-    fi
-    requireImageTools
-    unset SIL_LIBRARY
-    for canon in FILEFOLDER IMAGEFOLDER VIDEOFOLDER; do
-        var="SIL_$canon"
-        [[ -z "${!var:-}" ]] || folderPreview "$canon" "${!var}" || rv=1
-    done
-    if cliHasParam NAME; then
-        msgNote "[i] NAME isn't in the list, which has only paths. To use it: load the
-    folder itself, without PREVIEW"
-    fi
-    msgInfo "Preview only: nothing was loaded"
-    return "$rv"
 }

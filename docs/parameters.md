@@ -1077,11 +1077,14 @@ On the command line, lists the files that the `FILEFOLDER`, `IMAGEFOLDER` or
   file size for each kind, are shown as messages (STDERR)
 * No library is needed, created or changed, so it doesn't say which files are
   already stored, or would be `DUPE`
-* Halts, doing nothing, if given with a URI, a manifest, `REMOVE`, `UNTAG` or any
-  other action, eg `CHECK`, or with no folder
-* Settings such as `TAG` and `SHRINK` are allowed but have no effect, so
-  `PREVIEW` can be added to a command to see what it would load. They aren't in
-  the list: give them again when running it
+* A manifest is previewed whole, as if `PREVIEW` were its first line:
+  `sil PREVIEW foo.txt` writes `foo.txt.preview`, with the settings given on the
+  command line. Folders given with it are listed first
+* Halts, doing nothing, if given with a URI, `REMOVE`, `UNTAG` or any other
+  action, eg `CHECK`, or with neither a folder nor a manifest
+* Settings such as `TAG` and `SHRINK` are allowed, so `PREVIEW` can be added
+  to a command to see what it would load. They aren't in the list, so give them
+  again when running it. A manifest's preview does include them
 * `NAME` isn't in the list either, and a note says so, as in a manifest it would
   name one file only. Load the folder itself to use it. For an edited list, use
   `AUTOTITLE`: `sil 'AUTOTITLE=Sunset wallpaper' list.txt` names each newly

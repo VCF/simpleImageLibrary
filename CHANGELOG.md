@@ -35,7 +35,8 @@ Not released: a version tag only.
 * A `PREVIEW` line in a manifest, eg `foo.txt`, stops it there: nothing from that
   line on is carried out. The rest is written to `foo.txt.preview`, a manifest to
   review, edit and run, with the settings in effect, and each media folder
-  replaced by the files it would load ([REQ-18], [REQ-06])
+  replaced by the files it would load. `sil PREVIEW foo.txt` does so for the
+  whole manifest, without touching a library ([REQ-18], [REQ-06])
 * A local file's path can start `~/` in a manifest, for the home folder, as a
   folder's can ([REQ-03])
 * `@FolderName`, or `@DirName`, is the name of the folder a local file was loaded
