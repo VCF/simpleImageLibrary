@@ -16,7 +16,8 @@ of standard open source tools, and aims to stay simple.
 * **Formats**: JPEG, PNG, GIF, WebP, BMP, TIFF and AVIF images, plus MP4, WebM
   and MOV videos. The format is judged by content, never by file suffix
 * **Folder loading**: every supported file in a folder tree (`FILEFOLDER`), or
-  only its images or videos (`IMAGEFOLDER`, `VIDEOFOLDER`)
+  only its images or videos (`IMAGEFOLDER`, `VIDEOFOLDER`). `PREVIEW` lists the
+  files first
 * **Batch loading** with manifest files, which also write a report and a
   ready-to-retry list of failures
 * **Duplicate detection** by visual fingerprint, so a rescaled or converted copy
@@ -191,6 +192,7 @@ types are:
 | `FILEFOLDER` | Path | None | C M | Load every supported file (images, videos, audio) in a folder and those below it, each as if its path had been given, with the settings in effect. Hidden files, links to folders and SIL libraries are skipped, and files that aren't media are ignored, with a note. A `NAME` given with it names every file, numbered. Can't be used with `REMOVE` or `UNTAG` (`FOLDERFAIL`) |
 | `IMAGEFOLDER` | Path | None | C M | As `FILEFOLDER`, for still images only |
 | `VIDEOFOLDER` | Path | None | C M | As `FILEFOLDER`, for what moves: videos, and GIF, WebP and AVIF images with several frames |
+| `PREVIEW` | Flag | Off | C | List the full paths of the files that the `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER` given with it would load, changing nothing and needing no library. `sil PREVIEW 'FILEFOLDER=~/Pictures' > list.txt` makes a manifest you can edit, then run. Halts if given with a URI, a manifest or any other action |
 
 ### Image recovery
 

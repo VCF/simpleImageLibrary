@@ -60,6 +60,13 @@ trap 'trap - INT; kill -INT $$' INT
 ## line < manifest
 loadParams "$@"
 
+## PREVIEW only lists files (REQ-18), so ends here, before any library is
+## chosen, created or locked
+if flagIsSet PREVIEW; then
+    previewFolders
+    exit
+fi
+
 ## Whether any media folder was given (REQ-18)
 folders="${SIL_FILEFOLDER:-}${SIL_IMAGEFOLDER:-}${SIL_VIDEOFOLDER:-}"
 

@@ -1400,6 +1400,10 @@ each as if its path had been given:
 * The files' full paths go to STDOUT, one per line in load order, as they are
   the result asked for. So `sil PREVIEW 'FILEFOLDER=~/Pictures' > list.txt`
   makes a manifest that can be edited, then run
+* The list has only what a manifest can load. A file or folder that can't be read
+  is a warning instead, and the exit status is 1, as for the load. So is a path
+  that can't be a manifest line (it holds a line break, or ends in a space), but
+  with no effect on the exit status, as the folder's load would take it
 * The notes a load would give, then the number of files and their total file size
   for each kind (still images, animations and videos, audio), go to STDERR
 * It needs no library, and neither creates, locks nor changes one. So it doesn't
@@ -1408,8 +1412,11 @@ each as if its path had been given:
   other action, SIL halts before doing anything, so a run with `PREVIEW` never
   changes a library. For the same reason a manifest can't set it, and nor can
   configuration files
-
-<a id="tag-01"></a>
+* Settings (`TAG`, `SHRINK`, `LIBRARY` ...) are allowed and have no effect, so
+  that `PREVIEW` can be added to the command it is a preview of
+* A `NAME` is allowed likewise, with a note that it isn't in the list: it can't
+  be, as a `NAME` line names only the next file, and the list has only paths
+* A folder that would be refused, or isn't found, is reported as for a load
 # TAG-01 Tagging
 
 Tags are the core of SIL. Core image storage is not conducive for browsing, as

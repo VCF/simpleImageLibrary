@@ -7,6 +7,9 @@
 # parameters are read by the sourced code
 # shellcheck disable=SC2030,SC2031,SC2034
 
+# For run --separate-stderr
+bats_require_minimum_version 1.5.0
+
 load test_helper
 
 setup() {
@@ -557,4 +560,180 @@ EOF
   run cat "$mf.err"
   assert_line "$PICS/1.png"
   refute_output --partial "NAME=Duck"
+}
+
+# --- preview ----------------------------------------------------------
+# bats file_tags=REQ-18
+
+## Every file and folder in the sandbox, with its size and times, to show
+## that nothing was changed
+sandboxState() {
+  find "$TEST_SANDBOX" -printf '%p %s %T@ %C@\n' | sort
+}
+
+@test "PREVIEW gives only the full paths on STDOUT, in load order, and changes nothing" {
+  local before
+  export TMPDIR="$BATS_TEST_TMPDIR/temp  files"
+  mkdir -p "$TMPDIR" "$PICS/Day 10" "$PICS/Day 2"
+  makeStill "$PICS/Day 10/a.png" 1
+  makeStill "$PICS/Day 2/b.png" 2
+  printf 'text' > "$PICS/notes.txt"
+  before="$(sandboxState)"
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW "FILEFOLDER=My  Pics"
+  assert_success
+  assert_output "$PICS/Day 2/b.png"$'\n'"$PICS/Day 10/a.png"
+  [[ "$stderr" == *"Files ignored: 1 (not media: 1 .txt)"* ]]
+  [[ "$stderr" == *"nothing was loaded"* ]]
+  assert_equal "$(sandboxState)" "$before"
+  assert_equal "$(find "$TMPDIR" -mindepth 1 | wc -l)" 0
+}
+
+@test "PREVIEW counts the files and their total file size by kind, following links" {
+  fillMixed
+  head -c 3000 /dev/zero >> "$PICS/a  still.png"
+  mv "$PICS/one frame.gif" one.gif
+  ln -s ../one.gif "$PICS/one frame.gif"
+  local bytes
+  bytes=$(( $(stat -c %s "$PICS/a  still.png") + $(stat -c %s one.gif) ))
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW "FILEFOLDER=$PICS"
+  assert_success
+  assert_equal "${#lines[@]}" 7
+  [[ "$stderr" == *"Still images: 2 ($(humanSize "$bytes"))"* ]]
+  [[ "$stderr" == *"Animations and videos: 3 ("* ]]
+  [[ "$stderr" == *"Audio: 2 ("* ]]
+}
+
+@test "PREVIEW lists each folder given, by its parameter's kinds" {
+  fillMixed
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW "VIDEOFOLDER=$PICS" "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_line --index 0 "$PICS/a  still.png"
+  assert_line --index 1 "$PICS/one frame.gif"
+  assert_line --index 2 "$PICS/moves.jpg"
+  assert_equal "${#lines[@]}" 5
+  [[ "$stderr" != *"Audio:"* ]]
+}
+
+# bats test_tags=REQ-12
+@test "PREVIEW neither creates a library, nor uses one that is given, set or locked" {
+  makeStill "$PICS/1.png" 1
+  run "$PROJECT_ROOT/sil" PREVIEW "LIBRARY=new  lib" "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_not_exists "new  lib"
+  printf 'LIBRARY=%s\n' "$TEST_SANDBOX/conf lib" > "$HOME/.sil.conf"
+  run "$PROJECT_ROOT/sil" PREVIEW "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_not_exists "conf lib"
+  cd "$SIL_LIBRARY"
+  mkdir -p .tmp
+  exec 8> .tmp/library.lock
+  flock 8
+  run "$PROJECT_ROOT/sil" PREVIEW "IMAGEFOLDER=$PICS"
+  exec 8>&-
+  assert_success
+  assert_line "$PICS/1.png"
+  refute_output --partial "Library:"
+}
+
+@test "the list from PREVIEW runs as a manifest" {
+  makeStill "$PICS/a = b.png" 1
+  makeStill "$PICS/#2 [x].png" 2
+  "$PROJECT_ROOT/sil" PREVIEW "IMAGEFOLDER=$PICS" > "my  list.txt" 2> /dev/null
+  silFolderRun "AUTOTITLE=Sun set" "my  list.txt"
+  assert_success
+  assert_output --partial "Done: 2 ADDED"
+  assert_equal "$(find "$SIL_LIBRARY/tags/Untagged" -name 'Sun set~*' | wc -l)" 2
+}
+
+@test "PREVIEW halts if given with a URI, a manifest or another action" {
+  local arg
+  makeStill "$PICS/1.png" 1
+  printf '%s\n' "$PICS/1.png" > list.txt
+  for arg in "$PICS/1.png" list.txt https://example.com/a.jpg; do
+    run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW "FILEFOLDER=$PICS" "$arg"
+    assert_failure
+    assert_output ""
+    [[ "$stderr" == *"PREVIEW can't be used with: $arg"* ]]
+  done
+  for arg in REMOVE "UNTAG=*" CHECK REBUILD BUILDWEB GITWEB "LINK=A -> B" \
+    "SEEALSO=A -> B" "REMAP=A -> B" "TAGRENAME=A -> B" MAKEGIF=abcdef \
+    "ALBUMFOLDER=$PICS" ALBUMART=a.jpg; do
+    run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW "$arg" "FILEFOLDER=$PICS"
+    assert_failure
+    assert_output ""
+    [[ "$stderr" == *"PREVIEW can't be used with: ${arg%%=*}"* ]]
+  done
+  assert_not_exists new
+}
+
+@test "PREVIEW needs a folder, and turned off, or with other actions off, is as if not given" {
+  run "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW
+  assert_failure
+  assert_output --partial "PREVIEW needs a folder"
+  assert_not_exists new
+  makeStill "$PICS/1.png" 1
+  run "$PROJECT_ROOT/sil" PREVIEW CHECK=off REMOVE=no "FILEFOLDER=$PICS"
+  assert_success
+  silFolderRun PREVIEW=off "FILEFOLDER=$PICS"
+  assert_success
+  assert_output --partial "[ADDED]"
+}
+
+# bats test_tags=REQ-16
+@test "PREVIEW ignores settings, and notes that a NAME isn't in the list" {
+  makeStill "$PICS/1.png" 1
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW TAG=Dog SHRINK=10kb "IMAGEFOLDER=$PICS"
+  assert_success
+  [[ "$stderr" != *"NAME"* ]]
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW TAG=Dog NAME=Duck "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output "$PICS/1.png"
+  [[ "$stderr" == *"NAME isn't in the list"* ]]
+}
+
+@test "PREVIEW warns of what can't be read, or can't be a manifest line, and doesn't list it" {
+  makeStill "$PICS/1.png" 1
+  cp "$PICS/1.png" "$PICS/"$'line\nbreak.png'
+  cp "$PICS/1.png" "$PICS/end "
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output "$PICS/1.png"
+  [[ "$stderr" == *"not listed"*"$PICS/end "* ]]
+  [[ "$stderr" == *"$PICS/line break.png"* ]]
+  [[ "$stderr" == *"Still images: 3"* ]]
+  (( EUID )) || skip "root can read any file"
+  cp "$PICS/1.png" "$PICS/2.png"
+  mkdir "$PICS/closed"
+  chmod 000 "$PICS/2.png" "$PICS/closed"
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW "IMAGEFOLDER=$PICS"
+  assert_failure
+  assert_output "$PICS/1.png"
+  [[ "$stderr" == *"would fail to load: $PICS/2.png"* ]]
+  [[ "$stderr" == *"would fail to load: $PICS/closed"* ]]
+}
+
+@test "PREVIEW of a folder that would be refused reports it, and fails" {
+  mkdir empty
+  run --separate-stderr "$PROJECT_ROOT/sil" PREVIEW "FILEFOLDER=$SIL_LIBRARY" \
+    "IMAGEFOLDER=empty" "VIDEOFOLDER=no such"
+  assert_failure
+  assert_output ""
+  [[ "$stderr" == *"[FOLDERFAIL] $SIL_LIBRARY: it is a SIL library"* ]]
+  [[ "$stderr" == *"[FOLDERFAIL] empty: nothing to load"* ]]
+  [[ "$stderr" == *"[NOFILE] Folder not found: $TEST_SANDBOX/no such"* ]]
+}
+
+# bats test_tags=REQ-02,REQ-06
+@test "PREVIEW is ignored with a warning in manifests and configuration files" {
+  makeStill "$PICS/1.png" 1
+  printf '%s\n' PREVIEW "$PICS/1.png" > list.txt
+  silFolderRun list.txt
+  assert_success
+  assert_output --partial "PREVIEW can't be set in a manifest - ignored"
+  assert_output --partial "[ADDED]"
+  printf 'PREVIEW\n' > "$HOME/.sil.conf"
+  silFolderRun REFETCH "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output --partial "PREVIEW can't be set in a configuration file - ignored"
+  assert_output --partial "[REFETCHED]"
 }

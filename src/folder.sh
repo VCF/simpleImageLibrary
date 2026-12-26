@@ -299,9 +299,21 @@ function folderRefuse {
 }
 
 #######################################
+# Test whether a path can be a manifest line, which can't hold a line break,
+# nor space at its end.
+# Arguments:
+#   $1 - Full path
+# Returns:
+#   0 if it can, 1 if not
+#######################################
+function folderPathFitsLine {
+    [[ "$1" != *$'\n'* && "$1" != *[[:space:]] ]]
+}
+
+#######################################
 # Log a file or folder below that failed, by its full path, so that a retry
-# reads only those, after any NAME in use for it. A manifest line can't hold a line break, nor space at
-# its end, so such a path is only named in a comment.
+# reads only those, after any NAME in use for it. A path that can't be a
+# manifest line is only named in a comment.
 # Globals:
 #   _silLastOutcome, _silLastDetail, _silLastHash, _silLastHints
 # Arguments:
@@ -312,7 +324,7 @@ function folderLogFailure {
     local entry
     folderNameLine entry
     entry+="${2:+$2=}$1"
-    if [[ "$1" == *$'\n'* || "$1" == *[[:space:]] ]]; then
+    if ! folderPathFitsLine "$1"; then
         ## With no NAME, which would be taken by the next line
         entry="# Not retried, as a manifest can't hold its path: ${1//$'\n'/ }"
     fi
@@ -341,6 +353,52 @@ function folderWarnShared {
 }
 
 #######################################
+# Find what a folder parameter loads, for a load or a preview (REQ-18):
+# check the folder given, look through it (folderScan), and note what is
+# passed over. A missing folder, a library, or one with nothing to load is
+# reported, and logged for a retry.
+# Globals:
+#   _silFolderKindText; sets those of folderScan
+# Arguments:
+#   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
+#   $2 - The folder, as given
+#   $3 - Folder that a relative path is relative to
+#   $4 - Any NAME line a retry needs first (folderNameLine)
+# Outputs:
+#   Notes, or the failure, to STDERR
+# Returns:
+#   0 if there is anything to load, or that can't be read; 1 otherwise
+#######################################
+function folderFind {
+    local param="$1" given="$2" folder what
+    folderResolve "$given" "$3" "$4$param=$given" folder || return 1
+    folder="$(localSourcePath "$folder")"
+    if what="$(folderIsLibrarys "$folder")"; then
+        folderRefuse "$param" "$given" "it is $what" \
+            "$param loads folders of your own files, not a library's.
+To take files from another library: use COPY or MOVE in a manifest"
+        return 1
+    fi
+
+    msgStatus "  Looking through the folder"
+    if ! folderScan "$folder" "$param"; then
+        _silLastHash=""
+        reportOutcome STOREFAIL "No temp space"
+        logRow STOREFAIL "" "$given"
+        logFailure "$4$param=$given" STOREFAIL "No temp space" "" ""
+        return 1
+    fi
+    folderScanNotes
+    if (( ${#_silFsFiles[@]} + ${#_silFsClosed[@]} == 0 )); then
+        folderRefuse "$param" "$given" "nothing to load" \
+            "$param loads ${_silFolderKindText[$param]}, and none were found in this
+folder or those below it. Hidden files, links to folders and SIL
+libraries are skipped"
+        return 1
+    fi
+}
+
+#######################################
 # Load the files of a folder and those below it (FILEFOLDER, IMAGEFOLDER,
 # VIDEOFOLDER; REQ-18), each as if its path had been given. REMOVE and UNTAG
 # refuse the folder, so that one line can't undo many files. A NAME waiting
@@ -349,8 +407,8 @@ function folderWarnShared {
 # each file is a row of the load report, and each that failed is written to
 # the error log by its own path.
 # Globals:
-#   SIL_REMOVE, SIL_UNTAG, _silFolderKindText; _silNameNext,
-#   _silNameNextSet, _silNameNextFrom (taken); _silNameHolding
+#   SIL_REMOVE, SIL_UNTAG; _silNameNext, _silNameNextSet, _silNameNextFrom
+#   (taken); _silNameHolding
 # Arguments:
 #   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
 #   $2 - The folder, as given
@@ -364,7 +422,7 @@ function folderWarnShared {
 #######################################
 function folderLoad {
     local param="$1" given="$2" base="${3:-$PWD}" lineNum="${4:-}"
-    local folder what path rv=0 i total name named nameFrom nameLine
+    local what path rv=0 i total name named nameFrom nameLine
     local -a files kinds closed added=()
     msgInfo "${lineNum:+[$lineNum] }$param $given"
     requireImageTools
@@ -384,35 +442,11 @@ To load it: turn $what off. To remove or untag files, give their paths
 or hashes"
         return 1
     fi
-    folderResolve "$given" "$base" "$nameLine$param=$given" folder || return 1
-    folder="$(localSourcePath "$folder")"
-    if what="$(folderIsLibrarys "$folder")"; then
-        folderRefuse "$param" "$given" "it is $what" \
-            "$param loads folders of your own files, not a library's.
-To take files from another library: use COPY or MOVE in a manifest"
-        return 1
-    fi
-
-    msgStatus "  Looking through the folder"
-    if ! folderScan "$folder" "$param"; then
-        _silLastHash=""
-        reportOutcome STOREFAIL "No temp space"
-        logRow STOREFAIL "" "$given"
-        logFailure "$nameLine$param=$given" STOREFAIL "No temp space" "" ""
-        return 1
-    fi
-    folderScanNotes
+    folderFind "$param" "$given" "$base" "$nameLine" || return 1
     files=("${_silFsFiles[@]}")
     kinds=("${_silFsKinds[@]}")
     closed=("${_silFsClosed[@]}")
     total="${#files[@]}"
-    if (( total + ${#closed[@]} == 0 )); then
-        folderRefuse "$param" "$given" "nothing to load" \
-            "$param loads ${_silFolderKindText[$param]}, and none were found in this
-folder or those below it. Hidden files, links to folders and SIL
-libraries are skipped"
-        return 1
-    fi
 
     _silNameHolding="$named"
     for (( i = 0; i < total; i++ )); do
@@ -441,5 +475,117 @@ libraries are skipped"
         rv=1
     done
     folderWarnShared "${added[@]}"
+    return "$rv"
+}
+
+#######################################
+# List the files one folder parameter would load (PREVIEW, REQ-18), changing
+# nothing. The list can be run as a manifest, so has only what one can load:
+# a file that can't be read, or a path that can't be a line, is a warning.
+# Globals:
+#   _silStatusTty, _silFsFiles, _silFsKinds, _silFsClosed
+# Arguments:
+#   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
+#   $2 - The folder, as given, relative to the current folder
+# Outputs:
+#   Full paths to STDOUT, one per line in load order; notes, then the number
+#   and total file size of each kind, to STDERR
+# Returns:
+#   0 on success, 1 if the folder, or any file in it, would fail to load as
+#   it can't be read, or the folder would be refused
+#######################################
+function folderPreview {
+    local i path kind bytes rv=0
+    local -a unlisted=() closed paths
+    local -A kindText=(
+        [still]="Still images"
+        [moving]="Animations and videos"
+        [audio]="Audio"
+    )
+    msgInfo "PREVIEW $1 $2"
+    folderFind "$1" "$2" "$PWD" "" || return 1
+    closed=("${_silFsClosed[@]}")
+    ## The list may share the terminal with the status line
+    (( _silStatusTty )) && >&2 printf '\r\033[K'
+    for i in "${!_silFsFiles[@]}"; do
+        path="${_silFsFiles[i]}"
+        if [[ "${_silFsKinds[i]}" == unreadable ]]; then
+            closed+=("$path")
+        elif folderPathFitsLine "$path"; then
+            printf '%s\n' "$path"
+        else
+            unlisted+=("$path")
+        fi
+    done
+
+    for path in "${closed[@]}"; do
+        msgWarn "  [!] Can't be read, so would fail to load: $path"
+        rv=1
+    done
+    for path in "${unlisted[@]}"; do
+        msgWarn "  [!] Would be loaded, but not listed, as a manifest can't hold its path: ${path//$'\n'/ }"
+    done
+    for kind in still moving audio; do
+        paths=()
+        for i in "${!_silFsFiles[@]}"; do
+            [[ "${_silFsKinds[i]}" != "$kind" ]] || paths+=("${_silFsFiles[i]}")
+        done
+        (( ${#paths[@]} )) || continue
+        bytes="$(printf '%s\0' "${paths[@]}" | xargs -0 stat -L -c %s -- \
+            | awk '{ sum += $1 } END { printf "%.0f", sum }')"
+        msgInfo "  ${kindText[$kind]}: ${#paths[@]} ($(humanSize "$bytes"))"
+    done
+    return "$rv"
+}
+
+#######################################
+# Carry out a command line with PREVIEW (REQ-18): list what each media folder
+# given would load. Anything else to act on halts it before it starts, so
+# that a run with PREVIEW never changes a library. Settings are allowed and
+# have no effect, so PREVIEW can be added to the command it is a preview of.
+# Globals:
+#   _silArgs, _silParamType, _silParamScope, SIL_<NAME>; SIL_LIBRARY (unset,
+#   as temporary files would otherwise go in it, creating it)
+# Outputs:
+#   The list to STDOUT; messages to STDERR
+# Returns:
+#   0 on success, 1 if any folder couldn't be fully listed. Halts (msgError)
+#   if given with a URI, a manifest or another action, or with no folder
+#######################################
+function previewFolders {
+    local canon var others="" given=0 rv=0
+    for canon in $(printf '%s\n' "${!_silParamType[@]}" | sort); do
+        var="SIL_$canon"
+        ## Off is as good as not given, eg CHECK=off
+        [[ -n "${!var:-}" ]] || continue
+        [[ "${_silParamType[$canon]}" == flag && "${!var}" == 0 ]] && continue
+        case "$canon" in
+            PREVIEW) ;;
+            FILEFOLDER | IMAGEFOLDER | VIDEOFOLDER) given=1 ;;
+            REMOVE | UNTAG) others+=", $canon" ;;
+            *) [[ "${_silParamScope[$canon]:-}" != action ]] || others+=", $canon" ;;
+        esac
+    done
+    (( ${#_silArgs[@]} == 0 )) || others+=", ${_silArgs[0]}"
+    if [[ -n "$others" ]]; then
+        msgError "[!] PREVIEW can't be used with: ${others#, }
+    It lists what FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER would load, and does
+    nothing else. Nothing was done"
+    elif (( ! given )); then
+        msgError "[!] PREVIEW needs a folder to list, eg:
+      sil PREVIEW 'FILEFOLDER=~/Pictures'
+    It works with FILEFOLDER, IMAGEFOLDER and VIDEOFOLDER"
+    fi
+    requireImageTools
+    unset SIL_LIBRARY
+    for canon in FILEFOLDER IMAGEFOLDER VIDEOFOLDER; do
+        var="SIL_$canon"
+        [[ -z "${!var:-}" ]] || folderPreview "$canon" "${!var}" || rv=1
+    done
+    if cliHasParam NAME; then
+        msgNote "[i] NAME isn't in the list, which has only paths. To use it: load the
+    folder itself, without PREVIEW"
+    fi
+    msgInfo "Preview only: nothing was loaded"
     return "$rv"
 }

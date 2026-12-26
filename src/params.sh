@@ -71,6 +71,7 @@ declare -gA _silParamType=(
     [FILEFOLDER]=value
     [IMAGEFOLDER]=value
     [VIDEOFOLDER]=value
+    [PREVIEW]=flag
 )
 
 ## Alias -> canonical name
@@ -191,6 +192,7 @@ declare -gA _silParamScope=(
     [FILEFOLDER]=action
     [IMAGEFOLDER]=action
     [VIDEOFOLDER]=action
+    [PREVIEW]=action
     [LIBRARY]=global
     [HEADLESS]=global
 )

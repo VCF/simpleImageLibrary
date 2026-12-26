@@ -25,6 +25,9 @@ See these documents for more detail:
   loaded from it, numbered. Files that already have a name keep it, without a
   question. If the load is stopped early, the files loaded so far are still
   named ([REQ-18], [REQ-16])
+* `PREVIEW` lists the files that `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER`
+  would load, changing nothing and needing no library. The list can be saved as
+  a manifest, edited, then run ([REQ-18])
 
 ### Fixed
 

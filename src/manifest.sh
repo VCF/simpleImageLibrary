@@ -18,6 +18,7 @@ declare -gA _silManifestBlocked=(
     [WEBACCENT]="it colors the web page, built by BUILDWEB; set it in sil.conf"
     [CLEANTREE]="it applies to the whole library's tags; set it in sil.conf"
     [WEBPIXELRATIO]="it sets the web page's 1:1 zoom, built by BUILDWEB; set it in sil.conf"
+    [PREVIEW]="it lists a folder's files, loading nothing; run eg sil PREVIEW 'FILEFOLDER=~/Pictures'"
 )
 
 ## Settings as the manifest found them, once its library is chosen: what

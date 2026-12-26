@@ -64,6 +64,9 @@ Tags and images:
                        it, each with the settings given
   IMAGEFOLDER=PATH     As FILEFOLDER, for still images only
   VIDEOFOLDER=PATH     As FILEFOLDER, for videos and animated images only
+  PREVIEW              List the files that FILEFOLDER, IMAGEFOLDER or
+                       VIDEOFOLDER would load, changing nothing. The list can
+                       be saved as a manifest: sil PREVIEW ... > list.txt
   LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST; 'SRC -> !DEST'
                        removes the alias
   SEEALSO='SRC -> DEST'

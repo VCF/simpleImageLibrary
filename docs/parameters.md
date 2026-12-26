@@ -55,8 +55,9 @@ set in them; SIL warns and ignores those lines:
 
 * `TAG`, `UNTAG`, `REMOVE`, `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `STOPSIL`,
   `COPY`, `MOVE`, `STOPCOPY`, `STOPMOVE`, `ALBUMFOLDER`, `ALBUMART`,
-  `FILEFOLDER`, `IMAGEFOLDER` and `VIDEOFOLDER` - in neither file. They apply to individual images
-  or are one-time actions; use the command line or a manifest
+  `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` and `PREVIEW` - in neither file.
+  They apply to individual images or are one-time actions; use the command line
+  or, for all but `PREVIEW`, a manifest
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
 
 Unlike `TAG` and `NAME`, the automatic tags and names (`AUTOTAG`,
@@ -1037,6 +1038,42 @@ suffix: a GIF with one frame is a still image, and an animated one isn't
 
 As `FILEFOLDER`, for whatever moves: videos, and GIF, WebP and AVIF images with
 several frames. These are what `SHRINKVID` and `MAXVIDEDGE` apply to
+
+### PREVIEW
+
+* Default: off
+* Flag parameter
+* Can't be set in configuration files or in a manifest: it is a one-time action,
+  for the command line
+
+Lists the files that the `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER` given with
+it would load, and changes nothing (`REQ-18`)
+
+* `sil PREVIEW 'FILEFOLDER=~/Pictures'`
+* Only the files' full paths go to STDOUT, one per line in load order, so the
+  list can be saved as a manifest, edited, then run:
+
+  ```
+  sil PREVIEW 'FILEFOLDER=~/Pictures/Sunsets' > list.txt
+  sil TAG=Wallpaper list.txt
+  ```
+
+* What the load would skip or ignore, and the number of files and their total
+  file size for each kind, are shown as messages (STDERR)
+* No library is needed, created or changed, so it doesn't say which files are
+  already stored, or would be `DUPE`
+* Halts, doing nothing, if given with a URI, a manifest, `REMOVE`, `UNTAG` or any
+  other action, eg `CHECK`, or with no folder
+* Settings such as `TAG` and `SHRINK` are allowed but have no effect, so
+  `PREVIEW` can be added to a command to see what it would load. They aren't in
+  the list: give them again when running it
+* `NAME` isn't in the list either, and a note says so, as in a manifest it would
+  name one file only. Load the folder itself to use it. For an edited list, use
+  `AUTOTITLE`: `sil 'AUTOTITLE=Sunset wallpaper' list.txt` names each newly
+  stored image or video (for audio, `AUDIOAUTOTITLE`)
+* A file or folder that can't be read is a warning, and the exit status is 1, as
+  it would be for the load. A path that can't be a manifest line, as it holds a
+  line break or ends in a space, is also a warning, and isn't listed
 
 ## REFETCH
 
