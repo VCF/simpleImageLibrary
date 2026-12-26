@@ -371,6 +371,35 @@ $png $TEST_SANDBOX/more  pics/again.png"
   assert_output --partial "$TEST_SANDBOX/b: DUPE ${png:0:12}"
 }
 
+# bats test_tags=REQ-05
+@test "COPY and MOVE give a copy the target's DUPETAG if it only resembles an image there" {
+  local mode pale night
+  convert -size 320x240 gradient:white-gray80 "pale  sky.png"
+  convert -size 640x480 gradient:gray20-black "night  sky.png"
+  pale="$(sha1sum "pale  sky.png" | cut -c1-40)"
+  night="$(sha1sum "night  sky.png" | cut -c1-40)"
+  for mode in COPY MOVE; do
+    "$sil" LIBRARY="from  $mode" DUPETAG=Source TAG="Night  Sky" "night  sky.png" 2> /dev/null
+    "$sil" LIBRARY="to  $mode" "pale  sky.png" 2> /dev/null
+    printf 'DUPETAG=Compare  Me\n' >> "to  $mode/sil.conf"
+    printf '%s from  %s -> to  %s\n%s\n' "$mode" "$mode" "$mode" "$night" > "my list.txt"
+    run "$sil" "my list.txt"
+    assert_success
+    assert_output --partial "to  $mode: ADDED ${night:0:12}"
+    assert_output --partial "Not a duplicate of ${pale:0:12}"
+    assert_link_exists "to  $mode/tags/Compare Me/$night.png"
+    assert_link_exists "to  $mode/tags/Night Sky/$night.png"
+    assert_link_not_exists "to  $mode/tags/Compare Me/$pale.png"
+    ## Already there, so a DUPE, given the original's tags alone
+    "$sil" LIBRARY="from  $mode" "night  sky.png" 2> /dev/null
+    sed -i 's/^DUPETAG=.*/DUPETAG=Again/' "to  $mode/sil.conf"
+    run "$sil" "my list.txt"
+    assert_success
+    assert_output --partial "to  $mode: DUPE ${night:0:12}"
+    assert_not_exists "to  $mode/tags/Again"
+  done
+}
+
 # bats test_tags=REQ-07
 @test "the target's MAXEDGE resizes the copy, not the original" {
   printf 'MAXEDGE=100\n' > b/sil.conf

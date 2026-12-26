@@ -157,10 +157,10 @@ teardown() {
   assert_output --partial "requires a value"
 }
 
-# bats test_tags=TAG-07,REQ-17
-@test "an empty value clears the automatic tags and names" {
+# bats test_tags=TAG-07,REQ-17,REQ-05
+@test "an empty value clears the automatic tags and names, and DUPETAG" {
   local p
-  for p in AUTOTAG AUDIOAUTOTAG IMAGEAUTOTAG AUTOTITLE AUDIOAUTOTITLE IMAGEAUTOTITLE; do
+  for p in AUTOTAG AUDIOAUTOTAG IMAGEAUTOTAG AUTOTITLE AUDIOAUTOTITLE IMAGEAUTOTITLE DUPETAG; do
     setParamToken "$p=x"
     setParamToken "$p="
     local var="SIL_$p"
@@ -191,6 +191,7 @@ teardown() {
   assert_equal "${SIL_TAG+set}" ""
   assert_equal "$SIL_THRESHOLD" 90
   assert_equal "$SIL_DUPEPSNR" 18
+  assert_equal "$SIL_DUPETAG" "Check - Potential Duplicates"
   assert_equal "$SIL_TOR" 0
 }
 

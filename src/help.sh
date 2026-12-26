@@ -129,6 +129,9 @@ Downloads and duplicates:
   DUPEPSNR=DB          How closely a duplicate found by THRESHOLD must match
                        the stored image itself, in dB; if it doesn't, it is
                        stored as new (default 18, 0 off)
+  DUPETAG=TAGS         Tags given to an image stored as new for that reason, to
+                       find and review it; empty for none (default
+                       'Check - Potential Duplicates')
   REFETCH              Fetch stored files again and replace them, eg with
                        another SHRINK. Give a URL or local file loaded
                        before, or a hash, fetched from one of its sources

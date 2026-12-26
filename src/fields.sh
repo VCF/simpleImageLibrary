@@ -891,7 +891,7 @@ function autoParamRefuse {
 }
 
 #######################################
-# Check an automatic tag value when it is set (TAG-07): halt if it would be
+# Check an automatic tag value, or DUPETAG, when it is set (TAG-07): halt if it would be
 # refused for every file (an unrecognized field, '@' or '|' out of place, a
 # reserved tag, or a level left empty), and warn once about literal text
 # the tag rules change. Run by setParamToken (_silParamCheck).
@@ -1019,6 +1019,7 @@ function applyAutoName {
 _silParamCheck[AUTOTAG]=paramCheckAutoTag
 _silParamCheck[AUDIOAUTOTAG]=paramCheckAutoTag
 _silParamCheck[IMAGEAUTOTAG]=paramCheckAutoTag
+_silParamCheck[DUPETAG]=paramCheckAutoTag
 _silParamCheck[AUTOTITLE]=paramCheckAutoTitle
 _silParamCheck[AUDIOAUTOTITLE]=paramCheckAutoTitle
 _silParamCheck[IMAGEAUTOTITLE]=paramCheckAutoTitle

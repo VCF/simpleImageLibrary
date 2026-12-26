@@ -1190,7 +1190,8 @@ from a manifest. See [parameters.md](./parameters.md) for both
 * A copy newly stored in the target is given the target's automatic tags
   ([TAG-07](#tag-07)), after the original's user tags, and if the original has
   no name, the target's automatic name ([REQ-17](#req-17)). A duplicate already
-  there is given neither
+  there is given neither. A copy stored though its fingerprint matched is also
+  given the target's `DUPETAG` ([REQ-05](#req-05))
 * A move removes the original only once everything about its copy succeeded, so
   an image is never lost between libraries
 * [WEB-27](#web-27): WebSIL offers the reserved tags `SILCOPY` and `SILMOVE` to

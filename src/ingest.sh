@@ -14,6 +14,10 @@ declare -gA _silOutcomes=()
 ## Set by ingestFile: outcome tag, explanation, and image hash
 declare -g _silOutcome="" _silOutcomeDetail="" _silOutcomeHash=""
 
+## Set by ingestFile: 1 if stored images had a similar fingerprint, but none
+## was confirmed as the same picture (confirmMatch), so applyTags gives DUPETAG
+declare -g _silDupeRejected=0
+
 ## Set by ingestURI: 1 if the URI's file may be given an automatic name
 ## (REQ-17): newly stored (ADDED or SHRINK), or REFETCHED with no name
 declare -g _silAutoNameDue=0
@@ -162,7 +166,7 @@ function setOutcome {
 # removed; the input file is left for the caller.
 # Globals:
 #   SIL_THRESHOLD, SIL_DUPEPSNR, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
-#   _silOutcomeHash
+#   _silOutcomeHash, and _silDupeRejected (cleared here, set by confirmMatch)
 # Arguments:
 #   $1 - Recovered file (in the library's temp folder, no suffix)
 #   $2 - The URI it came from, for the record of any replacement
@@ -177,6 +181,7 @@ function ingestFile {
     local format rc kept fp match hash mime psnr bits
     _silOutcomeHash=""
     _silFailHints=""
+    _silDupeRejected=0
 
     msgStatus "  Checking image"
     format="$(imageFormat "$file")"
@@ -342,7 +347,7 @@ function albumWarnUnmarked {
 # stored file identical to the one to be stored is chosen uncompared, as is
 # the closest if DUPEPSNR is 0.
 # Globals:
-#   SIL_DUPEPSNR
+#   SIL_DUPEPSNR; sets _silDupeRejected if none is chosen, for DUPETAG
 # Arguments:
 #   $1 - The file as fetched, which is compared
 #   $2 - The file as it would be stored (after any shrinking)
@@ -394,6 +399,7 @@ function confirmMatch {
     for _line in "${_notes[@]}"; do
         msgNote "$_line"
     done
+    _silDupeRejected=1
     return 1
 }
 
@@ -729,8 +735,8 @@ function requireImageTools {
 # whose fields were refused (TAG-04) makes the outcome BADTAGFIELD, though
 # the image keeps its other tags.
 # Globals:
-#   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_REFETCH,
-#   SIL_KEEPLARGER; _silNameNext, _silNameNextSet, _silNameHolding; _silTagFieldFault,
+#   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_DUPETAG,
+#   SIL_REFETCH, SIL_KEEPLARGER; _silNameNext, _silNameNextSet, _silNameHolding; _silTagFieldFault,
 #   _silAutoNameDue
 # Arguments:
 #   $1 - URI

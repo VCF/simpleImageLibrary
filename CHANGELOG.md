@@ -22,6 +22,9 @@ Not released: a version tag only.
 
 * `DUPEPSNR` (default `18`) sets how closely two pictures must match to be
   duplicates. `0` goes back to comparing fingerprints only ([REQ-05])
+* `DUPETAG` (default `Check - Potential Duplicates`) tags images stored as new
+  though their fingerprint matched a stored one, for review. `DUPETAG=` gives no
+  tag ([REQ-05])
 
 ### Changed
 

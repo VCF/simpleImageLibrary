@@ -532,11 +532,13 @@ function parseUserTags {
 #######################################
 # Apply every tag in SIL_TAG to a stored image, its fields filled from the
 # image (TAG-04), and for a newly stored or REFETCHED image the automatic
-# tags for its kind (TAG-07). An image given any tag loses its Untagged tag (TAG-03). A
+# tags for its kind (TAG-07), then DUPETAG if it was stored despite a similar
+# fingerprint (REQ-05). An image given any tag loses its Untagged tag (TAG-03). A
 # tag with a field refused is left out, and recorded in _silTagFieldFault
 # (BADTAGFIELD).
 # Globals:
-#   SIL_TAG, SIL_*AUTOTAG; sets _silTagsApplied, adds to _silTagsAdded and
+#   SIL_TAG, SIL_*AUTOTAG, SIL_DUPETAG, _silDupeRejected; sets
+#   _silTagsApplied, adds to _silTagsAdded and
 #   _silTagFieldFault
 # Arguments:
 #   $1 - Image hash
@@ -550,13 +552,17 @@ function parseUserTags {
 #   0 on success, 1 if any tag could not be applied
 #######################################
 function applyTags {
-    local tags tag link existed shown rv=0 applied="" given="" auto="" param var
+    local tags tag link existed shown rv=0 applied="" given="" auto="" doubt="" param var
     local -A seen=()
     _silTagsApplied=0
     if [[ "${2:-}" == new ]] && fieldsFor "$1" \
         && param="$(autoFieldParam "$_silFieldFileKind" TAG)"; then
         var="SIL_$param"
         expandFieldTags "${!var}" "$1" AUTO auto || rv=1
+    fi
+    if [[ "${2:-}" == new && -n "${SIL_DUPETAG:-}" ]] && (( ${_silDupeRejected:-0} )); then
+        expandFieldTags "$SIL_DUPETAG" "$1" AUTO doubt || rv=1
+        auto+="${auto:+${doubt:+,}}$doubt"
     fi
     if [[ -n "${SIL_TAG:-}" ]]; then
         expandFieldTags "$SIL_TAG" "$1" TAG given || rv=1

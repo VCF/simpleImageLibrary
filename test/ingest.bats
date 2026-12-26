@@ -638,6 +638,114 @@ makeLookalikes() {
   assert_not_exists lib/replacedWithHigherRes
 }
 
+# --- tagging unconfirmed matches (DUPETAG) -----------------------------
+# bats file_tags=REQ-05
+
+DUPETAG_DEFAULT="Check - Potential Duplicates"
+
+@test "an image stored despite a similar fingerprint is given DUPETAG, alone" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  run processURI "night  sky.png"
+  assert_success
+  assert_output --partial "Tagged: $DUPETAG_DEFAULT"
+  refute_output --partial "Untagged"
+  assert_link_exists "lib/tags/$DUPETAG_DEFAULT/$NIGHT.png"
+  assert_link_not_exists "lib/tags/$DUPETAG_DEFAULT/$PALE.png"
+  assert_link_not_exists "lib/tags/Untagged/$NIGHT.png"
+}
+
+# bats test_tags=TAG-07
+@test "DUPETAG is given beside TAG and automatic tags, and can be several, with fields" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  SIL_TAG="Typed  Tag" SIL_AUTOTAG="Auto Tag" SIL_DUPETAG="Review/@BaseName, Look  Again"
+  run processURI "night  sky.png"
+  assert_success
+  assert_output --partial "Tagged: Typed Tag, Auto Tag, Review/night sky, Look Again"
+}
+
+@test "neither the next image, nor a DUPE of the tagged one, is given DUPETAG" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  processURI "night  sky.png" 2> /dev/null
+  run processURI "$DATA/plasma.png"
+  assert_output --partial "[ADDED]"
+  ## Not in a subshell, so that what the last image left behind is seen
+  processURI "$DATA/animated.gif" 2> err.txt
+  assert_equal "$_silLastOutcome" ADDED
+  SIL_DUPETAG="Another  Tag"
+  processURI "night  sky.png" 2> /dev/null
+  assert_equal "$_silLastOutcome" DUPE
+  assert_not_exists "lib/tags/Another Tag"
+  run find "lib/tags/$DUPETAG_DEFAULT" -type l
+  assert_output "lib/tags/$DUPETAG_DEFAULT/$NIGHT.png"
+}
+
+@test "an image that couldn't be compared is given DUPETAG" {
+  processURI "$DATA/plasma.png" 2> /dev/null
+  rm "$(storedImagePath "$_silLastHash" png)"
+  convert "$DATA/plasma.png" -quality 60 copy.jpg
+  run processURI copy.jpg
+  assert_output --partial "[!] Could not compare with"
+  assert_output --partial "Tagged: $DUPETAG_DEFAULT"
+}
+
+@test "an empty DUPETAG, or DUPEPSNR=0, gives no tag" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  SIL_DUPETAG=""
+  run processURI "night  sky.png"
+  assert_output --partial "Not a duplicate of ${PALE:0:12}"
+  assert_output --partial "Tagged: Untagged"
+  removeImage "$NIGHT" 2> /dev/null
+  SIL_DUPETAG="$DUPETAG_DEFAULT" SIL_DUPEPSNR=0
+  run processURI "night  sky.png"
+  assert_output --partial "[DUPE] ${PALE:0:12}"
+  assert_not_exists "lib/tags/$DUPETAG_DEFAULT"
+}
+
+# bats test_tags=TAG-07
+@test "REFETCH gives DUPETAG to an image stored as new, not to one REFETCHED" {
+  makeLookalikes
+  cp "pale  sky.png" "my  sky.png"
+  processURI "my  sky.png" 2> /dev/null
+  SIL_REFETCH=1
+  run processURI "my  sky.png"
+  assert_output --partial "[REFETCHED]"
+  assert_not_exists "lib/tags/$DUPETAG_DEFAULT"
+  cp "night  sky.png" "my  sky.png"
+  run processURI "my  sky.png"
+  assert_output --partial "[ADDED] ${NIGHT:0:12}"
+  assert_output --partial "Tagged: $DUPETAG_DEFAULT"
+}
+
+# bats test_tags=REQ-11
+@test "REMAP applies to DUPETAG" {
+  makeLookalikes
+  "$PROJECT_ROOT/sil" LIBRARY=lib "REMAP=$DUPETAG_DEFAULT -> To  Review" 2> /dev/null
+  processURI "pale  sky.png" 2> /dev/null
+  run processURI "night  sky.png"
+  assert_output --partial "Tagged: To Review"
+}
+
+# bats test_tags=REQ-02,TAG-07
+@test "DUPETAG can be set in sil.conf, and a refused value halts SIL" {
+  makeLookalikes
+  printf 'DUPETAG=Look  Twice\n' >> lib/sil.conf
+  run "$PROJECT_ROOT/sil" LIBRARY=lib "pale  sky.png" "night  sky.png"
+  assert_success
+  assert_output --partial "Tagged: Look Twice"
+  local bad
+  for bad in "Date/x" "Untagged" "Check/@Nope" "a/!!/b"; do
+    run "$PROJECT_ROOT/sil" LIBRARY=lib "DUPETAG=$bad" "$DATA/plasma.png"
+    assert_failure
+    assert_output --partial "[!] DUPETAG '$bad':"
+    assert_output --partial "SIL stopped"
+    refute_output --partial "[ADDED]"
+  done
+}
+
 # --- known sources (REFETCH) -----------------------------------------
 # bats file_tags=REQ-05
 

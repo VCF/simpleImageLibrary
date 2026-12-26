@@ -61,8 +61,8 @@ set in them; SIL warns and ignores those lines:
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
 
 Unlike `TAG` and `NAME`, the automatic tags and names (`AUTOTAG`,
-`AUTOTITLE` and their image and audio forms) may be set in both: they are
-rules for a library, not for one image.
+`AUTOTITLE` and their image and audio forms) and `DUPETAG` may be set in both:
+they are rules for a library, not for one image.
 
 | File                  | Hidden | Scope                                     |
 | --------------------- | ------ | ----------------------------------------- |
@@ -1363,7 +1363,7 @@ decibels (see `SHRINKMINPSNR` for what the numbers mean, and `REQ-05`)
   any `SHRINK`, at the dimensions of whichever has fewer pixels
 * A `DUPE` or `UPGRADED` gives the PSNR beside the fingerprint bits differing. If
   nothing matches, a note for each stored image compared says how far apart they
-  are
+  are, and the new image is tagged for review (`DUPETAG`)
 * A stored image that can't be compared, eg as its file is missing, is not a
   match, and a warning names it
 * Raise it to keep more alike images apart. Lower it if altered copies are stored
@@ -1372,6 +1372,30 @@ decibels (see `SHRINKMINPSNR` for what the numbers mean, and `REQ-05`)
 * `0` turns this off: the most similar fingerprint is the match
 * Doesn't apply to a URL already recorded as a source, which isn't fetched (see
   `REFETCH`), nor to audio
+
+## DUPETAG
+
+* Default: `Check - Potential Duplicates`
+* Tags, as for `TAG`, with `@Field`s
+
+Tags given to an image that is stored as new though `THRESHOLD` matched it to a
+stored one, so that you can find it and check it isn't a duplicate after all
+(`REQ-05`). That is when `DUPEPSNR` finds that the pictures differ, or a stored
+image can't be compared
+
+* Given beside any `TAG` and automatic tags (`AUTOTAG`), only to the newly
+  stored image, not to the ones it resembles: the notes shown as it is stored
+  name those
+* Not given to a `DUPE`, an `UPGRADED` or `REFETCHED` image, or if a later
+  candidate is confirmed
+* `COPY` and `MOVE` give the target's `DUPETAG` to a copy newly stored there
+* A tag like any other: `REMAP` and `LINK` apply, and an image with only this
+  tag isn't `Untagged`. Once you have checked an image, remove the tag with
+  `UNTAG` or WebSIL
+* `DUPETAG=` gives no tag; the notes are still shown. `DUPEPSNR=0` gives none
+  either, as nothing is compared
+* Can be set anywhere, including `sil.conf`. A value that would be refused for
+  every image stops SIL where it is set, as for `AUTOTAG`
 
 ## CHECK
 
@@ -1590,7 +1614,7 @@ STOPCOPY
 * Each image is added to the target as a new image would be, with the target's
   settings: its `sil.conf`, then the command line and the manifest's settings
   so far, as when a manifest sets `LIBRARY`. So the target's `MAXEDGE`, `MAXVIDEDGE`, `SHRINK`,
-  `SHRINKVID`, `THRESHOLD`, `DUPEPSNR` and `KEEPLARGER` apply
+  `SHRINKVID`, `THRESHOLD`, `DUPEPSNR`, `DUPETAG` and `KEEPLARGER` apply
   * An image the target already has (`THRESHOLD`, `DUPEPSNR`) isn't stored
     again. The one already there gains the copy's tags and sources, and keeps
     its date
