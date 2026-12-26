@@ -48,9 +48,13 @@ srcLib "folder"
 ## As the web page records it, without the folders of local paths (WEB-01)
 _silWebCommand="$(webCommandLine "$@")"
 
-## Tell the open web page of any library this run changes that its data
-## is out of date (BUILDWEB), however the run ends
-trap stampChangedLibraries EXIT
+## However the run ends, name the files a media folder had loaded (REQ-18),
+## then tell the open web page of any library this run changed that its data
+## is out of date (BUILDWEB)
+trap 'namesHeldApply; stampChangedLibraries' EXIT
+## Ctrl-C ends the run even if the tool then running handles it itself, which
+## bash would otherwise take as a reason to go on
+trap 'trap - INT; kill -INT $$' INT
 
 ## REQ-02 precedence: defaults < ~/.sil.conf < library sil.conf < command
 ## line < manifest

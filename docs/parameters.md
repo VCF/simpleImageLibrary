@@ -211,12 +211,14 @@ Removes tags from images already in the library. Values are written as for
 Names one image, so that its links in tags are named for people rather than by
 hash (`REQ-16`). The stored file in `images` keeps its hash name
 
-* Can't be set in configuration files: a name is for one image
-* Applies to one image only, the next one given:
+* Can't be set in configuration files: a name is for one image, or one folder
+* Applies to one image only, the next one given, or to every file of a folder
+  given to `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER`
+  ([Naming a folder's files](#naming-a-folders-files)):
   * On the command line, the first URI: `sil 'NAME=Duck in a Tuxedo' <uri>`.
     Quote a name with spaces, as for any value. With several URIs, the others
-    are not named, with a warning
-  * In a manifest, the next image line. `NAME` is not a setting that lasts, so
+    are not named, with a warning. With folders, it is for those and no URI
+  * In a manifest, the next image or folder line. `NAME` is not a setting that lasts, so
     is not restored at the end. A `NAME` with no image after it (another
     `NAME`, a `COPY` or `MOVE` line, or the end of the manifest) is ignored
     with a warning
@@ -990,7 +992,6 @@ each as if its path had been given: images, animations, videos and audio
     take files from another library, use `COPY`. A folder of your own inside a
     library, eg `incoming/`, can be loaded
   * it holds nothing the parameter loads
-  * `NAME` is given with it, as a folder's files can't be named together yet
 * Similar photos, such as a burst of one scene, may be close enough to count as
   duplicates: only the first is stored, and the rest are `DUPE`. To keep them
   all, raise `THRESHOLD`, eg
@@ -999,6 +1000,25 @@ each as if its path had been given: images, animations, videos and audio
 * Audio is loaded as single files are, with no cover or CD mark added, so tracks
   without a mark of a CD or store will be shared through git (`REQ-10`). One
   warning counts them. For ripped CDs, use `ALBUMFOLDER`
+
+#### Naming a folder's files
+
+`sil 'NAME=Sunset wallpaper' 'FILEFOLDER=~/Pictures/Sunsets'` gives every file
+the same name, so their links are numbered: `Sunset wallpaper~1.jpg`,
+`Sunset wallpaper~2.png`
+
+* On the command line, `NAME` is for every folder given, and not for any URI
+  given with them, with a warning. In a manifest, `NAME` or a line in quotes is
+  for the next folder only
+* A file already in the library keeps the name it has, with a note; SIL never
+  asks. If it has none, it is given the folder's
+* The numbers follow the files' hashes, not their order in the folder. To keep
+  the files' own names, use `AUTOTITLE=@BaseName` in place of `NAME`
+* `NAME=` (empty) gives new files no automatic name (`AUTOTITLE`), so their
+  links have their hashes. It removes no names
+* The names are recorded once, after the last file. If the load is stopped early
+  (eg Ctrl-C), the files loaded so far are named first; load the folder again,
+  with the same `NAME`, for the rest
 
 ### IMAGEFOLDER
 

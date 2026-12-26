@@ -637,14 +637,15 @@ function requireImageTools {
 # With REMOVE or UNTAG, the URI must identify an image already stored
 # (knownImage), which is then removed or untagged; nothing is downloaded.
 # A NAME waiting for the next image (nameNextSet) is taken by this one,
-# and applied once it succeeds (applyName, REQ-16); without one, a newly
+# and applied once it succeeds (applyName, REQ-16), or for a file of a media
+# folder held until the folder's end (nameHold, REQ-18); without one, a newly
 # stored image, or a REFETCHED one that has no name, is given its
 # automatic name (applyAutoName, REQ-17). A tag
 # whose fields were refused (TAG-04) makes the outcome BADTAGFIELD, though
 # the image keeps its other tags.
 # Globals:
 #   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_REFETCH,
-#   SIL_KEEPLARGER; _silNameNext, _silNameNextSet; _silTagFieldFault,
+#   SIL_KEEPLARGER; _silNameNext, _silNameNextSet, _silNameHolding; _silTagFieldFault,
 #   _silAutoNameDue
 # Arguments:
 #   $1 - URI
@@ -674,7 +675,11 @@ function processURI {
             msgNote "[i] NAME ignored, as the image is removed"
         elif [[ -n "$_silLastHash" ]] && isSuccessTag "$_silLastOutcome"; then
             named=0
-            applyName "$_silLastHash" "$_silNameMode" || named=$?
+            if (( _silNameHolding )); then
+                nameHold "$_silLastHash"
+            else
+                applyName "$_silLastHash" "$_silNameMode" || named=$?
+            fi
             if (( named == 2 )); then
                 reviseOutcome NEEDSANSWER "$_silNameUnasked"
                 rv=1

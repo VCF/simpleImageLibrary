@@ -21,6 +21,15 @@ See these documents for more detail:
   only videos and animated images. Hidden files, links to folders and SIL
   libraries are skipped. A folder that can't be loaded is `FOLDERFAIL`, with
   guidance ([REQ-18])
+* `NAME`, or in a manifest a quoted line, before a media folder names every file
+  loaded from it, numbered. Files that already have a name keep it, without a
+  question. If the load is stopped early, the files loaded so far are still
+  named ([REQ-18], [REQ-16])
+
+### Fixed
+
+* Ctrl-C always stops SIL. It was occasionally ignored, when the tool then
+  running (eg to compare images) handled it itself
 
 ### Internal
 

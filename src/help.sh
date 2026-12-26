@@ -52,7 +52,8 @@ Tags and images:
   UNTAG=TAGS           Remove tags from stored images; '*' removes all
                        (alias UNTAGS)
   NAME=NAME            Name the image given, for its links in tags; NAME=
-                       removes its name. One image only (alias RENAME)
+                       removes its name. One image only, or every file of
+                       a FILEFOLDER, numbered (alias RENAME)
   REMOVE               Remove images from the library
   ALBUMFOLDER=PATH     Load the folder of one ripped CD: its tracks, given its
                        cover and marked as a CD, so kept out of git. Refused

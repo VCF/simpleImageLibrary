@@ -2,6 +2,7 @@
 
 srcLib "ingest"
 srcLib "report"
+srcLib "names"
 
 ## What each folder parameter loads: the kinds from folderFileKind it
 ## takes, and their name in messages
@@ -260,8 +261,23 @@ function folderScanNotes {
 }
 
 #######################################
+# The NAME line a retry needs before a folder, or a file of one, if a NAME
+# is in use for it.
+# Globals:
+#   _silNameUsed, _silNameUsedSet
+# Arguments:
+#   $1 - Name of the variable to receive the line, ending in a line break;
+#        empty if there is no NAME
+#######################################
+function folderNameLine {
+    printf -v "$1" '%s' ""
+    (( ! _silNameUsedSet )) || printf -v "$1" 'NAME=%s\n' "$_silNameUsed"
+}
+
+#######################################
 # Refuse a media folder (FOLDERFAIL): report why and what to do instead,
-# and log it for a retry, set apart with the guidance as comments.
+# and log it for a retry, with any NAME given for it, set apart with the
+# guidance as comments.
 # Arguments:
 #   $1 - The parameter, eg FILEFOLDER
 #   $2 - The folder, as given
@@ -273,17 +289,18 @@ function folderScanNotes {
 #   1
 #######################################
 function folderRefuse {
-    local detail="$2: $3"$'\n'"$4"
+    local detail="$2: $3"$'\n'"$4" nameLine
+    folderNameLine nameLine
     _silLastHash=""
     reportOutcome FOLDERFAIL "$detail"
     logRow FOLDERFAIL "" "$2"
-    logFailure "$1=$2" FOLDERFAIL "$detail" "" 1
+    logFailure "$nameLine$1=$2" FOLDERFAIL "$detail" "" 1
     return 1
 }
 
 #######################################
 # Log a file or folder below that failed, by its full path, so that a retry
-# reads only those. A manifest line can't hold a line break, nor space at
+# reads only those, after any NAME in use for it. A manifest line can't hold a line break, nor space at
 # its end, so such a path is only named in a comment.
 # Globals:
 #   _silLastOutcome, _silLastDetail, _silLastHash, _silLastHints
@@ -292,8 +309,11 @@ function folderRefuse {
 #   $2 - The parameter to load it with, for a folder (optional)
 #######################################
 function folderLogFailure {
-    local entry="${2:+$2=}$1"
+    local entry
+    folderNameLine entry
+    entry+="${2:+$2=}$1"
     if [[ "$1" == *$'\n'* || "$1" == *[[:space:]] ]]; then
+        ## With no NAME, which would be taken by the next line
         entry="# Not retried, as a manifest can't hold its path: ${1//$'\n'/ }"
     fi
     logFailure "$entry" "$_silLastOutcome" "$_silLastDetail" "$_silLastHints" ""
@@ -323,12 +343,14 @@ function folderWarnShared {
 #######################################
 # Load the files of a folder and those below it (FILEFOLDER, IMAGEFOLDER,
 # VIDEOFOLDER; REQ-18), each as if its path had been given. REMOVE and UNTAG
-# refuse the folder, so that one line can't undo many files. In a manifest,
+# refuse the folder, so that one line can't undo many files. A NAME waiting
+# is for every file, recorded once at the end (nameHold, namesHeldApply),
+# and an empty one leaves new files without an automatic name. In a manifest,
 # each file is a row of the load report, and each that failed is written to
 # the error log by its own path.
 # Globals:
-#   SIL_REMOVE, SIL_UNTAG, _silFolderKindText; _silNameNextSet (a NAME
-#   waiting refuses the folder, and is dropped)
+#   SIL_REMOVE, SIL_UNTAG, _silFolderKindText; _silNameNext,
+#   _silNameNextSet, _silNameNextFrom (taken); _silNameHolding
 # Arguments:
 #   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
 #   $2 - The folder, as given
@@ -342,18 +364,17 @@ function folderWarnShared {
 #######################################
 function folderLoad {
     local param="$1" given="$2" base="${3:-$PWD}" lineNum="${4:-}"
-    local folder what path rv=0 i total
+    local folder what path rv=0 i total name named nameFrom nameLine
     local -a files kinds closed added=()
     msgInfo "${lineNum:+[$lineNum] }$param $given"
     requireImageTools
 
-    if (( _silNameNextSet )); then
-        _silNameNextSet=0
-        folderRefuse "$param" "$given" "NAME given ($_silNameNext)" \
-            "NAME can't name a folder's files yet, so the folder wasn't loaded.
-To load it: remove the NAME"
-        return 1
-    fi
+    ## For this folder only, even if it is refused
+    nameTake
+    name="$_silNameUsed"
+    named="$_silNameUsedSet"
+    nameFrom="$_silNameUsedFrom"
+    folderNameLine nameLine
     if flagIsSet REMOVE || [[ -n "${SIL_UNTAG:-}" ]]; then
         what=UNTAG
         flagIsSet REMOVE && what=REMOVE
@@ -363,7 +384,7 @@ To load it: turn $what off. To remove or untag files, give their paths
 or hashes"
         return 1
     fi
-    folderResolve "$given" "$base" "$param=$given" folder || return 1
+    folderResolve "$given" "$base" "$nameLine$param=$given" folder || return 1
     folder="$(localSourcePath "$folder")"
     if what="$(folderIsLibrarys "$folder")"; then
         folderRefuse "$param" "$given" "it is $what" \
@@ -377,7 +398,7 @@ To take files from another library: use COPY or MOVE in a manifest"
         _silLastHash=""
         reportOutcome STOREFAIL "No temp space"
         logRow STOREFAIL "" "$given"
-        logFailure "$param=$given" STOREFAIL "No temp space" "" ""
+        logFailure "$nameLine$param=$given" STOREFAIL "No temp space" "" ""
         return 1
     fi
     folderScanNotes
@@ -393,8 +414,13 @@ libraries are skipped"
         return 1
     fi
 
+    _silNameHolding="$named"
     for (( i = 0; i < total; i++ )); do
         path="${files[i]}"
+        ## Each file takes the NAME as a single file would
+        _silNameNext="$name"
+        _silNameNextSet="$named"
+        _silNameNextFrom="$nameFrom"
         processURI "$path" "" "$lineNum" "$(( i + 1 ))/$total" || rv=1
         logRow "$_silLastOutcome" "$_silLastHash" "${path//$'\n'/ }"
         isSuccessTag "$_silLastOutcome" || folderLogFailure "$path"
@@ -404,6 +430,9 @@ libraries are skipped"
             added+=("$_silLastHash")
         fi
     done
+    namesHeldApply || rv=1
+    ## The last file may have dropped it (nameHold)
+    _silNameUsedSet="$named"
     for path in "${closed[@]}"; do
         _silLastHash=""
         reportOutcome UNREADABLE "Folder can't be read: $path"

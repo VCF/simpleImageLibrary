@@ -44,6 +44,12 @@ declare -g _silNameUsed="" _silNameUsedSet=0 _silNameUsedFrom=""
 ## stored) or 'ask' (already stored, found by URL or file)
 declare -g _silNameMode="ask"
 
+## While a media folder is loaded with a NAME (REQ-18), _silNameHolding is 1
+## and the name of each file is held here, by hash, to be given to all at
+## once (namesHeldApply)
+declare -g _silNameHolding=0
+declare -gA _silNamesHeld=()
+
 ## Why applyName left a name undone when it couldn't ask (HEADLESS)
 declare -g _silNameUnasked=""
 
@@ -311,7 +317,8 @@ function renameTagLinks {
 
 #######################################
 # Give the tag links of some images the names they should have
-# (renameTagLinks).
+# (renameTagLinks). Every link is read once, however many images there are,
+# as a media folder may name thousands.
 # Globals:
 #   SIL_LIBRARY
 # Arguments:
@@ -321,19 +328,22 @@ function renameTagLinks {
 #######################################
 function nameRelinkImages {
     local hash f
-    local -a match=()
+    local -a files=()
     local -A seen=()
     for hash in "$@"; do
         [[ -z "${seen[$hash]:-}" ]] || continue
         seen[$hash]=1
         for f in "$SIL_LIBRARY/images/${hash:0:2}/$hash".*; do
-            [[ -f "$f" ]] || continue
-            (( ${#match[@]} )) && match+=(-o)
-            match+=(-lname "*/${f##*/}")
+            [[ -f "$f" ]] && files+=("${f##*/}")
         done
     done
-    (( ${#match[@]} )) || return 0
-    find "$SIL_LIBRARY/tags" -type l \( "${match[@]}" \) -printf '%p\t%l\n' | renameTagLinks
+    (( ${#files[@]} )) || return 0
+    find "$SIL_LIBRARY/tags" -type l -printf '%p\t%l\n' \
+        | awk -F '\t' '
+            NR == FNR { want[$0]; next }
+            { file = $2; sub(/.*\//, "", file) }
+            file in want' <(printf '%s\n' "${files[@]}") - \
+        | renameTagLinks
 }
 
 #######################################
@@ -403,7 +413,10 @@ function nameSet {
 #######################################
 # Move names to new hashes, for images renamed by REBUILD or replaced
 # (KEEPLARGER, REFETCH). An image that already has a name keeps its own.
-# Links are renamed for any numbering that changes.
+# Links are renamed for any numbering that changes. A name held for an old
+# hash (nameHold) is held for the new one.
+# Globals:
+#   Updates _silNamesHeld
 # Arguments:
 #   $1 - File of "<old hash> <new hash>" lines
 # Returns:
@@ -415,6 +428,10 @@ function namesRehash {
     local -a moved=() names=() affected=()
     namesLoad
     while read -r old new; do
+        if [[ -n "${_silNamesHeld[$old]:-}" ]]; then
+            _silNamesHeld[$new]="${_silNamesHeld[$old]}"
+            unset '_silNamesHeld[$old]'
+        fi
         name="${_silNames[$old]:-}"
         [[ -n "$name" ]] || continue
         unset '_silNames[$old]'
@@ -556,7 +573,7 @@ function nameNextSet {
     fi
     _silNameNextSet=0
     if ! cleanName "$1" clean; then
-        msgWarn "    Found in: $2; the next image keeps its name"
+        msgWarn "    Found in: $2; it is not applied"
         return 1
     fi
     _silNameNext="$clean"
@@ -610,6 +627,83 @@ function nameVia {
     else
         printf ' (via %s)' "$1"
     fi
+}
+
+#######################################
+# Hold the NAME taken by a file of a media folder (nameTake), to be given
+# with the others at the end of the folder (namesHeldApply, REQ-18). A file
+# that has a name keeps it, with a note and without asking, and its NAME is
+# then dropped, so that a retry of the file doesn't bring it again. An empty
+# NAME removes nothing.
+# Globals:
+#   _silNameUsed, _silNameUsedFrom; updates _silNamesHeld, _silNameUsedSet
+# Arguments:
+#   $1 - Hash of the stored file
+# Outputs:
+#   Any name kept to STDERR
+#######################################
+function nameHold {
+    local hash="$1" new="$_silNameUsed" old
+    namesLoad
+    old="${_silNames[$hash]:-}"
+    if [[ -z "$old" ]]; then
+        [[ -z "$new" ]] || _silNamesHeld[$hash]="$new"
+        return 0
+    fi
+    if [[ "$old" == "$new" ]]; then
+        msgInfo "  Name: '$old' (existing exact name)$(nameVia "$_silNameUsedFrom")"
+        return 0
+    fi
+    [[ -z "$new" ]] || msgNote "[i] Name kept: '$old', not the folder's '$new'"
+    _silNameUsedSet=0
+}
+
+#######################################
+# Give the held names (nameHold) to their files: one write of the names
+# file, then one renaming of links, as each name added to a shared one
+# changes the numbers of others. Does nothing if none are held. Also run by
+# sil.sh as it exits, so that a halted or interrupted folder load names the
+# files it stored. The names are held until it finishes, so it can be run
+# again if interrupted itself.
+# Globals:
+#   _silNames; clears _silNamesHeld, _silNameHolding
+# Outputs:
+#   The names given, and problems, to STDERR
+# Returns:
+#   0 on success, 1 if the names file can't be written or a link can't be
+#   renamed
+#######################################
+function namesHeldApply {
+    local LC_ALL=C.UTF-8
+    local hash name rv=0
+    local -a affected=()
+    local -A count=()
+    _silNameHolding=0
+    (( ${#_silNamesHeld[@]} )) || return 0
+    msgStatus "  Naming the files loaded: ${#_silNamesHeld[@]}"
+    namesLoad
+    for hash in "${!_silNamesHeld[@]}"; do
+        name="${_silNamesHeld[$hash]}"
+        [[ -n "${_silNames[$hash]:-}" ]] || _silNames[$hash]="$name"
+        count[$name]=$(( ${count[$name]:-0} + 1 ))
+    done
+    if namesWrite; then
+        for name in "${!count[@]}"; do
+            mapfile -t -O "${#affected[@]}" affected < <(nameSharers "$name")
+        done
+        nameRelinkImages "${!_silNamesHeld[@]}" "${affected[@]}" || rv=1
+        for name in "${!count[@]}"; do
+            msgInfo "  Named: '$name' (files: ${count[$name]})"
+        done
+    else
+        msgWarn "[!] Could not record the folder's names in $(namesFile)
+    To name its files: load the folder again, with its NAME"
+        ## Those in memory aren't in the file, so are read again when needed
+        _silNamesStamp=""
+        rv=1
+    fi
+    _silNamesHeld=()
+    return "$rv"
 }
 
 #######################################

@@ -169,7 +169,7 @@ types are:
 | `IMAGEAUTOTITLE` | Name | None | G L C M | As `AUTOTITLE`, for images and videos, in its place |
 | `AUDIOAUTOTITLE` | Name | `@Title\|@BaseName` | G L C M | As `AUTOTITLE`, for audio files, in its place |
 | `CLEANUNDERSCORE` | Flag | Off | G L C M | Read `_` as a space in names taken from file names and URLs (`@BaseName`) |
-| `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only. `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
+| `NAME`, `RENAME` | Name | None | C M | Name one image, for its links in tags (eg `tags/Animal/Duck.png`); its stored file keeps its hash. Applies to the next image only, or to every file of the next folder (`FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER`). `NAME=` removes a name. In a manifest, a line in quotes, eg `"Duck"`, is the same as `NAME=Duck` |
 | `LINK` | `SOURCE -> TARGET` | None | C M | Make tag `SOURCE` a symlink to tag `TARGET`, as an alias. Asks before moving any images already in `SOURCE`. `SOURCE -> !TARGET` removes the alias |
 | `SEEALSO` | `SOURCE -> TARGET` | None | C M | Put a "see also" link to tag `TARGET` in tag `SOURCE`'s folder, eg `SOURCE/See also - Sad`, pointing the way to a related tag. Not an alias: holds and counts no images. `SOURCE -> !TARGET` removes it |
 | `REMAP`, `MAPTAG`, `TAGMAP`, `MAP` | `SOURCE -> TARGET` | None | C M | Quietly replace tag `SOURCE` with `TARGET`, for existing images and from now on. Kept in `RemappedTags.txt` in the library, which can be edited by hand |
@@ -188,7 +188,7 @@ types are:
 | `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each file from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
 | `STOPCOPY` | Flag | Off | M | End a `COPY` or `MOVE` block. Does nothing else; for legibility |
 | `STOPMOVE` | Flag | Off | M | As `STOPCOPY` |
-| `FILEFOLDER` | Path | None | C M | Load every supported file (images, videos, audio) in a folder and those below it, each as if its path had been given, with the settings in effect. Hidden files, links to folders and SIL libraries are skipped, and files that aren't media are ignored, with a note. Can't be used with `REMOVE`, `UNTAG` or `NAME` (`FOLDERFAIL`) |
+| `FILEFOLDER` | Path | None | C M | Load every supported file (images, videos, audio) in a folder and those below it, each as if its path had been given, with the settings in effect. Hidden files, links to folders and SIL libraries are skipped, and files that aren't media are ignored, with a note. A `NAME` given with it names every file, numbered. Can't be used with `REMOVE` or `UNTAG` (`FOLDERFAIL`) |
 | `IMAGEFOLDER` | Path | None | C M | As `FILEFOLDER`, for still images only |
 | `VIDEOFOLDER` | Path | None | C M | As `FILEFOLDER`, for what moves: videos, and GIF, WebP and AVIF images with several frames |
 

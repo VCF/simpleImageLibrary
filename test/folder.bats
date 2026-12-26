@@ -305,17 +305,6 @@ silFolderRun() {
   assert_output --partial "IMAGEFOLDER loads still images"
 }
 
-@test "NAME with a folder is FOLDERFAIL for now, and isn't given to a URI beside it" {
-  makeStill "$PICS/1.png" 1
-  makeStill solo.png 2
-  silFolderRun NAME=Duck "FILEFOLDER=$PICS" solo.png
-  assert_failure
-  assert_output --partial "NAME is for the media folder, and not for anything else"
-  assert_output --partial "[FOLDERFAIL] $PICS: NAME given (Duck)"
-  assert_output --partial "[ADDED]"
-  refute_output --partial "Named: 'Duck'"
-}
-
 @test "the folder parameters can't be set in configuration files" {
   local param
   for param in FILEFOLDER IMAGEFOLDER VIDEOFOLDER; do
@@ -325,7 +314,157 @@ silFolderRun() {
   done
 }
 
+# --- naming -----------------------------------------------------------
+# bats file_tags=REQ-18,REQ-16
+
+## The names of the links in a tag, sorted, joined by '|', any hash as HASH
+## Arguments: $1 - tag path
+linksIn() {
+  find "$SIL_LIBRARY/tags/$1" -type l -printf '%f\n' \
+    | sed -E 's/^[0-9a-f]{40}/HASH/' | LC_ALL=C sort | paste -sd '|'
+}
+
+@test "NAME names every file of the folder, numbered by hash, and not a URI beside it" {
+  makeStill "$PICS/1.png" 1
+  makeStill "$PICS/2.png" 2
+  makeClip flac "$PICS/song.flac"
+  makeStill solo.png 7
+  silFolderRun TAG=Sky "NAME=Sunset  wallpaper" "FILEFOLDER=$PICS" solo.png
+  assert_success
+  assert_output --partial "NAME is for the media folder, and not for anything else"
+  assert_equal "$(grep -c 'Named: ' <<< "$output")" 1
+  assert_output --partial "Named: 'Sunset wallpaper' (files: 3)"
+  run linksIn Sky
+  assert_output --regexp '^HASH\.png\|Sunset wallpaper~1\.[a-z]+\|Sunset wallpaper~2\.[a-z]+\|Sunset wallpaper~3\.[a-z]+$'
+  assert_equal "$(grep -c ' Sunset wallpaper$' "$SIL_LIBRARY/images/names.txt")" 3
+  srcLib "names"
+  run misnamedTagLinks
+  assert_output ""
+}
+
+@test "NAME applies to each folder given, joining files already sharing it" {
+  makeStill "$PICS/1.png" 1
+  makeStill first.png 5
+  cp "$PROJECT_ROOT/test/data/images/animated.gif" "$PICS/moves.gif"
+  silFolderRun TAG=Sky NAME=duck first.png
+  assert_success
+  assert_equal "$(linksIn Sky)" "duck.png"
+  silFolderRun TAG=Sky NAME=Duck "IMAGEFOLDER=$PICS" "VIDEOFOLDER=$PICS"
+  assert_success
+  assert_equal "$(grep -c "Named: 'Duck' (files: 1)" <<< "$output")" 2
+  assert_equal "$(linksIn Sky | tr '[:upper:]|' '[:lower:]\n' | sed 's/\..*//' | sort | paste -sd '|')" "duck~1|duck~2|duck~3"
+}
+
+@test "a stored file keeps its name without being asked, and takes the folder's if it has none" {
+  makeStill "$PICS/1 named.png" 1
+  makeStill "$PICS/2 unnamed.png" 2
+  makeStill "$PICS/3 same.png" 3
+  silFolderRun TAG=Sky NAME=Goose "$PICS/1 named.png"
+  silFolderRun TAG=Sky "$PICS/2 unnamed.png"
+  silFolderRun TAG=Sky NAME=Duck "$PICS/3 same.png"
+  ## Not HEADLESS: a question would halt, as there is no terminal
+  run "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" NAME=Duck "IMAGEFOLDER=$PICS" < /dev/null
+  assert_success
+  assert_output --partial "Name kept: 'Goose', not the folder's 'Duck'"
+  assert_output --partial "Name: 'Duck' (existing exact name)"
+  assert_output --partial "Named: 'Duck' (files: 1)"
+  assert_equal "$(linksIn Sky)" "Duck~1.png|Duck~2.png|Goose.png"
+}
+
+# bats test_tags=REQ-17
+@test "an empty NAME= gives new files no automatic name, and removes none" {
+  makeStill "$PICS/1.png" 1
+  makeStill "$PICS/2.png" 2
+  silFolderRun TAG=Sky NAME=Goose "$PICS/1.png"
+  silFolderRun TAG=Sky "AUTOTITLE=@BaseName" NAME= "IMAGEFOLDER=$PICS"
+  assert_success
+  refute_output --partial "Named:"
+  assert_equal "$(linksIn Sky)" "Goose.png|HASH.png"
+  ## With no NAME, automatic names are given
+  makeStill "$PICS/3.png" 3
+  silFolderRun TAG=Sky "AUTOTITLE=@BaseName" "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output --partial "Named: '3' (AUTOTITLE)"
+}
+
+# bats test_tags=REQ-05
+@test "a file replaced in the same folder load passes on the name waiting for it" {
+  makeStill "$PICS/1.png" 1
+  convert "$PICS/1.png" -resize 200% "$PICS/2.png"
+  silFolderRun TAG=Sky KEEPLARGER NAME=Duck "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output --partial "[UPGRADED]"
+  assert_output --partial "Named: 'Duck' (files: 1)"
+  assert_equal "$(linksIn Sky)" "Duck.png"
+  assert_equal "$(grep -c ' Duck$' "$SIL_LIBRARY/images/names.txt")" 1
+}
+
+@test "an interrupted folder load names the files loaded so far, and a second run the rest" {
+  local i real
+  for i in 1 2 3 4; do makeStill "$PICS/$i.png" "$i"; done
+  ## Stands in for file 3's fingerprint, to interrupt sil at that point
+  real="$(command -v findimagedupes)"
+  mkdir bin
+  cat > bin/findimagedupes << EOF
+#!/usr/bin/env bash
+if grep -qF '(3/4)' "$TEST_SANDBOX/out" && [[ ! -e "$TEST_SANDBOX/done" ]]; then
+  touch "$TEST_SANDBOX/done"
+  kill -TERM "\$(cat "$TEST_SANDBOX/pid")"
+  exit 1
+fi
+exec "$real" "\$@"
+EOF
+  chmod +x bin/findimagedupes
+  run env PATH="$TEST_SANDBOX/bin:$PATH" bash -c 'echo $$ > pid; exec "$@" > out 2>&1' _ \
+    "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" HEADLESS TAG=Sky NAME=Duck "IMAGEFOLDER=$PICS"
+  assert_failure 143
+  [[ -e "$TEST_SANDBOX/done" ]]
+  run cat out
+  refute_output --partial "(4/4)"
+  assert_output --partial "Named: 'Duck' (files: 2)"
+  assert_equal "$(linksIn Sky)" "Duck~1.png|Duck~2.png"
+  silFolderRun TAG=Sky NAME=Duck "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_equal "$(linksIn Sky)" "Duck~1.png|Duck~2.png|Duck~3.png|Duck~4.png"
+}
+
+@test "Ctrl-C ends the load, named so far, even if the tool running takes no notice" {
+  local i real
+  for i in 1 2 3; do makeStill "$PICS/$i.png" "$i"; done
+  ## Stands in for file 2's fingerprint: sil is sent Ctrl-C's signal, but
+  ## the tool finishes as usual
+  real="$(command -v findimagedupes)"
+  mkdir bin
+  cat > bin/findimagedupes << EOF
+#!/usr/bin/env bash
+grep -qF '(2/3)' "$TEST_SANDBOX/out" && kill -INT "\$(cat "$TEST_SANDBOX/pid")"
+exec "$real" "\$@"
+EOF
+  chmod +x bin/findimagedupes
+  ## A test runner may have its tests ignore INT, which bash can't undo
+  run env --default-signal=INT PATH="$TEST_SANDBOX/bin:$PATH" \
+    bash -c 'echo $$ > pid; exec "$@" > out 2>&1' _ \
+    "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" HEADLESS TAG=Sky NAME=Duck "IMAGEFOLDER=$PICS"
+  assert_failure 130
+  run cat out
+  refute_output --partial "(3/3)"
+  assert_output --partial "Named: 'Duck' (files: 1)"
+}
+
+@test "if the names can't be recorded, the load fails, saying to load the folder again" {
+  srcLib "folder"
+  makeStill "$PICS/1.png" 1
+  namesWrite() { return 1; }
+  nameNextSet Duck "command line"
+  run folderLoad IMAGEFOLDER "$PICS"
+  assert_failure
+  assert_output --partial "[ADDED]"
+  assert_output --partial "Could not record the folder's names"
+  assert_output --partial "load the folder again, with its NAME"
+}
+
 # --- manifests --------------------------------------------------------
+# bats file_tags=REQ-18
 
 # bats test_tags=REQ-06,REQ-08
 @test "in a manifest, each is loaded at its line, with a row for each file, and only failures are retried" {
@@ -335,8 +474,8 @@ silFolderRun() {
   makeStill "$PICS/sub/2.png" 2
   head -c 300 "$PICS/1.png" > "$PICS/sub/3 cut.png"
   mkdir empty
-  printf '%s\n' "LIBRARY=$SIL_LIBRARY" TAG=Dog "IMAGEFOLDER=My  Pics" "NAME=Duck" \
-    "FILEFOLDER=My  Pics" "VIDEOFOLDER=empty" > "$mf"
+  printf '%s\n' "LIBRARY=$SIL_LIBRARY" TAG=Dog "IMAGEFOLDER=My  Pics" \
+    "VIDEOFOLDER=empty" > "$mf"
   run "$PROJECT_ROOT/sil" HEADLESS "$mf"
   assert_failure
   assert_output --partial "[3] IMAGEFOLDER My  Pics"
@@ -352,8 +491,6 @@ silFolderRun() {
   refute_line "IMAGEFOLDER=My  Pics"
   assert_line "VIDEOFOLDER=empty"
   assert_line "# empty: nothing to load"
-  assert_line "FILEFOLDER=My  Pics"
-  assert_line "# My  Pics: NAME given (Duck)"
   sed -i '/FOLDER=/d' "$mf.err"
   mv "$mf.err" retry.txt
   makeStill "$PICS/sub/3 cut.png" 3
@@ -381,4 +518,43 @@ silFolderRun() {
   assert_line "$PICS/d.gif"
   assert_line "FILEFOLDER=$PICS/closed"
   refute_line "b.png"
+}
+
+# bats test_tags=REQ-06,REQ-08,REQ-16
+@test "in a manifest, a NAME or quoted line is for the next folder only, and goes with its failures" {
+  local mf="$TEST_SANDBOX/name  them.txt"
+  mkdir -p "$PICS/closed" empty more
+  makeStill "$PICS/1.png" 1
+  head -c 300 "$PICS/1.png" > "$PICS/2 cut.png"
+  head -c 300 "$PICS/1.png" > "$PICS/"$'3\ncut.png'
+  makeStill more/4.png 4
+  chmod a-rx "$PICS/closed"
+  [[ ! -r "$PICS/closed" ]] || skip "running as root, who can read everything"
+  printf '%s\n' "LIBRARY=$SIL_LIBRARY" TAG=Sky '"Sun set"' "IMAGEFOLDER=My  Pics" \
+    "IMAGEFOLDER=more" NAME=Goose "VIDEOFOLDER=empty" NAME=Swan "FILEFOLDER=no such" > "$mf"
+  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  assert_failure
+  assert_output --partial "Named: 'Sun set' (files: 1)"
+  assert_equal "$(linksIn Sky)" "HASH.png|Sun set.png"
+  run cat "$mf.err"
+  assert_output --partial "NAME=Sun set"$'\n'"$PICS/2 cut.png"
+  assert_output --partial "NAME=Sun set"$'\n'"IMAGEFOLDER=$PICS/closed"
+  assert_output --partial "NAME=Goose"$'\n'"VIDEOFOLDER=empty"
+  assert_output --partial "NAME=Swan"$'\n'"FILEFOLDER=no such"
+  ## The path no line can hold has no NAME, which the next line would take
+  refute_output --partial "NAME=Sun set"$'\n'"#"
+}
+
+# bats test_tags=REQ-08,TAG-04
+@test "a failed file that kept its own name is retried without the folder's" {
+  local mf="$TEST_SANDBOX/load.txt"
+  makeStill "$PICS/1.png" 1
+  silFolderRun NAME=Goose "$PICS/1.png"
+  printf '%s\n' "LIBRARY=$SIL_LIBRARY" "TAG=@Nonsense" NAME=Duck "IMAGEFOLDER=$PICS" > "$mf"
+  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  assert_failure
+  assert_output --partial "[BADTAGFIELD]"
+  run cat "$mf.err"
+  assert_line "$PICS/1.png"
+  refute_output --partial "NAME=Duck"
 }

@@ -39,7 +39,8 @@ declare -gA _silManifestBase=()
 # at its line (albumLoad, AUD-04), with the ALBUMART given before it.
 # FILEFOLDER, IMAGEFOLDER and VIDEOFOLDER likewise load a folder tree
 # (folderLoad, REQ-18).
-# NAME, or a line in quotes ("Duck"), names the next image only (REQ-16).
+# NAME, or a line in quotes ("Duck"), names the next image only (REQ-16),
+# or every file of the next folder tree (REQ-18).
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
 # A COPY or MOVE line starts a block: the hashes (or their first 6 or
 # more characters) on the lines after it are copied or moved to another
@@ -219,7 +220,7 @@ function parseManifest {
                 printf -v "$value" '%s' ""
                 continue
             fi
-            ## For the next image only, so not kept with the settings
+            ## For the next image or folder only, so not kept with the settings
             if [[ "$canon" == NAME ]]; then
                 if [[ "$line" != *=* ]]; then
                     msgWarn "[!] NAME needs a value, eg NAME=Duck, or NAME= to remove a name - ignored
