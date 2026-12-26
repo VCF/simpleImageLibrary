@@ -225,7 +225,7 @@ types are:
 | --------- | ----- | ------- | ----- | -------- |
 | `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
 | `DUPEPSNR` | Decibels | `18` | G L C M | How closely a match found by `THRESHOLD` must resemble the stored image itself (PSNR, see `SHRINKMINPSNR`) to be a duplicate. Otherwise it is stored as a new image, as unrelated pictures can have similar fingerprints. `0` turns the check off |
-| `DUPETAG` | Tags | `Check - Potential Duplicates` | G L C M | Tags, as `AUTOTAG`, given to an image stored as new though `THRESHOLD` matched it to a stored one, because `DUPEPSNR` found the pictures differ or they couldn't be compared, so that you can review it. Empty (`DUPETAG=`) for none |
+| `DUPETAG` | Tags | `Check - Potential Duplicates` | G L C M | Tags, as `AUTOTAG`, given to an image stored as new though `THRESHOLD` matched it to a stored one, because `DUPEPSNR` found the pictures differ or they couldn't be compared, and to the stored images it matched, so that you can review them together. Empty (`DUPETAG=`) for none |
 | `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or fetched again with `REFETCH` |
 | `SHRINK` | Size | `0` (off) | G L C M | Target file size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images whose file size is at least this many times `SHRINK` |

@@ -399,22 +399,33 @@ pictures' PSNR does: 2 dB for that pair, 33 dB or more for true duplicates
   as is an `UPGRADED`
 * If no candidate is confirmed, the file is stored as new (`ADDED` or `SHRINK`).
   A note for each candidate gives its hash, the bits differing and the PSNR, and
-  the new file is given the `DUPETAG` tag, for review. If a later candidate is
-  confirmed, those passed over aren't mentioned
+  the new file and every candidate are given the `DUPETAG` tag, for review. If a
+  later candidate is confirmed, those passed over are neither mentioned nor
+  tagged
 * A candidate that can't be compared (eg its file is missing or unreadable) is
   not a match, as a spare duplicate is easier to put right than a lost picture.
-  A warning names it, and if the file is stored as new it is given `DUPETAG` too
+  A warning names it, and if the file is stored as new both are given `DUPETAG`
+  too. A candidate whose file is missing can't be tagged, so is skipped, which
+  isn't a failure
 * `DUPEPSNR=0` turns this off: the closest candidate is the match, uncompared,
   and nothing is given `DUPETAG`
 * `DUPETAG` is a tag, by default `Check - Potential Duplicates`, or several, as
-  `TAG` takes them. It is applied with any `TAG` and automatic tags
-  ([TAG-07](#tag-07)), only to the newly stored file, and is a tag like any
-  other: `REMAP` and `LINK` apply, and the file isn't `Untagged`. Empty
-  (`DUPETAG=`), no tag is given, but the notes are still shown
+  `TAG` takes them. It is a tag like any other: `REMAP` and `LINK` apply, and a
+  file given it isn't `Untagged`. Empty (`DUPETAG=`), no tag is given, but the
+  notes are still shown
+* The new file is given it with any `TAG` and automatic tags
+  ([TAG-07](#tag-07)). The candidates are given it alone, and keep their own tags
+  and date. Each candidate tagged is reported with its hash
+* Its `@Field`s are filled once, from the new file, and the candidates are given
+  the same result, so that images to compare share a folder. A field such as
+  `@BaseName` gives each new file, with those it resembles, a folder of its own
+* `UNTAG` applies to one image at a time, so is needed for each of them after a
+  review
 * It can be set in configuration files. A value refused as an automatic tag
   would be (TAG-07) halts SIL in the same way
 * It covers `COPY` and `MOVE` ([REQ-14](#req-14)) too, with the target's
-  settings
+  settings: the copy and the target's candidates are tagged, and nothing in the
+  source
 * It doesn't cover a URL already recorded as a source, which is a `DUPE` without
   being fetched, nor audio, which is matched by ID ([AUD-02](#aud-02))
 * Limits: a cropped, bordered or recolored copy may be stored as new, and nearly
@@ -1191,7 +1202,8 @@ from a manifest. See [parameters.md](./parameters.md) for both
   ([TAG-07](#tag-07)), after the original's user tags, and if the original has
   no name, the target's automatic name ([REQ-17](#req-17)). A duplicate already
   there is given neither. A copy stored though its fingerprint matched is also
-  given the target's `DUPETAG` ([REQ-05](#req-05))
+  given the target's `DUPETAG`, as are the target's images it matched
+  ([REQ-05](#req-05))
 * A move removes the original only once everything about its copy succeeded, so
   an image is never lost between libraries
 * [WEB-27](#web-27): WebSIL offers the reserved tags `SILCOPY` and `SILMOVE` to

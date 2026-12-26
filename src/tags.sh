@@ -24,7 +24,8 @@ declare -gA _silOpTags=(
     [SILMAKEGIF]="export images as animated GIF|use MAKEGIF with each hash"
 )
 
-## Set by applyTags: how many tags the image got or already had
+## Set by applyTags: how many tags the image got or already had. Stored images
+## given DUPETAG beside it aren't counted
 declare -g _silTagsApplied=0
 
 ## Tag links made and removed by TAG and UNTAG over the run, for the
@@ -530,10 +531,64 @@ function parseUserTags {
 }
 
 #######################################
+# Give a stored image tags ready to use (parseUserTags), for applyTags. If it
+# is given any, it loses its Untagged tag (TAG-03), and with CLEANTREE any
+# redundant parent tags.
+# Globals:
+#   SIL_CLEANTREE; adds the links made to _silTagsAdded
+# Arguments:
+#   $1 - Image hash
+#   $2 - Tag paths, one per line
+#   $3 - Name of the variable to receive how many tags the image got or
+#        already had
+#   $4 - 'also' if it isn't the image being loaded, so messages name it
+#        (optional)
+# Outputs:
+#   The tags, as the library has them (after REMAP, LINK and the case of
+#   existing folders), marking any the image already had '(existed)', and
+#   problems, to STDERR
+# Returns:
+#   0 on success, 1 if any tag could not be applied
+#######################################
+function applyTagList {
+    local _tag _link _existed _shown _applied="" _count=0 _rv=0
+    local -A _seen=()
+    while IFS= read -r _tag; do
+        [[ -n "$_tag" ]] || continue
+        _existed=""
+        _link="$(tagLinkPath "$1" "$_tag")" && [[ -L "$_link" ]] && _existed=" (existed)"
+        if tagImage "$1" "$_tag" _shown; then
+            ## Two tags given may be one folder, eg an alias and its target
+            [[ -n "${_seen[$_shown]:-}" ]] && continue
+            _seen[$_shown]=1
+            _applied="${_applied:+$_applied, }$_shown$_existed"
+            _count=$(( _count + 1 ))
+            [[ -z "$_existed" ]] && _silTagsAdded=$(( _silTagsAdded + 1 ))
+        else
+            msgWarn "[!] Could not apply tag${4:+ to ${1:0:12}}: $_tag"
+            _rv=1
+        fi
+    done <<< "$2"
+    if (( _count )); then
+        if [[ -n "${4:-}" ]]; then
+            msgInfo "  Also tagged ${1:0:12}: $_applied"
+        else
+            msgInfo "  Tagged: $_applied"
+        fi
+        dropUntagged "$1"
+        flagIsSet CLEANTREE && cleanImageTags "$1"
+    fi
+    printf -v "$3" '%s' "$_count"
+    return "$_rv"
+}
+
+#######################################
 # Apply every tag in SIL_TAG to a stored image, its fields filled from the
 # image (TAG-04), and for a newly stored or REFETCHED image the automatic
 # tags for its kind (TAG-07), then DUPETAG if it was stored despite a similar
-# fingerprint (REQ-05). An image given any tag loses its Untagged tag (TAG-03). A
+# fingerprint (REQ-05). The stored images it resembles are given that DUPETAG
+# too, and no other tag. Its fields are filled once, from the new image, so that
+# they share a folder. An image given any tag loses its Untagged tag (TAG-03). A
 # tag with a field refused is left out, and recorded in _silTagFieldFault
 # (BADTAGFIELD).
 # Globals:
@@ -545,22 +600,21 @@ function parseUserTags {
 #   $2 - 'new' if the image has just been stored or REFETCHED, for
 #        automatic tags
 # Outputs:
-#   Applied tags, as the library has them (after REMAP, LINK and the
-#   case of existing folders), marking any the image already had
-#   '(existed)', and problems, to STDERR
+#   Applied tags (applyTagList) and problems, to STDERR
 # Returns:
 #   0 on success, 1 if any tag could not be applied
 #######################################
 function applyTags {
-    local tags tag link existed shown rv=0 applied="" given="" auto="" doubt="" param var
-    local -A seen=()
+    local tags rv=0 given="" auto="" doubt="" param var similar
+    # shellcheck disable=SC2034  # The count is only wanted for the new image
+    local ignored
     _silTagsApplied=0
     if [[ "${2:-}" == new ]] && fieldsFor "$1" \
         && param="$(autoFieldParam "$_silFieldFileKind" TAG)"; then
         var="SIL_$param"
         expandFieldTags "${!var}" "$1" AUTO auto || rv=1
     fi
-    if [[ "${2:-}" == new && -n "${SIL_DUPETAG:-}" ]] && (( ${_silDupeRejected:-0} )); then
+    if [[ "${2:-}" == new && -n "${SIL_DUPETAG:-}" ]] && (( ${#_silDupeRejected[@]} )); then
         expandFieldTags "$SIL_DUPETAG" "$1" AUTO doubt || rv=1
         auto+="${auto:+${doubt:+,}}$doubt"
     fi
@@ -570,27 +624,16 @@ function applyTags {
     [[ -n "$given" || -n "$auto" ]] || return "$rv"
     syncRemaps || rv=1
     tags="$(parseUserTags "$given${given:+${auto:+,}}$auto" TAG)" || rv=1
-    while IFS= read -r tag; do
-        [[ -n "$tag" ]] || continue
-        existed=""
-        link="$(tagLinkPath "$1" "$tag")" && [[ -L "$link" ]] && existed=" (existed)"
-        if tagImage "$1" "$tag" shown; then
-            ## Two tags given may be one folder, eg an alias and its target
-            [[ -n "${seen[$shown]:-}" ]] && continue
-            seen[$shown]=1
-            applied="${applied:+$applied, }$shown$existed"
-            _silTagsApplied=$(( _silTagsApplied + 1 ))
-            [[ -z "$existed" ]] && _silTagsAdded=$(( _silTagsAdded + 1 ))
-        else
-            msgWarn "[!] Could not apply tag: $tag"
-            rv=1
-        fi
-    done <<< "$tags"
-    [[ -n "$applied" ]] && msgInfo "  Tagged: $applied"
-    if (( _silTagsApplied )); then
-        dropUntagged "$1"
-        flagIsSet CLEANTREE && cleanImageTags "$1"
-    fi
+    applyTagList "$1" "$tags" _silTagsApplied || rv=1
+    [[ -n "$doubt" ]] || return "$rv"
+
+    ## Any problem with these tags was reported above, for the new image
+    tags="$(parseUserTags "$doubt" TAG 2> /dev/null)"
+    for similar in "${_silDupeRejected[@]}"; do
+        ## confirmMatch has warned of a missing file, which can't be linked
+        findStoredImage "$similar" > /dev/null || continue
+        applyTagList "$similar" "$tags" ignored also || rv=1
+    done
     return "$rv"
 }
 

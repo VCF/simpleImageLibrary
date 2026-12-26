@@ -14,9 +14,10 @@ declare -gA _silOutcomes=()
 ## Set by ingestFile: outcome tag, explanation, and image hash
 declare -g _silOutcome="" _silOutcomeDetail="" _silOutcomeHash=""
 
-## Set by ingestFile: 1 if stored images had a similar fingerprint, but none
-## was confirmed as the same picture (confirmMatch), so applyTags gives DUPETAG
-declare -g _silDupeRejected=0
+## Set by ingestFile: hashes of the stored images with a similar fingerprint, if
+## none was confirmed as the same picture (confirmMatch), so that applyTags gives
+## them and the new image DUPETAG
+declare -ga _silDupeRejected=()
 
 ## Set by ingestURI: 1 if the URI's file may be given an automatic name
 ## (REQ-17): newly stored (ADDED or SHRINK), or REFETCHED with no name
@@ -181,7 +182,7 @@ function ingestFile {
     local format rc kept fp match hash mime psnr bits
     _silOutcomeHash=""
     _silFailHints=""
-    _silDupeRejected=0
+    _silDupeRejected=()
 
     msgStatus "  Checking image"
     format="$(imageFormat "$file")"
@@ -347,7 +348,8 @@ function albumWarnUnmarked {
 # stored file identical to the one to be stored is chosen uncompared, as is
 # the closest if DUPEPSNR is 0.
 # Globals:
-#   SIL_DUPEPSNR; sets _silDupeRejected if none is chosen, for DUPETAG
+#   SIL_DUPEPSNR; sets _silDupeRejected to every candidate if none is chosen,
+#   for DUPETAG
 # Arguments:
 #   $1 - The file as fetched, which is compared
 #   $2 - The file as it would be stored (after any shrinking)
@@ -365,7 +367,7 @@ function albumWarnUnmarked {
 #######################################
 function confirmMatch {
     local _file="$1" _matches="$3" _line="" _own _bits _hash _how _rc
-    local -a _lines _notes=()
+    local -a _lines _notes=() _rejected=()
     if [[ ! "${SIL_DUPEPSNR:-0}" =~ [1-9] ]]; then
         _line="${_matches%%$'\n'*}"
     elif _own="$(fileHash "$2")"; then
@@ -395,11 +397,12 @@ function confirmMatch {
             1) _notes+=("  [i] Not a duplicate of ${_hash:0:12}: similar fingerprint ($_bits of 256 bits differ), but another picture ($_how)") ;;
             *) msgWarn "  [!] Could not compare with ${_hash:0:12}, which has a similar fingerprint ($_bits of 256 bits differ); not treated as a duplicate of it" ;;
         esac
+        _rejected+=("$_hash")
     done
     for _line in "${_notes[@]}"; do
         msgNote "$_line"
     done
-    _silDupeRejected=1
+    _silDupeRejected=("${_rejected[@]}")
     return 1
 }
 

@@ -643,16 +643,116 @@ makeLookalikes() {
 
 DUPETAG_DEFAULT="Check - Potential Duplicates"
 
-@test "an image stored despite a similar fingerprint is given DUPETAG, alone" {
+@test "an image stored despite a similar fingerprint is given DUPETAG, as is the stored one" {
   makeLookalikes
   processURI "pale  sky.png" 2> /dev/null
+  assert_link_exists "lib/tags/Untagged/$PALE.png"
   run processURI "night  sky.png"
   assert_success
   assert_output --partial "Tagged: $DUPETAG_DEFAULT"
   refute_output --partial "Untagged"
   assert_link_exists "lib/tags/$DUPETAG_DEFAULT/$NIGHT.png"
-  assert_link_not_exists "lib/tags/$DUPETAG_DEFAULT/$PALE.png"
-  assert_link_not_exists "lib/tags/Untagged/$NIGHT.png"
+  assert_output --partial "Also tagged ${PALE:0:12}: $DUPETAG_DEFAULT"
+  assert_link_exists "lib/tags/$DUPETAG_DEFAULT/$PALE.png"
+  assert_not_exists "lib/tags/Untagged"
+}
+
+# bats test_tags=TAG-02,TAG-07
+@test "a stored image given DUPETAG keeps its tags and date, and gets no TAG or AUTOTAG" {
+  makeLookalikes
+  SIL_TAG="Pale  Things/My Sky"
+  processURI "pale  sky.png" 2> /dev/null
+  rm -r lib/tags/Date
+  dateTagImage "$PALE" 2020-02-03
+  SIL_TAG="Typed  Tag" SIL_AUTOTAG="Auto Tag"
+  run processURI "night  sky.png"
+  assert_success
+  assert_output --partial "Also tagged ${PALE:0:12}: $DUPETAG_DEFAULT"
+  run userTagLinks "$PALE"
+  assert_line --partial "/tags/Pale Things/My Sky/$PALE.png"
+  assert_line --partial "/tags/$DUPETAG_DEFAULT/$PALE.png"
+  assert_equal "${#lines[@]}" 2
+  run find lib/tags/Date -name "$PALE.png"
+  assert_output "lib/tags/Date/2020/2020-02-03/$PALE.png"
+}
+
+@test "DUPETAG's fields are filled once, from the new image, for every image given it" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  SIL_DUPETAG="Review/@BaseName, Look  Again"
+  run processURI "night  sky.png"
+  assert_success
+  assert_output --partial "Also tagged ${PALE:0:12}: Review/night sky, Look Again"
+  run ls "lib/tags/Review/night sky"
+  assert_line "$PALE.png"
+  assert_line "$NIGHT.png"
+  assert_not_exists "lib/tags/Review/pale sky"
+}
+
+@test "every similar stored image is given DUPETAG, but one whose file is missing is skipped" {
+  local grey gone
+  makeLookalikes
+  storeImage "pale  sky.png" PALE
+  convert -size 320x240 gradient:white-gray70 "grey  sky.png"
+  convert -size 320x240 gradient:white-gray75 "gone  sky.png"
+  storeImage "grey  sky.png" grey
+  storeImage "gone  sky.png" gone
+  rm "$(storedImagePath "$gone" png)"
+  run processURI "night  sky.png"
+  assert_success
+  assert_output --partial "Could not compare with ${gone:0:12}"
+  assert_output --partial "Also tagged ${PALE:0:12}: $DUPETAG_DEFAULT"
+  assert_output --partial "Also tagged ${grey:0:12}: $DUPETAG_DEFAULT"
+  refute_output --partial "tagged ${gone:0:12}"
+  refute_output --partial "Could not apply"
+  run ls "lib/tags/$DUPETAG_DEFAULT"
+  assert_equal "${#lines[@]}" 3
+}
+
+@test "no image passed over is given DUPETAG if a later one is confirmed" {
+  makeLookalikes
+  storeImage "pale  sky.png" PALE
+  storeImage "night  sky.png" NIGHT
+  convert "night  sky.png" -quality 60 "night  copy.jpg"
+  # shellcheck disable=SC2317 # stand-in, called by ingestFile
+  indexMatch() { printf '%s\n' "1 $PALE" "9 $NIGHT"; }
+  run processURI "night  copy.jpg"
+  assert_output --partial "[DUPE] ${NIGHT:0:12}"
+  assert_not_exists "lib/tags/$DUPETAG_DEFAULT"
+}
+
+# bats test_tags=REQ-08
+@test "tags given to stored images by DUPETAG are counted, but not those they had" {
+  makeLookalikes
+  "$PROJECT_ROOT/sil" LIBRARY=lib "pale  sky.png" 2> /dev/null
+  run "$PROJECT_ROOT/sil" LIBRARY=lib "night  sky.png"
+  assert_output --partial "+2 TAGGED"
+  "$PROJECT_ROOT/sil" LIBRARY=lib REMOVE "$NIGHT" 2> /dev/null
+  run "$PROJECT_ROOT/sil" LIBRARY=lib "night  sky.png"
+  assert_output --partial "Also tagged ${PALE:0:12}: $DUPETAG_DEFAULT (existed)"
+  assert_output --partial "+1 TAGGED"
+}
+
+# bats test_tags=TAG-03
+@test "a DUPETAG whose field images don't have is given to neither image" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  SIL_DUPETAG="@Artist"
+  run processURI "night  sky.png"
+  assert_output --partial "Tagged: Untagged"
+  refute_output --partial "Also tagged"
+  assert_link_exists "lib/tags/Untagged/$PALE.png"
+}
+
+@test "with CLEANTREE, a stored image given DUPETAG loses its parent tag" {
+  makeLookalikes
+  SIL_TAG="Review"
+  processURI "pale  sky.png" 2> /dev/null
+  SIL_TAG="" SIL_CLEANTREE=1 SIL_DUPETAG="Review/Look  Alike"
+  run processURI "night  sky.png"
+  assert_success
+  assert_link_exists "lib/tags/Review/Look Alike/$PALE.png"
+  assert_link_not_exists "lib/tags/Review/$PALE.png"
 }
 
 # bats test_tags=TAG-07
@@ -678,8 +778,10 @@ DUPETAG_DEFAULT="Check - Potential Duplicates"
   processURI "night  sky.png" 2> /dev/null
   assert_equal "$_silLastOutcome" DUPE
   assert_not_exists "lib/tags/Another Tag"
-  run find "lib/tags/$DUPETAG_DEFAULT" -type l
-  assert_output "lib/tags/$DUPETAG_DEFAULT/$NIGHT.png"
+  run ls "lib/tags/$DUPETAG_DEFAULT"
+  assert_line "$NIGHT.png"
+  assert_line "$PALE.png"
+  assert_equal "${#lines[@]}" 2
 }
 
 @test "an image that couldn't be compared is given DUPETAG" {
@@ -718,6 +820,7 @@ DUPETAG_DEFAULT="Check - Potential Duplicates"
   run processURI "my  sky.png"
   assert_output --partial "[ADDED] ${NIGHT:0:12}"
   assert_output --partial "Tagged: $DUPETAG_DEFAULT"
+  assert_output --partial "Also tagged ${PALE:0:12}: $DUPETAG_DEFAULT"
 }
 
 # bats test_tags=REQ-11
@@ -727,6 +830,8 @@ DUPETAG_DEFAULT="Check - Potential Duplicates"
   processURI "pale  sky.png" 2> /dev/null
   run processURI "night  sky.png"
   assert_output --partial "Tagged: To Review"
+  assert_output --partial "Also tagged ${PALE:0:12}: To Review"
+  assert_link_exists "lib/tags/To Review/$PALE.png"
 }
 
 # bats test_tags=REQ-02,TAG-07

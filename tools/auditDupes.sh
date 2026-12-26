@@ -242,7 +242,8 @@ function auditUrls {
 function manifestHeader {
     local tagged=""
     [[ -z "${SIL_DUPETAG:-}" ]] || tagged="
-# New images may also be tagged, for review: $SIL_DUPETAG"
+# New images, and the stored images they resemble, may also be tagged for review:
+#   $SIL_DUPETAG"
     cat << HEADER
 # Files that SIL may have wrongly discarded as duplicates (REQ-19)
 # Made by SIL's tools/auditDupes.sh on $(date +%Y-%m-%d). The library was not changed

@@ -251,7 +251,8 @@ function copyName {
 # duplicate isn't stored again, but gains the copy's tags and sources. A
 # newly stored copy is dated today, and given the target's automatic tags
 # and name (TAG-07, REQ-17), and its DUPETAG if stored despite a similar
-# fingerprint (REQ-05). The copy gets every user tag of the
+# fingerprint (REQ-05), as are the target's images it resembles. The copy gets
+# every user tag of the
 # original (through the target's REMAP), its recorded sources with their
 # full local paths, and its name (copyName), unless a NAME was given for
 # it. TAG, UNTAG and REMOVE don't apply. A MOVE then removes the original,
@@ -342,7 +343,8 @@ function copyStored {
     fi
     ## Applied as a TAG, so the target's REMAPs and tag rules apply; then
     ## the target's automatic tags, and any DUPETAG, for a copy newly
-    ## stored there (TAG-07, REQ-05)
+    ## stored there (TAG-07, REQ-05). DUPETAG also goes to the target's
+    ## images it resembles
     # shellcheck disable=SC2034  # Read by applyTags, in src/tags.sh
     printf -v SIL_TAG '%s' "$(IFS=,; printf '%s' "${tags[*]}")"
     applyTags "$newHash" "$fresh" || rv=1

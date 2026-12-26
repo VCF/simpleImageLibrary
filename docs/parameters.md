@@ -1364,7 +1364,7 @@ decibels (see `SHRINKMINPSNR` for what the numbers mean, and `REQ-05`)
   any `SHRINK`, at the dimensions of whichever has fewer pixels
 * A `DUPE` or `UPGRADED` gives the PSNR beside the fingerprint bits differing. If
   nothing matches, a note for each stored image compared says how far apart they
-  are, and the new image is tagged for review (`DUPETAG`)
+  are, and all of them are tagged for review (`DUPETAG`)
 * A stored image that can't be compared, eg as its file is missing, is not a
   match, and a warning names it
 * A file that would be stored exactly as an image already is, byte for byte, is a
@@ -1385,19 +1385,24 @@ decibels (see `SHRINKMINPSNR` for what the numbers mean, and `REQ-05`)
 * Tags, as for `TAG`, with `@Field`s
 
 Tags given to an image that is stored as new though `THRESHOLD` matched it to a
-stored one, so that you can find it and check it isn't a duplicate after all
-(`REQ-05`). That is when `DUPEPSNR` finds that the pictures differ, or a stored
-image can't be compared
+stored one, and to the stored images it matched, so that you can look at them
+together and check they aren't duplicates after all (`REQ-05`). That is when
+`DUPEPSNR` finds that the pictures differ, or a stored image can't be compared
 
-* Given beside any `TAG` and automatic tags (`AUTOTAG`), only to the newly
-  stored image, not to the ones it resembles: the notes shown as it is stored
-  name those
+* The new image is given it beside any `TAG` and automatic tags (`AUTOTAG`). The
+  stored images are given only this, keep the tags and date they have, and are
+  reported as `Also tagged`
+* `@Field`s are filled from the new image, for all of them. So
+  `DUPETAG=Check/@BaseName` gives each new image a folder of its own, holding it
+  and the images it resembles
+* A stored image whose file is missing can't be tagged, and is skipped
 * Not given to a `DUPE`, an `UPGRADED` or `REFETCHED` image, or if a later
   candidate is confirmed
-* `COPY` and `MOVE` give the target's `DUPETAG` to a copy newly stored there
+* `COPY` and `MOVE` give the target's `DUPETAG` to a copy newly stored there, and
+  to the target's images it resembles. The source's images aren't tagged
 * A tag like any other: `REMAP` and `LINK` apply, and an image with only this
-  tag isn't `Untagged`. Once you have checked an image, remove the tag with
-  `UNTAG` or WebSIL
+  tag isn't `Untagged`. Once you have checked the images, remove the tag from
+  each of them with `UNTAG` or WebSIL
 * `DUPETAG=` gives no tag; the notes are still shown. `DUPEPSNR=0` gives none
   either, as nothing is compared
 * Can be set anywhere, including `sil.conf`. A value that would be refused for

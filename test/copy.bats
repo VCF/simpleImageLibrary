@@ -372,7 +372,7 @@ $png $TEST_SANDBOX/more  pics/again.png"
 }
 
 # bats test_tags=REQ-05
-@test "COPY and MOVE give a copy the target's DUPETAG if it only resembles an image there" {
+@test "COPY and MOVE give the target's DUPETAG to a copy, and to the image there it only resembles" {
   local mode pale night
   convert -size 320x240 gradient:white-gray80 "pale  sky.png"
   convert -size 640x480 gradient:gray20-black "night  sky.png"
@@ -389,7 +389,9 @@ $png $TEST_SANDBOX/more  pics/again.png"
     assert_output --partial "Not a duplicate of ${pale:0:12}"
     assert_link_exists "to  $mode/tags/Compare Me/$night.png"
     assert_link_exists "to  $mode/tags/Night Sky/$night.png"
-    assert_link_not_exists "to  $mode/tags/Compare Me/$pale.png"
+    assert_link_exists "to  $mode/tags/Compare Me/$pale.png"
+    assert_link_not_exists "to  $mode/tags/Night Sky/$pale.png"
+    assert_not_exists "from  $mode/tags/Compare Me"
     ## Already there, so a DUPE, given the original's tags alone
     "$sil" LIBRARY="from  $mode" "night  sky.png" 2> /dev/null
     sed -i 's/^DUPETAG=.*/DUPETAG=Again/' "to  $mode/sil.conf"
@@ -398,6 +400,23 @@ $png $TEST_SANDBOX/more  pics/again.png"
     assert_output --partial "to  $mode: DUPE ${night:0:12}"
     assert_not_exists "to  $mode/tags/Again"
   done
+}
+
+# bats test_tags=REQ-05
+@test "MOVE isn't NOTMOVED because a similar image in the target has lost its file" {
+  local night
+  convert -size 320x240 gradient:white-gray80 "pale  sky.png"
+  convert -size 640x480 gradient:gray20-black "night  sky.png"
+  night="$(sha1sum "night  sky.png" | cut -c1-40)"
+  "$sil" LIBRARY="from  here" "night  sky.png" 2> /dev/null
+  "$sil" LIBRARY="to  there" "pale  sky.png" 2> /dev/null
+  rm "to  there"/images/*/*.png
+  printf 'MOVE from  here -> to  there\n%s\n' "$night" > "my list.txt"
+  run "$sil" "my list.txt"
+  assert_success
+  assert_output --partial "Could not compare with"
+  assert_output --partial "[MOVED]"
+  refute_output --partial "Also tagged"
 }
 
 # bats test_tags=REQ-07
