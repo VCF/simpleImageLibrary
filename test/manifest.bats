@@ -279,7 +279,8 @@ EOF
   assert_line --index 1 "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source"
   assert_line --index 2 "AUDIOAUTOTITLE=@Title|@BaseName"
   assert_line --index 3 "CLEANUNDERSCORE=off"
-  assert_line --index 4 "FLATTEN=off"
+  assert_line --index 4 "DUPEPSNR=18"
+  assert_line --index 5 "FLATTEN=off"
   assert_line "TAG=Before"
   assert_line "TAG=After"
   assert_line "missing-a.png"
@@ -300,7 +301,8 @@ EOF
   assert_line --index 1 "AUDIOAUTOTAG=Audio/@Artist/@Album,Audio/Year/@OriginalYear|@PublishedYear|Unknown Year,Source/@Source"
   assert_line --index 2 "AUDIOAUTOTITLE=@Title|@BaseName"
   assert_line --index 3 "CLEANUNDERSCORE=off"
-  assert_line --index 4 "FLATTEN=off"
+  assert_line --index 4 "DUPEPSNR=18"
+  assert_line --index 5 "FLATTEN=off"
   run grep -A2 '^TOR=' work/m.txt.err
   assert_output "TOR=off
 

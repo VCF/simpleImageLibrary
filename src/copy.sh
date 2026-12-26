@@ -246,7 +246,7 @@ function copyName {
 #######################################
 # Copy, or move, one stored image to the target library of the current
 # block (REQ-14). In the target it is added as a new image would be, with
-# the target's settings (SHRINK, THRESHOLD, KEEPLARGER etc, from its
+# the target's settings (SHRINK, DUPEPSNR, KEEPLARGER etc, from its
 # sil.conf, then the command line and the manifest's settings so far): a
 # duplicate isn't stored again, but gains the copy's tags and sources. A
 # newly stored copy is dated today, and given the target's automatic tags

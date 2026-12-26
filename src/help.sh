@@ -126,6 +126,9 @@ Shrinking:
 
 Downloads and duplicates:
   THRESHOLD=PCT        Similarity at which images are duplicates (default 90%)
+  DUPEPSNR=DB          How closely a duplicate found by THRESHOLD must match
+                       the stored image itself, in dB; if it doesn't, it is
+                       stored as new (default 18, 0 off)
   REFETCH              Fetch stored files again and replace them, eg with
                        another SHRINK. Give a URL or local file loaded
                        before, or a hash, fetched from one of its sources

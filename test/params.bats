@@ -190,6 +190,7 @@ teardown() {
   resetParams
   assert_equal "${SIL_TAG+set}" ""
   assert_equal "$SIL_THRESHOLD" 90
+  assert_equal "$SIL_DUPEPSNR" 18
   assert_equal "$SIL_TOR" 0
 }
 

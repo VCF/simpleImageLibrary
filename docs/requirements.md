@@ -1545,8 +1545,8 @@ otherwise the report says where the rest went
 # REQ-19 Auditing past duplicates
 
 Before `DUPEPSNR` ([REQ-05](#req-05)), a file could be discarded as a duplicate
-of an unrelated picture. `tools/auditDupes.sh <library>` finds local files this
-may have happened to, and writes a manifest that loads them again
+of an unrelated picture. `tools/auditDupes.sh <library>` finds local files and
+URLs this may have happened to, and writes a manifest that loads them again
 
 * A utility script beside SIL, not a parameter: it is for a one-time review. It
   uses SIL's own functions to compare pictures and find stored images
@@ -1557,23 +1557,34 @@ may have happened to, and writes a manifest that loads them again
   it. A path is a suspect if its PSNR is under `DUPEPSNR` (the library's setting,
   or the default) for all of them. So a suspect loaded again, and now
   stored as itself, isn't listed by a later audit
+* URLs are listed without being compared, as the audit fetches nothing. Those of
+  each image with two or more URLs are listed, as any of them may have been a
+  wrong match. A URL recorded for more than one image isn't listed or counted, as
+  its picture was already stored apart
 * The manifest starts with comments saying what it is and how to use it, then
-  `LIBRARY=` as an absolute path. Suspects follow, grouped by the image they
-  were matched to, least alike first
+  `LIBRARY=` as an absolute path. Local suspects follow, grouped by the image
+  they were matched to, least alike first. The URLs come after all of them, also
+  grouped by image
   * Before each group, comments give the stored image's hash, name and path
-  * Before each suspect, a comment gives its PSNR and the fingerprint bits
+  * Before each local suspect, a comment gives its PSNR and the fingerprint bits
     differing
+  * Before the URLs, the manifest sets `REFETCH=1`, as a recorded URL is
+    otherwise a `DUPE` without being fetched, and `REFETCHPSNR=99`, so that a true
+    copy isn't used to replace the stored image: it stays a `DUPE` (or `UPGRADED`,
+    with `KEEPLARGER`), and another picture is stored as new. A URL that
+    serves exactly the stored picture is `REFETCHED`, with the library's current
+    settings; the manifest's comments say so
   * A suspect is a plain line, so the manifest can be run once reviewed. Lines
     not wanted are deleted or commented out
 * Listed as comments, as they can't be judged: paths whose file is gone or can't
-  be read, and how many images have several sources with a URL among them, which
-  the audit doesn't fetch
+  be read, and how many images have a single URL beside local files, whose URL
+  isn't listed
 * Audio is skipped, as it is matched by ID ([AUD-02](#aud-02))
 * The stored image keeps the wrong source and any tags the discarded file gave
   it, which SIL can't tell apart from its own. The manifest's header says so
 * It exits with 0 whether or not suspects are found, and 1 if the library can't
-  be read or the manifest can't be written. With no suspects, no manifest is
-  written
+  be read or the manifest can't be written. With no local suspects or URLs to
+  list, no manifest is written
 
 # TAG-01 Tagging
 

@@ -129,11 +129,13 @@ function replaceStored {
 #   $2 - Its raw fingerprint
 #   $3 - Fingerprint bits differing from the stored image
 #   $4 - Its source, as a URL or local path
+#   $5 - How closely it matched (confirmMatch), eg 'PSNR 31.2 dB'; empty if
+#        not compared
 # Returns:
 #   0 if the outcome is a success, 1 if replacing failed
 #######################################
 function keepLarger {
-    local file="$1" fp="$2" bits="$3" source="$4"
+    local file="$1" fp="$2" bits="$3" source="$4" psnr="${5:-}"
     local old="$_silOutcomeHash" oldFile oldDims newDims
     local oldMoves=0 newMoves=0
     oldFile="$(findStoredImage "$old")" || return 0
@@ -151,7 +153,7 @@ function keepLarger {
     fi
 
     replaceWith "$file" "$fp" "$bits" "$source" "$oldDims" "$newDims" UPGRADED \
-        "($oldDims -> $newDims, $bits of 256 bits differ)"
+        "($oldDims -> $newDims, ${psnr:+$psnr, }$bits of 256 bits differ)"
 }
 
 #######################################

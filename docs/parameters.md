@@ -1268,7 +1268,7 @@ mean)
   then checked by `SHRINKMINPSNR` or `SHRINKVIDPSNR`, as for any new image
 * Applies only to stored images given by hash, or recording the URL or local
   path given. Other files are matched against the whole library by fingerprint
-  (`THRESHOLD`)
+  (`THRESHOLD`, `DUPEPSNR`)
 
 ## SHARED
 
@@ -1309,9 +1309,10 @@ the stored image with it
   `KEEPLARGER` still decides for a file that matches any other image
 * The replacement has a new hash, as a hash identifies one file. Tags (including
   the date tag) and sources move to it, and the old hash no longer works as a URI
-* A different image can match by fingerprint, eg a meme from the same template,
-  and would then replace the stored image. A high `THRESHOLD` makes this less
-  likely. There is no undo command, but what's needed to undo one is kept:
+* The duplicate must first be confirmed as the same picture (`DUPEPSNR`), so an
+  unrelated image never replaces the stored one. A nearly identical one, eg a
+  meme from the same template, still could. A high `THRESHOLD` or `DUPEPSNR`
+  makes this less likely. There is no undo command, but what's needed to undo one is kept:
   * `replacedWithHigherRes/<oldHash>.<suffix>` is the replaced file. This folder
     is not shared through git, and can be deleted at any time
   * `ReplacedImages.tsv` in the library records each replacement, as tab-separated
@@ -1342,6 +1343,35 @@ Similarity at which two images are considered duplicates (see `REQ-05`)
   Near-identical images such as memes from one template may need a high value
   (eg `98%`) to be kept as distinct images, as may photos taken in a burst (see
   `FILEFOLDER`)
+* A match is then confirmed by comparing the pictures (`DUPEPSNR`)
+
+## DUPEPSNR
+
+* Default: `18`
+* Decibels parameter
+
+How closely an image must match a stored one, found by `THRESHOLD`, to be a
+duplicate of it. Otherwise it is stored as a new image. Measured as PSNR in
+decibels (see `SHRINKMINPSNR` for what the numbers mean, and `REQ-05`)
+
+* Fingerprints record only which parts of a picture are lighter than the rest,
+  so unrelated pictures can match: a drawing on a pale gradient and a night
+  landscape differed by 12 of 256 bits, but their PSNR is 2 dB. True duplicates
+  scored 33 dB or more, and different pictures 2-14 dB
+* The stored images that `THRESHOLD` finds are compared, most similar
+  fingerprint first, until one matches. The image is compared as fetched, before
+  any `SHRINK`, at the dimensions of whichever has fewer pixels
+* A `DUPE` or `UPGRADED` gives the PSNR beside the fingerprint bits differing. If
+  nothing matches, a note for each stored image compared says how far apart they
+  are
+* A stored image that can't be compared, eg as its file is missing, is not a
+  match, and a warning names it
+* Raise it to keep more alike images apart. Lower it if altered copies are stored
+  twice: a cropped, bordered or recolored copy may score under `18`
+* Nearly blank pictures, eg pages of text, may score over `18` though they differ
+* `0` turns this off: the most similar fingerprint is the match
+* Doesn't apply to a URL already recorded as a source, which isn't fetched (see
+  `REFETCH`), nor to audio
 
 ## CHECK
 
@@ -1560,8 +1590,8 @@ STOPCOPY
 * Each image is added to the target as a new image would be, with the target's
   settings: its `sil.conf`, then the command line and the manifest's settings
   so far, as when a manifest sets `LIBRARY`. So the target's `MAXEDGE`, `MAXVIDEDGE`, `SHRINK`,
-  `SHRINKVID`, `THRESHOLD` and `KEEPLARGER` apply
-  * An image the target already has (by fingerprint, `THRESHOLD`) isn't stored
+  `SHRINKVID`, `THRESHOLD`, `DUPEPSNR` and `KEEPLARGER` apply
+  * An image the target already has (`THRESHOLD`, `DUPEPSNR`) isn't stored
     again. The one already there gains the copy's tags and sources, and keeps
     its date
 * The copy takes the original's name (`NAME`, `REQ-16`), numbered if it

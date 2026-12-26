@@ -364,7 +364,7 @@ $png $TEST_SANDBOX/more  pics/again.png"
 }
 
 @test "the target's settings apply to the copy" {
-  printf 'THRESHOLD=0\n' > b/sil.conf
+  printf 'THRESHOLD=0\nDUPEPSNR=0\n' > b/sil.conf
   printf 'COPY a -> b\n%s\n%s\n' "$png" "$gif" > m.txt
   run "$sil" m.txt
   assert_success

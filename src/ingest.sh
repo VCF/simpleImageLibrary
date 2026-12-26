@@ -149,7 +149,8 @@ function setOutcome {
 #######################################
 # Add a recovered file to the library (REQ-05, REQ-07): check it is a
 # supported image, resize and shrink it, then store it, or match it to a similar
-# stored image, which KEEPLARGER may replace with it. Given an image to
+# stored image showing the same picture (confirmMatch), which KEEPLARGER may
+# replace with it. Given an image to
 # replace (REFETCH of a hash), the file must first show the same picture
 # as that image (refetchMatches; NOMATCH otherwise). It is then shrunk as
 # now set, held to the same SHRINK checks as any new image, as a changed
@@ -160,7 +161,7 @@ function setOutcome {
 # none does, it is added as any other. Temporary files made here are
 # removed; the input file is left for the caller.
 # Globals:
-#   SIL_THRESHOLD, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
+#   SIL_THRESHOLD, SIL_DUPEPSNR, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
 #   _silOutcomeHash
 # Arguments:
 #   $1 - Recovered file (in the library's temp folder, no suffix)
@@ -173,7 +174,7 @@ function setOutcome {
 #######################################
 function ingestFile {
     local file="$1" source="$2" replace="${3:-}" candidates="${4:-}"
-    local format rc kept fp match hash mime psnr
+    local format rc kept fp match hash mime psnr bits
     _silOutcomeHash=""
     _silFailHints=""
 
@@ -225,11 +226,12 @@ function ingestFile {
         setOutcome DUPE "${replace:0:12} - unchanged"
         match="$(indexMatch "$fp" 0 | awk -v h="$replace" '$2 == h' | head -n 1)"
         refetchReplace "$kept" "$fp" "${match%% *}" "$source" "$psnr"
-    elif match="$(indexMatch "$fp" "$SIL_THRESHOLD" | head -n 1)" && [[ -n "$match" ]]; then
-        _silOutcomeHash="${match#* }"
-        setOutcome DUPE "${_silOutcomeHash:0:12} - already in library (${match%% *} of 256 bits differ)"
+    elif match="$(indexMatch "$fp" "$SIL_THRESHOLD")" && [[ -n "$match" ]] \
+        && confirmMatch "$file" "$kept" "$match" hash bits psnr; then
+        _silOutcomeHash="$hash"
+        setOutcome DUPE "${hash:0:12} - already in library (${psnr:+$psnr, }$bits of 256 bits differ)"
         if flagIsSet KEEPLARGER; then
-            keepLarger "$kept" "$fp" "${match%% *}" "$source"
+            keepLarger "$kept" "$fp" "$bits" "$source" "$psnr"
         fi
     elif storeImage "$kept" hash "$fp"; then
         _silOutcomeHash="$hash"
@@ -334,10 +336,103 @@ function albumWarnUnmarked {
 }
 
 #######################################
-# Test whether a fetched file is still the picture of the stored image it is
-# to replace (REFETCH): its PSNR against that image (imagePsnr)
-# must be at least REFETCHPSNR. The file is compared as fetched,
+# Choose which of the stored images with a similar fingerprint a file is a
+# duplicate of (REQ-05, "Confirming a match"): the closest that shows the
+# same picture, by PSNR, as unrelated pictures can share a fingerprint. A
+# stored file identical to the one to be stored is chosen uncompared, as is
+# the closest if DUPEPSNR is 0.
+# Globals:
+#   SIL_DUPEPSNR
+# Arguments:
+#   $1 - The file as fetched, which is compared
+#   $2 - The file as it would be stored (after any shrinking)
+#   $3 - The candidates, as '<differing bits> <hash>' lines, closest first
+#        (indexMatch)
+#   $4 - Name of the variable to receive the hash chosen
+#   $5 - Name of the variable to receive its differing bits
+#   $6 - Name of the variable to receive how closely it matched, eg
+#        'PSNR 31.2 dB' or 'identical'; empty if it wasn't compared
+# Outputs:
+#   To STDERR, a warning for each candidate that can't be compared, and if
+#   none is chosen, a note for each that shows another picture
+# Returns:
+#   0 if one is chosen; 1 if none is, with no variable set
+#######################################
+function confirmMatch {
+    local _file="$1" _matches="$3" _line="" _own _bits _hash _how _rc
+    local -a _lines _notes=()
+    if [[ ! "${SIL_DUPEPSNR:-0}" =~ [1-9] ]]; then
+        _line="${_matches%%$'\n'*}"
+    elif _own="$(fileHash "$2")"; then
+        _line="$(awk -v h="$_own" '$2 == h { print; exit }' <<< "$_matches")"
+    fi
+    if [[ -n "$_line" ]]; then
+        printf -v "$4" '%s' "${_line#* }"
+        printf -v "$5" '%s' "${_line%% *}"
+        printf -v "$6" '%s' ""
+        return 0
+    fi
+
+    msgStatus "  Comparing with similar images"
+    mapfile -t _lines <<< "$_matches"
+    for _line in "${_lines[@]}"; do
+        _bits="${_line%% *}"
+        _hash="${_line#* }"
+        _rc=0
+        comparePicture "$_file" "$_hash" DUPEPSNR _how || _rc=$?
+        case "$_rc" in
+            0)
+                printf -v "$4" '%s' "$_hash"
+                printf -v "$5" '%s' "$_bits"
+                printf -v "$6" '%s' "$_how"
+                return 0
+                ;;
+            1) _notes+=("  [i] Not a duplicate of ${_hash:0:12}: similar fingerprint ($_bits of 256 bits differ), but another picture ($_how)") ;;
+            *) msgWarn "  [!] Could not compare with ${_hash:0:12}, which has a similar fingerprint ($_bits of 256 bits differ); not treated as a duplicate of it" ;;
+        esac
+    done
+    for _line in "${_notes[@]}"; do
+        msgNote "$_line"
+    done
+    return 1
+}
+
+#######################################
+# Compare a fetched file with a stored image, as PSNR (imagePsnr), against
+# the lowest that counts as the same picture. The file is given as fetched,
 # before any shrinking, as the stored image may itself be shrunk.
+# Globals:
+#   SIL_<NAME> of the parameter given
+# Arguments:
+#   $1 - The fetched file
+#   $2 - Hash of the stored image
+#   $3 - Parameter holding the lowest PSNR: DUPEPSNR or REFETCHPSNR
+#   $4 - Name of the variable to receive the PSNR, eg 'PSNR 31.2 dB' or
+#        'identical'; if it isn't the same picture, why
+# Returns:
+#   0 if the same picture, 1 if another, 2 if they could not be compared
+#######################################
+function comparePicture {
+    local _cpStored _cpPsnr _cpMin="SIL_$3"
+    _cpMin="${!_cpMin:-0}"
+    if ! _cpStored="$(findStoredImage "$2")" || ! _cpPsnr="$(imagePsnr "$1" "$_cpStored")"; then
+        printf -v "$4" '%s' "could not be compared"
+        return 2
+    fi
+    if [[ "$_cpPsnr" == identical ]]; then
+        printf -v "$4" '%s' identical
+        return 0
+    fi
+    printf -v "$4" 'PSNR %s dB' "$_cpPsnr"
+    awk -v p="$_cpPsnr" -v m="$_cpMin" 'BEGIN { exit !(p >= m) }' && return 0
+    printf -v "$4" 'PSNR %s dB < %s %s' "$_cpPsnr" "$3" "$_cpMin"
+    return 1
+}
+
+#######################################
+# Test whether a fetched file is still the picture of the stored image it is
+# to replace (REFETCH): its PSNR against that image (comparePicture)
+# must be at least REFETCHPSNR.
 # Globals:
 #   SIL_REFETCHPSNR; sets _silFailHints on a PSNR mismatch
 # Arguments:
@@ -349,20 +444,10 @@ function albumWarnUnmarked {
 #   0 if it matches, 1 otherwise
 #######################################
 function refetchMatches {
-    local _file="$1" _hash="$2" _var="$3" _stored _psnr _min="${SIL_REFETCHPSNR:-0}"
-    if ! _stored="$(findStoredImage "$_hash")" || ! _psnr="$(imagePsnr "$_file" "$_stored")"; then
-        printf -v "$_var" '%s' "could not be compared"
-        return 1
-    fi
-    if [[ "$_psnr" == identical ]]; then
-        printf -v "$_var" '%s' identical
-        return 0
-    fi
-    printf -v "$_var" 'PSNR %s dB' "$_psnr"
-    awk -v p="$_psnr" -v m="$_min" 'BEGIN { exit !(p >= m) }' && return 0
-    printf -v "$_var" 'PSNR %s dB < REFETCHPSNR %s' "$_psnr" "$_min"
-    _silFailHints="REFETCHPSNR"
-    return 1
+    local _rc=0
+    comparePicture "$1" "$2" REFETCHPSNR "$3" || _rc=$?
+    (( _rc != 1 )) || _silFailHints="REFETCHPSNR"
+    return "$(( _rc > 0 ))"
 }
 
 #######################################
@@ -644,7 +729,7 @@ function requireImageTools {
 # whose fields were refused (TAG-04) makes the outcome BADTAGFIELD, though
 # the image keeps its other tags.
 # Globals:
-#   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_REFETCH,
+#   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_REFETCH,
 #   SIL_KEEPLARGER; _silNameNext, _silNameNextSet, _silNameHolding; _silTagFieldFault,
 #   _silAutoNameDue
 # Arguments:

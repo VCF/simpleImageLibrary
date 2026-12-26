@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1493 tests (1066 BATS, 427 browser), 0 without a requirement tag. Requirements 81/82 tagged, parameters and aliases 72/72 named, outcomes 32/32 named.
+1502 tests (1075 BATS, 427 browser), 0 without a requirement tag. Requirements 81/82 tagged, parameters and aliases 73/73 named, outcomes 32/32 named.
 
 ## Gaps
 
@@ -28,7 +28,7 @@ check it. Run one requirement's tests with eg
 | REQ-02 | Configuration and customization | 35 | folder 1, library 15, params 13, preview 3, sil 3 |
 | REQ-03 | Image URIs | 21 | copy 1, ingest 19, preview 1 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
-| REQ-05 | Image hashing, fingerprints and storage | 185 | album 4, audioFields 2, copy 3, folder 2, image 34, index 24, ingest 19, maintain 19, manifest 2, replace 70, sil 5, web 1 |
+| REQ-05 | Image hashing, fingerprints and storage | 194 | album 4, audioFields 2, copy 3, folder 2, image 34, index 24, ingest 28, maintain 19, manifest 2, replace 70, sil 5, web 1 |
 | REQ-06 | Manifest files | 83 | folder 3, gif 2, ingest 1, manifest 33, preview 30, replace 1, sil 8, web 5 |
 | REQ-07 | Image shrinking | 81 | album 1, copy 1, ingest 2, manifest 1, replace 4, shrink 71, webcache 1 |
 | REQ-08 | Handling issues and problems during image processing | 116 | album 1, audioFields 1, copy 8, fetch 4, fields 2, folder 4, ingest 23, manifest 29, preview 3, replace 39, sil 2 |
@@ -116,6 +116,7 @@ check it. Run one requirement's tests with eg
 | CLEANTREE | 11 |  |
 | CLEANUNDERSCORE | 7 |  |
 | COPY | 45 | CP (2), SILCOPY (13) |
+| DUPEPSNR | 6 |  |
 | FILEFOLDER | 23 |  |
 | FLATTEN | 13 |  |
 | GIFFOLDER | 6 |  |
@@ -124,18 +125,18 @@ check it. Run one requirement's tests with eg
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 46 |  |
-| KEEPLARGER | 22 |  |
+| KEEPLARGER | 23 |  |
 | LIBRARY | 325 |  |
 | LINK | 64 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
-| MAXEDGE | 28 |  |
+| MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 23 | MV (1), SILMOVE (7) |
 | NAME | 79 | RENAME (5) |
 | PREVIEW | 40 |  |
 | REBUILD | 48 |  |
-| REFETCH | 70 |  |
-| REFETCHPSNR | 7 |  |
+| REFETCH | 71 |  |
+| REFETCHPSNR | 8 |  |
 | REMAP | 27 | MAP (10), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 38 |  |
 | SEEALSO | 22 |  |
@@ -163,11 +164,11 @@ check it. Run one requirement's tests with eg
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 68 |
+| ADDED | success | 73 |
 | SHRINK | success | 94 |
 | UPGRADED | success | 8 |
 | REFETCHED | success | 39 |
-| DUPE | success | 48 |
+| DUPE | success | 52 |
 | FOUND | success | 19 |
 | REMOVED | success | 20 |
 | COPIED | success | 10 |

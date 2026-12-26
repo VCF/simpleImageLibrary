@@ -18,6 +18,23 @@ See these documents for more detail:
 
 Not released: a version tag only.
 
+### Added
+
+* `DUPEPSNR` (default `18`) sets how closely two pictures must match to be
+  duplicates. `0` goes back to comparing fingerprints only ([REQ-05])
+
+### Changed
+
+* `DUPE` and `UPGRADED` report how closely the pictures match (PSNR), beside the
+  fingerprint bits that differ ([REQ-05])
+
+### Fixed
+
+* An image was discarded as a `DUPE` of an unrelated picture that happened to
+  have a similar fingerprint, or with `KEEPLARGER` replaced it. The pictures
+  themselves are now compared, and if they differ the image is stored as new,
+  with a note ([REQ-05])
+
 ### Internal
 
 * Requirements for confirming fingerprint matches by PSNR (`DUPEPSNR`,

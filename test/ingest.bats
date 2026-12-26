@@ -503,6 +503,141 @@ $TEST_SANDBOX/b/my  pic.png"
   assert_output lib/images/localSources.txt
 }
 
+# --- confirming a match (DUPEPSNR) -------------------------------------
+# bats file_tags=REQ-05
+
+## Make two unrelated pictures with alike fingerprints, both light above and
+## dark below: "pale  sky.png", and "night  sky.png" with more pixels
+makeLookalikes() {
+  convert -size 320x240 gradient:white-gray80 "pale  sky.png"
+  convert -size 640x480 gradient:gray20-black "night  sky.png"
+  PALE="$(fileHash "pale  sky.png")"
+  NIGHT="$(fileHash "night  sky.png")"
+}
+
+@test "an unrelated picture with a similar fingerprint is ADDED, with a note" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  run indexMatch "$(imageFingerprint "night  sky.png")" 90
+  assert_output --regexp "^[0-9]+ $PALE$"
+  run processURI "night  sky.png"
+  assert_success
+  assert_output --partial "[ADDED] ${NIGHT:0:12}"
+  assert_output --regexp "Not a duplicate of ${PALE:0:12}: .*\([0-9]+ of 256 bits differ\).*\(PSNR [0-9.]+ dB < DUPEPSNR 18\)"
+  assert_exists "$(storedImagePath "$PALE" png)"
+  assert_exists "$(storedImagePath "$NIGHT" png)"
+  assert_no_temp_files
+}
+
+@test "KEEPLARGER never replaces an unrelated picture" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  SIL_KEEPLARGER=1
+  run processURI "night  sky.png"
+  assert_output --partial "[ADDED] ${NIGHT:0:12}"
+  assert_exists "$(storedImagePath "$PALE" png)"
+  assert_not_exists lib/ReplacedImages.tsv
+}
+
+@test "DUPEPSNR=0 takes the closest fingerprint, uncompared" {
+  makeLookalikes
+  processURI "pale  sky.png" 2> /dev/null
+  # shellcheck disable=SC2317 # stand-in, called by comparePicture
+  imagePsnr() { touch compared; return 1; }
+  SIL_DUPEPSNR=0.0
+  run processURI "night  sky.png"
+  assert_output --regexp "\[DUPE\] ${PALE:0:12} - already in library \([0-9]+ of 256 bits differ\)"
+  assert_not_exists compared
+}
+
+@test "DUPEPSNR sets how closely a duplicate must match, reported with its PSNR" {
+  processURI "$DATA/plasma.png" 2> /dev/null
+  convert "$DATA/plasma.png" -quality 60 copy.jpg
+  SIL_DUPEPSNR=99
+  run processURI copy.jpg
+  assert_output --partial "[ADDED]"
+  assert_output --partial "dB < DUPEPSNR 99"
+  convert "$DATA/plasma.png" -quality 50 another.jpg
+  SIL_DUPEPSNR=18
+  run processURI another.jpg
+  assert_output --regexp "\[DUPE\] .* \(PSNR [0-9.]+ dB, [0-9]+ of 256 bits differ\)"
+  refute_output --partial "Not a duplicate"
+}
+
+@test "a later candidate can be the match, and those passed over aren't mentioned" {
+  local hash="" bits="" psnr=""
+  makeLookalikes
+  storeImage "pale  sky.png" hash
+  storeImage "$DATA/plasma.png" hash
+  local plasma="$hash"
+  convert "$DATA/plasma.png" -quality 60 copy.jpg
+  hash=""
+  confirmMatch copy.jpg copy.jpg "2 $PALE"$'\n'"9 $plasma" hash bits psnr 2> err.txt
+  assert_equal "$hash" "$plasma"
+  assert_equal "$bits" 9
+  assert_regex "$psnr" '^PSNR [0-9.]+ dB$'
+  run cat err.txt
+  refute_output --partial "${PALE:0:12}"
+}
+
+@test "an identical stored file is the match, uncompared, though another is as close" {
+  local hash="" bits="" psnr="unset" same
+  convert "$DATA/plasma.png" -define png:compression-level=1 -set comment other same.png
+  storeImage same.png same
+  storeImage "$DATA/plasma.png" hash
+  local plasma="$hash"
+  hash=""
+  # shellcheck disable=SC2317 # stand-in, called by comparePicture
+  imagePsnr() { touch compared; return 1; }
+  confirmMatch "$DATA/plasma.png" "$DATA/plasma.png" "0 $same"$'\n'"0 $plasma" hash bits psnr
+  assert_equal "$hash" "$plasma"
+  assert_equal "$bits" 0
+  assert_equal "$psnr" ""
+  assert_not_exists compared
+}
+
+@test "a similar image that can't be compared is not a match, with a warning" {
+  processURI "$DATA/plasma.png" 2> /dev/null
+  local stored="$_silLastHash"
+  rm "$(storedImagePath "$stored" png)"
+  convert "$DATA/plasma.png" -quality 60 copy.jpg
+  run processURI copy.jpg
+  assert_success
+  assert_output --partial "[!] Could not compare with ${stored:0:12}"
+  assert_output --partial "[ADDED]"
+}
+
+@test "the file is compared as fetched, before shrinking" {
+  processURI "$DATA/plasma.png" 2> /dev/null
+  local stored="$_silLastHash"
+  convert "$DATA/plasma.png" -resize 200% big.png
+  # shellcheck disable=SC2317 # stand-in, called by comparePicture
+  imagePsnr() { fileHash "$1" > compared; echo 40.0; }
+  SIL_MAXEDGE=100
+  run processURI big.png
+  assert_output --partial "[DUPE] ${stored:0:12} - already in library (PSNR 40.0 dB,"
+  assert_equal "$(cat compared)" "$(fileHash big.png)"
+}
+
+## What the manifest of past duplicates relies on (REQ-19)
+@test "REFETCH with a high REFETCHPSNR recovers a URL's lost picture, and replaces nothing" {
+  makeLookalikes
+  startServer
+  cp "night  sky.png" www/lost
+  convert "pale  sky.png" -resize 50% -quality 60 jpeg:www/copy
+  processURI "pale  sky.png" 2> /dev/null
+  sourceAdd "$PALE" "$URL/lost"
+  sourceAdd "$PALE" "$URL/copy"
+  SIL_REFETCH=1
+  SIL_REFETCHPSNR=99
+  run processURI "$URL/lost"
+  assert_output --partial "[ADDED] ${NIGHT:0:12}"
+  run processURI "$URL/copy"
+  assert_output --partial "[DUPE] ${PALE:0:12}"
+  assert_exists "$(storedImagePath "$PALE" png)"
+  assert_not_exists lib/replacedWithHigherRes
+}
+
 # --- known sources (REFETCH) -----------------------------------------
 # bats file_tags=REQ-05
 

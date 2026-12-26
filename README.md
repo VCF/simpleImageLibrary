@@ -22,8 +22,8 @@ of standard open source tools, and aims to stay simple.
   edit and run
 * **Batch loading** with manifest files, which also write a report and a
   ready-to-retry list of failures
-* **Duplicate detection** by visual fingerprint, so a rescaled or converted copy
-  of an image isn't stored twice, with a separate record of every source. A
+* **Duplicate detection** by visual fingerprint, confirmed by comparing the
+  pictures, so a rescaled or converted copy of an image isn't stored twice, with a separate record of every source. A
   copy with more pixels can optionally replace the stored image (`KEEPLARGER`)
 * **Refetch** a stored file from where it came from, a URL or local file, eg to
   shrink it differently (`REFETCH`). Full local paths are recorded for this, but
@@ -223,6 +223,7 @@ types are:
 | Parameter | Value | Default | Where | Function |
 | --------- | ----- | ------- | ----- | -------- |
 | `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
+| `DUPEPSNR` | Decibels | `18` | G L C M | How closely a match found by `THRESHOLD` must resemble the stored image itself (PSNR, see `SHRINKMINPSNR`) to be a duplicate. Otherwise it is stored as a new image, as unrelated pictures can have similar fingerprints. `0` turns the check off |
 | `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or fetched again with `REFETCH` |
 | `SHRINK` | Size | `0` (off) | G L C M | Target file size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images whose file size is at least this many times `SHRINK` |
