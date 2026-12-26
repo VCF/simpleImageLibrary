@@ -39,7 +39,7 @@ eta:
 trace:
 	./test/traceability.sh > docs/traceability.md
 
-# The functions in sil.sh and src/ that no BATS test enters, and the
+# The functions in sil.sh, src/ and tools/ that no BATS test enters, and the
 # commands never run (found by test/bashCommands.awk), traced with
 # bash's xtrace (kcov isn't in the Ubuntu or Mint repositories). Runs the
 # whole BATS suite traced, serially as every traced process appends to one
@@ -59,7 +59,7 @@ webcoverage:
 	  python3 -m pytest -p no:cacheprovider test/web
 
 lint:
-	shellcheck sil.sh src/*.sh test/*.bats test/test_helper.bash \
+	shellcheck sil.sh src/*.sh tools/*.sh test/*.bats test/test_helper.bash \
 	  test/traceability.sh test/runTimed.sh test/coverage.sh test/jobs.sh \
 	  test/quick.sh
 	flake8 test/web

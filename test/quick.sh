@@ -37,7 +37,8 @@ function changedFiles {
 
 #######################################
 # Name the tests for one changed file. Only the exceptions to
-# src/<name>.sh being tested in test/<name>.bats are listed.
+# src/<name>.sh and tools/<name>.sh being tested in test/<name>.bats are
+# listed.
 # Arguments:
 #   Path from the repository's root
 # Outputs:
@@ -62,6 +63,11 @@ function testsFor {
       name="${1#src/}"
       name="test/${name%.sh}.bats"
       # A library with no test file of its own could be tested anywhere
+      if [[ -f "$name" ]]; then echo "$name"; else echo test/; fi
+      ;;
+    tools/*.sh)
+      name="${1#tools/}"
+      name="test/${name%.sh}.bats"
       if [[ -f "$name" ]]; then echo "$name"; else echo test/; fi
       ;;
     sil | sil.sh) printf 'test/%s.bats\n' sil help ;;

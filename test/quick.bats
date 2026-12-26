@@ -72,6 +72,16 @@ test/tags.bats"
   assert_output "test/"
 }
 
+@test "quick: tools select their own tests, or the whole suite without any" {
+  mkdir tools
+  touch tools/names.sh
+  run test/quick.sh list
+  assert_output "test/names.bats"
+  touch "tools/brand new.sh"
+  run test/quick.sh list
+  assert_output "test/"
+}
+
 @test "quick: test files select themselves, unless deleted" {
   echo x >> test/names.bats
   touch "test/new  one.bats"

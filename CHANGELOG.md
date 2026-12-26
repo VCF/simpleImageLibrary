@@ -25,6 +25,10 @@ Not released: a version tag only.
 * `DUPETAG` (default `Check - Potential Duplicates`) tags images stored as new
   though their fingerprint matched a stored one, for review. `DUPETAG=` gives no
   tag ([REQ-05])
+* `tools/auditDupes.sh <library>` finds local files that earlier versions may
+  have discarded as duplicates of unrelated pictures, and lists them in a
+  manifest that loads them again once reviewed. URLs of images with two or more
+  are listed too, to be fetched again. The library isn't changed ([REQ-19])
 
 ### Changed
 
@@ -42,6 +46,8 @@ Not released: a version tag only.
 
 * Requirements for confirming fingerprint matches by PSNR (`DUPEPSNR`,
   `DUPETAG`) and for auditing past duplicates ([REQ-05], [REQ-19])
+* `make lint`, `make coverage` and `make test-quick` include the scripts in
+  `tools/`
 
 ## 2.14.0 - 2026-12-26
 

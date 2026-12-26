@@ -38,9 +38,9 @@ agent consumption
 * `make trace` writes `docs/traceability.md`: which requirements, parameters and
   outcomes the tests cover, and the gaps. Items no test could sensibly cover are
   listed, with why, in `test/traceExempt.txt`
-* `make coverage` lists the functions in `sil.sh` and `src/` that no BATS test
-  enters, and the commands that never run; `make webcoverage` lists the
-  functions, lines and branches of `websil.js` that no browser test runs
+* `make coverage` lists the functions in `sil.sh`, `src/` and `tools/` that no
+  BATS test enters, and the commands that never run; `make webcoverage` lists
+  the functions, lines and branches of `websil.js` that no browser test runs
 * These reports show where tests are, not how well they check: they report, and
   fail only when a test does
 
@@ -1552,12 +1552,18 @@ URLs this may have happened to, and writes a manifest that loads them again
 * A utility script beside SIL, not a parameter: it is for a one-time review. It
   uses SIL's own functions to compare pictures and find stored images
 * It never changes the library. It writes only the manifest, in the current
-  folder, or at a path given as a second argument. An existing file isn't
-  overwritten
+  folder as `auditDupes.txt`, or at a path given as a second argument, which
+  must end in `.txt` for SIL to run it. An existing file isn't overwritten. As
+  it holds full local paths, only the owner can read it
+* As locking a library writes to it, the library isn't locked. One in an older
+  image layout is refused, as `REBUILD` must move its images first
 * Every path in `images/localSources.txt` is compared with each image recording
-  it. A path is a suspect if its PSNR is under `DUPEPSNR` (the library's setting,
-  or the default) for all of them. So a suspect loaded again, and now
-  stored as itself, isn't listed by a later audit
+  it. A path is a suspect if its PSNR is under `DUPEPSNR` (as SIL would use it
+  for this library, [REQ-02](#req-02)) for all of them, and is listed under the
+  image it is closest to. So a suspect loaded again, and now stored as itself,
+  isn't listed by a later audit
+  * If `DUPEPSNR` is off, the default is used, and set in the manifest, as the
+    files would otherwise be discarded again
 * URLs are listed without being compared, as the audit fetches nothing. Those of
   each image with two or more URLs are listed, as any of them may have been a
   wrong match. A URL recorded for more than one image isn't listed or counted, as
@@ -1577,9 +1583,10 @@ URLs this may have happened to, and writes a manifest that loads them again
     settings; the manifest's comments say so
   * A suspect is a plain line, so the manifest can be run once reviewed. Lines
     not wanted are deleted or commented out
-* Listed as comments, as they can't be judged: paths whose file is gone or can't
-  be read, and how many images have a single URL beside local files, whose URL
-  isn't listed
+* Listed as comments, as they can't be judged: paths whose file is gone, or
+  can't be read or compared, and how many images have a single URL beside local
+  files, whose URL isn't listed. So is a suspect whose path ends in a space,
+  which a manifest can't hold
 * Audio is skipped, as it is matched by ID ([AUD-02](#aud-02))
 * The stored image keeps the wrong source and any tags the discarded file gave
   it, which SIL can't tell apart from its own. The manifest's header says so

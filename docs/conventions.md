@@ -10,14 +10,15 @@ live in [requirements.md](./requirements.md); parameter specs in
 | -------------------- | --------------------------------------------------- |
 | `sil.sh` (`sil`)     | Entry point; sources libraries via `srcLib`         |
 | `src/<name>.sh`      | Function libraries, loaded with `srcLib "<name>"`   |
-| `test/<name>.bats`   | Tests for `src/<name>.sh`. `report.sh` is tested in `manifest.bats`, as it only serves manifests; `fetch.bats` covers what `ingest.bats` can't test with real downloads |
+| `tools/<name>.sh`    | Utility scripts run on their own, beside SIL, using its libraries. Included in releases |
+| `test/<name>.bats`   | Tests for `src/<name>.sh` or `tools/<name>.sh`. `report.sh` is tested in `manifest.bats`, as it only serves manifests; `fetch.bats` covers what `ingest.bats` can't test with real downloads |
 | `test/test_helper.bash` | Shared test setup (`load test_helper`)           |
 | `test/web/`          | WebSIL browser tests (pytest + Selenium); fixtures in `conftest.py` |
 | `templates/`         | Files copied when creating a new library            |
 | `templates/web/`     | The WebSIL page, copied into a library by `BUILDWEB`. Plain JavaScript (JSDoc) and CSS, no libraries, as it must run from `file://` with nothing outside the library |
 | `.shellcheckrc`      | Lint settings for `make lint`                       |
 | `test/traceability.sh` | `make trace`: the requirement coverage report, `docs/traceability.md` |
-| `test/coverage.sh`   | `make coverage`: functions in `sil.sh` and `src/` no BATS test enters, and commands never run, traced through a hook at the top of `src/utils.sh` |
+| `test/coverage.sh`   | `make coverage`: functions in `sil.sh`, `src/` and `tools/` no BATS test enters, and commands never run, traced through a hook at the top of `src/utils.sh` |
 | `test/jobs.sh`       | How many tests `make test`, `test-spaces` and `webtest` run at once, from the cores and installed runners |
 | `test/quick.sh`      | `make test-quick`: picks and runs the BATS files for what changed |
 | `test/runTimed.sh`   | Times suite runs and estimates finish times (`make eta`), per suite and job count |
@@ -171,7 +172,7 @@ Run tests in tiers, so that full runs aren't repeated mid-work:
   another file of the repository, add that to `testsFor` in `test/quick.sh`
 * Prefer fixing a lint warning over silencing it. When silencing is right, use
   an inline `# shellcheck disable=SCxxxx` with a reason, not `.shellcheckrc`
-* Every `src/` function with logic gets a test in `test/<name>.bats`
+* Every `src/` or `tools/` function with logic gets a test in `test/<name>.bats`
 * Test setup: `load test_helper`, `setup_sandbox` (which also points `HOME` into
   the sandbox), set `myDir="$PROJECT_ROOT"`, then
   `source "$PROJECT_ROOT/src/utils.sh"` and `srcLib` what's needed

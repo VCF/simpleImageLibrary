@@ -8,18 +8,18 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1511 tests (1084 BATS, 427 browser), 0 without a requirement tag. Requirements 81/82 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1530 tests (1103 BATS, 427 browser), 0 without a requirement tag. Requirements 82/82 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
-- Requirement REQ-19 (Auditing past duplicates): no test is tagged with it
+None.
 
 ## Requirements
 
 | ID | Requirement | Tests | By file |
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 2 | utils 2 |
-| TECH-02 | Testing | 44 | coverage 5, jobs 10, quick 11, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
+| TECH-02 | Testing | 46 | coverage 6, jobs 10, quick 12, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 70 | help 13, params 57 |
@@ -42,7 +42,7 @@ check it. Run one requirement's tests with eg
 | REQ-16 | Image names | 108 | audioFields 3, copy 5, fields 2, folder 10, gif 3, manifest 8, names 43, preview 4, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 26 | audioFields 8, fields 6, folder 1, params 1, replace 10 |
 | REQ-18 | Media folders | 73 | folder 43, preview 30 |
-| REQ-19 | Auditing past duplicates | 0 |  |
+| REQ-19 | Auditing past duplicates | 17 | auditDupes 17 |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 14 | ingest 2, maintain 2, replace 3, tags 7 |
 | TAG-03 | Untagged images and tag names | 22 | copy 1, fields 2, ingest 3, replace 2, tags 13, web/test_menu 1 |
@@ -116,7 +116,7 @@ check it. Run one requirement's tests with eg
 | CLEANTREE | 11 |  |
 | CLEANUNDERSCORE | 7 |  |
 | COPY | 46 | CP (2), SILCOPY (13) |
-| DUPEPSNR | 7 |  |
+| DUPEPSNR | 9 |  |
 | DUPETAG | 13 |  |
 | FILEFOLDER | 23 |  |
 | FLATTEN | 13 |  |
@@ -127,17 +127,17 @@ check it. Run one requirement's tests with eg
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 46 |  |
 | KEEPLARGER | 23 |  |
-| LIBRARY | 328 |  |
+| LIBRARY | 335 |  |
 | LINK | 64 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 24 | MV (1), SILMOVE (7) |
-| NAME | 79 | RENAME (5) |
+| NAME | 80 | RENAME (5) |
 | PREVIEW | 40 |  |
-| REBUILD | 48 |  |
-| REFETCH | 72 |  |
-| REFETCHPSNR | 8 |  |
+| REBUILD | 49 |  |
+| REFETCH | 74 |  |
+| REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 38 |  |
 | SEEALSO | 22 |  |
@@ -165,11 +165,11 @@ check it. Run one requirement's tests with eg
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 77 |
+| ADDED | success | 80 |
 | SHRINK | success | 94 |
 | UPGRADED | success | 8 |
 | REFETCHED | success | 40 |
-| DUPE | success | 55 |
+| DUPE | success | 56 |
 | FOUND | success | 19 |
 | REMOVED | success | 20 |
 | COPIED | success | 10 |

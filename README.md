@@ -497,6 +497,24 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    sil CHECK
    ```
 
+## Checking for past false duplicates
+
+Before version 2.15.0, SIL could discard an image as a duplicate of an unrelated
+picture that happened to have a similar fingerprint. `tools/auditDupes.sh`, in
+SIL's folder, looks for images this may have happened to:
+
+```bash
+simpleImageLibrary/tools/auditDupes.sh ~/Pictures/sil
+```
+
+It compares each local file the library recorded, if still there, with the
+stored image it was matched to. Those that look different are written to a
+manifest, `auditDupes.txt` in the current folder (or a file you name after the
+library). Images recorded from two or more URLs are listed there too, but not
+compared, as nothing is downloaded. The library isn't changed. Review the
+manifest, delete any lines you don't want, then load the rest with
+`sil auditDupes.txt`.
+
 ## Cover art in file managers
 
 File managers show an audio file's embedded cover art as its icon only if a

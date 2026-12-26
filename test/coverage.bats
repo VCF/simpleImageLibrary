@@ -62,6 +62,14 @@ teardown() {
   assert_output --partial $'  src/help.sh\n           22: cat << \'EOF\''
 }
 
+@test "the report covers the scripts in tools" {
+  printf '%s\n' "$PROJECT_ROOT/tools/auditDupes.sh:main:5000" > "$hits"
+  run --separate-stderr "$cover" --report "$hits"
+  assert_success
+  assert_line --regexp '^tools/auditDupes.sh +1 / [0-9]+ +0 / [0-9]+$'
+  refute_line --partial "    main (line"
+}
+
 @test "the command finder gives each command's lines, leaving out keywords" {
   local script="$PWD/a script.sh"
   cat > "$script" << 'SAMPLE'

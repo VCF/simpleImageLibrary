@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ## Function and command coverage of SIL's bash code by the bats tests:
-## which functions in sil.sh and src/*.sh no test ever enters, and which
-## commands never run (test/bashCommands.awk finds them).
+## which functions in sil.sh, src/*.sh and tools/*.sh no test ever enters,
+## and which commands never run (test/bashCommands.awk finds them).
 ##
 ## kcov isn't in the Ubuntu or Mint repositories, so this uses bash's own
 ## xtrace: with _silCoverage naming a file, src/utils.sh traces every SIL
@@ -52,7 +52,7 @@ function runTraced {
 #######################################
 function definedFunctions {
   local file
-  for file in "${covRoot}/sil.sh" "${covRoot}"/src/*.sh; do
+  for file in "${covRoot}/sil.sh" "${covRoot}"/src/*.sh "${covRoot}"/tools/*.sh; do
     grep -nE '^[[:space:]]*function[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\{[[:space:]]*$' "$file" |
       sed -E "s|^([0-9]+):[[:space:]]*function[[:space:]]+([A-Za-z_][A-Za-z0-9_]*).*|${file#"${covRoot}/"}\t\2\t\1|"
   done
@@ -66,7 +66,7 @@ function definedFunctions {
 #   Unique pairs to STDOUT; 'sil' (the entry point's link) is sil.sh
 #######################################
 function enteredFunctions {
-  sed -nE 's#^.*/(src/[^/:]+\.sh|sil\.sh|sil):([A-Za-z_][A-Za-z0-9_]*):[0-9]+$#\1\t\2#p' "$1" |
+  sed -nE 's#^.*/((src|tools)/[^/:]+\.sh|sil\.sh|sil):([A-Za-z_][A-Za-z0-9_]*):[0-9]+$#\1\t\3#p' "$1" |
     sed -E 's#^sil\t#sil.sh\t#' | sort -u
 }
 
@@ -78,7 +78,7 @@ function enteredFunctions {
 #   Unique pairs to STDOUT
 #######################################
 function linesRun {
-  sed -nE 's#^.*/(src/[^/:]+\.sh|sil\.sh|sil):[A-Za-z0-9_]*:([0-9]+)$#\1\t\2#p' "$1" |
+  sed -nE 's#^.*/((src|tools)/[^/:]+\.sh|sil\.sh|sil):[A-Za-z0-9_]*:([0-9]+)$#\1\t\3#p' "$1" |
     sed -E 's#^sil\t#sil.sh\t#' | sort -u
 }
 
@@ -92,15 +92,15 @@ function linesRun {
 #   "file<TAB>commands<TAB>run<TAB>first lines never run" per file to
 #   STDOUT, those lines space separated, a run of commands next to each
 #   other as first-last. Commands that run before tracing starts aren't
-#   counted: sil.sh's before it loads src/utils.sh, and utils.sh's up to
-#   the end of its coverage hook
+#   counted: those of sil.sh and tools/ before they load src/utils.sh, and
+#   utils.sh's up to the end of its coverage hook
 #######################################
 function commandsRun {
   local pairs="$1" file from
-  for file in "${covRoot}/sil.sh" "${covRoot}"/src/*.sh; do
-    case "${file##*/}" in
-      sil.sh) from=$(grep -n -m1 'source .*src/utils\.sh' "$file" | cut -d: -f1) ;;
-      utils.sh) from=$(grep -n -m1 '^[[:space:]]*set -x$' "$file" | cut -d: -f1) ;;
+  for file in "${covRoot}/sil.sh" "${covRoot}"/src/*.sh "${covRoot}"/tools/*.sh; do
+    case "${file#"${covRoot}/"}" in
+      sil.sh | tools/*) from=$(grep -n -m1 'source .*src/utils\.sh' "$file" | cut -d: -f1) ;;
+      src/utils.sh) from=$(grep -n -m1 '^[[:space:]]*set -x$' "$file" | cut -d: -f1) ;;
       *) from=0 ;;
     esac
     awk -f "${covRoot}/test/bashCommands.awk" "$file" |
@@ -156,9 +156,9 @@ function coverageReport {
     fi
   done < <(definedFunctions)
 
-  printf 'Function coverage: %d of %d functions in sil.sh and src/ entered by the tests (%d%%)\n' \
+  printf 'Function coverage: %d of %d functions in sil.sh, src/ and tools/ entered by the tests (%d%%)\n' \
     "$hit" "$all" $(( all ? 100 * hit / all : 0 ))
-  printf 'Command coverage: %d of %d commands in sil.sh and src/ run by the tests (%d%%)\n\n' \
+  printf 'Command coverage: %d of %d commands in sil.sh, src/ and tools/ run by the tests (%d%%)\n\n' \
     "$cmdsRun" "$cmds" $(( cmds ? 100 * cmdsRun / cmds : 0 ))
   printf '%-18s %9s %11s\n' "File" "Functions" "Commands"
   while IFS= read -r file; do
