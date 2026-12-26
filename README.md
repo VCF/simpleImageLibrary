@@ -15,6 +15,8 @@ of standard open source tools, and aims to stay simple.
   through Tor) or local file path
 * **Formats**: JPEG, PNG, GIF, WebP, BMP, TIFF and AVIF images, plus MP4, WebM
   and MOV videos. The format is judged by content, never by file suffix
+* **Folder loading**: every supported file in a folder tree (`FILEFOLDER`), or
+  only its images or videos (`IMAGEFOLDER`, `VIDEOFOLDER`)
 * **Batch loading** with manifest files, which also write a report and a
   ready-to-retry list of failures
 * **Duplicate detection** by visual fingerprint, so a rescaled or converted copy
@@ -128,7 +130,7 @@ The two differ in these ways:
 | Lasts for | The whole run | The URIs after it, up to the end of the manifest. Settings are then restored |
 | Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
-| `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `ALBUMFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
+| `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `ALBUMFOLDER`, `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
 | Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun |
 
@@ -186,6 +188,9 @@ types are:
 | `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each file from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
 | `STOPCOPY` | Flag | Off | M | End a `COPY` or `MOVE` block. Does nothing else; for legibility |
 | `STOPMOVE` | Flag | Off | M | As `STOPCOPY` |
+| `FILEFOLDER` | Path | None | C M | Load every supported file (images, videos, audio) in a folder and those below it, each as if its path had been given, with the settings in effect. Hidden files, links to folders and SIL libraries are skipped, and files that aren't media are ignored, with a note. Can't be used with `REMOVE`, `UNTAG` or `NAME` (`FOLDERFAIL`) |
+| `IMAGEFOLDER` | Path | None | C M | As `FILEFOLDER`, for still images only |
+| `VIDEOFOLDER` | Path | None | C M | As `FILEFOLDER`, for what moves: videos, and GIF, WebP and AVIF images with several frames |
 
 ### Image recovery
 

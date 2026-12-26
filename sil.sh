@@ -43,6 +43,7 @@ srcLib "maintain"
 srcLib "web"
 srcLib "gif"
 srcLib "album"
+srcLib "folder"
 
 ## As the web page records it, without the folders of local paths (WEB-01)
 _silWebCommand="$(webCommandLine "$@")"
@@ -55,10 +56,13 @@ trap stampChangedLibraries EXIT
 ## line < manifest
 loadParams "$@"
 
+## Whether any media folder was given (REQ-18)
+folders="${SIL_FILEFOLDER:-}${SIL_IMAGEFOLDER:-}${SIL_VIDEOFOLDER:-}"
+
 ## With no library yet, manifests may name one (REQ-06); anything else
 ## needs one now
 needLibrary=0
-if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
+if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}$folders" ]]; then
     needLibrary=1
 fi
 for arg in "${_silArgs[@]}"; do
@@ -83,7 +87,7 @@ showParams
 
 ## One date for the whole run, even past midnight (TAG-02)
 _silToday="$(todayDate)"
-if (( ${#_silArgs[@]} )) || [[ -n "${SIL_ALBUMFOLDER:-}" ]] && ! flagIsSet REMOVE && [[ -z "${SIL_UNTAG:-}" ]]; then
+if (( ${#_silArgs[@]} )) || [[ -n "${SIL_ALBUMFOLDER:-}$folders" ]] && ! flagIsSet REMOVE && [[ -z "${SIL_UNTAG:-}" ]]; then
     msgInfo "New images will be tagged $_silDateTag/${_silToday:0:4}/$_silToday"
 fi
 
@@ -105,7 +109,7 @@ fi
 ## Nothing else may change a library still in an older image layout, as
 ## REBUILD reported (or CHECK, run alone)
 if [[ -n "$maintainMode" && -n "${SIL_LIBRARY:-}" ]] && ! layoutProblem "$SIL_LIBRARY" > /dev/null; then
-    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}" ]]; then
+    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}$folders" ]]; then
         msgWarn "[!] Nothing more was done, as the library's images are still in an older layout"
     fi
     exit 1
@@ -145,14 +149,19 @@ fi
 
 ## NAME is for one image (REQ-16): the first URI given, not a manifest.
 ## With no URI, a NAME given with ALBUMFOLDER is for the album, which
-## refuses it (AUD-04)
+## refuses it (AUD-04). Given with media folders, it is for them (REQ-18)
 named=0
 if cliHasParam NAME; then
     images=0
     for arg in "${_silArgs[@]}"; do
         [[ -f "$arg" && "${arg,,}" == *.txt ]] || images=$(( images + 1 ))
     done
-    if (( images == 0 )) && [[ -n "${SIL_ALBUMFOLDER:-}" ]]; then
+    if [[ -n "$folders" ]]; then
+        named=1
+        if (( images )) || [[ -n "${SIL_ALBUMFOLDER:-}" ]]; then
+            msgWarn "[!] NAME is for the media folder, and not for anything else given with it"
+        fi
+    elif (( images == 0 )) && [[ -n "${SIL_ALBUMFOLDER:-}" ]]; then
         nameNextSet "$SIL_NAME" "command line" || :
         named=1
     elif (( images == 0 )); then
@@ -173,17 +182,27 @@ if [[ -n "${SIL_ALBUMART:-}" && -z "${SIL_ALBUMFOLDER:-}" ]]; then
 fi
 
 ## Command line paths are relative to the current folder (REQ-03). An
-## album folder is loaded first, before any URIs (AUD-04)
+## album folder is loaded first (AUD-04), then media folders (REQ-18),
+## before any URIs
 started="$(clockMark)"
 if [[ -n "${SIL_ALBUMFOLDER:-}" ]]; then
     albumLoad "$SIL_ALBUMFOLDER" || status=1
-    SIL_ALBUMFOLDER=""
-    if (( ${#_silArgs[@]} == 0 )); then
-        outcomeSummary "$started"
-        flagIsSet BUILDWEB && { buildWeb || status=1; }
-        exit "$status"
-    fi
 fi
+for param in FILEFOLDER IMAGEFOLDER VIDEOFOLDER; do
+    value="SIL_$param"
+    [[ -n "${!value:-}" ]] || continue
+    if cliHasParam NAME; then
+        nameNextSet "$SIL_NAME" "command line" || status=1
+    fi
+    folderLoad "$param" "${!value}" || status=1
+    printf -v "$value" '%s' ""
+done
+if [[ -n "${SIL_ALBUMFOLDER:-}$folders" ]] && (( ${#_silArgs[@]} == 0 )); then
+    outcomeSummary "$started"
+    flagIsSet BUILDWEB && { buildWeb || status=1; }
+    exit "$status"
+fi
+SIL_ALBUMFOLDER=""
 if (( ${#_silArgs[@]} == 0 )); then
     if flagIsSet BUILDWEB; then
         buildWeb || status=1

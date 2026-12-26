@@ -54,7 +54,8 @@ Configuration files hold settings that apply broadly. Some parameters can't be
 set in them; SIL warns and ignores those lines:
 
 * `TAG`, `UNTAG`, `REMOVE`, `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `STOPSIL`,
-  `COPY`, `MOVE`, `STOPCOPY` and `STOPMOVE` - in neither file. They apply to individual images
+  `COPY`, `MOVE`, `STOPCOPY`, `STOPMOVE`, `ALBUMFOLDER`, `ALBUMART`,
+  `FILEFOLDER`, `IMAGEFOLDER` and `VIDEOFOLDER` - in neither file. They apply to individual images
   or are one-time actions; use the command line or a manifest
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
 
@@ -957,6 +958,66 @@ images, eg for a cover named `scan01.jpg`, or one beside other scans. A
 relative path is inside the album folder (`ALBUMART=Scans/front.jpg`); an
 absolute path, or one starting `~/`, is used as is. Cleared once used
 
+## FILEFOLDER
+
+* Default: none
+* Value parameter: a local folder
+* Can't be set in configuration files: it is a one-time action on one folder
+
+Loads every supported file in a folder and the folders below it (`REQ-18`),
+each as if its path had been given: images, animations, videos and audio
+
+* `sil 'FILEFOLDER=~/Pictures'`
+* `sil TAG=Wallpaper SHRINK=500kb 'FILEFOLDER=~/Pictures/Sunsets'` applies the
+  settings to every file
+* A relative path is relative to the current folder, or in a manifest to the
+  manifest's folder
+* On the command line, one per run, loaded before any URIs; in a manifest, at
+  its line, as many as needed. One each of `IMAGEFOLDER` and `VIDEOFOLDER` may be
+  given with it
+* Files are loaded in path order, `2` before `10`, and are only read, never
+  changed or moved
+* Skipped: hidden files and folders, links to folders, and SIL libraries. Links
+  to files are loaded. Files that aren't media, or are in a format SIL doesn't
+  support, are ignored, with one note counting them by suffix. A `.txt` file is
+  never run as a manifest
+* A damaged or unreadable file is reported, and the load goes on. In a
+  manifest's error log each is listed by its own path, so a retry reads only
+  those
+* Refused as `FOLDERFAIL`, loading nothing, if:
+  * `REMOVE` or `UNTAG` is set
+  * the folder is a SIL library, or one SIL keeps inside it, eg `images/`. To
+    take files from another library, use `COPY`. A folder of your own inside a
+    library, eg `incoming/`, can be loaded
+  * it holds nothing the parameter loads
+  * `NAME` is given with it, as a folder's files can't be named together yet
+* Similar photos, such as a burst of one scene, may be close enough to count as
+  duplicates: only the first is stored, and the rest are `DUPE`. To keep them
+  all, raise `THRESHOLD`, eg
+  `sil THRESHOLD=98 'IMAGEFOLDER=~/Pictures/Birds'`. To keep the one with the
+  most pixels, use `KEEPLARGER`
+* Audio is loaded as single files are, with no cover or CD mark added, so tracks
+  without a mark of a CD or store will be shared through git (`REQ-10`). One
+  warning counts them. For ripped CDs, use `ALBUMFOLDER`
+
+### IMAGEFOLDER
+
+* Default: none
+* Value parameter: a local folder
+* Can't be set in configuration files, as `FILEFOLDER`
+
+As `FILEFOLDER`, for still images only. The kind is decided by content, not
+suffix: a GIF with one frame is a still image, and an animated one isn't
+
+### VIDEOFOLDER
+
+* Default: none
+* Value parameter: a local folder
+* Can't be set in configuration files, as `FILEFOLDER`
+
+As `FILEFOLDER`, for whatever moves: videos, and GIF, WebP and AVIF images with
+several frames. These are what `SHRINKVID` and `MAXVIDEDGE` apply to
+
 ## REFETCH
 
 * Default: off
@@ -1145,7 +1206,8 @@ Similarity at which two images are considered duplicates (see `REQ-05`)
   original (see `REQ-07`)
 * Higher values require images to be more alike before being called duplicates.
   Near-identical images such as memes from one template may need a high value
-  (eg `98%`) to be kept as distinct images
+  (eg `98%`) to be kept as distinct images, as may photos taken in a burst (see
+  `FILEFOLDER`)
 
 ## CHECK
 

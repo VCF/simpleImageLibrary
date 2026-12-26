@@ -1,0 +1,384 @@
+#!/usr/bin/env bats
+## Tests for media folders (REQ-18) in src/folder.sh: what each parameter
+## takes from a folder tree, what it skips, notes or refuses, and loading
+## from the command line and manifests
+
+# Each bats test runs in its own subshell, which is intended, and SIL_*
+# parameters are read by the sourced code
+# shellcheck disable=SC2030,SC2031,SC2034
+
+load test_helper
+
+setup() {
+  setup_sandbox
+  myDir="$PROJECT_ROOT"
+  source "$PROJECT_ROOT/src/utils.sh"
+  srcLib "params"
+  srcLib "library"
+  srcLib "manifest"
+  resetParams
+  SIL_LIBRARY="$TEST_SANDBOX/my  lib"
+  initLibrary "$SIL_LIBRARY" 2> /dev/null
+  PICS="$TEST_SANDBOX/My  Pics"
+  mkdir -p "$PICS"
+}
+
+teardown() {
+  ## Folders made unreadable by a test couldn't be removed
+  chmod -R u+rwX "$TEST_SANDBOX"
+  teardown_sandbox
+}
+
+## Make a still image, a different picture for each seed
+## Arguments: $1 - path; $2 - seed
+makeStill() {
+  convert -size 96x96 -seed "$2" plasma:fractal "$1"
+}
+
+## Make a short silent video
+## Arguments: $1 - path, ending .mp4 or .webm
+makeVideo() {
+  ffmpeg -v error -nostdin -y -f lavfi -i testsrc=duration=0.4:size=96x96:rate=10 \
+    -pix_fmt yuv420p "$1"
+}
+
+## One file of each kind, with misleading or missing suffixes
+fillMixed() {
+  makeStill "$PICS/a  still.png" 1
+  makeStill still.gif 2
+  mv still.gif "$PICS/one frame.gif"
+  cp "$PROJECT_ROOT/test/data/images/animated.gif" "$PICS/moves.jpg"
+  convert -delay 10 -size 96x96 xc:red xc:blue "$PICS/moves [1].webp"
+  makeVideo video.mp4
+  mv video.mp4 "$PICS/video"
+  makeClip flac "$PICS/song.flac"
+  makeClip mp4 "$PICS/song.mp4" -t 0.3
+  printf 'https://example.com/a.jpg\n' > "$PICS/list.txt"
+  printf '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>\n' > "$PICS/logo.SVG"
+}
+
+## The names of the files folderScan listed, in order, joined by '|'
+scanned() {
+  local path text=""
+  folderScan "$PICS" "$1"
+  for path in "${_silFsFiles[@]}"; do
+    text+="${text:+|}${path#"$PICS"/}"
+  done
+  printf '%s\n' "$text"
+}
+
+## Run sil in the sandbox's library, without a terminal to ask at
+silFolderRun() {
+  run "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" HEADLESS "$@"
+}
+
+# --- what each parameter takes ---------------------------------------
+# bats file_tags=REQ-18
+
+@test "each parameter takes its kinds by content, not suffix" {
+  fillMixed
+  run scanned IMAGEFOLDER
+  assert_output "a  still.png|one frame.gif"
+  run scanned VIDEOFOLDER
+  assert_output "moves.jpg|moves [1].webp|video"
+  run scanned FILEFOLDER
+  assert_output "a  still.png|moves.jpg|moves [1].webp|one frame.gif|song.flac|song.mp4|video"
+}
+
+@test "an AVIF is still or moving by its frames" {
+  makeStill still.png 1
+  convert still.png "$PICS/still.avif"
+  ffmpeg -v error -nostdin -y -i "$PROJECT_ROOT/test/data/images/animated.gif" \
+    -pix_fmt yuv420p "$PICS/moves.avif" || skip "ffmpeg can't write animated AVIF"
+  run scanned IMAGEFOLDER
+  assert_output "still.avif"
+  run scanned VIDEOFOLDER
+  assert_output "moves.avif"
+}
+
+@test "files are taken in path order, numbers by value, through folders below" {
+  mkdir -p "$PICS/Day 10" "$PICS/Day 2/inner"
+  makeStill x.png 1
+  cp x.png "$PICS/Day 10/a.png"
+  cp x.png "$PICS/Day 2/inner/img10.png"
+  cp x.png "$PICS/Day 2/inner/img9.png"
+  cp x.png "$PICS/"$'line\nbreak.png'
+  run scanned IMAGEFOLDER
+  assert_output "Day 2/inner/img9.png|Day 2/inner/img10.png|Day 10/a.png|"$'line\nbreak.png'
+}
+
+@test "hidden files and folders are passed over without a note" {
+  mkdir -p "$PICS/.thumbnails"
+  makeStill "$PICS/a.png" 1
+  cp "$PICS/a.png" "$PICS/._a.png"
+  cp "$PICS/a.png" "$PICS/.thumbnails/a.png"
+  run scanned FILEFOLDER
+  assert_output "a.png"
+  folderScan "$PICS" FILEFOLDER
+  run folderScanNotes
+  assert_output ""
+}
+
+@test "a link to a file is loaded, a link to a folder only counted, and the folder may be a link" {
+  mkdir -p elsewhere
+  makeStill elsewhere/a.png 1
+  cp "$PROJECT_ROOT/test/data/images/animated.gif" elsewhere/b.gif
+  makeClip mp4 elsewhere/song.mp4
+  ln -s ../elsewhere/a.png "$PICS/a.png"
+  ln -s ../elsewhere/b.gif "$PICS/b.gif"
+  ln -s ../elsewhere/song.mp4 "$PICS/song.mp4"
+  ln -s ../elsewhere "$PICS/folder"
+  ln -s . "$PICS/loop"
+  run scanned FILEFOLDER
+  assert_output "a.png|b.gif|song.mp4"
+  folderScan "$PICS" FILEFOLDER
+  assert_equal "${_silFsKinds[*]}" "still moving audio"
+  run folderScanNotes
+  assert_output --partial "Links to folders not followed: 2"
+  ln -s "My  Pics" "$TEST_SANDBOX/by link"
+  silFolderRun IMAGEFOLDER="by link"
+  assert_success
+  assert_output --partial "(1/1) $TEST_SANDBOX/by link/a.png"
+}
+
+@test "a library below is skipped with a note naming it" {
+  makeStill "$PICS/a.png" 1
+  mkdir -p "$PICS/old  lib/images" "$PICS/old  lib/tags"
+  cp "$PICS/a.png" "$PICS/old  lib/images/b.png"
+  run scanned FILEFOLDER
+  assert_output "a.png"
+  folderScan "$PICS" FILEFOLDER
+  run folderScanNotes
+  assert_output --partial "Skipped, as a SIL library: $PICS/old  lib"
+}
+
+@test "files of no use are counted in one note, by reason and suffix" {
+  fillMixed
+  printf 'more' > "$PICS/more.TXT"
+  printf 'text' > "$PICS/README"
+  folderScan "$PICS" IMAGEFOLDER
+  run folderScanNotes
+  assert_output --partial "Files ignored: 9 (format not supported: 1 .svg; not media: 2 .txt, 1 no suffix; not still images: 1 .flac, 1 .jpg, 1 .mp4, 1 .webp, 1 no suffix)"
+  folderScan "$PICS" FILEFOLDER
+  run folderScanNotes
+  assert_output --partial "Files ignored: 4 (format not supported: 1 .svg; not media: 2 .txt, 1 no suffix)"
+}
+
+@test "folderScan needs no library, and leaves no temporary file" {
+  unset SIL_LIBRARY
+  export TMPDIR="$TEST_SANDBOX/tmp"
+  mkdir -p "$TMPDIR"
+  fillMixed
+  run scanned VIDEOFOLDER
+  assert_output "moves.jpg|moves [1].webp|video"
+  assert_equal "$(find "$TMPDIR" -mindepth 1 | wc -l)" 0
+}
+
+# --- loading ----------------------------------------------------------
+
+@test "FILEFOLDER loads every kind with the settings given, leaving the sources unchanged" {
+  fillMixed
+  find "$PICS" -type f -exec sha1sum {} + > before.sha
+  silFolderRun TAG=Wallpaper "FILEFOLDER=$PICS/"
+  assert_success
+  sha1sum -c --quiet before.sha
+  assert_equal "$(grep -c '\[ADDED\]' <<< "$output")" 7
+  assert_equal "$(find "$SIL_LIBRARY/tags/Wallpaper" -type l | wc -l)" 7
+  assert_output --partial "(1/7) $PICS/a  still.png"
+  assert_output --partial "(7/7) $PICS/video"
+  refute_output --partial "example.com"
+  grep -qF "$PICS/a  still.png" "$SIL_LIBRARY/images/localSources.txt"
+}
+
+@test "similar files in a folder are DUPE, and KEEPLARGER keeps the one with most pixels" {
+  makeStill "$PICS/1.png" 1
+  convert "$PICS/1.png" -resize 200% "$PICS/2.png"
+  silFolderRun "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output --partial "1 ADDED, 1 DUPE"
+  silFolderRun KEEPLARGER "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output --partial "[UPGRADED]"
+}
+
+# bats test_tags=REQ-05
+@test "REFETCH applies to each file of a folder" {
+  makeStill "$PICS/1.png" 1
+  silFolderRun "IMAGEFOLDER=$PICS"
+  assert_success
+  silFolderRun REFETCH "IMAGEFOLDER=$PICS"
+  assert_success
+  assert_output --partial "[REFETCHED]"
+}
+
+@test "one of each parameter is loaded, before any URI, relative to the current folder" {
+  fillMixed
+  makeStill solo.png 7
+  silFolderRun "VIDEOFOLDER=My  Pics" "IMAGEFOLDER=My  Pics" solo.png
+  assert_success
+  assert_equal "$(grep -c '\[ADDED\]' <<< "$output")" 6
+  ## Images first, whatever order they were given in, then the URI
+  [[ "$output" == *"IMAGEFOLDER My"*"VIDEOFOLDER My"*"(3/3)"*"solo.png"* ]]
+  assert_output --partial "(2/2) $PICS/one frame.gif"
+}
+
+# bats test_tags=REQ-10
+@test "one warning counts the added tracks that will be shared, not those with a CD or store mark" {
+  makeClip flac "$PICS/1.flac" -t 0.1
+  makeClip flac "$PICS/2.flac" -t 0.2
+  makeClip flac "$PICS/3.flac" -t 0.3 -metadata MEDIA=CD
+  silFolderRun "FILEFOLDER=$PICS"
+  assert_success
+  assert_equal "$(grep -c 'will be shared through git: 2' <<< "$output")" 1
+  assert_output --partial "use ALBUMFOLDER"
+  ## Nothing added the second time
+  silFolderRun "FILEFOLDER=$PICS"
+  refute_output --partial "will be shared"
+}
+
+@test "damaged and unreadable files fail, and the load goes on" {
+  makeStill "$PICS/1.png" 1
+  head -c 300 "$PICS/1.png" > "$PICS/2 cut.png"
+  makeStill "$PICS/3.png" 3
+  chmod a-r "$PICS/3.png"
+  ln -s nowhere "$PICS/4.png"
+  makeStill "$PICS/5.png" 5
+  mkdir "$PICS/closed"
+  chmod a-rx "$PICS/closed"
+  [[ ! -r "$PICS/closed" ]] || skip "running as root, who can read everything"
+  silFolderRun "IMAGEFOLDER=$PICS"
+  assert_failure
+  assert_output --partial "[BADIMAGE]"
+  assert_output --partial "[UNREADABLE] Not a readable file"
+  assert_output --partial "[NOFILE]"
+  assert_output --partial "[UNREADABLE] Folder can't be read: $PICS/closed"
+  assert_equal "$(grep -c '\[ADDED\]' <<< "$output")" 2
+}
+
+# --- refusals ---------------------------------------------------------
+
+@test "a missing folder is NOFILE, and a file given as one UNREADABLE" {
+  silFolderRun "FILEFOLDER=$TEST_SANDBOX/no such"
+  assert_failure
+  assert_output --partial "[NOFILE] Folder not found: $TEST_SANDBOX/no such"
+  touch "a file"
+  silFolderRun "VIDEOFOLDER=a file"
+  assert_failure
+  assert_output --partial "[UNREADABLE] Not a folder: $TEST_SANDBOX/a file"
+}
+
+@test "REMOVE or UNTAG with a folder is FOLDERFAIL, and changes nothing" {
+  makeStill "$PICS/1.png" 1
+  silFolderRun TAG=Dog "FILEFOLDER=$PICS"
+  silFolderRun REMOVE "FILEFOLDER=$PICS"
+  assert_failure
+  assert_output --partial "[FOLDERFAIL] $PICS: REMOVE is set"
+  silFolderRun "UNTAG=*" "IMAGEFOLDER=$PICS"
+  assert_failure
+  assert_output --partial "[FOLDERFAIL] $PICS: UNTAG is set"
+  assert_equal "$(find "$SIL_LIBRARY/tags/Dog" -type l | wc -l)" 1
+}
+
+@test "a library, or a folder SIL keeps in one, is FOLDERFAIL; another folder in it is loaded" {
+  silFolderRun "FILEFOLDER=$SIL_LIBRARY"
+  assert_failure
+  assert_output --partial "[FOLDERFAIL] $SIL_LIBRARY: it is a SIL library"
+  mkdir -p "$SIL_LIBRARY/images/ab" "$SIL_LIBRARY/incoming/images"
+  ln -s "$SIL_LIBRARY/images" "to images"
+  for dir in "$SIL_LIBRARY/images/ab" "$SIL_LIBRARY/tags" "to images"; do
+    silFolderRun "FILEFOLDER=$dir"
+    assert_failure
+    assert_output --partial "[FOLDERFAIL] $dir: it is part of the SIL library $SIL_LIBRARY"
+  done
+  makeStill "$SIL_LIBRARY/incoming/images/1.png" 1
+  silFolderRun "FILEFOLDER=$SIL_LIBRARY/incoming"
+  assert_success
+  assert_output --partial "[ADDED]"
+}
+
+@test "a folder holding nothing the parameter loads is FOLDERFAIL, saying what was ignored" {
+  printf 'text' > "$PICS/notes.txt"
+  silFolderRun "IMAGEFOLDER=$PICS"
+  assert_failure
+  assert_output --partial "Files ignored: 1 (not media: 1 .txt)"
+  assert_output --partial "[FOLDERFAIL] $PICS: nothing to load"
+  assert_output --partial "IMAGEFOLDER loads still images"
+}
+
+@test "NAME with a folder is FOLDERFAIL for now, and isn't given to a URI beside it" {
+  makeStill "$PICS/1.png" 1
+  makeStill solo.png 2
+  silFolderRun NAME=Duck "FILEFOLDER=$PICS" solo.png
+  assert_failure
+  assert_output --partial "NAME is for the media folder, and not for anything else"
+  assert_output --partial "[FOLDERFAIL] $PICS: NAME given (Duck)"
+  assert_output --partial "[ADDED]"
+  refute_output --partial "Named: 'Duck'"
+}
+
+@test "the folder parameters can't be set in configuration files" {
+  local param
+  for param in FILEFOLDER IMAGEFOLDER VIDEOFOLDER; do
+    run paramAllowedInConf "$param" library "sil.conf line 1"
+    assert_failure
+    assert_output --partial "one-time action"
+  done
+}
+
+# --- manifests --------------------------------------------------------
+
+# bats test_tags=REQ-06,REQ-08
+@test "in a manifest, each is loaded at its line, with a row for each file, and only failures are retried" {
+  local mf="$TEST_SANDBOX/load  them.txt"
+  mkdir -p "$PICS/sub"
+  makeStill "$PICS/1.png" 1
+  makeStill "$PICS/sub/2.png" 2
+  head -c 300 "$PICS/1.png" > "$PICS/sub/3 cut.png"
+  mkdir empty
+  printf '%s\n' "LIBRARY=$SIL_LIBRARY" TAG=Dog "IMAGEFOLDER=My  Pics" "NAME=Duck" \
+    "FILEFOLDER=My  Pics" "VIDEOFOLDER=empty" > "$mf"
+  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  assert_failure
+  assert_output --partial "[3] IMAGEFOLDER My  Pics"
+  assert_output --partial "[3] (2/3) $PICS/sub/2.png"
+  run cat "$mf.md"
+  assert_output --regexp "\| ADDED \| [0-9a-f]{12} \| $PICS/sub/2.png \|"
+  assert_output --partial "| BADIMAGE | $PICS/sub/3 cut.png |"
+  assert_output --partial "| FOLDERFAIL | empty |"
+  run cat "$mf.err"
+  assert_line "TAG=Dog"
+  assert_line "$PICS/sub/3 cut.png"
+  refute_line "$PICS/1.png"
+  refute_line "IMAGEFOLDER=My  Pics"
+  assert_line "VIDEOFOLDER=empty"
+  assert_line "# empty: nothing to load"
+  assert_line "FILEFOLDER=My  Pics"
+  assert_line "# My  Pics: NAME given (Duck)"
+  sed -i '/FOLDER=/d' "$mf.err"
+  mv "$mf.err" retry.txt
+  makeStill "$PICS/sub/3 cut.png" 3
+  run "$PROJECT_ROOT/sil" HEADLESS retry.txt
+  assert_success
+  assert_output --partial "Done: 1 ADDED"
+}
+
+# bats test_tags=REQ-08
+@test "a failed path no manifest line can hold is only a comment, and a closed folder keeps its parameter" {
+  local mf="$TEST_SANDBOX/load.txt"
+  makeStill whole.png 1
+  head -c 300 whole.png > "$PICS/"$'a\nb.png'
+  cp "$PICS/"$'a\nb.png' "$PICS/c.png "
+  printf '%s' 'GIF89a' > "$PICS/d.gif"
+  mkdir "$PICS/closed"
+  chmod a-rx "$PICS/closed"
+  [[ ! -r "$PICS/closed" ]] || skip "running as root, who can read everything"
+  printf '%s\n' "LIBRARY=$SIL_LIBRARY" "FILEFOLDER=$PICS" > "$mf"
+  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  assert_failure
+  run cat "$mf.err"
+  assert_line "# Not retried, as a manifest can't hold its path: $PICS/a b.png"
+  assert_line --partial "# Not retried, as a manifest can't hold its path: $PICS/c.png"
+  assert_line "$PICS/d.gif"
+  assert_line "FILEFOLDER=$PICS/closed"
+  refute_line "b.png"
+}

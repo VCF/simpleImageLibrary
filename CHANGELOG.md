@@ -14,6 +14,14 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* `FILEFOLDER` loads every supported file in a folder and those below it, with
+  the settings given; `IMAGEFOLDER` and `VIDEOFOLDER` load only still images, or
+  only videos and animated images. Hidden files, links to folders and SIL
+  libraries are skipped. A folder that can't be loaded is `FOLDERFAIL`, with
+  guidance ([REQ-18])
+
 ### Internal
 
 * `make test-quick` runs only the tests for the files that changed, for use

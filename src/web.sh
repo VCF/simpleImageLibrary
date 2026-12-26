@@ -89,7 +89,8 @@ function webCommandLine {
         if isParamToken "$arg"; then
             name="$(paramCanonical "$(trim "${arg%%=*}")")"
             case "$name" in
-                LIBRARY | ALBUMFOLDER | ALBUMART | GIFFOLDER)
+                LIBRARY | ALBUMFOLDER | ALBUMART | FILEFOLDER | IMAGEFOLDER \
+                    | VIDEOFOLDER | GIFFOLDER)
                     [[ "$arg" != *=* ]] \
                         || arg="${arg%%=*}=$(basename -- "$(unquote "$(trim "${arg#*=}")")")"
                     ;;

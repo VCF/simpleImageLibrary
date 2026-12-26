@@ -282,10 +282,11 @@ function imageRow {
 @test "webCommandLine cuts local paths to their last part, keeping URLs and tags" {
   run webCommandLine "LIBRARY=/home/me/My  Lib/" "library = '/home/me/Other  Lib'" \
     "CDFOLDER=~/Rips/Get  Nervous" ALBUMART=/scans/front.jpg GIFFOLDER=/tmp/gifs \
+    "FILEFOLDER=/home/me/All  Files/" IMAGEFOLDER=~/Pics VIDEOFOLDER=../Vids \
     TAG=Animal/Dog TOR https://example.com/a/b.jpg file:///home/me/c.jpg \
     "/home/me/My  Pics/d  e.jpg" ../list.txt 0123456789ab
   assert_output "sil LIBRARY=My  Lib library =Other  Lib CDFOLDER=Get  Nervous ALBUMART=front.jpg\
- GIFFOLDER=gifs TAG=Animal/Dog TOR https://example.com/a/b.jpg c.jpg d  e.jpg list.txt 0123456789ab"
+ GIFFOLDER=gifs FILEFOLDER=All  Files IMAGEFOLDER=Pics VIDEOFOLDER=Vids TAG=Animal/Dog TOR https://example.com/a/b.jpg c.jpg d  e.jpg list.txt 0123456789ab"
 }
 
 # bats test_tags=WEB-01

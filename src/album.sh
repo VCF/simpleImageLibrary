@@ -2,6 +2,7 @@
 
 srcLib "ingest"
 srcLib "report"
+srcLib "folder"
 
 ## Set while an album's tracks are loaded, for ingestAudio: 1 while
 ## loading, the cover to give a track without art ("" for none), and why
@@ -270,27 +271,7 @@ function albumLoad {
     msgInfo "${lineNum:+[$lineNum] }ALBUMFOLDER $given"
     requireImageTools
 
-    folder="$given"
-    # shellcheck disable=SC2088  # Matching a literal, unexpanded '~'
-    [[ "$folder" == "~" || "$folder" == "~/"* ]] && folder="$HOME${folder:1}"
-    [[ "$folder" == /* ]] || folder="$base/$folder"
-    folder="${folder%/}"
-    if [[ ! -e "$folder" ]]; then
-        _silLastHash=""
-        reportOutcome NOFILE "Folder not found: $folder"
-        logRow NOFILE "" "$given"
-        logFailure "$entry" NOFILE "Folder not found: $folder" "" ""
-        return 1
-    fi
-    if [[ ! -d "$folder" || ! -r "$folder" || ! -x "$folder" ]]; then
-        why="Not a folder"
-        [[ -d "$folder" ]] && why="Folder can't be read"
-        _silLastHash=""
-        reportOutcome UNREADABLE "$why: $folder"
-        logRow UNREADABLE "" "$given"
-        logFailure "$entry" UNREADABLE "$why: $folder" "" ""
-        return 1
-    fi
+    folderResolve "$given" "$base" "$entry" folder || return 1
 
     if (( _silNameNextSet )); then
         _silNameNextSet=0

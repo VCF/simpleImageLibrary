@@ -68,6 +68,9 @@ declare -gA _silParamType=(
     [CLEANUNDERSCORE]=flag
     [ALBUMFOLDER]=value
     [ALBUMART]=value
+    [FILEFOLDER]=value
+    [IMAGEFOLDER]=value
+    [VIDEOFOLDER]=value
 )
 
 ## Alias -> canonical name
@@ -185,6 +188,9 @@ declare -gA _silParamScope=(
     [MAKEGIF]=action
     [ALBUMFOLDER]=action
     [ALBUMART]=action
+    [FILEFOLDER]=action
+    [IMAGEFOLDER]=action
+    [VIDEOFOLDER]=action
     [LIBRARY]=global
     [HEADLESS]=global
 )

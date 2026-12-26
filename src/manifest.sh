@@ -7,6 +7,7 @@ srcLib "library"
 srcLib "copy"
 srcLib "gif"
 srcLib "album"
+srcLib "folder"
 
 ## Parameters that can't change within a manifest
 declare -gA _silManifestBlocked=(
@@ -36,6 +37,8 @@ declare -gA _silManifestBase=()
 # GITWEB is recorded in the web page's stamp at its line, so it lasts.
 # MAKEGIF exports its image at its line. ALBUMFOLDER loads an album folder
 # at its line (albumLoad, AUD-04), with the ALBUMART given before it.
+# FILEFOLDER, IMAGEFOLDER and VIDEOFOLDER likewise load a folder tree
+# (folderLoad, REQ-18).
 # NAME, or a line in quotes ("Duck"), names the next image only (REQ-16).
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
 # A COPY or MOVE line starts a block: the hashes (or their first 6 or
@@ -198,6 +201,22 @@ function parseManifest {
                 artFrom=""
                 albumLoad "$SIL_ALBUMFOLDER" "$base" "$lineNum" || rv=1
                 SIL_ALBUMFOLDER=""
+                continue
+            fi
+            ## Loaded at its line (REQ-18), so not kept with the settings
+            if [[ "$canon" == FILEFOLDER || "$canon" == IMAGEFOLDER \
+                || "$canon" == VIDEOFOLDER ]]; then
+                if [[ -z "${SIL_LIBRARY:-}" ]]; then
+                    msgWarn "[!] $canon needs a library - ignored
+    Found in: $path line $lineNum"
+                    rv=1
+                    continue
+                fi
+                setParamToken "$line" "$path line $lineNum"
+                value="SIL_$canon"
+                urisSeen=1
+                folderLoad "$canon" "${!value}" "$base" "$lineNum" || rv=1
+                printf -v "$value" '%s' ""
                 continue
             fi
             ## For the next image only, so not kept with the settings

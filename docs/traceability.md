@@ -8,12 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1409 tests (983 BATS, 426 browser), 0 without a requirement tag. Requirements 80/81 tagged, parameters and aliases 68/68 named, outcomes 31/32 named.
+1431 tests (1005 BATS, 426 browser), 0 without a requirement tag. Requirements 81/81 tagged, parameters and aliases 71/71 named, outcomes 32/32 named.
 
 ## Gaps
 
-- Requirement REQ-18 (Media folders): no test is tagged with it
-- Outcome FOLDERFAIL (failure): no test names it
+None.
 
 ## Requirements
 
@@ -29,12 +28,12 @@ check it. Run one requirement's tests with eg
 | REQ-02 | Configuration and customization | 31 | library 15, params 13, sil 3 |
 | REQ-03 | Image URIs | 19 | copy 1, ingest 18 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
-| REQ-05 | Image hashing, fingerprints and storage | 182 | album 4, audioFields 2, copy 3, image 34, index 24, ingest 19, maintain 19, manifest 2, replace 69, sil 5, web 1 |
-| REQ-06 | Manifest files | 50 | gif 2, ingest 1, manifest 33, replace 1, sil 8, web 5 |
+| REQ-05 | Image hashing, fingerprints and storage | 183 | album 4, audioFields 2, copy 3, folder 1, image 34, index 24, ingest 19, maintain 19, manifest 2, replace 69, sil 5, web 1 |
+| REQ-06 | Manifest files | 51 | folder 1, gif 2, ingest 1, manifest 33, replace 1, sil 8, web 5 |
 | REQ-07 | Image shrinking | 81 | album 1, copy 1, ingest 2, manifest 1, replace 4, shrink 71, webcache 1 |
-| REQ-08 | Handling issues and problems during image processing | 108 | album 1, audioFields 1, copy 8, fetch 4, fields 2, ingest 22, manifest 29, replace 39, sil 2 |
+| REQ-08 | Handling issues and problems during image processing | 110 | album 1, audioFields 1, copy 8, fetch 4, fields 2, folder 2, ingest 22, manifest 29, replace 39, sil 2 |
 | REQ-09 | Library maintenance | 54 | audioLoad 2, maintain 52 |
-| REQ-10 | Git-friendly libraries | 41 | album 4, audio 6, audioLoad 6, copy 1, gif 2, index 2, ingest 1, library 3, maintain 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
+| REQ-10 | Git-friendly libraries | 42 | album 4, audio 6, audioLoad 6, copy 1, folder 1, gif 2, index 2, ingest 1, library 3, maintain 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
 | REQ-11 | Changing and removing images | 111 | copy 1, ingest 9, manifest 8, replace 4, sil 7, tags 79, utils 1, web/test_treemenu 2 |
 | REQ-12 | One run at a time | 20 | copy 1, index 2, library 12, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
@@ -42,7 +41,7 @@ check it. Run one requirement's tests with eg
 | REQ-15 | Exporting as GIF | 29 | gif 21, index 5, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 94 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 24 | audioFields 8, fields 6, params 1, replace 9 |
-| REQ-18 | Media folders | 0 |  |
+| REQ-18 | Media folders | 22 | folder 22 |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 14 | ingest 2, maintain 2, replace 3, tags 7 |
 | TAG-03 | Untagged images and tag names | 22 | copy 1, fields 2, ingest 3, replace 2, tags 13, web/test_menu 1 |
@@ -106,7 +105,7 @@ check it. Run one requirement's tests with eg
 | Parameter | Tests | Aliases (tests) |
 | --- | ---: | --- |
 | ALBUMART | 9 | COVERART (2) |
-| ALBUMFOLDER | 29 | CDFOLDER (3) |
+| ALBUMFOLDER | 30 | CDFOLDER (3) |
 | AUDIOAUTOTAG | 6 |  |
 | AUDIOAUTOTITLE | 7 |  |
 | AUTOTAG | 17 |  |
@@ -116,25 +115,27 @@ check it. Run one requirement's tests with eg
 | CLEANTREE | 11 |  |
 | CLEANUNDERSCORE | 5 |  |
 | COPY | 43 | CP (2), SILCOPY (13) |
+| FILEFOLDER | 15 |  |
 | FLATTEN | 13 |  |
 | GIFFOLDER | 6 |  |
 | GITWEB | 12 | WEBGIT (2) |
-| HEADLESS | 13 |  |
+| HEADLESS | 15 |  |
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
-| KEEPLARGER | 20 |  |
-| LIBRARY | 282 |  |
+| IMAGEFOLDER | 14 |  |
+| KEEPLARGER | 21 |  |
+| LIBRARY | 289 |  |
 | LINK | 61 |  |
 | MAKEGIF | 24 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 27 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 23 | MV (1), SILMOVE (7) |
-| NAME | 62 | RENAME (5) |
+| NAME | 64 | RENAME (5) |
 | REBUILD | 47 |  |
-| REFETCH | 68 |  |
+| REFETCH | 69 |  |
 | REFETCHPSNR | 7 |  |
 | REMAP | 26 | MAP (10), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 34 |  |
+| REMOVE | 35 |  |
 | SEEALSO | 21 |  |
 | SHARED | 11 |  |
 | SHRINK | 90 |  |
@@ -147,11 +148,12 @@ check it. Run one requirement's tests with eg
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 5 | SILSTOP (2) |
-| TAG | 215 | TAGS (8) |
+| TAG | 218 | TAGS (8) |
 | TAGRENAME | 36 | RENAMETAG (17) |
 | THRESHOLD | 17 |  |
 | TOR | 16 | USETOR (3) |
-| UNTAG | 33 | UNTAGS (1) |
+| UNTAG | 34 | UNTAGS (1) |
+| VIDEOFOLDER | 8 |  |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
 
@@ -159,11 +161,11 @@ check it. Run one requirement's tests with eg
 
 | Tag | Kind | Tests |
 | --- | --- | ---: |
-| ADDED | success | 53 |
+| ADDED | success | 60 |
 | SHRINK | success | 90 |
-| UPGRADED | success | 6 |
-| REFETCHED | success | 38 |
-| DUPE | success | 46 |
+| UPGRADED | success | 7 |
+| REFETCHED | success | 39 |
+| DUPE | success | 47 |
 | FOUND | success | 19 |
 | REMOVED | success | 20 |
 | COPIED | success | 10 |
@@ -174,11 +176,11 @@ check it. Run one requirement's tests with eg
 | RATELIMIT | failure | 1 |
 | HTTPERROR | failure | 1 |
 | NOTIMAGE | failure | 3 |
-| BADIMAGE | failure | 5 |
+| BADIMAGE | failure | 7 |
 | UNSUPPORTED | failure | 5 |
 | TORFAIL | failure | 1 |
-| NOFILE | failure | 23 |
-| UNREADABLE | failure | 2 |
+| NOFILE | failure | 25 |
+| UNREADABLE | failure | 4 |
 | NOHASH | failure | 6 |
 | NOTSTORED | failure | 6 |
 | NOSOURCE | failure | 3 |
@@ -190,7 +192,7 @@ check it. Run one requirement's tests with eg
 | NOTMOVED | failure | 3 |
 | BADTAGFIELD | failure | 2 |
 | NOTALBUM | failure | 7 |
-| FOLDERFAIL | failure | 0 |
+| FOLDERFAIL | failure | 5 |
 
 ## Tests without a requirement tag
 

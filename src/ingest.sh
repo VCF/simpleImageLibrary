@@ -651,6 +651,7 @@ function requireImageTools {
 #   $2 - Folder that relative paths are relative to (default: current
 #        folder; a manifest's folder for manifests, REQ-06)
 #   $3 - Optional manifest line number, shown before the URI as '[7]'
+#   $4 - Optional place in a folder being loaded, shown as '(12/340)'
 # Outputs:
 #   Progress and the outcome to STDERR
 # Returns:
@@ -705,7 +706,7 @@ function processURI {
 function ingestURI {
     local uri="$1" base="${2:-}" lineNum="${3:-}"
     local kind path tmp hash stored rv isNew=0 fresh="" candidates=""
-    msgInfo "${lineNum:+[$lineNum] }$uri"
+    msgInfo "${lineNum:+[$lineNum] }${4:+($4) }$uri"
     requireImageTools
 
     kind="$(uriKind "$uri" "$base")"

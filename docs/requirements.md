@@ -91,6 +91,9 @@ agent consumption
     retry giving `DUPE` for the rest
   * `REFETCH` adding the mark and cover to stored tracks without them, keeping
     art already stored; a single track's `REFETCH` adding neither
+* Media folders ([REQ-18](#req-18)) are built at test time, from generated
+  images, videos and clips with misleading suffixes, links, hidden files and a
+  library below them
 * The page's audio cache ([WEB-34](#web-34)), on generated clips: for each
   kind of drift, one file is changed (art added, metadata rewritten in place
   at the same file size, modification time set back with `touch -r`, the file

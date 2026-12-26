@@ -59,6 +59,10 @@ Tags and images:
                        with guidance if not a CD's folder (alias CDFOLDER)
   ALBUMART=FILE        The cover for the next ALBUMFOLDER, inside it unless
                        absolute (alias COVERART)
+  FILEFOLDER=PATH      Load every supported file in a folder and those below
+                       it, each with the settings given
+  IMAGEFOLDER=PATH     As FILEFOLDER, for still images only
+  VIDEOFOLDER=PATH     As FILEFOLDER, for videos and animated images only
   LINK='SRC -> DEST'   Make tag SRC an alias of tag DEST; 'SRC -> !DEST'
                        removes the alias
   SEEALSO='SRC -> DEST'
