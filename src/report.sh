@@ -33,6 +33,7 @@ declare -gA _silOutcomeMeaning=(
     [NEEDSANSWER]="Needs a yes or no, not asked (HEADLESS); retry at a terminal"
     [BADTAGFIELD]="Stored, but a tag's @field was refused; correct the TAG and retry"
     [NOTALBUM]="Not loaded, as not the folder of one ripped CD (ALBUMFOLDER)"
+    [FOLDERFAIL]="Folder not loaded: a library, nothing to load, or REMOVE or UNTAG"
 )
 
 ## Separates fields in _silLogRows. Not a tab: read merges consecutive

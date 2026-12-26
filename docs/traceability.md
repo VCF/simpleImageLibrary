@@ -8,11 +8,12 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1409 tests (983 BATS, 426 browser), 0 without a requirement tag. Requirements 80/80 tagged, parameters and aliases 68/68 named, outcomes 31/31 named.
+1409 tests (983 BATS, 426 browser), 0 without a requirement tag. Requirements 80/81 tagged, parameters and aliases 68/68 named, outcomes 31/32 named.
 
 ## Gaps
 
-None.
+- Requirement REQ-18 (Media folders): no test is tagged with it
+- Outcome FOLDERFAIL (failure): no test names it
 
 ## Requirements
 
@@ -41,6 +42,7 @@ None.
 | REQ-15 | Exporting as GIF | 29 | gif 21, index 5, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 94 | audioFields 3, copy 5, fields 2, gif 3, manifest 8, names 43, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 24 | audioFields 8, fields 6, params 1, replace 9 |
+| REQ-18 | Media folders | 0 |  |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 14 | ingest 2, maintain 2, replace 3, tags 7 |
 | TAG-03 | Untagged images and tag names | 22 | copy 1, fields 2, ingest 3, replace 2, tags 13, web/test_menu 1 |
@@ -188,6 +190,7 @@ None.
 | NOTMOVED | failure | 3 |
 | BADTAGFIELD | failure | 2 |
 | NOTALBUM | failure | 7 |
+| FOLDERFAIL | failure | 0 |
 
 ## Tests without a requirement tag
 

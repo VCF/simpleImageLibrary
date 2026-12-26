@@ -565,6 +565,9 @@ Both ways, a match is then replaced:
   applies to the next `ALBUMFOLDER` only, and isn't restored at the end of the
   manifest, as it is cleared once used. An `ALBUMART` with no `ALBUMFOLDER`
   after it is ignored with a warning, as `NAME` is
+* `FILEFOLDER`, `IMAGEFOLDER` and `VIDEOFOLDER` are likewise carried out at their
+  line ([REQ-18](#req-18)), with the settings, and any `NAME`, given before it.
+  `PREVIEW` can't be set in a manifest, and is ignored with a warning
 * A line shaped like `NAME=VALUE` with an unrecognized `NAME` is reported and
   ignored, rather than treated as a file
 * A failed URI is reported and processing continues with the next line
@@ -766,6 +769,7 @@ characters.
 | NOTMOVED    | With `MOVE`, the image was copied but kept in the source, as part of the copy (eg a tag) failed, or it could not be removed; retrying finishes it |
 | BADTAGFIELD | A `TAG` or `UNTAG` used an `@` field SIL doesn't support for any kind of file, or an `@` or `|` out of place ([TAG-04](#tag-04)). The image is still stored, with its other tags; the guidance goes in the error log as comments before its URI, as for `SHRINKFAIL` |
 | NOTALBUM    | An `ALBUMFOLDER` wasn't loaded, as it isn't the folder of one ripped CD: no audio, images other than one cover, a WAV or M4A track, a `NAME` given, or an `ALBUMART` that is missing or not a JPEG or PNG ([AUD-04](#aud-04)). Nothing in it was loaded; the guidance goes in the error log as comments before it |
+| FOLDERFAIL  | A `FILEFOLDER`, `IMAGEFOLDER` or `VIDEOFOLDER` wasn't loaded ([REQ-18](#req-18)): it holds nothing the parameter loads, is a SIL library, or was given with `REMOVE` or `UNTAG`. The guidance goes in the error log as comments before it |
 
 ## Reporting
 
@@ -943,6 +947,7 @@ date with `git pull`, and can add images themselves and `git push`
   * Git keeps every version of every image, so a repository only grows; images
     removed later still take space in its history
 
+<a id="req-10-audio"></a>
 ## Audio
 
 Commercial audio is kept out of git, so that purchased music isn't shared by
@@ -1209,12 +1214,13 @@ name rather than by hash
   name ([REQ-14](#req-14)). `MAKEGIF` names its export after it
   ([REQ-15](#req-15))
 * Names are given with `NAME` (alias `RENAME`), or in a manifest a line in
-  quotes; see [parameters.md](./parameters.md). Each applies to one image only.
-  A name given with a hash, or for a new image, is applied as given; one brought
-  by a URL or file that turns out to be an image already stored, with a
-  different name, is applied only if the user agrees. With `HEADLESS`, it isn't
-  asked: the image keeps its name, as a `NEEDSANSWER` failure
-  ([REQ-08](#req-08))
+  quotes; see [parameters.md](./parameters.md). Each applies to one image only,
+  or to every file of a media folder, which has its own rules
+  ([REQ-18](#req-18)). A name given with a hash, or for a new image, is applied
+  as given; one brought by a URL or file that turns out to be an image already
+  stored, with a different name, is applied only if the user agrees. With
+  `HEADLESS`, it isn't asked: the image keeps its name, as a `NEEDSANSWER`
+  failure ([REQ-08](#req-08))
 * Git merges the file by union ([REQ-10](#req-10)). An image named on both sides
   then has two lines; the last counts, and `CHECK` reports it
 * [WEB-29](#web-29): WebSIL shows names, numbers in another color, and queues
@@ -1288,6 +1294,117 @@ load: `AUTOTITLE=@BaseName`
 * In the `.err` file, the automatic name parameters are written with the others
   in effect ([REQ-08](#req-08)), so a retry uses the same rules, a cleared
   default with no value (`AUDIOAUTOTITLE=`), as for TAG-07
+
+<a id="req-18"></a>
+# REQ-18 Media folders
+
+`FILEFOLDER` loads every supported file in a folder and the folders below it,
+each as if its path had been given:
+`sil TAG=Wallpaper 'FILEFOLDER=~/Pictures/Sunsets'`
+
+* `IMAGEFOLDER` and `VIDEOFOLDER` do the same for one kind of file. The kind is
+  decided by content, never by suffix:
+
+  | Parameter     | Loads                                                  |
+  | ------------- | ------------------------------------------------------ |
+  | `FILEFOLDER`  | Every supported file: images, animations, videos, audio |
+  | `IMAGEFOLDER` | Still images                                           |
+  | `VIDEOFOLDER` | Whatever moves: videos, and images of several frames (GIF, WebP, AVIF), as `SHRINKVID` and `MAXVIDEDGE` have it |
+
+* The value is a local folder. A relative path is relative to the current
+  folder, or in a manifest to the manifest's folder ([REQ-06](#req-06)). A
+  missing folder is `NOFILE`; one that can't be read, or isn't a folder, is
+  `UNREADABLE` ([REQ-08](#req-08))
+* Each is a one-time action, so can't be set in configuration files. On the
+  command line, one of each can be given, and they are loaded before any URIs.
+  In a manifest each is carried out at its line, as many as needed
+* The settings in effect (`TAG`, `SHRINK`, `REFETCH`, `KEEPLARGER` ...) apply to
+  every file in the folder
+* `REMOVE` and `UNTAG` can't be used with a folder: it is refused (below), so
+  that one line can't remove or untag many files
+* The source files are only read, never changed or moved
+
+## What a folder load takes
+
+* Files are loaded in the order of their paths (`sort -V`, so `2` comes before
+  `10`), the same on every run. Each file's progress shows its place, eg
+  `(12/340)`
+* Skipped without a note: hidden files and folders (names starting `.`, eg
+  `.thumbnails`, macOS's `._` copies)
+* A link to a file is loaded as the file. A link to a folder isn't followed, as
+  it may lead back to a folder above it; one note counts them. The folder given
+  may itself be a link
+* A SIL library below the folder is skipped, with a note naming it. A folder that
+  is itself a library, or is one of the folders SIL keeps in one (`images`,
+  `tags` ...), is refused: `COPY` is for that ([REQ-14](#req-14)). Any other
+  folder inside a library, eg `incoming/`, can be loaded
+* Files of no use to the load are ignored, not failures. One note counts them by
+  suffix, saying why: not media, a format SIL doesn't support (eg SVG), or, for
+  `IMAGEFOLDER` and `VIDEOFOLDER`, another kind
+* A media file that is damaged (`BADIMAGE`), or any file that can't be read
+  (`UNREADABLE`), is a failure, and the load goes on. So is a folder below that
+  can't be read
+* A `.txt` file is never run as a manifest
+* Files are compared with the library as any other is, so with each other too:
+  similar photos (eg a burst) may be within `THRESHOLD`, and then only the first
+  is stored and the rest are `DUPE`. With `KEEPLARGER` the one with most pixels
+  is kept. The documentation suggests a higher `THRESHOLD` for such folders
+* Audio is loaded as single files are, not as an album: no cover or CD mark is
+  added ([AUD-04](#aud-04)). After the load, one warning counts the tracks added
+  that will be shared through git, having neither a CD mark nor a store marker
+  ([REQ-10](#req-10-audio)), and suggests `ALBUMFOLDER` for ripped CDs
+
+## Naming
+
+* A `NAME` given for a folder, or in a manifest a quoted line before it, names
+  every file loaded from it, numbered as any shared name is
+  ([REQ-16](#req-16)): `Sunset wallpaper~1`, `Sunset wallpaper~2`. It applies to
+  that folder only
+* On the command line, `NAME` applies to the folders given, and not to any URI
+  given with them, with a warning
+* SIL never asks about a name during a folder load. A file already stored keeps
+  the name it has, with a note, and is given the folder's if it has none
+* An empty `NAME=` leaves new files without an automatic name
+  ([REQ-17](#req-17)). It removes no names
+* With no `NAME`, files are given automatic names as usual
+* The names are recorded, and links renamed, once at the end of the folder:
+  numbers follow the order of the hashes, so naming one file at a time would
+  rename the links of all the others each time. If the run halts or is
+  interrupted, the files loaded so far are named first. If even that is
+  prevented, loading the folder again names those left without
+
+## Refusals, failures and retries
+
+* A refused folder is `FOLDERFAIL` ([REQ-08](#req-08)), and nothing in it is
+  loaded: given with `REMOVE` or `UNTAG`, a SIL library, or holding nothing the
+  parameter loads. The message says which, and what to do instead
+* In a manifest's load report, each file has its own row with its full path; a
+  refused folder has one row
+* In its error log, each failed file is written by its full path, with the
+  folder's `NAME` before it, so a retry reads only the files that failed. A
+  refused folder is written as its own line, set apart with the message as
+  comments, as `NOTALBUM` is. A folder below that can't be read is written as
+  the same parameter with that folder
+* A path holding a line break can't be a manifest line: the file is loaded, but
+  if it fails, it is only named in a comment
+* WebSIL's record of the last command has only the folder's name, not its path
+  ([WEB-01](#web-01))
+
+## Preview
+
+* `PREVIEW` lists what the folders given with it would load, and changes
+  nothing: `sil PREVIEW 'FILEFOLDER=~/Pictures'`
+* The files' full paths go to STDOUT, one per line in load order, as they are
+  the result asked for. So `sil PREVIEW 'FILEFOLDER=~/Pictures' > list.txt`
+  makes a manifest that can be edited, then run
+* The notes a load would give, then the number of files and their total file size
+  for each kind (still images, animations and videos, audio), go to STDERR
+* It needs no library, and neither creates, locks nor changes one. So it doesn't
+  say which files are already stored
+* It is only for these three parameters. Given with a URI, a manifest or any
+  other action, SIL halts before doing anything, so a run with `PREVIEW` never
+  changes a library. For the same reason a manifest can't set it, and nor can
+  configuration files
 
 <a id="tag-01"></a>
 # TAG-01 Tagging
@@ -1660,9 +1777,10 @@ Fields filled from where the file came from rather than from its metadata, so
 a manifest can file downloads by site, or files by their names:
 `TAG=Sites/@DomainName`
 
-* Two fields, for every kind of file: `@BaseName` and `@DomainName`. They work
-  as metadata fields do ([TAG-04](#tag-04)): they mix with literal text and
-  other fields, fall back with `|`, and give `Unknown Base Name` or `Unknown
+* Three fields, for every kind of file: `@BaseName`, `@FolderName` (alias
+  `@DirName`) and `@DomainName`. They work as metadata fields do
+  ([TAG-04](#tag-04)): they mix with literal text and other fields, fall back
+  with `|`, and give `Unknown Base Name`, `Unknown Folder Name` or `Unknown
   Domain Name`, with a note, when the source doesn't give a value
 * **Base Name** is the source's file name, without its folders or suffix
   * A local file: `~/My Pictures/You're Crazy Dude.png` gives `Youre Crazy
@@ -1676,6 +1794,19 @@ a manifest can file downloads by site, or files by their names:
     field's value ([TAG-04](#tag-04)). A name REQ-16 refuses (eg 40 hex
     characters) has no base name. `+` in a URL is always a space, so `C++
     Notes.png` gives `C Notes`
+* **Folder Name** is the name of the folder holding a local file, eg to tag a
+  folder load by subfolder ([REQ-18](#req-18)): `TAG=Trips/@FolderName` tags
+  `~/Photos/Rome/a.jpg` as `Trips/Rome`
+  * Only that folder's name, never the path above it. A relative path is made
+    absolute first, so `sil a.jpg` gives the current folder's name
+  * It is cleaned as Base Name is. A URL, or a file directly in `/`, has none
+  * For a stored file, it comes from the full path recorded for that source in
+    `images/localSources.txt` ([REQ-05](#req-05)). With no path recorded (eg in
+    a clone) it has none
+  * Full paths are kept out of git, but a tag is shared as any other is, so a
+    folder name is shared only when the user asks for it as a tag or name
+  * `@DirName` is the same field by another name, so its placeholder is also
+    `Unknown Folder Name`
 * **Domain Name** is the URL's host name, lower case, without a leading
   `www.`, a port, or any user name or password before `@` (never used: it may
   hold a password). Its dots become `_`, as tags don't allow `.`
@@ -1688,19 +1819,19 @@ a manifest can file downloads by site, or files by their names:
   URI, which isn't a source, and for a copy ([REQ-14](#req-14)), it is the file's most
   recent line in `images/sources.txt` ([REQ-05](#req-05)). A local file is
   recorded there as `file:<name>`, which still gives a base name
-* `CLEANUNDERSCORE` turns underscores into spaces in names taken from file
-  names and URLs: `@BaseName`, wherever it is used (`TAG`, automatic tags and
-  names). `https://example.com/img/You%27re_Crazy_Dude.png` then gives `Youre
-  Crazy Dude`. Underscores the user types (in `TAG`, `NAME` or literal text)
-  and those in metadata are kept
+* `CLEANUNDERSCORE` turns underscores into spaces in names taken from file names
+  and URLs: `@BaseName` and `@FolderName`, wherever they are used (`TAG`,
+  automatic tags and names). `https://example.com/img/You%27re_Crazy_Dude.png`
+  then gives `Youre Crazy Dude`. Underscores the user types (in `TAG`, `NAME` or
+  literal text) and those in metadata are kept
 * `@Source` ([TAG-05](#tag-05)), despite its name, is not one of these: it
   is an audio file's digital source (a store), read from its metadata
 * Audio with no title tag is named after its base name by default
   ([AUD-03](#aud-03)), `AUDIOAUTOTITLE=@Title|@BaseName`
-* `Base Name` and `Domain Name` are SIL's own: the field list
-  (`src/tagFields.tsv`) can't use them, and a test refuses a list that does.
-  The guidance for a refused field ([TAG-04](#tag-04)) lists them with the
-  file's values, eg `* Base Name: Star Boogie`
+* `Base Name`, `Folder Name`, `Dir Name` and `Domain Name` are SIL's own: the
+  field list (`src/tagFields.tsv`) can't use them, and a test refuses a list
+  that does. The guidance for a refused field ([TAG-04](#tag-04)) lists them
+  with the file's values, eg `* Base Name: Star Boogie`
 
 <a id="tag-07"></a>
 # TAG-07 Automatic tags
@@ -3126,8 +3257,9 @@ anything
 * **The fields:** `BUILDWEB` writes the supported fields into the page's data
   (`web/audioData.js`, [WEB-34](#web-34)): each field's name as SIL spells it,
   the kinds of file it applies to, and its source names, from
-  `src/tagFields.tsv` plus SIL's own, `Source` (audio), `Base Name` and `Domain
-  Name` (every kind, [TAG-06](#tag-06)). No values beyond WEB-34's
+  `src/tagFields.tsv` plus SIL's own, `Source` (audio), `Base Name`, `Folder
+  Name` and `Domain Name` (every kind, [TAG-06](#tag-06)). No values beyond
+  WEB-34's
 * **Where fields are taken:** the selection bar's tag box ([WEB-31](#web-31))
   and the context menu's ([WEB-25](#web-25)), for Add and Remove (`TAG` and
   `UNTAG`). Not the filter box: the filters work on tags, and an `@` typed
@@ -3141,8 +3273,9 @@ anything
     Artist: Pat Benatar`), then the supported fields it lacks, dimmed (they
     give `Unknown Album`). For several, the share of them having each
     (`@Album Album 14/16`), those none has dimmed
-  * `@BaseName` and `@DomainName` come from where the file was loaded, which
-    the page doesn't have: they are listed as `filled in by SIL`
+  * `@BaseName`, `@FolderName` and `@DomainName` come from where the file was
+    loaded, which the page doesn't have: they are listed as `filled in by SIL`.
+    `@DirName` isn't listed, but can be typed, and is queued as `@FolderName`
   * Fields supported for none of the target files come last, dimmed, eg
     `Artist: audio only`
   * Picking one completes the field and leaves the box open, so the user can
@@ -3179,8 +3312,8 @@ anything
   `ACDC`), spaces tidied, the first alternative of a fallback with a value,
   then a literal fallback, then `Unknown <Field>` from the first field that
   applies; a track given two digits; the library's spelling of a tag it
-  already has. A part the page can't know (`@BaseName`, `@DomainName`) stays
-  as written, so `Files/@BaseName` previews as itself
+  already has. A part the page can't know (`@BaseName`, `@FolderName`,
+  `@DomainName`) stays as written, so `Files/@BaseName` previews as itself
 * **Shown:**
   * In the selection bar, a field tag is a chip in its own color, distinct
     from the library's tags, new tags and operation tags, holding the rule;

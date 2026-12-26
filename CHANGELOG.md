@@ -19,6 +19,8 @@ See these documents for more detail:
 * `make test-quick` runs only the tests for the files that changed, for use
   while editing; `docs/conventions.md` says when to run which tests
   ([TECH-02])
+* Requirements for loading folders of media: `FILEFOLDER`, `IMAGEFOLDER`,
+  `VIDEOFOLDER`, `PREVIEW` and the `@FolderName` field ([REQ-18], [TAG-06])
 
 ## 2.13.0 - 2026-12-25
 
@@ -633,6 +635,7 @@ The initial release.
 [REQ-11]: docs/requirements.md#req-11
 [REQ-16]: docs/requirements.md#req-16
 [REQ-17]: docs/requirements.md#req-17
+[REQ-18]: docs/requirements.md#req-18
 [TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
 [TECH-02]: docs/requirements.md#tech-02
