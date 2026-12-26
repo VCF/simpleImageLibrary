@@ -224,10 +224,10 @@ hash (`REQ-16`). The stored file in `images` keeps its hash name
   * On the command line, the first URI: `sil 'NAME=Duck in a Tuxedo' <uri>`.
     Quote a name with spaces, as for any value. With several URIs, the others
     are not named, with a warning. With folders, it is for those and no URI
-  * In a manifest, the next image or folder line. `NAME` is not a setting that lasts, so
-    is not restored at the end. A `NAME` with no image after it (another
-    `NAME`, a `COPY` or `MOVE` line, or the end of the manifest) is ignored
-    with a warning
+  * In a manifest, the next image or folder line. `NAME` is not a setting that
+    lasts, so is not restored at the end. A `NAME` with no image or folder after
+    it (another `NAME`, a `COPY` or `MOVE` line, or the end of the manifest) is
+    ignored with a warning
   * Inside a `COPY` or `MOVE` block, the next hash's copy, in place of the
     original's name. It doesn't end the block
 * In a manifest, a line in double or single quotes is the same as `NAME`:
@@ -589,11 +589,11 @@ The default names a song by its title tag, or else by its file name
 * Default: off
 * Flag parameter
 
-Read underscores as spaces in names SIL takes from file names and URLs
+Read underscores as spaces in names SIL takes from file names, folders and URLs
 
 * On: `@BaseName` and `@FolderName` (`TAG-06`), wherever they are used, have `_`
-  replaced by a space before they are cleaned. `Pat_Benatar_-_Shadows.png` gives `Pat Benatar -
-  Shadows`
+  replaced by a space before they are cleaned. `Pat_Benatar_-_Shadows.png` gives
+  `Pat Benatar - Shadows`
 * Underscores typed in `TAG`, `NAME` and other values, and those in a file's
   metadata, are always kept
 

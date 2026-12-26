@@ -289,9 +289,11 @@ silFolderRun() {
   silFolderRun REMOVE "FILEFOLDER=$PICS"
   assert_failure
   assert_output --partial "[FOLDERFAIL] $PICS: REMOVE is set"
+  assert_output --partial "turn it off with 'REMOVE=off'"
   silFolderRun "UNTAG=*" "IMAGEFOLDER=$PICS"
   assert_failure
   assert_output --partial "[FOLDERFAIL] $PICS: UNTAG is set"
+  assert_output --partial "clear it with 'UNTAG='"
   assert_equal "$(find "$SIL_LIBRARY/tags/Dog" -type l | wc -l)" 1
 }
 
@@ -748,5 +750,6 @@ sandboxState() {
   silFolderRun REFETCH "IMAGEFOLDER=$PICS"
   assert_success
   assert_output --partial "PREVIEW can't be set in a configuration file - ignored"
+  assert_output --partial "Set it on the command line instead"
   assert_output --partial "[REFETCHED]"
 }

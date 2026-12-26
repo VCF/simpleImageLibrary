@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.14.0 - 2026-12-26
+
+Not released: a version tag only.
+
 ### Added
 
 * `FILEFOLDER` loads every supported file in a folder and those below it, with
@@ -43,14 +47,15 @@ See these documents for more detail:
 
 * Ctrl-C always stops SIL. It was occasionally ignored, when the tool then
   running (eg to compare images) handled it itself
+* The warning for a parameter that can't be set in a configuration file no longer
+  suggests a manifest for those a manifest can't set either, eg `CHECK`
+  ([REQ-02])
 
 ### Internal
 
 * `make test-quick` runs only the tests for the files that changed, for use
   while editing; `docs/conventions.md` says when to run which tests
   ([TECH-02])
-* Requirements for loading folders of media: `FILEFOLDER`, `IMAGEFOLDER`,
-  `VIDEOFOLDER`, `PREVIEW` and the `@FolderName` field ([REQ-18], [TAG-06])
 
 ## 2.13.0 - 2026-12-25
 
@@ -659,6 +664,7 @@ The initial release.
 
 [AUD-02]: docs/requirements.md#aud-02
 [AUD-04]: docs/requirements.md#aud-04
+[REQ-02]: docs/requirements.md#req-02
 [REQ-05]: docs/requirements.md#req-05
 [REQ-07]: docs/requirements.md#req-07
 [REQ-09]: docs/requirements.md#req-09

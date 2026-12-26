@@ -1831,9 +1831,9 @@ a manifest can file downloads by site, or files by their names:
   URI, which isn't a source, and for a copy ([REQ-14](#req-14)), it is the file's most
   recent line in `images/sources.txt` ([REQ-05](#req-05)). A local file is
   recorded there as `file:<name>`, which still gives a base name
-* `CLEANUNDERSCORE` turns underscores into spaces in names taken from file names
-  and URLs: `@BaseName` and `@FolderName`, wherever they are used (`TAG`,
-  automatic tags and names). `https://example.com/img/You%27re_Crazy_Dude.png`
+* `CLEANUNDERSCORE` turns underscores into spaces in names taken from file
+  names, folders and URLs: `@BaseName` and `@FolderName`, wherever they are used
+  (`TAG`, automatic tags and names). `https://example.com/img/You%27re_Crazy_Dude.png`
   then gives `Youre Crazy Dude`. Underscores the user types (in `TAG`, `NAME` or
   literal text) and those in metadata are kept
 * `@Source` ([TAG-05](#tag-05)), despite its name, is not one of these: it

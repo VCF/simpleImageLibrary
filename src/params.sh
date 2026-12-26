@@ -542,7 +542,7 @@ function parseCliParams {
 # Test whether a parameter may be set in a given kind of conf file,
 # warning the user if not.
 # Globals:
-#   _silParamScope
+#   _silParamScope, _silManifestBlocked
 # Arguments:
 #   $1 - Canonical parameter name
 #   $2 - Conf kind: 'global' (~/.sil.conf) or 'library' (sil.conf)
@@ -552,7 +552,8 @@ function parseCliParams {
 #######################################
 function paramAllowedInConf {
     local canon="$1" kind="$2" src="$3"
-    local why
+    local why where="on the command line or in a manifest"
+    [[ -z "${_silManifestBlocked[$canon]:-}" ]] || where="on the command line"
     case "${_silParamScope[$canon]:-}" in
         image)
             why="it applies to individual images, not a whole library" ;;
@@ -568,7 +569,7 @@ function paramAllowedInConf {
     esac
     msgWarn "[!] $canon can't be set in a configuration file - ignored
     Reason: $why
-    Set it on the command line or in a manifest instead
+    Set it $where instead
     Found in: $src"
     return 1
 }

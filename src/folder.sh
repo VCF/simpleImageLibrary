@@ -422,7 +422,7 @@ libraries are skipped"
 #######################################
 function folderLoad {
     local param="$1" given="$2" base="${3:-$PWD}" lineNum="${4:-}"
-    local what path rv=0 i total name named nameFrom nameLine
+    local what off path rv=0 i total name named nameFrom nameLine
     local -a files kinds closed added=()
     msgInfo "${lineNum:+[$lineNum] }$param $given"
     requireImageTools
@@ -435,11 +435,15 @@ function folderLoad {
     folderNameLine nameLine
     if flagIsSet REMOVE || [[ -n "${SIL_UNTAG:-}" ]]; then
         what=UNTAG
-        flagIsSet REMOVE && what=REMOVE
+        off="clear it with 'UNTAG='"
+        if flagIsSet REMOVE; then
+            what=REMOVE
+            off="turn it off with 'REMOVE=off'"
+        fi
         folderRefuse "$param" "$given" "$what is set" \
             "$param only loads files, so that one line can't remove or untag many.
-To load it: turn $what off. To remove or untag files, give their paths
-or hashes"
+To load it: $off. To remove or untag files, give
+their paths or hashes"
         return 1
     fi
     folderFind "$param" "$given" "$base" "$nameLine" || return 1
