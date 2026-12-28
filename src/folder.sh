@@ -269,16 +269,20 @@ function folderScanNotes {
 
 #######################################
 # The NAME line a retry needs before a folder, or a file of one, if a NAME
-# is in use for it.
+# is in use for it, or was too long.
 # Globals:
-#   _silNameUsed, _silNameUsedSet
+#   _silNameUsed, _silNameUsedSet, _silNameUsedLong
 # Arguments:
 #   $1 - Name of the variable to receive the line, ending in a line break;
 #        empty if there is no NAME
 #######################################
 function folderNameLine {
     printf -v "$1" '%s' ""
-    (( ! _silNameUsedSet )) || printf -v "$1" 'NAME=%s\n' "$_silNameUsed"
+    if (( _silNameUsedSet )); then
+        printf -v "$1" 'NAME=%s\n' "$_silNameUsed"
+    elif [[ -n "$_silNameUsedLong" ]]; then
+        printf -v "$1" 'NAME=%s\n' "$_silNameUsedLong"
+    fi
 }
 
 #######################################
@@ -441,8 +445,8 @@ libraries are skipped"
 # each file is a row of the load report, and each that failed is written to
 # the error log by its own path.
 # Globals:
-#   SIL_REMOVE, SIL_UNTAG; _silNameNext, _silNameNextSet, _silNameNextFrom
-#   (taken); _silNameHolding
+#   SIL_REMOVE, SIL_UNTAG; _silNameNext, _silNameNextSet, _silNameNextFrom,
+#   _silNameNextLong (taken); _silNameHolding
 # Arguments:
 #   $1 - The parameter: FILEFOLDER, IMAGEFOLDER or VIDEOFOLDER
 #   $2 - The folder, as given
@@ -456,7 +460,7 @@ libraries are skipped"
 #######################################
 function folderLoad {
     local param="$1" given="$2" base="${3:-$PWD}" lineNum="${4:-}"
-    local path rv=0 i total name named nameFrom nameLine
+    local path rv=0 i total name named nameFrom nameLong nameLine
     local -a files kinds closed added=()
     msgInfo "${lineNum:+[$lineNum] }$param $given"
     requireImageTools
@@ -466,6 +470,7 @@ function folderLoad {
     name="$_silNameUsed"
     named="$_silNameUsedSet"
     nameFrom="$_silNameUsedFrom"
+    nameLong="$_silNameUsedLong"
     folderNameLine nameLine
     folderAllowed "$param" "$given" || return 1
     folderFind "$param" "$given" "$base" "$nameLine" || return 1
@@ -481,6 +486,7 @@ function folderLoad {
         _silNameNext="$name"
         _silNameNextSet="$named"
         _silNameNextFrom="$nameFrom"
+        _silNameNextLong="$nameLong"
         processURI "$path" "" "$lineNum" "$(( i + 1 ))/$total" || rv=1
         logRow "$_silLastOutcome" "$_silLastHash" "${path//$'\n'/ }"
         isSuccessTag "$_silLastOutcome" || folderLogFailure "$path"
@@ -491,8 +497,10 @@ function folderLoad {
         fi
     done
     namesHeldApply || rv=1
-    ## The last file may have dropped it (nameHold)
+    ## The last file may have dropped it (nameHold), or had an automatic
+    ## name too long
     _silNameUsedSet="$named"
+    _silNameUsedLong="$nameLong"
     for path in "${closed[@]}"; do
         _silLastHash=""
         reportOutcome UNREADABLE "Folder can't be read: $path"

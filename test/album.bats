@@ -634,6 +634,36 @@ $ALB/02  track.flac"
   assert_output --regexp "\| ADDED \| [0-9a-f]{12} \| /.*/Get  Nervous/01  track\.mp3 \|"
 }
 
+@test "a NAME too long isn't given to an album's track; a track's own title is listed" {
+  local mf="$TEST_SANDBOX/My  Rips/load.txt"
+  local long id
+  long="$(printf 'x%.0s' {1..200}) Song"
+  mkdir -p "$ALB"
+  makeClip mp3 "$ALB/01  track.mp3" -t 0.5 -metadata title="$long"
+  makeClip mp3 "$ALB/02  track.mp3" -t 0.7 -metadata title="Fine"
+  printf 'LIBRARY=%s\nNAME=Given %s\nALBUMFOLDER=Get  Nervous\n' "$SIL_LIBRARY" "$long" > "$mf"
+  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  assert_failure
+  id="$(storedTrack "$ALB/01  track.mp3")"
+  id="${id##*/}"
+  id="${id%%.*}"
+  run grep -A1 '^NAME=' "$mf.err"
+  assert_output "NAME=$long"$'\n'"$id"
+  # An audio ID finds its file as a hash does
+  sed 's/^NAME=.*/NAME=A  song/' "$mf.err" > "$TEST_SANDBOX/My  Rips/short.txt"
+  run "$PROJECT_ROOT/sil" HEADLESS "$TEST_SANDBOX/My  Rips/short.txt"
+  assert_success
+  assert_output --partial "Named: 'A song'"
+  # A failed track has no line of its own for its title, so is listed too
+  printf 'LIBRARY=%s\nTAG=Rock/@Nope\nALBUMFOLDER=Get  Nervous\n' "$SIL_LIBRARY" > "$mf"
+  "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" REMOVE "$id" 2> /dev/null
+  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  assert_failure
+  assert_output --partial "[BADTAGFIELD]"
+  run grep -A1 '^NAME=' "$mf.err"
+  assert_output "NAME=$long"$'\n'"$id"
+}
+
 @test "a failed track writes its ALBUMFOLDER line once to the .err; the retry gives DUPE for the rest" {
   local mf="$TEST_SANDBOX/My  Rips/rips.txt"
   local range

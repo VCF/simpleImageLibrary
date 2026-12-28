@@ -251,6 +251,20 @@ https://example.com/duck.png
   Other characters are removed with a warning. Any whitespace (eg a tab) becomes
   a space, runs of spaces become one, and leading and trailing spaces are
   removed. See `REQ-16` for names refused
+* A name can have at most 200 characters, an accented letter counting as two.
+  SIL never cuts a longer one short: the image is loaded without it. In a
+  manifest, eg `foo.txt`, it is listed at the top of `foo.txt.err`, ready to
+  give again:
+
+```text
+NAME=<the title that was too long>
+4fc1466b2a90c1d5e7f8a6b3c2d1e0f9a8b7c6d5
+```
+
+  Shorten each title there, then rename the file to end in `.txt` and run it.
+  The titles of copies in another library (`COPY`, `MOVE`) are listed as
+  comments, with that library's path
+
 * Several images may share a name; their links are then numbered, eg
   `Duck~1.png` and `Duck~2.png`
 * A name given with a hash, or for a newly added image, is applied as given.
@@ -568,6 +582,8 @@ its file
 * The filled name is cleaned as a `NAME` is, with a note for a change. One a
   `NAME` would refuse (eg `CON`, or 40 hex characters) leaves the file unnamed,
   with a note. Names shared by several files are numbered, as for `NAME`
+* One over 200 characters also leaves the file unnamed. In a manifest, it is
+  listed in the `.err` file to be shortened, as for [NAME](#name)
 * Can be set anywhere, including `sil.conf`. `AUTOTITLE=` clears it
 * A value refused for every file (an unknown field, `@` or `|` out of place,
   or literal text alone that a `NAME` would refuse) stops SIL where it is set
@@ -1026,6 +1042,8 @@ the same name, so their links are numbered: `Sunset wallpaper~1.jpg`,
   for the next folder only
 * A file already in the library keeps the name it has, with a note; SIL never
   asks. If it has none, it is given the folder's
+* If the name is too long, each file that would have had it is listed in a
+  manifest's `.err` file ([NAME](#name))
 * The numbers follow the files' hashes, not their order in the folder. To keep
   the files' own names, use `AUTOTITLE=@BaseName` in place of `NAME`
 * `NAME=` (empty) gives new files no automatic name (`AUTOTITLE`), so their
@@ -1108,7 +1126,8 @@ mv foo.txt.preview review.txt && sil review.txt
 ```
 
 * `NAME`, or a line in quotes, for a folder is repeated above each of its files.
-  When removing a file, remove its title too, or it names the next file
+  When removing a file, remove its title too, or it names the next file. This
+  includes a title too long to be given, so it can be shortened
 * For a file already stored under another name, running the preview asks before
   replacing it, where the folder itself would keep the old name. With `HEADLESS`,
   the old name is kept, and the file listed in the error log

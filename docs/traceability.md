@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1538 tests (1111 BATS, 427 browser), 0 without a requirement tag. Requirements 82/82 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1549 tests (1122 BATS, 427 browser), 0 without a requirement tag. Requirements 82/82 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
@@ -29,19 +29,19 @@ None.
 | REQ-03 | Image URIs | 21 | copy 1, ingest 19, preview 1 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
 | REQ-05 | Image hashing, fingerprints and storage | 212 | album 4, audioFields 2, copy 5, folder 2, image 34, index 24, ingest 43, maintain 19, manifest 2, params 1, replace 70, sil 5, web 1 |
-| REQ-06 | Manifest files | 83 | folder 3, gif 2, ingest 1, manifest 33, preview 30, replace 1, sil 8, web 5 |
+| REQ-06 | Manifest files | 85 | folder 4, gif 2, ingest 1, manifest 33, preview 31, replace 1, sil 8, web 5 |
 | REQ-07 | Image shrinking | 81 | album 1, copy 1, ingest 2, manifest 1, replace 4, shrink 71, webcache 1 |
-| REQ-08 | Handling issues and problems during image processing | 117 | album 1, audioFields 1, copy 8, fetch 4, fields 2, folder 4, ingest 24, manifest 29, preview 3, replace 39, sil 2 |
+| REQ-08 | Handling issues and problems during image processing | 119 | album 1, audioFields 1, copy 9, fetch 4, fields 2, folder 5, ingest 24, manifest 29, preview 3, replace 39, sil 2 |
 | REQ-09 | Library maintenance | 54 | audioLoad 2, maintain 52 |
 | REQ-10 | Git-friendly libraries | 42 | album 4, audio 6, audioLoad 6, copy 1, folder 1, gif 2, index 2, ingest 1, library 3, maintain 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
 | REQ-11 | Changing and removing images | 112 | copy 1, ingest 10, manifest 8, replace 4, sil 7, tags 79, utils 1, web/test_treemenu 2 |
 | REQ-12 | One run at a time | 22 | copy 1, folder 1, index 2, library 12, preview 1, sil 5 |
 | REQ-13 | File permissions | 12 | gif 1, index 2, maintain 2, params 3, sil 4 |
-| REQ-14 | Copying and moving images between libraries | 43 | copy 40, fields 1, preview 1, tags 1 |
+| REQ-14 | Copying and moving images between libraries | 44 | copy 41, fields 1, preview 1, tags 1 |
 | REQ-15 | Exporting as GIF | 29 | gif 21, index 5, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 108 | audioFields 3, copy 5, fields 2, folder 10, gif 3, manifest 8, names 43, preview 4, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
-| REQ-17 | Automatic names | 26 | audioFields 8, fields 6, folder 1, params 1, replace 10 |
-| REQ-18 | Media folders | 73 | folder 43, preview 30 |
+| REQ-16 | Image names | 118 | audioFields 3, copy 6, fields 2, folder 11, gif 3, manifest 15, names 43, preview 5, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
+| REQ-17 | Automatic names | 27 | audioFields 8, fields 6, folder 1, manifest 1, params 1, replace 10 |
+| REQ-18 | Media folders | 75 | folder 44, preview 31 |
 | REQ-19 | Auditing past duplicates | 17 | auditDupes 17 |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 15 | ingest 3, maintain 2, replace 3, tags 7 |
@@ -53,7 +53,7 @@ None.
 | AUD-01 | Audio files | 9 | audio 6, audioLoad 3 |
 | AUD-02 | Audio identity and storage | 27 | album 9, audio 9, audioFields 1, audioLoad 8 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
-| AUD-04 | Album folders | 34 | album 31, audio 1, audioFields 1, preview 1 |
+| AUD-04 | Album folders | 35 | album 32, audio 1, audioFields 1, preview 1 |
 | WEB-01 | WebSIL web page | 32 | copy 1, maintain 1, web 26, web/test_generated 1, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 16 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
@@ -110,36 +110,36 @@ None.
 | AUDIOAUTOTAG | 6 |  |
 | AUDIOAUTOTITLE | 7 |  |
 | AUTOTAG | 22 |  |
-| AUTOTITLE | 17 |  |
+| AUTOTITLE | 18 |  |
 | BUILDWEB | 66 |  |
 | CHECK | 47 |  |
 | CLEANTREE | 12 |  |
-| CLEANUNDERSCORE | 7 |  |
+| CLEANUNDERSCORE | 8 |  |
 | COPY | 46 | CP (2), SILCOPY (13) |
 | DUPEPSNR | 9 |  |
 | DUPETAG | 20 |  |
-| FILEFOLDER | 23 |  |
+| FILEFOLDER | 24 |  |
 | FLATTEN | 13 |  |
 | GIFFOLDER | 6 |  |
 | GITWEB | 13 | WEBGIT (2) |
-| HEADLESS | 20 |  |
+| HEADLESS | 22 |  |
 | IMAGEAUTOTAG | 4 |  |
 | IMAGEAUTOTITLE | 2 |  |
-| IMAGEFOLDER | 46 |  |
+| IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 23 |  |
-| LIBRARY | 337 |  |
+| LIBRARY | 344 |  |
 | LINK | 64 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 25 | MV (1), SILMOVE (7) |
-| NAME | 80 | RENAME (5) |
-| PREVIEW | 40 |  |
+| NAME | 91 | RENAME (5) |
+| PREVIEW | 41 |  |
 | REBUILD | 49 |  |
 | REFETCH | 74 |  |
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 39 |  |
+| REMOVE | 40 |  |
 | SEEALSO | 22 |  |
 | SHARED | 12 |  |
 | SHRINK | 94 |  |
@@ -152,7 +152,7 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 249 | TAGS (8) |
+| TAG | 251 | TAGS (8) |
 | TAGRENAME | 37 | RENAMETAG (17) |
 | THRESHOLD | 19 |  |
 | TOR | 17 | USETOR (3) |
@@ -168,7 +168,7 @@ None.
 | ADDED | success | 80 |
 | SHRINK | success | 94 |
 | UPGRADED | success | 8 |
-| REFETCHED | success | 40 |
+| REFETCHED | success | 41 |
 | DUPE | success | 57 |
 | FOUND | success | 19 |
 | REMOVED | success | 20 |
@@ -194,7 +194,7 @@ None.
 | NOLIBRARY | failure | 3 |
 | NEEDSANSWER | failure | 2 |
 | NOTMOVED | failure | 4 |
-| BADTAGFIELD | failure | 3 |
+| BADTAGFIELD | failure | 4 |
 | NOTALBUM | failure | 7 |
 | FOLDERFAIL | failure | 7 |
 

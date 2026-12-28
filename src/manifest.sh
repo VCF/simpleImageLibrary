@@ -144,6 +144,7 @@ function parseManifest {
                 manifestPreview "$path" "$base" "$lineNum" "$urisSeen" "${tokens[@]}" || rv=1
                 ## Still waiting, but now in the preview
                 _silNameNextSet=0
+                _silNameNextLong=""
                 SIL_ALBUMART=""
                 break
             fi
@@ -346,6 +347,9 @@ function parseManifest {
     else
         logFinish
     fi
+    ## Anything given after the manifest isn't its to log
+    _silErrLog=""
+    _silMdLog=""
     _silHaltHook=""
     restoreParams
     return "$rv"

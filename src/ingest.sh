@@ -4,6 +4,7 @@ srcLib "fetch"
 srcLib "shrink"
 srcLib "tags"
 srcLib "replace"
+srcLib "report"
 
 ## Successful outcome tags, in reporting order; anything else is a failure
 declare -ga _silSuccessTags=(ADDED SHRINK UPGRADED REFETCHED DUPE FOUND REMOVED COPIED MOVED)
@@ -734,13 +735,15 @@ function requireImageTools {
 # and applied once it succeeds (applyName, REQ-16), or for a file of a media
 # folder held until the folder's end (nameHold, REQ-18); without one, a newly
 # stored image, or a REFETCHED one that has no name, is given its
-# automatic name (applyAutoName, REQ-17). A tag
+# automatic name (applyAutoName, REQ-17). A title too long is listed for a
+# manifest (logLongTitle, REQ-08), unless the file came with a folder and
+# has kept a name it had, or failed and so keeps its NAME line. A tag
 # whose fields were refused (TAG-04) makes the outcome BADTAGFIELD, though
 # the image keeps its other tags.
 # Globals:
 #   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_DUPETAG,
 #   SIL_REFETCH, SIL_KEEPLARGER; _silNameNext, _silNameNextSet, _silNameHolding; _silTagFieldFault,
-#   _silAutoNameDue
+#   _silAutoNameDue, _silNameUsedLong, _silAlbumOn
 # Arguments:
 #   $1 - URI
 #   $2 - Folder that relative paths are relative to (default: current
@@ -787,6 +790,16 @@ function processURI {
     if [[ -n "$_silTagFieldFault" ]] && isSuccessTag "$_silLastOutcome"; then
         reviseOutcome BADTAGFIELD "$_silTagFieldFault"
         rv=1
+    fi
+    if [[ -n "$_silNameUsedLong" && -n "$_silLastHash" ]] && ! flagIsSet REMOVE; then
+        if [[ -n "${4:-}" ]] && (( ! _silAutoNameDue )) && nameOf "$_silLastHash" > /dev/null; then
+            _silNameUsedLong=""
+        elif isSuccessTag "$_silLastOutcome" || (( ${_silAlbumOn:-0} )); then
+            ## A failed album track is retried by its folder, which can't
+            ## take a NAME, so its title is listed too
+            logLongTitle "$_silLastHash" "$SIL_LIBRARY" "$_silNameUsedLong" \
+                "$(nameOf "$_silLastHash")"
+        fi
     fi
     return "$rv"
 }

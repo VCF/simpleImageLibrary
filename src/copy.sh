@@ -255,11 +255,13 @@ function copyName {
 # every user tag of the
 # original (through the target's REMAP), its recorded sources with their
 # full local paths, and its name (copyName), unless a NAME was given for
-# it. TAG, UNTAG and REMOVE don't apply. A MOVE then removes the original,
+# it. A title too long is listed for the manifest (logLongTitle, REQ-08).
+# TAG, UNTAG and REMOVE don't apply. A MOVE then removes the original,
 # unless anything about the copy failed.
 # Globals:
 #   _silCopyMode, _silCopySource, _silCopyTarget, _silCopyProblem; SIL_<NAME>
-#   are changed, then restored; takes any waiting NAME (nameTake)
+#   are changed, then restored; takes any waiting NAME (nameTake);
+#   _silNameUsedLong
 # Arguments:
 #   $1 - Image hash, or its first 6 or more characters, in the source
 #        library
@@ -275,6 +277,7 @@ function copyStored {
     local hash="${1,,}" lineNum="$2"
     local mode="$_silCopyMode" src="$_silCopySource" tgt="$_silCopyTarget"
     local srcFile srcName tmp source rv=0 isNew=0 fresh="" newHash outcome detail verb
+    local title=""
     local -a tags sources paths
     local -A _copySaved=()
     shift 2
@@ -338,6 +341,7 @@ function copyStored {
     _silFieldSource=""
     ## Named before it is tagged, so its new links take the name
     copyName "$newHash" "$srcName" "$fresh" || rv=1
+    [[ -z "$_silNameUsedLong" ]] || title="$(nameOf "$newHash")"
     if (( isNew )); then
         dateTagImage "$newHash" || { msgWarn "[!] Could not apply the date tag"; rv=1; }
     fi
@@ -370,5 +374,7 @@ function copyStored {
     fi
     restoreParams _copySaved
     reportOutcome "${verb^^}" "$detail" "$newHash"
+    [[ -z "$_silNameUsedLong" ]] \
+        || logLongTitle "$newHash" "$tgt" "$_silNameUsedLong" "$title"
     return "$rv"
 }

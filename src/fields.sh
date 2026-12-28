@@ -521,7 +521,9 @@ function fieldCleanText {
 # of its own (_silFieldReader, eg a year from a date) has it read first,
 # and has none, with a note, if it can't be (TAG-05). A base or folder
 # name is first cleaned as a name, and has none if REQ-16 refuses it
-# (TAG-06). A change is a note, as the user didn't type the value.
+# (TAG-06), unless it is only too long and is for a name: the name is then
+# too long, which applyAutoName reports. A change is a note, as the user
+# didn't type the value.
 # Arguments:
 #   $1 - Field key
 #   $2 - 'tag' or 'name'
@@ -532,7 +534,7 @@ function fieldCleanText {
 #   0 if it has a value once cleaned, 1 if not
 #######################################
 function fieldValue {
-    local _fvKey="$1" _fvMode="$2" _fvRaw _fvV _fvReader
+    local _fvKey="$1" _fvMode="$2" _fvRaw _fvV _fvReader _fvRefused=0
     fieldRaw "$_fvKey" _fvRaw || return 1
     nfcText "$_fvRaw" _fvRaw
     _fvV="$_fvRaw"
@@ -545,7 +547,10 @@ function fieldValue {
         _fvRaw="$_fvV"
     fi
     if [[ "$_fvKey" == basename || "$_fvKey" == foldername ]]; then
-        cleanName "$_fvV" _fvV quiet || return 1
+        cleanName "$_fvV" _fvV quiet || _fvRefused=$?
+        if (( _fvRefused )) && [[ "$_fvRefused" != 2 || "$_fvMode" != name ]]; then
+            return 1
+        fi
     fi
     fieldCleanText "$_fvMode" "$_fvV" _fvV
     squeezeSpaces "$_fvV" _fvV
@@ -982,8 +987,12 @@ function paramCheckAutoTitle {
 # caller checks), from its fields (REQ-17), by the automatic
 # name parameter that applies to its kind (autoFieldParam). The filled name
 # is cleaned by REQ-16's rules, with a note for a change; a name that
-# REQ-16 refuses leaves the file unnamed, with a note. A name holding a
-# field that doesn't apply to this kind of file isn't given, quietly.
+# REQ-16 refuses leaves the file unnamed, with a note, and one too long is
+# kept to be listed (REQ-08), unless a NAME given was too long too. A name
+# holding a field that doesn't apply to this kind of file isn't given,
+# quietly.
+# Globals:
+#   Sets _silNameUsedLong
 # Arguments:
 #   $1 - Hash of the stored file
 # Outputs:
@@ -992,7 +1001,7 @@ function paramCheckAutoTitle {
 #   0 on success, or if no name was given; 1 if it couldn't be recorded
 #######################################
 function applyAutoName {
-    local hash="$1" param var filled clean rc=0
+    local hash="$1" param var filled clean rc=0 refused=0
     fieldsFor "$hash" || return 0
     param="$(autoFieldParam "$_silFieldFileKind" TITLE)" || return 0
     var="SIL_$param"
@@ -1004,7 +1013,13 @@ function applyAutoName {
         return 0
     fi
     squeezeSpaces "$filled" filled
-    if ! cleanName "$filled" clean quiet || [[ -z "$clean" ]]; then
+    cleanName "$filled" clean quiet || refused=$?
+    if (( refused == 2 )); then
+        [[ -n "$_silNameUsedLong" ]] || _silNameUsedLong="$filled"
+        msgNote "[i] Not named, as longer than $_silNameMaxBytes bytes: '$filled' ($param)"
+        return 0
+    fi
+    if (( refused )) || [[ -z "$clean" ]]; then
         msgNote "[i] Not named: '$filled' isn't allowed as a name (REQ-16)"
         return 0
     fi

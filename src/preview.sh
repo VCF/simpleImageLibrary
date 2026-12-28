@@ -71,7 +71,8 @@ function previewSettings {
 
 #######################################
 # Add a NAME line to the preview, noting that it waits for a file or
-# folder. One that a run would refuse is added, but doesn't wait.
+# folder. One that a run would refuse is added, but doesn't wait, unless it
+# is only too long: it then waits, so can be shortened in the preview.
 # Globals:
 #   Updates _silPvOut, _silPvName, _silPvNameAt
 # Arguments:
@@ -80,11 +81,12 @@ function previewSettings {
 #######################################
 function previewNameWaits {
     # shellcheck disable=SC2034  # Only whether it can be cleaned matters
-    local clean
+    local clean refused=0
     _silPvOut+=("$1")
     _silPvName="$(trim "$1")"
     _silPvNameAt=-1
-    cleanName "$2" clean quiet || return 0
+    cleanName "$2" clean quiet || refused=$?
+    (( refused == 0 || refused == 2 )) || return 0
     _silPvNameAt=$(( ${#_silPvOut[@]} - 1 ))
 }
 
@@ -247,8 +249,8 @@ function previewLibrary {
 # whole manifest no library is open, so none is touched, and LIBRARY is only
 # carried into the preview if given on the command line.
 # Globals:
-#   _silManifestBase, _silNameNext, _silNameNextSet, SIL_<NAME>; sets
-#   _silLogRest
+#   _silManifestBase, _silNameNext, _silNameNextSet, _silNameNextLong,
+#   SIL_<NAME>; sets _silLogRest
 # Arguments:
 #   $1 - Manifest path
 #   $2 - The manifest's folder, which relative paths are relative to
@@ -291,6 +293,7 @@ function manifestPreview {
     (( from )) || SIL_LIBRARY=""
     _silPvNameAt=-1
     (( ! _silNameNextSet )) || previewNameWaits "NAME=$_silNameNext" "$_silNameNext"
+    [[ -z "$_silNameNextLong" ]] || previewNameWaits "NAME=$_silNameNextLong" "$_silNameNextLong"
     (( ! ${#_silPvOut[@]} )) || _silPvOut+=("")
 
     for raw in "${rest[@]}"; do
@@ -379,7 +382,7 @@ function manifestPreview {
         return 1
     fi
     _silLogRest="Nothing from \`PREVIEW\` (line $from) on was carried out. It is in \`${path##*/}.preview\`, to review and run"
-    msgInfo "Preview: $path.preview"
+    msgInfo "Preview: $(ansiStart "$FgGreen")$path.preview"
     msgNote "[i] $nothing was carried out. The preview says how to run it"
     return "$rv"
 }

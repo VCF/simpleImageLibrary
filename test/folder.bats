@@ -539,6 +539,30 @@ EOF
 }
 
 # bats test_tags=REQ-06,REQ-08,REQ-16
+@test "a folder's NAME too long is listed for each file, but not one keeping a name it had" {
+  local mf="$TEST_SANDBOX/name  them.txt" long
+  long="Sun  set $(printf 'x%.0s' {1..200})"
+  mkdir -p "$PICS/sub" "one  more"
+  makeStill "$PICS/1.png" 1
+  makeStill "$PICS/sub/2.png" 2
+  makeStill "$PICS/sub/3.png" 3
+  makeStill "one  more/4.png" 4
+  head -c 300 "$PICS/1.png" > "$PICS/5 cut.png"
+  "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" "NAME=Kept" "$PICS/1.png" 2> /dev/null
+  printf '%s\n' "LIBRARY=$SIL_LIBRARY" "NAME=$long" "IMAGEFOLDER=My  Pics" \
+    "IMAGEFOLDER=one  more" "NAME=$long" "FILEFOLDER=no such" > "$mf"
+  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  assert_failure
+  assert_output --partial "titles too long (2), to shorten"
+  run grep -cE '^[0-9a-f]{40}$' "$mf.err"
+  assert_output 2
+  run cat "$mf.err"
+  refute_output --partial "Its title now"
+  assert_output --partial "NAME=$long"$'\n'"$PICS/5 cut.png"
+  assert_output --partial "NAME=$long"$'\n'"FILEFOLDER=no such"
+}
+
+# bats test_tags=REQ-06,REQ-08,REQ-16
 @test "in a manifest, a NAME or quoted line is for the next folder only, and goes with its failures" {
   local mf="$TEST_SANDBOX/name  them.txt"
   mkdir -p "$PICS/closed" empty more

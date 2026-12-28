@@ -105,7 +105,7 @@ linkNames() {
   cleanName "${plasma:0:39}" n
   assert_equal "$n" "${plasma:0:39}"
   run cleanName "$(printf 'é%.0s' {1..101})" n
-  assert_failure
+  assert_failure 2
   assert_output --partial "longer than 200 bytes (202)"
   cleanName "$(printf 'é%.0s' {1..100})" n
 }

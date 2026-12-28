@@ -248,7 +248,8 @@ function albumRequireTools {
 # or if any track failed, with its ALBUMART, so a retry loads it alike.
 # Globals:
 #   SIL_ALBUMART (cleared), _silNameNextSet (a NAME waiting refuses the
-#   folder, and is dropped); sets _silAlbumOn, _silAlbumArt
+#   folder, and is dropped), _silNameNextLong (cleared: a NAME refused as
+#   too long isn't for its first track); sets _silAlbumOn, _silAlbumArt
 # Arguments:
 #   $1 - The folder, as given
 #   $2 - Folder that a relative path is relative to (default: current
@@ -266,6 +267,7 @@ function albumLoad {
     local -a failed=()
     local -A folderCover=() coverCopy=()
     SIL_ALBUMART=""
+    _silNameNextLong=""
     entry="ALBUMFOLDER=$given"
     [[ -n "$art" ]] && entry="ALBUMART=$art"$'\n'"$entry"
     msgInfo "${lineNum:+[$lineNum] }ALBUMFOLDER $given"

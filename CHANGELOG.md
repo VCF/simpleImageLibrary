@@ -14,6 +14,32 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* A title too long to be given (over 200 characters, an accented letter counting
+  as two) is listed with its file's hash at the top of the manifest's `.err`
+  file, to be shortened and run. This covers `NAME`, automatic titles
+  (`AUTOTITLE`), folders and `COPY` or `MOVE` ([REQ-08], [REQ-16], [REQ-17])
+
+### Changed
+
+* The path of the preview written by `PREVIEW` is shown in green ([REQ-18])
+* A `NAME` too long for a folder is repeated above each of its files in a
+  preview, as others are, so it can be shortened there ([REQ-18])
+
+### Fixed
+
+* A file whose name was too long was titled `Unknown Base Name` by
+  `AUTOTITLE=@BaseName`. It is now left untitled, and listed in the `.err` file
+  ([REQ-17], [TAG-06])
+* A failed file whose `NAME` was too long lost it in the `.err` file ([REQ-08])
+
+### Internal
+
+* Requirements for 2.16.0: too-long titles, removing recent tags, opening named
+  files in a new tab, and the tag tree's cut names ([REQ-08], [WEB-21],
+  [WEB-25], [WEB-43])
+
 ## 2.15.0 - 2026-12-26
 
 Not released: a version tag only.
@@ -711,6 +737,7 @@ The initial release.
 [REQ-05]: docs/requirements.md#req-05
 [REQ-06]: docs/requirements.md#req-06
 [REQ-07]: docs/requirements.md#req-07
+[REQ-08]: docs/requirements.md#req-08
 [REQ-09]: docs/requirements.md#req-09
 [REQ-11]: docs/requirements.md#req-11
 [REQ-16]: docs/requirements.md#req-16

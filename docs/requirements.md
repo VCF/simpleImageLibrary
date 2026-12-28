@@ -876,7 +876,14 @@ characters.
         `TAG`, `REFETCH` or `REMOVE` written for the failures isn't applied to
         these files
       * A title for a copy in another library (`COPY`, `MOVE`) is commented out,
-        with that library's path, as a manifest has only one library
+        with that library's path, as a manifest has only one library. If it is
+        the library in use, the lines are live
+      * A file is listed once: with the title given, if its automatic title was
+        too long as well
+      * A file of a folder ([REQ-18](#req-18)) that keeps a name it already had
+        isn't listed, as it wouldn't have been given the folder's. A track of
+        an `ALBUMFOLDER` ([AUD-04](#aud-04)) is listed even if it failed, as its
+        retry is the folder's line, which can't take a `NAME`
       * While the manifest runs they are written as comments, so an interrupted
         run still lists them
       * The terminal names the `.err` file, as for failures. Titles aren't
@@ -890,7 +897,8 @@ characters.
       by a blank line, with its own detail ([UI-04](#ui-04)) as a comment just
       before its URI. Advice on the parameters to change for these comes before
       the failed URIs
-    * Comments are wrapped to lines of 80 characters or less
+    * Comments are wrapped to lines of 80 characters or less, except a title,
+      library or path given as one
     * A `TAG` or `UNTAG` cleared in the manifest is written as `TAG=` or
       `UNTAG=` before the next failed URI it applied to
     * Failures from before a parameter was first set are kept before it: groups
@@ -2024,7 +2032,9 @@ a manifest can file downloads by site, or files by their names:
     name
   * The name is cleaned as a name is ([REQ-16](#req-16)), and then as any
     field's value ([TAG-04](#tag-04)). A name REQ-16 refuses (eg 40 hex
-    characters) has no base name. `+` in a URL is always a space, so `C++
+    characters) has no base name. One only too long has none for a tag, but
+    is kept for an automatic name, which is then too long and listed
+    ([REQ-17](#req-17)) rather than `Unknown Base Name`. `+` in a URL is always a space, so `C++
     Notes.png` gives `C Notes`
 * **Folder Name** is the name of the folder holding a local file, eg to tag a
   folder load by subfolder ([REQ-18](#req-18)): `TAG=Trips/@FolderName` tags

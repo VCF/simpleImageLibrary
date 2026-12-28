@@ -35,10 +35,24 @@ declare -g _silNamesStamp=""
 ## _silNameNextFrom says where it was given, for messages
 declare -g _silNameNext="" _silNameNextSet=0 _silNameNextFrom=""
 
+## A NAME refused only as too long, waiting as _silNameNext does, so that a
+## manifest can list it with its image (logLongTitle, REQ-08); empty if none
+declare -g _silNameNextLong=""
+
 ## The NAME taken by the image being processed (nameTake), kept for its
 ## outcome: applied, or written to the retry file (REQ-08) if it failed.
 ## _silNameUsedFrom says where it was given
 declare -g _silNameUsed="" _silNameUsedSet=0 _silNameUsedFrom=""
+
+## The too-long title of the image being processed: the NAME given for it
+## (nameTake), or else its automatic name (applyAutoName); empty if none
+declare -g _silNameUsedLong=""
+
+## Titles too long to be given (REQ-16), for the error log (logLongTitle):
+## at the same index, the image's hash, its library, the title, and any
+## title it had instead. _silTitleAt gives the index of '<hash> <library>'
+declare -ga _silTitleHashes=() _silTitleLibs=() _silTitles=() _silTitleOthers=()
+declare -gA _silTitleAt=()
 
 ## How processURI found the image, for applyName: 'set' (by hash, or newly
 ## stored) or 'ask' (already stored, found by URL or file)
@@ -118,7 +132,8 @@ function nfcText {
 # Outputs:
 #   Warnings to STDERR, unless quiet
 # Returns:
-#   0 on success, 1 if the name is refused
+#   0 on success, 2 if the name is refused only as too long, 1 if refused
+#   for any other reason
 #######################################
 function cleanName {
     local LC_ALL=C.UTF-8
@@ -152,7 +167,7 @@ function cleanName {
     _bytes="$(printf '%s' "$_name" | wc -c)"
     if (( _bytes > _silNameMaxBytes )); then
         (( _quiet )) || msgWarn "[!] Name refused: longer than $_silNameMaxBytes bytes ($_bytes): '$_given'"
-        return 1
+        return 2
     fi
     (( _quiet )) || [[ "$_name" == "$_given" ]] || msgNote "[i] Name '$_given' changed to '$_name'"
     printf -v "$2" '%s' "$_name"
@@ -414,9 +429,10 @@ function nameSet {
 # Move names to new hashes, for images renamed by REBUILD or replaced
 # (KEEPLARGER, REFETCH). An image that already has a name keeps its own.
 # Links are renamed for any numbering that changes. A name held for an old
-# hash (nameHold) is held for the new one.
+# hash (nameHold) is held for the new one, and a too-long title listed for
+# it (logLongTitle) is listed for the new one.
 # Globals:
-#   Updates _silNamesHeld
+#   Updates _silNamesHeld, _silTitleHashes, _silTitleAt
 # Arguments:
 #   $1 - File of "<old hash> <new hash>" lines
 # Returns:
@@ -424,10 +440,15 @@ function nameSet {
 #   be renamed
 #######################################
 function namesRehash {
-    local old new name
+    local old new name at
     local -a moved=() names=() affected=()
     namesLoad
     while read -r old new; do
+        at="${_silTitleAt[$old $SIL_LIBRARY]:-}"
+        if [[ -n "$at" ]]; then
+            _silTitleHashes[at]="$new"
+            _silTitleAt[$new $SIL_LIBRARY]="$at"
+        fi
         if [[ -n "${_silNamesHeld[$old]:-}" ]]; then
             _silNamesHeld[$new]="${_silNamesHeld[$old]}"
             unset '_silNamesHeld[$old]'
@@ -554,10 +575,11 @@ function quotedNameLine {
 
 #######################################
 # Make a NAME wait for the next image (REQ-16). The name is cleaned
-# (cleanName); a refused name is dropped. A NAME already waiting is
-# replaced, with a warning, as each NAME is for one image.
+# (cleanName); a refused name is dropped, but one too long is kept apart,
+# to be listed with its image. A NAME already waiting is replaced, with a
+# warning, as each NAME is for one image.
 # Globals:
-#   Sets _silNameNext, _silNameNextSet, _silNameNextFrom
+#   Sets _silNameNext, _silNameNextSet, _silNameNextFrom, _silNameNextLong
 # Arguments:
 #   $1 - Name as given; empty to clear the next image's name
 #   $2 - Where it was given, eg 'list.txt line 4'
@@ -567,12 +589,15 @@ function quotedNameLine {
 #   0 on success, 1 if the name was refused
 #######################################
 function nameNextSet {
-    local clean
+    local clean refused=0
     if (( _silNameNextSet )); then
         msgWarn "[!] NAME '$_silNameNext' ($_silNameNextFrom) had no image after it - replaced by the NAME at $2"
     fi
     _silNameNextSet=0
-    if ! cleanName "$1" clean; then
+    _silNameNextLong=""
+    cleanName "$1" clean || refused=$?
+    if (( refused )); then
+        (( refused != 2 )) || _silNameNextLong="$1"
         msgWarn "    Found in: $2; it is not applied"
         return 1
     fi
@@ -582,15 +607,17 @@ function nameNextSet {
 }
 
 #######################################
-# Warn about a NAME left waiting with no image after it, and drop it.
+# Warn about a NAME left waiting with no image after it, and drop it. One
+# too long is dropped quietly, having been warned about when it was given.
 # Globals:
-#   _silNameNext, _silNameNextFrom; clears _silNameNextSet
+#   _silNameNext, _silNameNextFrom; clears _silNameNextSet, _silNameNextLong
 # Arguments:
 #   $1 - Why there was no image, eg 'the manifest ended'
 # Returns:
 #   1 if a NAME was dropped, 0 otherwise
 #######################################
 function nameNextDrop {
+    _silNameNextLong=""
     (( _silNameNextSet )) || return 0
     _silNameNextSet=0
     msgNote "[i] NAME '$_silNameNext' ($_silNameNextFrom) ignored: $1"
@@ -601,14 +628,16 @@ function nameNextDrop {
 # Give the waiting NAME, if any, to the image now being processed, so
 # that it applies to this image only.
 # Globals:
-#   _silNameNext, _silNameNextSet, _silNameNextFrom; sets _silNameUsed,
-#   _silNameUsedSet, _silNameUsedFrom
+#   _silNameNext, _silNameNextSet, _silNameNextFrom, _silNameNextLong; sets
+#   _silNameUsed, _silNameUsedSet, _silNameUsedFrom, _silNameUsedLong
 #######################################
 function nameTake {
     _silNameUsed="$_silNameNext"
     _silNameUsedSet="$_silNameNextSet"
     _silNameUsedFrom="$_silNameNextFrom"
+    _silNameUsedLong="$_silNameNextLong"
     _silNameNextSet=0
+    _silNameNextLong=""
 }
 
 #######################################

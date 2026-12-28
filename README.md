@@ -137,7 +137,7 @@ The two differ in these ways:
 | `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `ALBUMFOLDER`, `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
 | `PREVIEW` | Nothing is loaded: folders given are listed on screen, and each manifest is previewed whole | Nothing from its line on is carried out: the rest is written as a preview |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
-| Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun |
+| Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun. Titles over 200 characters are listed there too, with their files' hashes, to be shortened |
 
 ## All parameters
 

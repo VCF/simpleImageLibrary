@@ -978,6 +978,149 @@ other missing.png"
   assert_link_exists "lib/tags/Big Dog/Rex the Dog.png"
 }
 
+# --- titles too long (REQ-08, REQ-16, REQ-17) -------------------------
+
+## A title over 200 bytes, starting with the words given
+longTitle() {
+  printf '%s %s' "$1" "$(printf 'x%.0s' {1..200})"
+}
+
+@test "a title too long is listed with its hash, and runs once shortened" {
+  spacedWork
+  local long gif
+  long="$(longTitle "Dog & ball")"
+  printf 'TAG=Big Dog\n"%s"\nDog photo.png\nSpinning  thing.gif\n' "$long" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "Titles too long (1), to shorten and run: "$'\033[1;'"${FgRed}mmy work/m.txt.err"
+  refute_output --partial "Failures, ready"
+  run grep -v '^#' "my work/m.txt.err"
+  assert_output "
+LIBRARY=$SIL_LIBRARY
+
+
+NAME=$long
+$PLASMA"
+  run cat "my work/m.txt.err"
+  assert_output --partial "at most 200 characters"
+  refute_output --partial "No failures"
+  refute_output --partial "Its title now"
+  run cat "my work/m.txt.md"
+  refute_output --partial "Failed"
+
+  # Unshortened, it is listed again; shortened, it is given
+  cp "my work/m.txt.err" "my work/same  again.txt"
+  run parseManifest "my work/same  again.txt"
+  assert_failure
+  assert_file_contains "my work/same  again.txt.err" "^$PLASMA\$"
+  sed 's/^NAME=.*/NAME=Dog and  ball/' "my work/m.txt.err" > "my work/short  one.txt"
+  run parseManifest "my work/short  one.txt"
+  assert_success
+  assert_link_exists "lib/tags/Big Dog/Dog and ball.png"
+}
+
+@test "titles too long come after LIBRARY, before settings for the failures" {
+  spacedWork
+  local long lost
+  long="$(longTitle "Dog  photo")"
+  lost="$(longTitle "Lost  photo")"
+  printf 'TAG=Big Dog\n"%s"\nDog photo.png\nREFETCH\n"%s"\nmissing.png\n' \
+    "$long" "$lost" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "Failures, ready to retry, and titles too long (1), to shorten: "$'\033[1;'"${FgRed}m"
+  run grep -E '^[^#]' "my work/m.txt.err"
+  assert_line --index 0 "LIBRARY=$SIL_LIBRARY"
+  assert_line --index 1 "NAME=$long"
+  assert_line --index 2 "$PLASMA"
+  assert_line "TAG=Big Dog"
+  # The failure keeps its own, and isn't in the block
+  run grep -c "^NAME=" "my work/m.txt.err"
+  assert_output 2
+  run grep -A1 "^NAME=Lost" "my work/m.txt.err"
+  assert_output "NAME=$lost
+missing.png"
+}
+
+# bats test_tags=REQ-17
+@test "an automatic title too long is listed as filled, without failing" {
+  spacedWork
+  local base
+  base="$(longTitle "Red_dog")"
+  mv "my work/Dog photo.png" "my work/$base.png"
+  printf 'CLEANUNDERSCORE\nAUTOTITLE=My @BaseName\n%s.png\n' "$base" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_success
+  assert_output --partial "[i] Not named, as longer than 200 bytes: 'My Red dog xxx"
+  run grep -A1 '^NAME=' "my work/m.txt.err"
+  assert_output "NAME=My ${base/_/ }
+$PLASMA"
+  [[ ! -f lib/images/names.txt ]]
+}
+
+@test "a file with another title has it in a comment; only a NAME given is listed" {
+  spacedWork
+  local long
+  long="$(longTitle "Dog")"
+  printf 'AUTOTITLE=Pup\n"%s"\nDog photo.png\nAUTOTITLE=@BaseName\n"%s"\nSpinning  thing.gif\n%s\n"%s"\n' \
+    "$long" "$long" "Dog photo.png" "$(longTitle "unused")" > "my work/m.txt"
+  parseManifest "my work/m.txt" 2> /dev/null || true
+  run grep -B1 -A1 '^NAME=' "my work/m.txt.err"
+  assert_output "# Its title now: Pup
+NAME=$long
+$PLASMA
+--
+# Its title now: Spinning thing
+NAME=$long
+$ANIM"
+  # A later line that names it is what the comment gives
+  printf '"%s"\nDog photo.png\nNAME=Rex the  dog\n%s\n' "$long" "$PLASMA" > "my work/m 2.txt"
+  parseManifest "my work/m 2.txt" 2> /dev/null || true
+  assert_file_contains "my work/m 2.txt.err" "^# Its title now: Rex the dog\$"
+}
+
+@test "an interrupted run has its titles too long as comments" {
+  spacedWork
+  local long
+  long="$(longTitle "Dog")"
+  printf '"%s"\nDog photo.png\n' "$long" > "my work/m.txt"
+  # shellcheck disable=SC2317 # stand-in, as if the run ended before it
+  logFinish() { :; }
+  parseManifest "my work/m.txt" 2> /dev/null || true
+  assert_file_contains "my work/m.txt.err" "^# NAME=$long\$"
+  assert_file_contains "my work/m.txt.err" "^# $PLASMA\$"
+  run grep '^NAME=' "my work/m.txt.err"
+  assert_output ""
+}
+
+@test "a title too long isn't kept for a later image, nor logged after the manifest" {
+  spacedWork
+  local long
+  long="$(longTitle "Dog")"
+  printf '"%s"\nCOPY=%s\nSTOPCOPY\nDog photo.png\n' "$long" "$TEST_SANDBOX/lib" > "my work/m.txt"
+  parseManifest "my work/m.txt" 2> /dev/null || true
+  assert_file_contains "my work/m.txt.err" "No failures"
+  nameNextSet "$long" "command line" 2> /dev/null || true
+  processURI "my work/Spinning  thing.gif" 2> /dev/null
+  run cat "my work/m.txt.err"
+  refute_output --partial "NAME="
+}
+
+@test "a REFETCHED or replaced image's title too long follows it to its new hash" {
+  local new=1111111111111111111111111111111111111111
+  spacedWork
+  logStart "my work/m.txt"
+  logLongTitle "$PLASMA" "$SIL_LIBRARY" "$(longTitle "Dog")" ""
+  printf '%s %s\n' "$PLASMA" "$new" > map
+  namesRehash map
+  logLongTitle "$new" "$SIL_LIBRARY" "$(longTitle "Cat")" ""
+  run logLongTitles "$SIL_LIBRARY"
+  assert_line "NAME=$(longTitle "Cat")"
+  assert_line "$new"
+  refute_line "$PLASMA"
+  refute_line --partial "NAME=Dog"
+}
+
 # --- HEADLESS (REQ-08, REQ-11, REQ-16) --------------------------------
 
 @test "with HEADLESS, a manifest's unasked LINK and NAME go to its error log" {

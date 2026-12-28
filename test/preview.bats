@@ -75,7 +75,7 @@ stored() {
   runManifest
   assert_success
   assert_output --partial "Still images: 2 ("
-  assert_output --partial "Preview: $MF.preview"
+  assert_output --partial "Preview: "$'\033[1;'"${FgGreen}m$MF.preview"
   assert_output --partial "Nothing from PREVIEW (line 1) on was carried out"
   refute_output --partial "[ADDED]"
   assert_equal "$(stored)" 0
@@ -273,6 +273,23 @@ NAME=One  duck
 x  y.png
 NAME=***
 ## IMAGEFOLDER=$PICS/day  2 (files: 1)
+$PICS/day  2/b two.png"
+}
+
+# bats test_tags=REQ-16
+@test "a NAME too long is kept in the preview for each file of its folder, to be shortened" {
+  local long
+  long="Sun  set $(printf 'x%.0s' {1..200})"
+  fillPics
+  manifest "\"$long\"" PREVIEW "IMAGEFOLDER=$PICS"
+  runManifest
+  assert_failure
+  run body
+  assert_output "LIBRARY=$LIB
+## IMAGEFOLDER=$PICS (files: 2)
+NAME=$long
+$PICS/a  one.png
+NAME=$long
 $PICS/day  2/b two.png"
 }
 
@@ -530,8 +547,8 @@ otherState() {
   assert_failure
   assert_output "$PICS/a  one.png
 $PICS/day  2/b two.png"
-  [[ "$stderr" == *"Preview: far  away/second  list.TXT.preview"* ]]
-  [[ "$stderr" == *"Preview: $MF.preview"* ]]
+  [[ "$stderr" == *"Preview: "$'\033[1;'"${FgGreen}mfar  away/second  list.TXT.preview"* ]]
+  [[ "$stderr" == *"Preview: "$'\033[1;'"${FgGreen}m$MF.preview"* ]]
   ## The folder on the command line isn't a setting, so isn't carried
   run body
   assert_output "TAG=Dog

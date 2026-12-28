@@ -325,6 +325,25 @@ $png $TEST_SANDBOX/more  pics/again.png"
   assert_not_exists update
 }
 
+# bats test_tags=REQ-08,REQ-16
+@test "a copy's title too long is a comment with its library, unless it is the one in use" {
+  local long
+  long="Dog  ball $(printf 'x%.0s' {1..200})"
+  "$sil" LIBRARY="$TEST_SANDBOX/far  lib" 2> /dev/null
+  printf 'LIBRARY=b\nCOPY a -> far  lib\n"%s"\n%s\nCOPY a -> b\n"%s"\n%s\n' \
+    "$long" "$png" "$long" "$gif" > "m 1.txt"
+  run "$sil" "m 1.txt"
+  assert_failure
+  assert_output --partial "Titles too long (2), to shorten and run: "
+  run grep -A1 '^NAME=' "m 1.txt.err"
+  assert_output "NAME=$long
+$gif"
+  run grep -A9 '^# In another library' "m 1.txt.err"
+  assert_line "# LIBRARY=$TEST_SANDBOX/far  lib"
+  assert_line "# NAME=$long"
+  assert_line "# $png"
+}
+
 # bats test_tags=REQ-08
 @test "a block's failures can be retried from the error log once corrected" {
   printf 'LIBRARY=a\nTAG=Fun\nhttp://127.0.0.1:1/x.jpg\nCOPY a -> later\n%s\nSTOPCOPY\nhttp://127.0.0.1:1/y.jpg\n' "$png" > m.txt

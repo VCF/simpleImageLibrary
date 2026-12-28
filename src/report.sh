@@ -1,5 +1,7 @@
 ## Manifest logs: <manifest>.err and <manifest>.md - see REQ-08
 
+srcLib "names"
+
 ## Meaning of each outcome tag, for the report legends (REQ-08)
 declare -gA _silOutcomeMeaning=(
     [ADDED]="Recovered and added to the library"
@@ -138,7 +140,7 @@ EOF
 # Globals:
 #   Sets _silErrLog, _silMdLog, _silLogName, _silErrBegun, _silErrWritten,
 #   _silLogRows, _silErrRows, _silErrSettings, _silLogHaltNote, _silErrMade,
-#   _silLogRest
+#   _silLogRest; clears the titles listed (logLongTitle)
 # Arguments:
 #   $1 - Manifest path
 # Returns:
@@ -156,6 +158,11 @@ function logStart {
     _silErrDetails=()
     _silErrHints=()
     _silErrKeep=()
+    _silTitleHashes=()
+    _silTitleLibs=()
+    _silTitles=()
+    _silTitleOthers=()
+    _silTitleAt=()
     _silLogHaltNote=""
     _silLogRest=""
     _silErrMade=0
@@ -233,7 +240,7 @@ function logSettings {
 # error log at once (logFailure).
 # Globals:
 #   _silLastOutcome, _silLastDetail, _silLastHash, _silLastHints,
-#   _silNameUsedSet, _silNameUsed
+#   _silNameUsedSet, _silNameUsed, _silNameUsedLong
 # Arguments:
 #   $1 - The URI, as written in the manifest
 #######################################
@@ -244,8 +251,12 @@ function logOutcome {
     isSuccessTag "$_silLastOutcome" && return 0
 
     ## A NAME is for one image (REQ-16), so it is written with the URI it
-    ## was for, rather than with the settings
-    (( _silNameUsedSet )) && entry="NAME=$_silNameUsed"$'\n'"$uri"
+    ## was for, rather than with the settings. One too long is kept too
+    if (( _silNameUsedSet )); then
+        entry="NAME=$_silNameUsed"$'\n'"$uri"
+    elif [[ -n "$_silNameUsedLong" ]]; then
+        entry="NAME=$_silNameUsedLong"$'\n'"$uri"
+    fi
     logFailure "$entry" "$_silLastOutcome" "$_silLastDetail" "$_silLastHints" ""
 }
 
@@ -297,11 +308,81 @@ function logFailure {
 }
 
 #######################################
+# List a title too long to be given to an image (REQ-16), for the user to
+# shorten. It is added to the error log at once as comments, in case the run
+# is interrupted, and kept for logErrGrouped. A later one for the same image
+# replaces it. Does nothing if no manifest is being logged.
+# Globals:
+#   _silErrLog; updates _silTitleHashes, _silTitleLibs, _silTitles,
+#   _silTitleOthers, _silTitleAt
+# Arguments:
+#   $1 - Image hash
+#   $2 - Its library
+#   $3 - The title
+#   $4 - The title the image has instead; empty if none
+#######################################
+function logLongTitle {
+    [[ -n "$_silErrLog" ]] || return 0
+    local at="${_silTitleAt[$1 $2]:-${#_silTitles[@]}}"
+    logErrBegin
+    _silTitleAt[$1 $2]="$at"
+    _silTitleHashes[at]="$1"
+    _silTitleLibs[at]="$2"
+    _silTitles[at]="$3"
+    _silTitleOthers[at]="$4"
+    {
+        logComment "Title too long, so not given. Library: $2"
+        printf '# NAME=%s\n# %s\n\n' "$3" "$1"
+    } >> "$_silErrLog"
+}
+
+#######################################
+# Write the block of titles too long to be given (logLongTitle), each before
+# its image's hash, to be shortened and run (REQ-08). Those for images of
+# another library (COPY, MOVE) come last, as comments, as a manifest has
+# only one library.
+# Globals:
+#   SIL_LIBRARY, _silTitleHashes, _silTitleLibs, _silTitles, _silTitleOthers
+# Arguments:
+#   $1 - The library the error log is for; empty if none
+# Outputs:
+#   Manifest lines and comments to STDOUT
+#######################################
+function logLongTitles {
+    local i pass lib title lead
+    ## Read once here, not in each $(nameOf)
+    [[ -z "${SIL_LIBRARY:-}" ]] || namesLoad
+    printf '# %s\n' "Titles too long: SIL allows at most 200 characters in a title, an" \
+        "accented letter counting as two. These files were loaded without the" \
+        "title given. Shorten each title before running this file"
+    printf '\n'
+    for pass in own other; do
+        for i in "${!_silTitles[@]}"; do
+            lib="${_silTitleLibs[i]}"
+            title="${_silTitleOthers[i]}"
+            lead=""
+            if [[ "$lib" == "$1" ]]; then
+                [[ "$pass" == own ]] || continue
+            else
+                [[ "$pass" == other ]] || continue
+                lead="# "
+                logComment "In another library, so to be run in a manifest of its own, with:"
+                printf '# LIBRARY=%s\n' "$lib"
+            fi
+            ## A later line may have named it since
+            [[ "$lib" != "${SIL_LIBRARY:-}" ]] || title="$(nameOf "${_silTitleHashes[i]}")"
+            [[ -z "$title" ]] || logComment "Its title now: $title"
+            printf '%sNAME=%s\n%s%s\n\n' "$lead" "${_silTitles[i]}" "$lead" "${_silTitleHashes[i]}"
+        done
+    done
+}
+
+#######################################
 # Log a manifest line that needed an answer it wasn't asked for
 # (HEADLESS), as a NEEDSANSWER failure, so the error log retries it.
 # Other failures are only passed on.
 # Globals:
-#   Sets _silNameUsedSet (no NAME goes with the line)
+#   Sets _silNameUsedSet, _silNameUsedLong (no NAME goes with the line)
 # Arguments:
 #   $1 - Status of what failed: 2 if not asked, as askYesNo
 #   $2 - The manifest line, eg LINK=A -> B
@@ -312,6 +393,7 @@ function logFailure {
 function logUnanswered {
     (( $1 == 2 )) || return 1
     _silNameUsedSet=0
+    _silNameUsedLong=""
     _silLastHash=""
     reportOutcome NEEDSANSWER "$3"
     logOutcome "$2"
@@ -365,16 +447,18 @@ function logSettingsChanged {
 # to a measured limit (_silMetricTags) is set apart by a blank line, and
 # keeps its own detail as a comment just before its URI, after any
 # settings, as does an album folder's (_silErrKeep). Advice on what to
-# change for those to load (reloadAdvice) comes before the failures.
+# change for those to load (reloadAdvice) comes before the failures. Any
+# titles too long (logLongTitles) come just after LIBRARY, before settings
+# that would act on their images; there may be no failures but these.
 # Globals:
 #   _silErrLog, _silErrRows, _silErrSettings, _silErrDetails,
-#   _silErrHints, _silErrKeep, _silParamScope, _silMetricTags, _silOutcomeMeaning;
-#   resets _silErrWritten
+#   _silErrHints, _silErrKeep, _silParamScope, _silMetricTags, _silOutcomeMeaning,
+#   _silTitles; resets _silErrWritten
 # Outputs:
 #   The error log file
 #######################################
 function logErrGrouped {
-    local i j start end tag uri line
+    local i j start end tag uri line library=""
     local -a image=() other=() tags=()
     local -A seen=()
     _silErrWritten=()
@@ -388,10 +472,20 @@ function logErrGrouped {
         else
             image+=("$line")
         fi
-    done <<< "${_silErrSettings[0]}"
+    done <<< "${_silErrSettings[0]-LIBRARY=${SIL_LIBRARY:-}}"
 
     {
         logErrHeader
+        if (( ${#_silTitles[@]} )); then
+            ## First, if set at all (logSettings)
+            if [[ "${other[0]:-}" == LIBRARY=?* ]]; then
+                library="${other[0]#*=}"
+                _silErrWritten[LIBRARY]="$library"
+                printf 'LIBRARY=%s\n\n' "$library"
+                other=("${other[@]:1}")
+            fi
+            logLongTitles "$library"
+        fi
         for line in "${other[@]}" "" "${image[@]}"; do
             [[ -n "$line" ]] && _silErrWritten[${line%%=*}]="${line#*=}"
             printf '%s\n' "$line"
@@ -499,16 +593,17 @@ function logHalted {
 
 #######################################
 # Finish the logs: write the markdown report, regroup the error log by
-# reason, and report both paths. Both note if the run halted part way.
+# reason, with any titles too long, and report both paths. Both note if the
+# run halted part way.
 # Globals:
 #   _silMdLog, _silErrLog, _silLogName, _silLogRows, _silLogHaltNote,
-#   _silLogRest
+#   _silLogRest, _silTitles
 # Outputs:
 #   The report file; log paths to STDERR
 #######################################
 function logFinish {
     [[ -n "$_silMdLog" ]] || return 0
-    local row tag hash uri nFailed=0
+    local row tag hash uri nFailed=0 nTitles="${#_silTitles[@]}"
     logErrBegin
     for row in "${_silLogRows[@]}"; do
         isSuccessTag "${row%%"$_silSep"*}" || nFailed=$(( nFailed + 1 ))
@@ -547,7 +642,13 @@ function logFinish {
     } > "$_silMdLog"
 
     msgInfo "Report: $_silMdLog"
-    if (( nFailed )); then
+    if (( nFailed && nTitles )); then
+        logErrGrouped
+        msgInfo "Failures, ready to retry, and titles too long ($nTitles), to shorten: $(ansiStart "$FgRed")$_silErrLog"
+    elif (( nTitles )); then
+        logErrGrouped
+        msgInfo "Titles too long ($nTitles), to shorten and run: $(ansiStart "$FgRed")$_silErrLog"
+    elif (( nFailed )); then
         logErrGrouped
         msgInfo "Failures, ready to retry: $(ansiStart "$FgRed")$_silErrLog"
     else
