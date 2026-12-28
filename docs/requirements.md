@@ -2798,12 +2798,12 @@ The WEB requirements name the page's parts as follows
   ([WEB-16](#web-16)), Tiles ([WEB-17](#web-17)) and Layout ([WEB-18](#web-18)).
   A change applies at once
 * The date, file size and type filters combine with the tag filters
-  ([WEB-19](#web-19)): an image is shown only if it passes them all
+  ([WEB-19](#web-19)) and text filters ([WEB-47](#web-47)): an image is shown only if it passes them all
 * A dot on the settings button shows while any date, file size or type filter is
   set, so a filter hidden in the drawer isn't forgotten
 * The drawer ends with a summary, `No filters set` or eg `2 filters set` (the
   dates count as one, as do the file sizes), and Reset filters, which clears the
-  date, file size, type and tag filters, leaving Sort, Tiles and Layout as they
+  date, file size, type, tag and text filters, leaving Sort, Tiles and Layout as they
   are
 
 <a id="web-13"></a>
@@ -2972,16 +2972,18 @@ The WEB requirements name the page's parts as follows
   * `*` matches any characters, `/` included, so `Animal/*` is every tag below
     `Animal`. Typed in the filter box, a pattern is offered with the number of
     images it matches. A pattern follows no aliases
-* The filter box offers only the library's tags and patterns, never a new tag
+* The filter box offers the library's tags and patterns, never a new tag, and a
+  text match ([WEB-47](#web-47))
 * The filter box starts with a magnifier, then the eraser and the magnet
   ([WEB-22](#web-22)), then the chips
-* The eraser ("Clear tag filters") removes every tag filter, required and
-  excluded, leaving the date, file size and type filters as they are. It shows
+* The eraser ("Clear tag and text filters") removes every tag filter, required
+  and excluded, and every text filter, leaving the date, file size and type filters as they are. It shows
   only while the filter box holds at least one chip
 * A filter for a tag already filtered replaces it, so a tag can be switched
   between required and excluded, or recursive and exact
 * `/`, when not typing, goes to the filter box. Backspace in an empty filter box
-  removes the last excluded filter, or with none, the last required one
+  removes the last chip: the last text filter, or with none, the last excluded
+  tag, or with none, the last required one
 * A `?` button in the filter box (or `?` when not typing) shows the filter help:
   this syntax, the tag tree's clicks, the bookmark button, the keys, and
   examples. It closes from its button, `?`, Escape, or a click outside it
@@ -2998,6 +3000,8 @@ The WEB requirements name the page's parts as follows
   joined by `&`, readable and editable by hand:
   * `tag` once per filter, as typed in the filter box (`!`, `=` and `*`
     included)
+  * `text` once per text filter ([WEB-47](#web-47)), as typed in the filter
+    box (`!` and `~` included)
   * `from`, `to`
   * `min`, `max` (file size) as typed
   * `type`
@@ -3082,7 +3086,7 @@ The WEB requirements name the page's parts as follows
 * With the magnet off, a click requiring a tag (plain, Alt or Ctrl) replaces
   every required filter, typed ones and patterns included, with that tag.
   Excluded filters are kept, unless the clicked tag is one of them, when it is
-  switched to required
+  switched to required. Text filters ([WEB-47](#web-47)) are kept
   * Clicking the only required tag, required the same way, removes it, leaving
     no required filter. With other required filters, the click replaces them
     all with it
@@ -3364,6 +3368,8 @@ The WEB requirements name the page's parts as follows
 * Up and Down move through the list, wrapping, and Enter, Tab or a click picks.
   Escape closes it and leaves the box. A leading `!`, and in the filter box `=`,
   is kept on the tag picked
+* In the filter box, a text match comes before the tags, though the first tag
+  starts marked ([WEB-47](#web-47)). It is not one of the 15
 * In the selection bar and the context menu, text matching no tag is offered as
   a new tag, marked `new tag`, with the characters tags can't hold removed
   ([TAG-03](#tag-03)). Text with a level starting `See also - ` is not offered
@@ -3594,8 +3600,8 @@ anything
   `BUILDWEB`
 * Not taken: fields in the name box. `@` is a legal name character
   ([REQ-16](#req-16)), so names can't take fields without a new rule.
-  Searching titles and artists without tags would be the name search in the
-  filter box, parked when names were built ([REQ-16](#req-16))
+  Titles and artists are searched without tags by a text match in the filter
+  box ([WEB-47](#web-47))
 
 <a id="web-34"></a>
 # WEB-34 Audio in the page's data
@@ -4337,3 +4343,51 @@ Science/Chemistry`, `PPE -> OSHA/PPE` and so on, for tags often used together
   with no box focused does it leave the view
 * The tree's `?` help lists its full window clicks. The view's key help lists
   `T`
+
+<a id="web-47"></a>
+# WEB-47 Text filters
+
+Files found by text in their name or ID, typed in the filter box
+([WEB-19](#web-19)) as tags are
+
+* While typing in the filter box, the first entry offered is always
+  `Text Match: ` and the text typed, eg `Text Match: blah blah`, with the number
+  of files it matches in the library, 0 included. The tags and patterns matching
+  follow ([WEB-28](#web-28))
+* The entry marked, which Enter or Tab picks, is the first tag or pattern
+  offered, so typing a tag works as it did without text matches. Up reaches the
+  text match. It is marked itself only when nothing else is offered
+* Its text has a color of its own, in the light and dark themes, used for no
+  kind of tag. The chip of a required text filter has the same color
+* A text matches a file when any one of these holds it:
+  * Its name ([REQ-16](#req-16)), with its number if shared, eg `Duck~2`
+  * For audio, its title, artist, album artist or album
+  * Its ID (an image's hash, or an audio file's ID), only when the text is 4 or
+    more characters, all hex digits. Shorter text would match many IDs by
+    chance
+* Case is always ignored, and the text can be anywhere: `uck` finds `Duck`. It
+  is one piece of text, spaces included: `blah blah` doesn't find `blah de
+  blah`. Spaces at its ends are dropped. Every character stands for itself, `*`
+  included; accents count
+* Tags are not searched, unless `~` comes before the text: `~duck` finds files
+  matching `duck` as above, and those with a tag holding it. A tag is matched by
+  its whole path, by the same rules, so `~al/do` finds `Animal/Dog`. `LINK`
+  aliases and `REMAP` sources are not searched. With `~` no tags are offered,
+  only the text match
+* `!` before the text leaves out the files it matches. It combines with `~`, in
+  either order. Text after `=` is only ever a tag, so no text match is offered
+* A `~` or `!` alone offers nothing. After the leading `!` and `~`, either is
+  text like any other
+* Each text filter is a chip, after the tag filters' chips, with its text in
+  quotes to tell it from a tag: `"blah blah"`, `~"duck"`, and in red
+  `!"blah"` or `!~"duck"`
+* A file must match every required text filter and no excluded one, as well as
+  every other filter. A filter for a text already filtered, ignoring case,
+  replaces it, so it can be switched between required and excluded, or with and
+  without `~`
+* Names queued but not yet built, and queued tags, are not searched, as tag
+  filters don't use queued tags
+* The filter help (`?`) covers text matches, `~` and `!` before text, what is
+  searched, and has examples. The filter box's hint says it takes text
+* Possible later: `^` and `$` to anchor the text to the start or end. Until then
+  they are ordinary characters (`^` is legal in a name)
