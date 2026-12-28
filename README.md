@@ -330,10 +330,14 @@ not even a network connection.
 * **Right-click** an image, in the grid or the full window view, to add a tag
   to it, or use the icons at the top: the gear lists SIL operations (make a
   GIF, copy, move, refetch, remove) and copies its ID, the next opens it in a
-  new tab, and the box selects it. To add a tag: type one, with autocomplete or as a new tag,
+  new tab (under its name, if it has one, so saving it from there keeps the
+  name), and the box selects it. To add a tag: type one, with autocomplete or as a new tag,
   or pick one of the 15
   tags last added in this browser, listed most recent first under the
   pointer (one too long for the menu is shown whole with the mouse over it).
+  A tag the image already has, or has queued, is ticked, and picking it removes
+  it. With several images selected, a tag only some have isn't ticked, and
+  picking it adds it to the rest.
   Right-clicking a selected image in the grid tags every selected
   image. Shift+right-click gives the browser's own menu. In the full window
   view, `/` opens the menu at the pointer too

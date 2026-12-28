@@ -352,7 +352,7 @@ def test_recent_tags_keep_the_rule_ticked_where_every_file_has_its_preview(page)
     menu_queue(page, "Zed", "@Genre|Music")
     menu_queue(page, "Zed", "Audio/@Artist")
     open_menu(page, tile(page, "Alpha"))
-    assert recent(page) == [("Audio/@Artist", True), ("@Genre|Music", False)]
+    assert recent(page) == [("Audio/@Artist", False), ("@Genre|Music", True)]
     assert "Audio/The Band  (Alpha)" in page.el("#tmRecent button.field").get_attribute("title")
     page.el("#tmRecent button").click()
     page.wait(lambda d: not page.visible("#tagMenu"))
@@ -364,6 +364,20 @@ def test_recent_tags_keep_the_rule_ticked_where_every_file_has_its_preview(page)
     page.el("#tmInput").send_keys("audio")
     page.wait(lambda d: page.visible("#complete"))
     assert all("@" not in name for name, _, _ in rows(page))
+
+
+def test_picking_a_ticked_rule_queues_removing_what_it_gives_each_file(page):
+    open_audio(page)
+    menu_queue(page, "Zed", "@Genre|Music")
+    open_menu(page, tile(page, "Alpha"))
+    [rule] = page.all("#tmRecent button")
+    title = rule.get_attribute("title")
+    assert title.startswith("Click to remove this tag\n") and "Music  (Alpha)" in title
+    rule.click()
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    entry = queued(page)[-1]
+    assert (entry["op"], entry["tags"]) == ("UNTAG", ["@Genre|Music"])
+    assert entry["hashes"] == [file_id(page, "flac")]
 
 
 def test_the_filter_box_takes_no_fields(page):

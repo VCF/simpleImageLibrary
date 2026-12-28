@@ -3579,18 +3579,42 @@
   }
 
   /**
-   * Whether every image the menu would tag has a tag already, or has it
-   * queued to be added: a field tag by its preview, or as the rule.
+   * How a file stands with a tag, the queue included: a field tag by its
+   * preview, or as the rule.
+   * @param {string} hash
+   * @param {string} tag
+   * @returns {('has'|'removing'|'adding'|'')} 'removing' for a tag it has
+   *     with its removal queued; '' for one it neither has nor has queued
+   */
+  function tagStanding(hash, tag) {
+    const im = imageByHash.get(hash);
+    if (im && fileHasTag(im, tag) === true) return untagEntry(hash, tag) ? 'removing' : 'has';
+    const t = keyFor(im, tag);
+    return pending.some((p) => p.op === 'TAG' && p.hashes.includes(hash) &&
+      p.tags.some((x) => keyFor(im, x) === t)) ? 'adding' : '';
+  }
+
+  /**
+   * Whether a recent tag is ticked: every image the menu targets has it, or
+   * has it queued to be added, and none has its removal queued.
    * @param {string} tag
    * @returns {boolean}
    */
   function menuHasTag(tag) {
-    return menuHashes.every((h) => {
-      const im = imageByHash.get(h);
-      const t = keyFor(im, tag);
-      return (im && fileHasTag(im, tag) === true) ||
-        pending.some((p) => p.op === 'TAG' && p.hashes.includes(h) && p.tags.some((x) => keyFor(im, x) === t));
-    });
+    return menuHashes.every((h) => ['has', 'adding'].includes(tagStanding(h, tag)));
+  }
+
+  /**
+   * The address Open in new tab (WEB-43) gives a file: for a named one its
+   * date tag's link, eg tags/Date/2026/2026-12-27/Duck~2.png, so that
+   * saving it offers the name; else the stored file.
+   * @param {Img} im
+   * @returns {string} Path from the page, encoded where it holds the name
+   */
+  function openPath(im) {
+    if (!im.name || !im.date) return im.src;
+    const file = `${im.name}${im.num ? '~' + im.num : ''}.${im.ext}`;
+    return ['tags', 'Date', im.date.slice(0, 4), im.date, file].map(encodeURIComponent).join('/');
   }
 
   /**
@@ -3616,7 +3640,7 @@
     const menu = $('tagMenu');
     closeGearMenu();
     const open = im.audio ? 'Open audio in new tab' : 'Open image in new tab';
-    $('tmOpen').href = im.src;
+    $('tmOpen').href = openPath(im);
     $('tmOpen').dataset.tip = open;
     $('tmOpen').setAttribute('aria-label', open);
     const mark = 'Update URL with SIL settings and this ' + (im.audio ? 'audio' : 'image');
@@ -3630,8 +3654,12 @@
       b.dataset.tag = t;
       b.textContent = t;
       if (isFieldTag(t)) { b.classList.add('field'); b.title = previewLines(t, hashes); }
-      if (menuHasTag(t)) { b.disabled = true; b.title = 'Already has this tag'; b.prepend(glyph('tick', '✓ ')); }
-      b.addEventListener('click', () => menuPick(t));
+      if (menuHasTag(t)) {
+        b.classList.add('has');
+        b.title = 'Click to remove this tag' + (b.title ? '\n' + b.title : '');
+        b.prepend(glyph('tick', '✓ '));
+      }
+      b.addEventListener('click', () => menuToggle(t));
       return b;
     });
     if (!recent.length) {
@@ -3667,7 +3695,7 @@
   function popRecentTag(b) {
     const pop = $('tmPop');
     if (!b || b.scrollWidth <= b.clientWidth + 1) { pop.hidden = true; return; }
-    pop.className = b.disabled ? 'has' : b.classList.contains('field') ? 'field' : '';
+    pop.className = b.classList.contains('has') ? 'has' : b.classList.contains('field') ? 'field' : '';
     pop.replaceChildren(...[...b.childNodes].map((n) => n.cloneNode(true)));
     pop.hidden = false;
     // Less its border, so the text lies over the tag's own
@@ -3844,6 +3872,35 @@
    */
   function menuPick(tag) {
     menuQueue(tag, menuHashes);
+  }
+
+  /**
+   * Act on a recent tag clicked (WEB-25), and close the tag menu. A ticked
+   * one is removed from every image the menu targets: a queued addition is
+   * unqueued, and a tag the image has is queued for removal. Any other is
+   * added to the images without it, a queued removal being unqueued.
+   * @param {string} tag
+   * @returns {void}
+   */
+  function menuToggle(tag) {
+    const hashes = menuHashes;
+    const ticked = menuHasTag(tag);
+    closeTagMenu();
+    if (!hashes.length) return;
+    // Sorted before any change, as each changes how files stand
+    const standing = (s) => hashes.filter((h) => tagStanding(h, tag) === s);
+    const undo = standing(ticked ? 'adding' : 'removing');
+    const change = standing(ticked ? 'has' : '');
+    for (const h of undo) unqueueTag(ticked ? 'TAG' : 'UNTAG', h, tag);
+    if (change.length) queueTag(ticked ? 'UNTAG' : 'TAG', change, tag);
+    if (change.length && !ticked) noteRecent([tag]);
+    const add = (list) => `add ${tag} to ${targetWords(list)}`;
+    const remove = (list) => `remove ${tag} from ${targetWords(list)}`;
+    const said = [];
+    if (undo.length) said.push('Unqueued: ' + (ticked ? add : remove)(undo));
+    if (change.length) said.push('Queued: ' + (ticked ? remove : add)(change) + (ticked ? '' : leftOutNote([tag], change)));
+    toast(said.join('; '), said.length > 1 || isFieldTag(tag) ? 4000 : undefined);
+    queueShown();
   }
 
   /**

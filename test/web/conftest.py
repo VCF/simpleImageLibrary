@@ -220,7 +220,8 @@ def site(tmp_path_factory):
         Path: The folder served to the browser, holding `lib/` (the test
         library), `unbuilt/` (lib's page without web/imageData.js) and
         `undated/` (lib with plasma.png's date blanked, as in a library
-        made before SIL recorded dates) and `edge/` (lib with
+        made before SIL recorded dates), `percent/` (lib with plasma.png
+        named '50%25 Café', its links unchanged) and `edge/` (lib with
         transparent.png's size given as 261,500 bytes, in the last
         kilobyte below the statistics bin edge of 256 KB), `tied` (lib
         with animated.gif's size given as transparent.png's),
@@ -268,6 +269,7 @@ def site(tmp_path_factory):
     for name in ("websil.js", "websil.css"):
         shutil.copy(root / "lib" / "web" / name, unbuilt / "web")
     variant(root, "undated", (r'(\["[0-9a-f]+","png",417106,)"[0-9-]+"', r"\1null"))
+    variant(root, "percent", (r'"Spotted dog~2"', '"50%25 Café"'))
     variant(root, "edge", (r'(\["[0-9a-f]+","png",)185564,', r"\g<1>261500,"))
     variant(root, "tied", (r'(\["[0-9a-f]+","gif",)25353,', r"\g<1>185564,"))
     variant(root, "hexaccent", (r'"accent":"blue"', '"accent":"#3366cc"'))

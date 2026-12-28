@@ -440,7 +440,46 @@ def test_open_in_new_tab_is_a_link_to_the_file_clicked(page):
     assert link.tag_name == "a"
     assert link.get_attribute("target") == "_blank"
     assert "noopener" in link.get_attribute("rel")
-    assert h in link.get_attribute("href")
+    # Named, so by its date tag's link, whose name a save offers
+    day = page.driver.execute_script(
+        "return window.SIL_DATA.images.find((i) => i[0] === arguments[0])[3]", h)
+    href = link.get_attribute("href")
+    assert href.endswith(f"/tags/Date/{day[:4]}/{day}/Spotted%20dog~2.png")
+    # The link is there, and is the image
+    size = page.driver.execute_async_script(
+        "const done = arguments[1];"
+        "fetch(arguments[0]).then((r) => r.ok ? r.blob() : null)"
+        ".then((b) => done(b && b.size), () => done(null))", href)
+    assert size == 417106
+
+
+@pytest.mark.req("WEB-43")
+def test_open_in_new_tab_uses_the_stored_file_without_a_name_or_a_date(page):
+    opened(page)
+    cat = image_hash(page, "Animal/Cat")
+    open_menu(page, tile(page, cat))
+    stored = f"/images/{cat[:2]}/{cat}.png"
+    assert page.el("#tmOpen").get_attribute("href").endswith(stored)
+    # A name only queued has no link yet
+    page.el("#tmName").send_keys("Tabby", Keys.ENTER)
+    page.wait(lambda d: not page.visible("#tagMenu"))
+    open_menu(page, tile(page, cat))
+    assert page.el("#tmName").get_attribute("value") == "Tabby"
+    assert page.el("#tmOpen").get_attribute("href").endswith(stored)
+    page.open(library="undated")
+    page.wait_count("3")
+    dog = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, dog))
+    assert page.el("#tmOpen").get_attribute("href").endswith(f"/images/{dog[:2]}/{dog}.png")
+
+
+@pytest.mark.req("WEB-43")
+def test_open_in_new_tab_escapes_a_name_a_url_would_misread(page):
+    page.open(library="percent")
+    page.wait_count("3")
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    # As it is, the browser would read %25 as %
+    assert page.el("#tmOpen").get_attribute("href").endswith("/50%2525%20Caf%C3%A9.png")
 
 
 @pytest.mark.req("WEB-26")

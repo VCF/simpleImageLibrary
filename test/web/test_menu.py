@@ -64,15 +64,16 @@ def menu_add(page, text):
 
 
 def recent(page):
-    """The menu's recent tags, and whether each can be picked.
+    """The menu's recent tags, and whether each is ticked.
 
     Args:
         page: The WebSIL fixture, with the menu open.
 
     Returns:
-        list[tuple[str, bool]]: (tag, enabled), most recent first.
+        list[tuple[str, bool]]: (tag, ticked), most recent first.
     """
-    return [(b.get_attribute("data-tag"), b.is_enabled()) for b in page.all("#tmRecent button")]
+    return [(b.get_attribute("data-tag"), bool(b.find_elements("css selector", ".tick")))
+            for b in page.all("#tmRecent button")]
 
 
 def pick_recent(page, tag):
@@ -247,34 +248,33 @@ def test_recent_tags_keep_the_fifteen_latest(page):
 
 
 @pytest.mark.req("WEB-25")
-def test_recent_tags_the_targets_all_have_or_have_queued_cannot_be_picked(page):
+def test_recent_tags_the_targets_all_have_or_have_queued_are_ticked(page):
     seed_recent(page, ["Meme", "Fresh"])
     gif, cat, dog = (image_hash(page, t) for t in ("Meme", "Animal/Cat", "Animal/Dog"))
     open_menu(page, tile(page, gif))
-    assert recent(page) == [("Meme", False), ("Fresh", True)]
-    assert page.el("#tmRecent button").get_attribute("title") == "Already has this tag"
+    assert recent(page) == [("Meme", True), ("Fresh", False)]
+    assert page.el("#tmRecent button").get_attribute("title") == "Click to remove this tag"
     # Ticked as done, by a real element (Tor drops generated content)
     assert page.el("#tmRecent button .tick").get_attribute("textContent") == "✓ "
-    assert page.all("#tmRecent button:enabled .tick") == []
     pick_recent(page, "Fresh")
     open_menu(page, tile(page, gif))
-    assert recent(page) == [("Fresh", False), ("Meme", False)]
+    assert recent(page) == [("Fresh", True), ("Meme", True)]
     page.el("#tmInput").send_keys(Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#tagMenu"))
     open_menu(page, tile(page, dog))
-    assert recent(page) == [("Fresh", True), ("Meme", True)]
+    assert recent(page) == [("Fresh", False), ("Meme", False)]
     page.el("#tmInput").send_keys(Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#tagMenu"))
     # A selection: only a tag every image has, or has queued, is ticked
     modifier_click(page, tile(page, gif), Keys.CONTROL)
     modifier_click(page, tile(page, cat), Keys.CONTROL)
     open_menu(page, tile(page, cat))
-    assert recent(page) == [("Fresh", True), ("Meme", False)]
+    assert recent(page) == [("Fresh", False), ("Meme", True)]
     page.el("#tmInput").send_keys(Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#tagMenu"))
     modifier_click(page, tile(page, dog), Keys.CONTROL)
     open_menu(page, tile(page, dog))
-    assert recent(page) == [("Fresh", True), ("Meme", True)]
+    assert recent(page) == [("Fresh", False), ("Meme", False)]
 
 
 LONG = "Animal/Working Dogs/Pulling a Sled Across the Tundra in Winter"
@@ -337,22 +337,81 @@ def test_a_cut_recent_tag_is_shown_whole_on_hover_and_a_click_picks_it(page):
 
 
 @pytest.mark.req("WEB-25")
-def test_a_cut_ticked_recent_tag_is_shown_whole_and_cannot_be_picked(page):
+def test_a_cut_ticked_recent_tag_is_shown_whole_and_a_click_removes_it(page):
     seed_recent(page, ["Short", LONG])
     dog = tile(page, image_hash(page, "Animal/Dog"))
     open_menu(page, dog)
     pick_recent(page, LONG)
     open_menu(page, dog)
-    assert recent(page) == [(LONG, False), ("Short", True)]
+    assert recent(page) == [(LONG, True), ("Short", False)]
     hover_recent(page, LONG)
     page.wait(lambda d: page.visible("#tmPop"))
     assert page.el("#tmPop").text == "✓ " + LONG
+    assert "line-through" in page.el("#tmPop").value_of_css_property("text-decoration")
     ActionChains(page.driver).click().perform()
-    assert page.visible("#tagMenu")
-    assert len(queued(page)) == 1
-    page.el("#tmInput").send_keys(Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#tagMenu"))
     assert not page.visible("#tmPop")
+    assert queued(page) == []
+
+
+@pytest.mark.req("WEB-25", "WEB-23")
+def test_picking_a_ticked_recent_tag_the_image_has_queues_its_removal(page):
+    seed_recent(page, ["Other", "Meme"])
+    gif = image_hash(page, "Meme")
+    open_menu(page, tile(page, gif))
+    pick_recent(page, "Meme")
+    assert "Queued: remove Meme from this image" in toast_says(page, "Queued")
+    assert queued(page) == [{"op": "UNTAG", "tags": ["Meme"], "hashes": [gif]}]
+    lines = pending_manifest(page)
+    assert lines[lines.index("UNTAG=Meme") + 1] == gif
+    # No longer ticked, in its old place; picking it again keeps the tag.
+    # A reload closes the manifest, and keeps the queue
+    opened(page)
+    open_menu(page, tile(page, gif))
+    assert recent(page) == [("Other", False), ("Meme", False)]
+    pick_recent(page, "Meme")
+    assert "Unqueued: remove Meme from this image" in toast_says(page, "Unqueued")
+    assert queued(page) == []
+
+
+@pytest.mark.req("WEB-25", "WEB-23")
+def test_picking_a_ticked_recent_tag_only_queued_unqueues_it_for_this_image(page):
+    seed_recent(page, ["Other", "Fresh"])
+    dog, gif = image_hash(page, "Animal/Dog"), image_hash(page, "Meme")
+    for h in (dog, gif):
+        open_menu(page, tile(page, h))
+        pick_recent(page, "Fresh")
+    open_menu(page, tile(page, gif))
+    assert recent(page) == [("Fresh", True), ("Other", False)]
+    pick_recent(page, "Fresh")
+    assert "Unqueued: add Fresh to this image" in toast_says(page, "Unqueued")
+    assert queued(page) == [{"op": "TAG", "tags": ["Fresh"], "hashes": [dog]}]
+
+
+@pytest.mark.req("WEB-25", "WEB-24")
+def test_a_recent_tag_some_of_a_selection_have_is_added_to_the_rest_then_removed(page):
+    seed_recent(page, ["Other", "Meme"])
+    gif, dog = image_hash(page, "Meme"), image_hash(page, "Animal/Dog")
+    modifier_click(page, tile(page, gif), Keys.CONTROL)
+    modifier_click(page, tile(page, dog), Keys.CONTROL)
+    open_menu(page, tile(page, dog))
+    assert recent(page) == [("Other", False), ("Meme", False)]
+    pick_recent(page, "Meme")
+    assert "Queued: add Meme to this image" in toast_says(page, "Queued")
+    assert queued(page) == [{"op": "TAG", "tags": ["Meme"], "hashes": [dog]}]
+    # Now all have it, or have it queued: both are undone together
+    open_menu(page, tile(page, dog))
+    assert recent(page) == [("Meme", True), ("Other", False)]
+    pick_recent(page, "Meme")
+    said = toast_says(page, "Unqueued")
+    assert "Unqueued: add Meme to this image; Queued: remove Meme from this image" in said
+    assert queued(page) == [{"op": "UNTAG", "tags": ["Meme"], "hashes": [gif]}]
+    # And back: the removal is unqueued, and the rest get it
+    open_menu(page, tile(page, dog))
+    assert recent(page) == [("Meme", False), ("Other", False)]
+    pick_recent(page, "Meme")
+    toast_says(page, "Unqueued: remove Meme")
+    assert queued(page) == [{"op": "TAG", "tags": ["Meme"], "hashes": [dog]}]
 
 
 @pytest.mark.req("WEB-25")

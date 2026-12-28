@@ -367,9 +367,11 @@ svg.i.f { fill: currentColor; stroke: none; }
   background: none; border: 0; border-radius: 4px; text-align: left;
   padding: 4px 8px; overflow: hidden; text-overflow: ellipsis;
 }
-#tmRecent button:hover:not(:disabled) { background: var(--raise); }
+#tmRecent button:hover { background: var(--raise); }
 #tmRecent button.field { color: var(--field); }
-#tmRecent button:disabled { opacity: 1; cursor: default; color: var(--ink2); }
+#tmRecent button.has { color: var(--ink2); }
+/* Struck through under the mouse, as a click removes it */
+#tmRecent button.has:hover, #tmRecent button.has:focus-visible, #tmPop.has { text-decoration: line-through; }
 #tmRecent .tick, #tmPop .tick { color: var(--pending); }
 /* A recent tag cut short, shown whole on hover (popRecentTag). It wraps only
    when wider than the window */

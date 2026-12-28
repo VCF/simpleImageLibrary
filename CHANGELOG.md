@@ -20,9 +20,16 @@ See these documents for more detail:
   as two) is listed with its file's hash at the top of the manifest's `.err`
   file, to be shortened and run. This covers `NAME`, automatic titles
   (`AUTOTITLE`), folders and `COPY` or `MOVE` ([REQ-08], [REQ-16], [REQ-17])
+* WebSIL: picking a ticked recent tag in the image menu removes it: a tag only
+  queued is taken off the queue, and one the image has is queued for removal
+  ([WEB-25])
 
 ### Changed
 
+* WebSIL: Open in new tab opens a named file by one of its tag links, so saving
+  it from the tab offers its name, not its hash ([WEB-43])
+* WebSIL: with several images selected, picking a recent tag that only some have
+  queues it for the rest alone ([WEB-25])
 * The path of the preview written by `PREVIEW` is shown in green ([REQ-18])
 * A `NAME` too long for a folder is repeated above each of its files in a
   preview, as others are, so it can be shortened there ([REQ-18])
