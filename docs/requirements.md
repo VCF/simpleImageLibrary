@@ -133,6 +133,9 @@ agent consumption
 * `msgNote` - Magenta, worth knowing but not a problem, eg input that was
   adjusted or harmlessly skipped
 * `msgInfo` - Blue, information for user
+  * A file SIL wrote for the user to act on is picked out in the message naming
+    it: a `.err` file in red ([REQ-08](#req-08)), a `.preview` file in green
+    ([REQ-18](#req-18))
 * `msgDebug` - Developer debugging output
 
 <a id="ui-03"></a>
@@ -859,6 +862,27 @@ characters.
     * Relative paths are kept as written; they still work for a renamed copy in
       the same folder
     * With no failures, it holds only its header and `# No failures`
+    * Titles that were too long ([REQ-16](#req-16)) are listed in a block of
+      their own, whether or not anything failed (then in place of
+      `# No failures`), so they can be shortened and given again
+      * It starts with a comment saying that SIL allows at most 200 characters
+        in a title, an accented letter counting as two, that these files were
+        loaded without the title given, and to shorten each before running the
+        file
+      * Then for each file, live lines: `NAME=` with the title as it was given
+        (or as filled, for an automatic one), and the file's full hash. A file
+        that has another title has it in a comment above them
+      * The block comes just after `LIBRARY`, before every other setting, so a
+        `TAG`, `REFETCH` or `REMOVE` written for the failures isn't applied to
+        these files
+      * A title for a copy in another library (`COPY`, `MOVE`) is commented out,
+        with that library's path, as a manifest has only one library
+      * While the manifest runs they are written as comments, so an interrupted
+        run still lists them
+      * The terminal names the `.err` file, as for failures. Titles aren't
+        failures in the `.md` report
+      * A failed URI whose title was too long keeps the title, as a `NAME` line
+        before it, as any other title is kept, and isn't in the block
     * Failed URIs are written one per line, grouped by reason. Each group starts
       with a comment giving the reason tag and its meaning, and URIs keep their
       manifest order within it
@@ -1262,7 +1286,12 @@ name rather than by hash
     trailing spaces, and leading `-` and `.`, are removed
   * Refused, with a warning: names Windows reserves for devices (`CON`, `PRN`,
     `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, whatever follows a `.`), a name
-    of 40 hex characters (it looks like a hash), and names over 200 bytes
+    of 40 hex characters (it looks like a hash), and names over 200 bytes (an
+    accented letter is two)
+  * An image whose name is refused is still loaded, without that name. One too
+    long, whether given or automatic ([REQ-17](#req-17)), is never cut short by
+    SIL: in a manifest, it is listed with the image's hash in the `.err` file,
+    to be shortened by the user ([REQ-08](#req-08))
 * Several images may share a name. Their links are then numbered, eg `Duck~1`
   and `Duck~2`, by the order of their hashes. `~` can't appear in a name, so a
   number never clashes with another image's name
@@ -1347,7 +1376,9 @@ load: `AUTOTITLE=@BaseName`
   Stop Believin". As the user didn't type the values, a change is a note, not a
   warning
 * A filled name REQ-16 refuses (eg 40 hex characters, a device name, over 200
-  bytes) leaves the file unnamed, with a note: its links keep its hash
+  bytes) leaves the file unnamed, with a note: its links keep its hash. In a
+  manifest, one too long is listed in the `.err` file ([REQ-08](#req-08)). It
+  isn't a failure, so doesn't change the exit status
 * Names are numbered library-wide as REQ-16 says, eg `Intro~1`, `Intro~2`; the
   user can rename with `NAME`
 * **Refused values halt SIL**, as for TAG-07: a field SIL doesn't support for
@@ -1492,6 +1523,7 @@ edited and run
 * For `foo.txt` the preview is `foo.txt.preview`, in the same folder, so relative
   paths still work. The suffix stops it being run by accident, as `.err` does
   ([REQ-08](#req-08)). It replaces any earlier one, once complete
+* The message naming it (`Preview: foo.txt.preview`) has its path in green
 * Lines above `PREVIEW` are carried out as usual, and aren't in the preview
 * `sil PREVIEW foo.txt` previews the whole manifest, as if `PREVIEW` were its
   first line, for each manifest given. It neither creates, locks nor changes a
@@ -2999,10 +3031,14 @@ The WEB requirements name the page's parts as follows
   a branch
 * Each entry is one line, indented 10 pixels a level, in a pane 280 pixels
   wide. ▸ and ▾ keep their column, and the count its place at the right; the
-  name and an alias's or link's target share what is left, cut with `…`, the
-  target giving way first but keeping a few characters. With the mouse over a
-  row cut short, the whole row is drawn over the grid, on one line, from just
-  right of its ▸; it takes no clicks, which reach the row under it
+  name and an alias's or link's target share what is left, cut with `…`
+  * The name comes first: it is shown whole while the target can still be cut
+    further. The target always keeps its `→`, at least 8 characters and the `…`
+    (a target of 8 characters or fewer is shown whole). Only when it is down to
+    that is the name cut
+* With the mouse over a row cut short, the whole row is drawn over the grid, on
+  one line, from just right of its ▸; it takes no clicks, which reach the row
+  under it
 * Pinned at the top of the pane are buttons to collapse every branch (leaving
   the top level) and expand every branch, the Find tag box
   ([WEB-42](#web-42)), and `?`. A click on `?` opens the tag tree help, under
@@ -3163,15 +3199,23 @@ The WEB requirements name the page's parts as follows
 * Below it are the 15 tags most recently added in this browser to this library's
   images, from the context menu or the selection bar, most recent first.
   Operation tags aren't among them
-* Recent tags every target image already has, or has queued, are shown ticked,
-  and can't be picked
+* Recent tags every target image already has, or has queued, are shown ticked. A
+  tag queued for removal from an image counts as one it doesn't have
+* Picking a ticked tag removes it from every target image: a queued addition is
+  taken off the queue, and a tag the image has is queued for removal. A toast
+  says which. Hovering one shows that a click removes it. The recent tags keep
+  their order
+* A tag only some of the target images have isn't ticked, and picking it adds it
+  to the rest. Where its removal was queued, picking it takes that off the queue
+* Tags of the image that aren't among the recent tags can't be removed here: the
+  full window view's info line and the selection bar do that
 * A recent tag too long for the menu is cut short. With the mouse over it, it is
   shown whole over the menu, as a cut row of the tag tree is
   ([WEB-21](#web-21)), so its full name can be read before it is picked. This
   includes ticked tags. The copy takes no clicks, so they reach the tag, and
   moves left as needed to stay in the window
-* Picking a tag queues adding it to the target images, says so, and closes the
-  menu. Adding the same tag to one image after another joins one queue entry
+* Picking a tag that isn't ticked queues adding it to the target images. Either
+  way a toast says what was done, and the menu closes. Adding the same tag to one image after another joins one queue entry
   ([WEB-23](#web-23))
 
 <a id="web-26"></a>
@@ -4138,6 +4182,14 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
 
 * The usual square with an arrow leaving its upper right corner. Tooltip `Open
   image in new tab` (`Open audio in new tab`)
+* If the file has a name ([REQ-16](#req-16)), the address opened is that of one
+  of its tag links, eg `tags/Date/2026/2026-12-27/Duck~2.png`, not the stored
+  file in `images/`, so that saving it from the tab offers the name. Which link
+  isn't important: its date tag's is used, as every file has one
+  ([TAG-02](#tag-02)). A file without a name, or a date tag, opens from
+  `images/`. A name only queued isn't used, as no link has it yet
+  * Shift+right-click still gives the browser's own menu, whose own entry opens
+    the file in `images/`
 * Opens the file clicked in a new tab: an audio file plays in the browser's own
   player. It is a link (`target="_blank"`), so the browser's own settings
   decide whether the tab opens in the background: a middle-click or Ctrl+click
