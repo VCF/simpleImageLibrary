@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.16.0 - 2026-12-28
+
+Not released: a version tag only.
+
 ### Added
 
 * A title too long to be given (over 200 characters, an accented letter counting
