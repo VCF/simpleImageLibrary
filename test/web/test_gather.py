@@ -226,7 +226,7 @@ def test_eraser_clears_tag_filters_only(page):
     page.wait_count("1 / 3")
     btn = page.el("#eraseBtn")
     assert page.visible("#eraseBtn")
-    assert btn.get_attribute("data-tip") == "Clear tag filters"
+    assert btn.get_attribute("data-tip") == "Clear tag and text filters"
     btn.click()
     assert page.chips() == []
     page.wait_count("2 / 3")

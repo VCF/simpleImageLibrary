@@ -992,7 +992,8 @@ def test_the_filter_box_lists_15_tags_by_name(crowded):
     crowded.el("#filterInput").send_keys("crowd")
     crowded.wait(lambda d: crowded.visible("#complete"))
     rows = [r.text.split("\n")[0] for r in crowded.all("#complete > div")]
-    assert rows == [f"Crowd {i:02}" for i in range(1, 16)]
+    # The text match (WEB-47) isn't one of the 15
+    assert rows == ["Text Match: crowd"] + [f"Crowd {i:02}" for i in range(1, 16)]
     b = boxes(crowded)
-    assert b["whole"] == 15
+    assert b["whole"] == 16
     assert b["list"]["bottom"] <= b["height"]

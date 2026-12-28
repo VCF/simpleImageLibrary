@@ -8,11 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1559 tests (1122 BATS, 437 browser), 0 without a requirement tag. Requirements 82/83 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1583 tests (1122 BATS, 461 browser), 0 without a requirement tag. Requirements 83/83 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
-- Requirement WEB-47 (Text filters): no test is tagged with it
+None.
 
 ## Requirements
 
@@ -65,17 +65,17 @@ check it. Run one requirement's tests with eg
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 10 | web 2, web/test_audio_page 5, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
-| WEB-12 | Settings drawer | 9 | web/test_settings 9 |
+| WEB-12 | Settings drawer | 10 | web/test_settings 9, web/test_textfilter 1 |
 | WEB-13 | Date filter | 19 | web/test_keys 1, web/test_settings 18 |
 | WEB-14 | File size filter | 7 | web/test_settings 7 |
 | WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
 | WEB-16 | Sort order | 15 | web/test_audio 9, web/test_settings 4, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
-| WEB-19 | Tag filters | 14 | web 1, web/test_gather 3, web/test_settings 1, web/test_websil 9 |
+| WEB-19 | Tag filters | 16 | web 1, web/test_gather 3, web/test_settings 1, web/test_textfilter 2, web/test_websil 9 |
 | WEB-20 | Settings in the page's address | 22 | web/test_audio 7, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_websil 6 |
 | WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
-| WEB-22 | Tag tree and tag filters | 18 | web/test_gather 14, web/test_treefind 1, web/test_websil 3 |
+| WEB-22 | Tag tree and tag filters | 19 | web/test_gather 14, web/test_textfilter 1, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 17 | web 2, web/test_menu 9, web/test_websil 6 |
 | WEB-24 | Context menu | 11 | web/test_audio_page 5, web/test_menu 3, web/test_menubar 2, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 18 | web/test_audio_page 1, web/test_menu 16, web/test_selection 1 |
@@ -100,7 +100,7 @@ check it. Run one requirement's tests with eg
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
-| WEB-47 | Text filters | 0 |  |
+| WEB-47 | Text filters | 24 | web/test_textfilter 24 |
 
 ## Parameters
 
@@ -128,7 +128,7 @@ check it. Run one requirement's tests with eg
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 23 |  |
-| LIBRARY | 351 |  |
+| LIBRARY | 354 |  |
 | LINK | 65 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
@@ -153,7 +153,7 @@ check it. Run one requirement's tests with eg
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 253 | TAGS (8) |
+| TAG | 257 | TAGS (8) |
 | TAGRENAME | 37 | RENAMETAG (17) |
 | THRESHOLD | 19 |  |
 | TOR | 17 | USETOR (3) |

@@ -14,6 +14,23 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: the filter box also finds files by text. `Text Match: ` and the text
+  typed comes first in its list, with the number of files whose name, ID, or
+  audio title, artist or album holds it; Up reaches it, as the first tag stays
+  marked. `~` before the text searches tags too, and `!` leaves out what
+  matches. Text filters are chips in quotes, in a color of their own ([WEB-47])
+
+### Changed
+
+* WebSIL: the eraser, Reset filters and Backspace in an empty filter box remove
+  text filters too, Backspace before any tag ([WEB-12], [WEB-19])
+
+### Internal
+
+* Requirements for text filters ([WEB-47])
+
 ## 2.16.0 - 2026-12-28
 
 Not released: a version tag only.
@@ -765,6 +782,7 @@ The initial release.
 [WEB-03]: docs/requirements.md#web-03
 [WEB-04]: docs/requirements.md#web-04
 [WEB-10]: docs/requirements.md#web-10
+[WEB-12]: docs/requirements.md#web-12
 [WEB-14]: docs/requirements.md#web-14
 [WEB-16]: docs/requirements.md#web-16
 [WEB-19]: docs/requirements.md#web-19
@@ -789,4 +807,5 @@ The initial release.
 [WEB-44]: docs/requirements.md#web-44
 [WEB-45]: docs/requirements.md#web-45
 [WEB-46]: docs/requirements.md#web-46
+[WEB-47]: docs/requirements.md#web-47
 [UI-03]: docs/requirements.md#ui-03

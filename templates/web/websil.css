@@ -29,6 +29,8 @@
   --field: #ff9e64;
   /* SEEALSO links in the tag tree (WEB-21) */
   --see: #2dd4bf;
+  /* Text filters (WEB-47), which aren't tags */
+  --match: #b9d84a;
   --heat: #22a855;
   /* The statistics' kinds (WEB-10): clear of the accent's default blue.
      Video shares --field's orange, which never shows in the statistics */
@@ -44,7 +46,7 @@
     --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
     --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
     --accent: var(--accL); --accentInk: var(--accInkL);
-    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
+    --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --match: #587000; --heat: #16a34a;
     --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
     --glass: rgb(255 255 255 / 0.75);
     color-scheme: light;
@@ -54,7 +56,7 @@
   --bg: #eceef2; --section: #dcdfe5; --panel: #ffffff; --raise: #f2f4f7; --raise2: #e6e9ee;
   --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
   --accent: var(--accL); --accentInk: var(--accInkL);
-  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --heat: #16a34a;
+  --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --match: #587000; --heat: #16a34a;
   --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
   --glass: rgb(255 255 255 / 0.75);
   color-scheme: light;
@@ -282,6 +284,8 @@ svg.i.f { fill: currentColor; stroke: none; }
 /* Operation tags (SILCOPY etc) are SIL operations, not tags */
 .chip.op { --c: var(--op); }
 #complete .alias.op { color: var(--op); font-weight: 600; }
+.chip.text { --c: var(--match); }
+#complete .text { color: var(--match); }
 .chip.field { --c: var(--field); }
 #complete .alias.field { color: var(--field); }
 #complete .alias.warn { color: var(--exclude); font-style: normal; }

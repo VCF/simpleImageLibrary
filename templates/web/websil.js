@@ -219,6 +219,16 @@
    * @property {string} [px] - Dimensions in pixels, eg 1000x520, once the full
    *   window view has loaded it
    * @property {number} rand  - Position in the random order; see shuffle
+   * @property {string[]} [texts] - What text filters search, once asked for;
+   *   see searchedTexts
+   */
+
+  /**
+   * A text filter (WEB-47).
+   * @typedef {Object} TextFilter
+   * @property {string} text  - As typed, without the '!' or '~' before it
+   * @property {boolean} tags - Search tags too ('~')
+   * @property {boolean} not  - Leave out the files it matches ('!')
    */
 
   /**
@@ -290,6 +300,8 @@
 
   const state = {
     include: [], exclude: [], dateFrom: '', dateTo: '',
+    /** @type {TextFilter[]} In the order added. */
+    texts: [],
     sizeMin: null, sizeMax: null, type: '', sort: 'date-desc', onlySelected: false,
     // The sort Album is laid over (WEB-16); unused by the others
     sortUnder: 'date-desc',
@@ -1209,9 +1221,11 @@
   function applyFilters() {
     const s = state;
     const inc = s.include.map(termMatcher), exc = s.exclude.map(termMatcher);
+    const texts = s.texts.map((t) => ({ match: textMatcher(t), not: t.not }));
     const anyDay = images.filter((im) =>
       inc.every((m) => m(im)) &&
       !exc.some((m) => m(im)) &&
+      texts.every((t) => t.match(im) !== t.not) &&
       (s.sizeMin === null || im.bytes >= s.sizeMin) &&
       (s.sizeMax === null || im.bytes <= s.sizeMax) &&
       (!s.type || im.ext === s.type || kindOf(im.ext) === s.type) &&
@@ -1395,6 +1409,82 @@
   }
 
   /**
+   * Text as text filters compare it: any case, and accented letters as
+   * single characters, as SIL stores names.
+   * @param {string} text
+   * @returns {string}
+   */
+  function foldText(text) {
+    return text.normalize('NFC').toLowerCase();
+  }
+
+  /**
+   * Split text typed in the filter box into a text filter: one '!' and one
+   * '~' may lead, in either order; any further one is part of the text.
+   * @param {string} raw - eg '!~ duck'
+   * @returns {TextFilter} Its text is '' if nothing else was typed
+   */
+  function parseText(raw) {
+    const signs = raw.match(/^\s*(?:!\s*~?|~\s*!?)?/)[0];
+    return { text: raw.slice(signs.length).trim(), tags: signs.includes('~'), not: signs.includes('!') };
+  }
+
+  /**
+   * A text filter as typed.
+   * @param {TextFilter} filter
+   * @param {boolean} [quoted=false] - Quote its text, as chips do to tell it
+   *     from a tag
+   * @returns {string} eg '!~duck'
+   */
+  function textLabel({ text, tags, not }, quoted = false) {
+    return (not ? '!' : '') + (tags ? '~' : '') + (quoted ? `"${text}"` : text);
+  }
+
+  /**
+   * The texts a text filter searches in every file, besides its ID and
+   * tags: its name, with its number, and audio's title, artists and album.
+   * Kept on the file, as each key typed counts matches in the whole library.
+   * @param {Img} im
+   * @returns {string[]} Folded (foldText)
+   */
+  function searchedTexts(im) {
+    if (!im.texts) {
+      const m = im.meta;
+      im.texts = [im.name + (im.num ? '~' + im.num : ''), ...(m ? [m.title, m.artist, m.albumArtist, m.album] : [])]
+        .filter(Boolean).map(foldText);
+    }
+    return im.texts;
+  }
+
+  /**
+   * Compile a text filter into a test of a file, true where its text is
+   * found; the caller applies its 'not'. An ID is searched only for 4 or
+   * more hex digits, as shorter text is in many by chance.
+   * @param {TextFilter} filter
+   * @returns {function(Img): boolean}
+   */
+  function textMatcher({ text, tags }) {
+    const q = foldText(text);
+    const isId = /^[0-9a-f]{4,}$/.test(q);
+    const holds = (t) => t.includes(q);
+    return (im) => searchedTexts(im).some(holds) || (isId && im.hash.includes(q)) ||
+      (tags && [...im.own].some(holds));
+  }
+
+  /**
+   * Add a text filter, replacing any for the same text, so it swaps between
+   * required and excluded, or with and without tags.
+   * @param {TextFilter} filter
+   * @returns {void}
+   */
+  function addText(filter) {
+    const q = foldText(filter.text);
+    state.texts = state.texts.filter((t) => foldText(t.text) !== q);
+    state.texts.push(filter);
+    applyFilters();
+  }
+
+  /**
    * Tag tree click (WEB-22). Requiring a tag, with Gather tags off,
    * replaces every required filter with it, or removes it if it was the
    * only one, required that way; a toast offers Undo when more than one
@@ -1468,6 +1558,9 @@
       })),
       ...state.exclude.map((t) => chip('!' + termLabel(t), 'not', () => {
         state.exclude = state.exclude.filter((x) => x !== t); applyFilters();
+      })),
+      ...state.texts.map((t) => chip(textLabel(t, true), t.not ? 'not' : 'text', () => {
+        state.texts = state.texts.filter((x) => x !== t); applyFilters();
       })));
     $('eraseBtn').hidden = !box.childElementCount;
   }
@@ -1475,7 +1568,7 @@
   /**
    * Make a removable chip.
    * @param {string} text
-   * @param {string} cls - Extra class: '', 'not' or 'new'
+   * @param {string} cls - Extra class: '', 'not', 'text' or 'new'
    * @param {function(): void} onRemove
    * @returns {HTMLElement}
    */
@@ -1541,6 +1634,8 @@
    *     is beneath, as the tree box's 'Add link as child' box
    * @param {boolean} [opts.filter] - A filter box: '=' may lead too, and
    *     text with '*' is offered as a pattern, with the images it matches
+   * @param {function(TextFilter): void} [opts.onText] - Offer the text typed
+   *     as a text filter too (WEB-47), before the tags; called when picked
    * @param {function(): void} [opts.onBackspace] - Empty input and Backspace;
    *     none in tag boxes, so a stray Backspace can't drop a tag picked
    * @param {(Object[]|function(): Object[])} [opts.extra] - Entries offered
@@ -1597,6 +1692,16 @@
       const typedText = raw.slice(prefix.length).trim();
       const q = typedText.toLowerCase();
       if (!q) { close(); return; }
+      let textRow = null;
+      if (opts.onText) {
+        const filter = parseText(raw);
+        // After '=' it is only ever a tag; with '~', only ever text
+        if (filter.text && (filter.tags || !exact)) {
+          const match = textMatcher(filter);
+          textRow = { label: 'Text Match: ' + textLabel(filter), filter, count: images.filter(match).length };
+        }
+        if (filter.tags) { show(textRow ? [textRow] : []); return; }
+      }
       if (opts.filter && q.includes('*')) {
         const match = termMatcher((exact ? '=' : '') + q);
         const n = images.reduce((c, im) => c + (match(im) ? 1 : 0), 0);
@@ -1636,11 +1741,13 @@
         const it = { label: typed, target: typed, isNew: true, count: 0 };
         if (opts.newFirst) items.unshift(it); else items.push(it);
       }
+      if (textRow) items.unshift(textRow);
       show(items);
     }
 
     /**
-     * List entries under the box, the first marked, scrolling where the
+     * List entries under the box, the first marked (or the one after a text
+     * match, so typing a tag then Enter picks it), scrolling where the
      * window hasn't room for them all. They go above it for opts.above, if
      * all fit there, or if there is next to no room beneath.
      * @param {Object[]} entries
@@ -1649,13 +1756,14 @@
     function show(entries) {
       items = entries;
       if (!items.length) { close(); return; }
-      active = 0;
+      active = items[0].filter && items.length > 1 ? 1 : 0;
       list.replaceChildren(...items.map((it, i) => {
         const row = document.createElement('div');
         row.setAttribute('role', 'option');
         if (it.dim) row.className = 'dim';
         const name = document.createElement('span');
         name.textContent = (it.negate ? '!' : '') + (it.exact ? '=' : '') + it.label;
+        if (it.filter) name.className = 'text';
         const note = document.createElement('span');
         if (it.isNew) { note.textContent = 'new tag'; note.className = 'alias'; }
         else if (it.fault) { note.textContent = it.fault; note.className = 'alias warn'; }
@@ -1703,6 +1811,7 @@
       }
       input.value = '';
       close();
+      if (it.filter) { opts.onText(it.filter); return; }
       opts.onPick(it.target, !!it.negate, !!it.exact);
     }
 
@@ -6540,6 +6649,7 @@
     urlFile = go.file ? go : null;
     state.include = inc;
     state.exclude = exc;
+    state.texts = [];
     $('dateFrom').value = set.from;
     $('dateTo').value = set.to;
     addingTo = false;
@@ -6760,10 +6870,11 @@
     wireHoverTips();
     attachComplete($('filterInput'), {
       onPick: addFilter,
+      onText: addText,
       allowNew: false,
       filter: true,
       onBackspace: () => {
-        if (state.exclude.length) state.exclude.pop(); else state.include.pop();
+        (state.texts.length ? state.texts : state.exclude.length ? state.exclude : state.include).pop();
         applyFilters();
       },
     });
@@ -6863,7 +6974,7 @@
     });
     $('filterBox').addEventListener('click', () => $('filterInput').focus());
     $('eraseBtn').addEventListener('click', () => {
-      state.include = []; state.exclude = [];
+      state.include = []; state.exclude = []; state.texts = [];
       applyFilters();
     });
     setGather(prefs.gather);
@@ -6946,7 +7057,7 @@
     $('resetBtn').addEventListener('click', () => {
       for (const id of ['dateFrom', 'dateTo', 'sizeMin', 'sizeMax', 'typeSel']) $(id).value = '';
       addingTo = false;
-      state.include = []; state.exclude = [];
+      state.include = []; state.exclude = []; state.texts = [];
       readFilterInputs();
     });
     fillTypes();

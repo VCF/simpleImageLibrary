@@ -382,10 +382,11 @@ def test_picking_a_ticked_rule_queues_removing_what_it_gives_each_file(page):
 
 def test_the_filter_box_takes_no_fields(page):
     open_audio(page)
-    page.el("#filterInput").send_keys("@")
-    assert not page.visible("#complete")
-    page.el("#filterInput").send_keys("Artist")
-    assert not page.visible("#complete")
+    # Only a text match (WEB-47)
+    for typed, row in (("@", "Text Match: @"), ("Artist", "Text Match: @Artist")):
+        page.el("#filterInput").send_keys(typed)
+        page.wait(lambda d: page.visible("#complete"))
+        assert [r.text.split("\n")[0] for r in page.all("#complete > div")] == [row]
 
 
 def test_sil_makes_the_tags_the_page_previews(page, site):

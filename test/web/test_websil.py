@@ -406,7 +406,9 @@ def test_silmakegif_is_offered_as_an_operation(page):
 
 
 def complete_rows(page, box, text):
-    """Type into a tag box and read the autocomplete list it opens.
+    """Type into a tag box and read the tags its autocomplete list offers.
+
+    The filter box's text match (WEB-47) is left out: see test_textfilter.py.
 
     Args:
         page: The WebSIL fixture, with the box shown.
@@ -420,6 +422,7 @@ def complete_rows(page, box, text):
     page.wait(lambda d: page.visible("#complete"))
     return page.driver.execute_script(
         "return [...document.querySelectorAll('#complete > div')]"
+        ".filter((r) => !r.querySelector('.text'))"
         ".map((r) => [...r.children].map((s) => s.textContent))")
 
 
