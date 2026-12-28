@@ -2541,9 +2541,10 @@ The WEB requirements name the page's parts as follows
 * **Grid** - the files shown, as tiles, below the toolbar
 * **Tile** - one file in the grid: an image, a video or an audio file
   ([WEB-35](#web-35))
-* **Filter box** - the toolbar's box of tag filters ([WEB-19](#web-19))
-* **Chip** - one tag in the filter box or the selection bar, with a × that
-  removes it
+* **Filter box** - the toolbar's box of tag filters ([WEB-19](#web-19)) and text
+  filters ([WEB-47](#web-47))
+* **Chip** - one tag or text filter in the filter box, or one tag in the
+  selection bar, with a × that removes it
 * **Settings drawer** - the panel the settings button opens under it, holding
   the date, file size and type filters, Sort, Tiles and Layout
   ([WEB-12](#web-12))
@@ -3524,9 +3525,9 @@ anything
   WEB-34's
 * **Where fields are taken:** the selection bar's tag box ([WEB-31](#web-31))
   and the context menu's ([WEB-25](#web-25)), for Add and Remove (`TAG` and
-  `UNTAG`). Not the filter box: the filters work on tags, and an `@` typed
-  there matches nothing. Fields already reach the filters through automatic
-  tags ([TAG-07](#tag-07))
+  `UNTAG`). Not the filter box: tag filters work on the tags files have, and an
+  `@` typed there is only text to match ([WEB-47](#web-47)). Fields already
+  reach the filters through automatic tags ([TAG-07](#tag-07))
 * **Autocomplete** ([WEB-28](#web-28)), at any field start as TAG-04 has it:
   an `@` at the start of the box or after anything but a letter or digit
   (`/`, a space, `-`, `|`). The supported fields are listed by their requested

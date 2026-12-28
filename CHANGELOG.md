@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.17.0 - 2026-12-28
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: the filter box also finds files by text. `Text Match: ` and the text
