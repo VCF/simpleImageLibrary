@@ -1472,15 +1472,24 @@
   }
 
   /**
-   * Add a text filter, replacing any for the same text, so it swaps between
-   * required and excluded, or with and without tags.
+   * Text filters with one more, last, replacing any for the same text, so it
+   * swaps between required and excluded, or with and without tags.
+   * @param {TextFilter[]} texts - Not changed
+   * @param {TextFilter} filter
+   * @returns {TextFilter[]}
+   */
+  function withText(texts, filter) {
+    const q = foldText(filter.text);
+    return [...texts.filter((t) => foldText(t.text) !== q), filter];
+  }
+
+  /**
+   * Add a text filter to the page's, and refilter.
    * @param {TextFilter} filter
    * @returns {void}
    */
   function addText(filter) {
-    const q = foldText(filter.text);
-    state.texts = state.texts.filter((t) => foldText(t.text) !== q);
-    state.texts.push(filter);
+    state.texts = withText(state.texts, filter);
     applyFilters();
   }
 
@@ -6446,7 +6455,7 @@
    * Percent-encode a setting's value for the address, so = and & in it
    * can't be read as the setting's syntax. / is left readable, being legal
    * in a fragment and meaningless to readUrl (encodeURIComponent already
-   * leaves ! and *).
+   * leaves !, * and ~).
    * @param {string} s
    * @returns {string} eg '%3DAnimal/Dog' for '=Animal/Dog'
    */
@@ -6457,7 +6466,8 @@
   /**
    * The filters, sort and view that differ from their defaults, as an
    * address fragment of name=value settings joined by &. Each tag filter is
-   * its own tag= setting, written as it would be typed in the filter box.
+   * its own tag= setting, and each text filter its own text= setting,
+   * written as it would be typed in the filter box.
    * @returns {string} eg 'tag=Animal&tag=!Animal/Dog&sort=random', or '' if
    *     all are defaults
    */
@@ -6466,6 +6476,7 @@
     const add = (key, value) => out.push(key + '=' + urlEncode(value));
     for (const t of state.include) add('tag', termLabel(t));
     for (const t of state.exclude) add('tag', '!' + termLabel(t));
+    for (const t of state.texts) add('text', textLabel(t));
     if (state.dateFrom) add('from', state.dateFrom);
     if (state.dateTo) add('to', state.dateTo);
     // File sizes as typed, eg 1.5mb, rather than in bytes
@@ -6550,6 +6561,7 @@
   function readUrl(hash) {
     const bad = [];
     const inc = [], exc = [];
+    let texts = [];
     const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', under: 'date-desc', fit: prefs.fit, gather: prefs.gather, layout: prefs.layout, tree: false };
     const go = { file: '', section: '', full: false };
     const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' '));
@@ -6586,6 +6598,13 @@
           }
           if (!value) no('no tag given');
           break;
+        case 'text': {
+          // Named as text, so unlike in the filter box a leading '=' is text
+          const filter = parseText(value);
+          if (filter.text) texts = withText(texts, filter);
+          else no('no text given');
+          break;
+        }
         case 'from': case 'to':
           if (isDay(value)) set[key] = value;
           else no('not a date, as YYYY-MM-DD');
@@ -6649,7 +6668,7 @@
     urlFile = go.file ? go : null;
     state.include = inc;
     state.exclude = exc;
-    state.texts = [];
+    state.texts = texts;
     $('dateFrom').value = set.from;
     $('dateTo').value = set.to;
     addingTo = false;

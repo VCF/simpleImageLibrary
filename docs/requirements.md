@@ -3001,7 +3001,8 @@ The WEB requirements name the page's parts as follows
   * `tag` once per filter, as typed in the filter box (`!`, `=` and `*`
     included)
   * `text` once per text filter ([WEB-47](#web-47)), as typed in the filter
-    box (`!` and `~` included)
+    box (`!` and `~` included). As the name says it is text, a leading `=`
+    is part of the text. A later one for the same text replaces an earlier one
   * `from`, `to`
   * `min`, `max` (file size) as typed
   * `type`
@@ -3013,7 +3014,7 @@ The WEB requirements name the page's parts as follows
   * `gather` (`on`, or `off` if this browser keeps it on)
   * `layout` (`tags`, or `grid` if this browser keeps By Tag)
   * `tree=open`
-* Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except `/ ! *`,
+* Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except `/ ! * ~`,
   which are legal in a fragment and have no meaning in its syntax
 * The page applies its address on loading, and whenever it changes (eg edited by
   hand, or Back), leaving the full window view first. Settings left out return

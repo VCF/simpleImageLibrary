@@ -13,6 +13,7 @@ from selenium.webdriver.common.keys import Keys
 
 from test_audio import open_audio
 from test_gather import open_tree, toast_text, tree_click
+from test_settings import address
 
 pytestmark = pytest.mark.req("WEB-47")
 
@@ -337,3 +338,69 @@ def test_a_tag_tree_click_keeps_text_filters(page):
     assert toast_text(page).startswith("Replaced Meme, Animal/Cat")
     page.el("#toast button").click()
     assert page.chips() == ["Meme", "Animal/Cat", '"dog"']
+
+
+# --- the page's address, and the help ------------------------------------
+
+@pytest.mark.req("WEB-20")
+@pytest.mark.parametrize("settings, chips, count", [
+    ("text=dog", ['"dog"'], "2 / 3"),
+    ("TEXT=Spotted+dog", ['"Spotted dog"'], "2 / 3"),
+    ("text=~cat", ['~"cat"'], "1 / 3"),
+    ("text=~!meme", ['!~"meme"'], "1 / 3"),
+    ("text=spotted&text=~meme&tag=!Animal", ["!Animal", '"spotted"', '~"meme"'], "1 / 3"),
+    ("text=dog&text=!DOG", ['!"DOG"'], "1 / 3"),
+    # Named as text, so not an exact tag
+    ("text=%3Ddog", ['"=dog"'], "0 / 3"),
+])
+def test_text_filters_in_the_address(page, settings, chips, count):
+    page.open(settings)
+    page.wait_count(count)
+    assert page.chips() == chips
+    assert not page.visible("#urlNote")
+
+
+@pytest.mark.req("WEB-20")
+def test_the_bookmark_button_writes_text_filters(page):
+    page.open("tag=Meme&type=gif")
+    for typed in ("spotted dog", "~!cat", "~~2", "a&b=c+d%"):
+        add_text(page, typed)
+    chips = ["Meme", '"spotted dog"', '!~"cat"', '~"~2"', '"a&b=c+d%"']
+    assert page.chips() == chips
+    settings = address(page)
+    assert settings == ("tag=Meme&text=spotted%20dog&text=!~cat&text=~~2"
+                        "&text=a%26b%3Dc%2Bd%25&type=gif")
+    # Loaded afresh, it gives the same filters, and the same address
+    page.open(settings)
+    assert page.chips() == chips
+    assert address(page) == settings
+
+
+@pytest.mark.req("WEB-20")
+def test_editing_the_address_replaces_text_filters(page):
+    page.open("text=dog")
+    page.wait_count("2 / 3")
+    page.driver.execute_script("location.hash = 'text=!dog'")
+    page.wait_count("1 / 3")
+    assert page.chips() == ['!"dog"']
+    page.driver.execute_script("location.hash = 'tag=Meme'")
+    page.wait_count("2 / 3")
+    assert page.chips() == ["Meme"]
+
+
+@pytest.mark.req("WEB-20")
+@pytest.mark.parametrize("setting", ["text=", "text", "text=!~", "text=+"])
+def test_an_address_with_no_text_is_listed(page, setting):
+    page.open(setting)
+    page.wait_count("3")
+    assert page.chips() == []
+    assert [r.text for r in page.all("#urlNoteBody tr")] == [setting + " no text given"]
+
+
+def test_the_filter_help_covers_text_matches(page):
+    page.open()
+    page.el("#filterHelpBtn").click()
+    text = page.el("#filterHelp").text
+    for part in ("Text Match", "~dog", "!~dog", "album artist", "file IDs",
+                 "every tag and text filter", '"big dog"', '~"al/do"'):
+        assert part in text

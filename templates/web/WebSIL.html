@@ -143,10 +143,13 @@
       <tr><th>!Animal</th><td>Leave out images tagged Animal, or any tag below it</td></tr>
       <tr><th>=Animal</th><td>Tagged Animal itself: tags below it don't count. Combines with !, as !=Animal</td></tr>
       <tr><th>*</th><td>Any characters, across levels: Animal/* is every tag below Animal</td></tr>
+      <tr><th>Text Match</th><td>First in the list while typing; Up reaches it. Finds files whose name holds the text, or for audio the title, artist, album artist or album. 4 or more hex digits also search file IDs. Case is ignored, and * is text like any other</td></tr>
+      <tr><th>~dog</th><td>Text match that searches tags too, by their whole path</td></tr>
+      <tr><th>!dog !~dog</th><td>With Text Match picked, leave out the files it matches</td></tr>
       <tr><th>Several</th><td>Every filter must match</td></tr>
       <tr><th>Tag tree</th><td>Click to require a tag in place of the required tags, Shift+click to exclude, Alt or Ctrl+click to match exactly. Click again to remove</td></tr>
       <tr><th>🧲</th><td>Gather tags: a tag tree click adds to the required tags rather than replacing them. Excluded and typed tags are always added</td></tr>
-      <tr><th>Eraser icon</th><td>Remove every tag filter, leaving dates, file size and type</td></tr>
+      <tr><th>Eraser icon</th><td>Remove every tag and text filter, leaving dates, file size and type</td></tr>
       <tr><th>Bookmark icon</th><td>Put the filters, sort and view in the page's address (URL), to bookmark or share. Settings left at their defaults are left out. The image menu's bookmark icon also opens the page on the file clicked</td></tr>
       <tr><th>/</th><td>Type a filter</td></tr>
       <tr><th>Backspace</th><td>In an empty filter box, remove the last filter</td></tr>
@@ -167,6 +170,9 @@
       <tr><th>Animal !=Animal</th><td>Animals tagged only below Animal: the bare Animal tag is left out</td></tr>
       <tr><th>*/Dog</th><td>Dog below any tag: Animal/Dog, Toy/Dog</td></tr>
       <tr><th>*cat*</th><td>Any tag containing "cat", at any level: Cat, Animal/Wildcat, Category</td></tr>
+      <tr><th>"big dog"</th><td>Text match, shown in quotes: files with "big dog" in their name, eg My Big Dog, but not Big Brown Dog</td></tr>
+      <tr><th>~"al/do"</th><td>Typed ~al/do: "al/do" in the name or in a tag, eg Animal/Dog</td></tr>
+      <tr><th>Animal !"dog"</th><td>Animals, but none with "dog" in their name. Files only tagged Dog are kept: use !~dog to leave them out too</td></tr>
     </table>
   </div>
 

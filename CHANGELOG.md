@@ -21,6 +21,9 @@ See these documents for more detail:
   audio title, artist or album holds it; Up reaches it, as the first tag stays
   marked. `~` before the text searches tags too, and `!` leaves out what
   matches. Text filters are chips in quotes, in a color of their own ([WEB-47])
+* WebSIL: the bookmark button writes text filters to the page's address, as
+  `text`, eg `text=!~dog` ([WEB-20], [WEB-47])
+* WebSIL: the filter help (`?`) explains text matches, with examples ([WEB-47])
 
 ### Changed
 
