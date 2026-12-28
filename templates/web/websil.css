@@ -449,15 +449,18 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tree ul { list-style: none; margin: 0; padding-left: 10px; }
 #treeBody > ul { padding-left: 0; }
 /* One line an entry. The twisty and count keep their width; the name and
-   the link target share the rest, the target giving way first but keeping a
-   few characters. A cut row is shown whole on hover by #treePop */
+   the link target share the rest. The target grows from its min-width (its
+   first characters, set by buildTree) into what the name leaves, so the name
+   shrinks only once the target is down to that. Giving the target a larger
+   flex-shrink instead still takes a fraction of a pixel from the name, enough
+   to cut it. A cut row is shown whole on hover by #treePop */
 #tree li > div { display: flex; align-items: center; gap: 4px; height: 20px; white-space: nowrap; border-radius: 4px; }
 #tree li > div:hover { background: var(--raise); }
 #tree .tw { width: 1.2em; flex: none; text-align: center; cursor: pointer; color: var(--ink2); background: none; border: 0; padding: 0; }
 #tree .tn { cursor: pointer; background: none; border: 0; padding: 0 2px; text-align: left; }
 #tree .tn, #tree .alias { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #tree .tn { flex: 0 1 auto; }
-#tree .alias { flex: 0 1000 auto; min-width: 3.5em; }
+#tree .alias { flex: 1 1 0; max-width: max-content; }
 #tree .n { flex: none; padding-left: 4px; }
 /* A SEEALSO link's 'See also - ' prefix, drawn short beside it (buildTree) */
 .seearr { flex: none; padding-left: 2px; color: var(--see); cursor: pointer; }

@@ -40,6 +40,9 @@ See these documents for more detail:
   `AUTOTITLE=@BaseName`. It is now left untitled, and listed in the `.err` file
   ([REQ-17], [TAG-06])
 * A failed file whose `NAME` was too long lost it in the `.err` file ([REQ-08])
+* WebSIL: in the tag tree, a link's own name was cut short though its target
+  could still give way. The target is now cut first, down to 8 characters
+  ([WEB-21], [WEB-46])
 
 ### Internal
 

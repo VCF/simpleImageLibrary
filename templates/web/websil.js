@@ -28,6 +28,8 @@
    * with. Keep in step with _silSeeAlsoPrefix in src/tags.sh.
    */
   const SEE_ALSO_PREFIX = 'See also - ';
+  /** Characters of a link's target its tag tree row always shows (WEB-21). */
+  const LINK_KEEP = 8;
   /**
    * Characters SIL doesn't allow in an image name (REQ-16): it allows tag
    * letters, digits, space and _ - . , + = @ % ^. Keep in step with
@@ -4045,6 +4047,31 @@
   // -------------------------------------------------------------- tag tree
 
   /**
+   * Make a function that writes a link's target in its tag tree row, with the
+   * least width it can be cut to: its →, LINK_KEEP characters and the …, or
+   * all of a shorter target (WEB-21). The width is set in em, to follow the
+   * tree's font size.
+   * @returns {function(HTMLElement, string): void} Takes the row's target
+   *   element and the target tag
+   */
+  function linkTargetWriter() {
+    const css = getComputedStyle($('tree'));
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.font = `italic ${css.fontSize} ${css.fontFamily}`;
+    const width = (text) => pen.measureText(text).width;
+    return (el, target) => {
+      const whole = '→ ' + target;
+      const kept = '→ ' + [...target].slice(0, LINK_KEEP).join('');
+      el.className = 'alias';
+      el.textContent = whole;
+      // The … is measured apart, as the browser draws it so, without kerning.
+      // Rounded up, as a hair too narrow would cut one character more
+      const least = Math.ceil(Math.min(width(whole), width(kept) + width('…')) + 0.5);
+      el.style.minWidth = least / parseFloat(css.fontSize) + 'em';
+    };
+  }
+
+  /**
    * Build the tag tree panel from the tags, aliases and SEEALSO links. A
    * tag's SEEALSO links come first among its entries, sorted by name, then
    * the tags below it; a click on one jumps to its target (jumpToTreeTag).
@@ -4074,6 +4101,7 @@
       (cut < 0 ? root : place(link.slice(0, cut))).see.push({ name: link.slice(cut + 1), target });
     }
 
+    const writeTarget = linkTargetWriter();
     const list = (node, depth) => {
       const ul = document.createElement('ul');
       const sees = [...node.see].sort((a, b) => a.name.localeCompare(b.name));
@@ -4095,8 +4123,7 @@
         name.textContent = s.name.startsWith(SEE_ALSO_PREFIX) ? s.name.slice(SEE_ALSO_PREFIX.length) : s.name;
         name.setAttribute('aria-label', s.name);
         const n = document.createElement('span');
-        n.className = 'alias';
-        n.textContent = '→ ' + s.target;
+        writeTarget(n, s.target);
         const arrow = glyph('seearr', '↪');
         row.append(tw, arrow, name, n);
         li.append(row);
@@ -4124,7 +4151,7 @@
         if (k.alias) name.dataset.alias = k.alias;
         name.textContent = k.name;
         const n = document.createElement('span');
-        if (k.alias) { n.className = 'alias'; n.textContent = '→ ' + k.alias; }
+        if (k.alias) writeTarget(n, k.alias);
         else { n.className = 'n'; n.textContent = (tagCount.get(k.path.toLowerCase()) || 0).toLocaleString(); }
         row.append(tw, name, n);
         li.append(row);

@@ -103,6 +103,21 @@ window.SIL_DATA.seeAlso.push(['Meme/See also - Dog', 'Animal/Dog'],
   ['Meme/See also - Cat', 'Animal/Cat'], ['Animal/Dog/See also - Meme', 'Meme']);
 """
 
+# LINK aliases and a SEEALSO link added to lib's data, whose names and targets
+# don't both fit a tag tree row (WEB-21): names that leave the target room, a
+# name that leaves it less than its least, and one with a target of 8 characters
+LONGLINKS = """\
+{
+  const d = window.SIL_DATA, long = 'Meme/Working Dogs Pulling a Sled Across the Tundra';
+  d.tags.push(long, 'Reptiles');
+  d.aliases.push(['Funny Dogs', long], ['Funny Dogs and Cats', long],
+    ['Funny Dogs in Winter', long],
+    ['Many Funny Dogs of the Far and Frozen North', long],
+    ['Many Scaly Things of the Warm and Sunny South', 'Reptiles']);
+  d.seeAlso.push(['Reptiles/See also - Sled Dogs', long]);
+}
+"""
+
 # Tags added to lib's data, with images that have no files, for the
 # autocomplete's order (WEB-28): SciFi/Spaceship has 4 images, Space 2 (one
 # its own, one in Space/Galaxy)
@@ -239,7 +254,8 @@ def site(tmp_path_factory):
         replaced, see ALBUMS) and `audio twice` (audio with Zed
         also tagged Animal/Dog, so By Tag shows it twice), `linked` (lib
         with LINK aliases that chain and loop, see LINKED), `seealso` (lib
-        with SEEALSO links, see SEEALSO), `popular` (lib with Space tags
+        with SEEALSO links, see SEEALSO), `longlinks` (lib with links too
+        long for their tag tree rows, see LONGLINKS), `popular` (lib with Space tags
         added, see POPULAR), `crowded` (lib with 40 like-named tags added,
         see CROWDED) and `many` (lib with MANY untagged GIFs from
         2020-01-01 added, far more than a batch of tiles; their files
@@ -317,6 +333,7 @@ def site(tmp_path_factory):
     variant(root, "busy", (r"\Z", "\n" + rows))
     variant(root, "linked", (r"\Z", "\n" + LINKED))
     variant(root, "seealso", (r"\Z", "\n" + SEEALSO))
+    variant(root, "longlinks", (r"\Z", "\n" + LONGLINKS))
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
     variant(root, "crowded", (r"\Z", "\n" + CROWDED))
     rows = (f"for (let i = 0; i < {MANY}; i++) window.SIL_DATA.images.push("

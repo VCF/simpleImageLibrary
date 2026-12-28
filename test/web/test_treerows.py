@@ -3,8 +3,9 @@ hover when cut short.
 
 The test library's tree is Animal/{Cat,Dog}, Meme and the LINK alias
 Funny -> Meme; see MANIFEST in conftest.py. `seealso` adds SEEALSO links
-in Meme and Animal/Dog (see SEEALSO there). Long names are made by
-rewriting an entry's text in the page, as no fixture needs one.
+in Meme and Animal/Dog (see SEEALSO there), and `longlinks` links whose
+names and targets don't both fit (see LONGLINKS). Other long names are made
+by rewriting an entry's text in the page.
 """
 
 import pytest
@@ -84,15 +85,113 @@ def test_a_long_name_stays_on_one_line_in_its_level(page):
     assert right(count) <= right("#tree")
 
 
+# For a link's row, by its name button: the widths the name and target are
+# drawn at and would need whole, and the width of the target's least text. The
+# … is measured apart, as the browser draws it unkerned
+LINK_WIDTHS = """
+const name = document.querySelector(arguments[0]), to = name.parentElement.querySelector('.alias');
+const drawn = (e) => e.getBoundingClientRect().width;
+const needs = (e, text) => {
+  const c = e.cloneNode(true);
+  if (text) c.textContent = text;
+  c.style.cssText = 'flex: none; min-width: 0; max-width: none; position: absolute';
+  e.parentElement.append(c);
+  const w = drawn(c);
+  c.remove();
+  return w;
+};
+return {name: drawn(name), nameWhole: needs(name), to: drawn(to), toWhole: needs(to),
+  toLeast: needs(to, to.textContent.slice(0, 10)) + needs(to, '…')};
+"""
+
+LONG_NAMES = ("Funny Dogs", "Funny Dogs and Cats", "Funny Dogs in Winter")
+TOO_LONG_NAME = "Many Funny Dogs of the Far and Frozen North"
+SHORT_TARGET = "Many Scaly Things of the Warm and Sunny South"
+
+
+def link_widths(page, css):
+    """How wide a link's name and target are drawn in the tree.
+
+    Args:
+        page: The WebSIL fixture, with the tree open.
+        css: CSS selector of the link's name button.
+
+    Returns:
+        dict: name and to (the target) as drawn, nameWhole and toWhole as
+        they need to be shown whole, and toLeast, the width of `→`, 8
+        characters and `…`. All in pixels.
+    """
+    return page.driver.execute_script(LINK_WIDTHS, css)
+
+
+def check_link_rows(page):
+    """Assert that every long link's target is cut before its name.
+
+    Args:
+        page: The WebSIL fixture on `longlinks`, with the tree shown.
+
+    Returns:
+        None
+    """
+    # Even a fraction of a pixel short, the browser cuts a name
+    for name in LONG_NAMES:
+        w = link_widths(page, f'#treeBody .tn[data-path="{name}"]')
+        assert w["name"] >= w["nameWhole"], name
+        assert w["toLeast"] <= w["to"] < w["toWhole"], name
+    w = link_widths(page, f'#treeBody .tn[data-path="{TOO_LONG_NAME}"]')
+    assert w["name"] < w["nameWhole"]
+    assert w["toLeast"] <= w["to"] <= w["toLeast"] + 3
+    # A target of 8 characters is whole, though the name is cut
+    w = link_widths(page, f'#treeBody .tn[data-path="{SHORT_TARGET}"]')
+    assert w["name"] < w["nameWhole"]
+    assert w["to"] >= w["toWhole"]
+
+
 def test_a_long_target_gives_way_before_the_name(page):
-    page.open("tree=open")
+    page.open("tree=open", library="longlinks")
     page.wait_count("3")
-    target = ROW.format("Funny") + " > .alias"
-    lengthen(page, target, "→ Meme/" + LONG)
-    assert is_cut(page, target)
-    assert not is_cut(page, '#treeBody .tn[data-path="Funny"]')
-    # It keeps a few characters
-    assert box(page, target)[2] >= 30
+    check_link_rows(page)
+
+
+@pytest.mark.req("WEB-46")
+def test_the_full_view_s_tree_cuts_targets_before_names(page):
+    page.open(library="longlinks")
+    page.wait_count("3")
+    page.el("#grid .tile img").click()
+    page.wait(lambda d: page.visible("#lbTreeBtn"))
+    page.el("#lbTreeBtn").click()
+    page.wait(lambda d: page.visible("#treeBody"))
+    check_link_rows(page)
+
+
+def test_a_marked_name_is_whole_too(page):
+    # A required tag's name is bold, so wider
+    page.open("tree=open", library="longlinks")
+    page.wait_count("3")
+    name = '#treeBody .tn[data-path="Funny Dogs in Winter"]'
+    page.el(name).click()
+    page.wait(lambda d: "in" in page.el(name).get_attribute("class").split())
+    w = link_widths(page, name)
+    assert w["name"] >= w["nameWhole"]
+
+
+def test_a_seealso_link_s_target_gives_way_before_its_name(page):
+    page.open("tree=open", library="longlinks")
+    page.wait_count("3")
+    page.el("#expandBtn").click()
+    w = link_widths(page, '#treeBody .tn[data-link="Reptiles/See also - Sled Dogs"]')
+    assert w["name"] >= w["nameWhole"]
+    assert w["toLeast"] <= w["to"] < w["toWhole"]
+
+
+def test_a_link_s_cut_row_is_shown_whole_on_hover(page):
+    page.open("tree=open", library="longlinks")
+    page.wait_count("3")
+    row = page.el(f'#treeBody .tn[data-path="{TOO_LONG_NAME}"]')
+    ActionChains(page.driver).move_to_element(row).perform()
+    page.wait(lambda d: page.visible("#treePop"))
+    assert not is_cut(page, "#treePop .tn")
+    assert not is_cut(page, "#treePop .alias")
 
 
 def test_each_level_is_indented_10px(page):

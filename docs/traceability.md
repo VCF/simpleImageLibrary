@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1555 tests (1122 BATS, 433 browser), 0 without a requirement tag. Requirements 82/82 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1559 tests (1122 BATS, 437 browser), 0 without a requirement tag. Requirements 82/82 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
@@ -74,7 +74,7 @@ None.
 | WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
 | WEB-19 | Tag filters | 14 | web 1, web/test_gather 3, web/test_settings 1, web/test_websil 9 |
 | WEB-20 | Settings in the page's address | 22 | web/test_audio 7, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_websil 6 |
-| WEB-21 | Tag tree | 12 | web/test_treefind 2, web/test_treerows 5, web/test_websil 5 |
+| WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 18 | web/test_gather 14, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 17 | web 2, web/test_menu 9, web/test_websil 6 |
 | WEB-24 | Context menu | 11 | web/test_audio_page 5, web/test_menu 3, web/test_menubar 2, web/test_websil 1 |
@@ -99,7 +99,7 @@ None.
 | WEB-43 | Context menu: menu bar | 22 | web/test_menu 1, web/test_menubar 21 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
-| WEB-46 | Tag tree in the full window view | 32 | web/test_viewtree 32 |
+| WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 
 ## Parameters
 
@@ -127,8 +127,8 @@ None.
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 23 |  |
-| LIBRARY | 346 |  |
-| LINK | 64 |  |
+| LIBRARY | 351 |  |
+| LINK | 65 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
