@@ -4463,17 +4463,22 @@ one: no tab loses, or brings back, another's changes ([TECH-03](#tech-03))
   change and saves. So does making the manifest, to download or copy
 * Existing rules then apply across tabs as within one: the latest of two
   opposite changes stands, whichever tab each was made in
+* A control does what it showed when clicked, eg a recent tag without a tick
+  adds the tag, even if another tab has queued that since. It is then not queued
+  twice, nor undone. A name box left as it opened queues nothing
 * A change taken off the queue in one tab is gone from all, and doesn't come
   back when another tab saves
 * A tab shows another's changes (badge, tiles, info line, tag tree, and the
-  queued changes dialog if open) as they are saved, and on regaining focus, in
+  context menu and queued changes dialog if open) as they are saved, and on regaining focus, in
   case the browser doesn't announce them for `file://` pages. This moves neither
   scroll, selection, filters nor text being typed
 * A queued image that a tab's data lacks, eg one queued in a tab with newer data,
   stays in the queue, the badge's count and the manifest. Only loading a page
   drops changes as done or lost, as only then is its data the newest built
 * If the browser refuses to save the queue (storage off or full), the tab keeps
-  its own copy, and doesn't replace it with an older saved one
+  its own copy, and doesn't replace it with an older saved one. Once it can save
+  again, its copy replaces the saved one, with anything other tabs saved in
+  between. Accepted, as it is rare, and the two can't be told apart by age
 * A tab opened with an earlier WebSIL knows none of this, and must be reloaded
   after an update
 * Tabs share the queue when they have the same browser, profile and library

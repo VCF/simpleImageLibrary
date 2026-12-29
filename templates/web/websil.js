@@ -365,12 +365,22 @@
    * its images, in KB ('' for the library's own). NAME names one image (REQ-16), '' removing its name.
    * Tag tree changes (TREE_OPS, WEB-41) have no tags or hashes: see
    * TreeChange.
+   * A copy of the queue saved in the browser, which every tab of the library
+   * shares (WEB-48): syncQueue refreshes it before each use.
    * @type {({op: ('TAG'|'UNTAG'|'NAME'|'COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF'),
    *     tags: string[], hashes: string[], at: ?number, shrink: ?string, name: ?string}|TreeChange)[]}
    */
   let pending = [];
   let pendingHashes = new Set();
+  /** The saved queue's text as this tab last read or wrote it, null for none. */
+  let queueSeen = null;
+  /** What is saved beside the queue, kept when saving it, eg by a newer WebSIL. */
+  let queueRest = {};
+  /** The browser refused this tab's last save, so its copy is newer than the saved queue. */
+  let queueUnsaved = false;
   let lbIndex = -1;
+  /** How long after Discard is confirmed to look for other tabs' saves, in ms. */
+  const DISCARD_WAIT = 50;
   /** Slideshow delays offered, in seconds; `,` and `.` move along these. */
   const SLIDE_DELAYS = [1, 3, 5, 10, 15, 30, 60];
   const SLIDE_DEFAULT = SLIDE_DELAYS.indexOf(5);
@@ -409,6 +419,8 @@
   let menuHashes = [];
   /** @type {?Img} The image right-clicked, which the menu can open in a new tab. */
   let menuImage = null;
+  /** What the tag menu's name box last showed of the queue: text still the same is not queued. */
+  let menuName = '';
   /** The view position of the tile right-clicked, or of the full window view's image. */
   let menuIndex = -1;
   /** @type {?TreeEntry} The tag tree entry the tree menu acts on (WEB-40). */
@@ -2609,12 +2621,11 @@
     // Keep focus off the button, so Space still starts or pauses the slideshow
     b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', () => {
+      syncQueue();
       if (adding) unqueueTag('TAG', im.hash, tag);
       else if (queued) unqueueTag('UNTAG', im.hash, tag);
-      else queueTag('UNTAG', [im.hash], tag);
-      savePending();
-      refreshTiles();
-      showLightbox();
+      else if (!untagEntry(im.hash, tag)) queueTag('UNTAG', [im.hash], tag);
+      queueShown();
     });
     el.append(b);
     return el;
@@ -2790,19 +2801,21 @@
    * queued, or why a name was refused; says nothing if nothing changed.
    * @param {Img} im
    * @param {string} text - Name as typed; blank removes the image's name
+   * @param {string} shown - What the name box opened with. Text still the
+   *     same queues nothing, as another tab may have queued a name since
    * @returns {boolean} False if the name was refused
    */
-  function queueName(im, text) {
+  function queueName(im, text, shown) {
+    if (text === shown) return true;
     const { name, problem } = cleanName(text);
     if (problem) { toast(`Name not queued: ${problem}`); return false; }
+    syncQueue();
     if (name === (queuedName(im) ?? im.name)) return true;
     pending = pending.filter((p) => !(p.op === 'NAME' && p.hashes[0] === im.hash));
     if (name !== im.name) pending.push({ op: 'NAME', tags: [], hashes: [im.hash], name });
     toast(name === im.name ? 'Name change unqueued'
       : name ? `Queued: name this image ${name}` : 'Queued: remove this image\'s name');
-    savePending();
-    refreshTiles();
-    if (!$('lightbox').hidden) showLightbox();
+    queueShown();
     return true;
   }
 
@@ -2877,6 +2890,7 @@
     const input = document.createElement('input');
     input.className = 'lbnameedit';
     input.value = queuedName(im) ?? im.name;
+    const shown = input.value;
     input.placeholder = 'Provide optional name';
     input.autocomplete = 'off';
     input.spellcheck = false;
@@ -2885,7 +2899,7 @@
     const finish = (save) => {
       if (done) return;
       done = true;
-      if (save) queueName(im, input.value);
+      if (save) queueName(im, input.value, shown);
       renderCaption();
     };
     // Its keys are its own, not the full window view's
@@ -2893,7 +2907,7 @@
       e.stopPropagation();
       if (e.key === 'Enter') {
         e.preventDefault();
-        if (queueName(im, input.value)) { done = true; renderCaption(); }
+        if (queueName(im, input.value, shown)) { done = true; renderCaption(); }
       } else if (e.key === 'Escape') {
         e.preventDefault();
         finish(false);
@@ -3773,13 +3787,9 @@
       b.type = 'button';
       b.dataset.tag = t;
       b.textContent = t;
-      if (isFieldTag(t)) { b.classList.add('field'); b.title = previewLines(t, hashes); }
-      if (menuHasTag(t)) {
-        b.classList.add('has');
-        b.title = 'Click to remove this tag' + (b.title ? '\n' + b.title : '');
-        b.prepend(glyph('tick', '✓ '));
-      }
-      b.addEventListener('click', () => menuToggle(t));
+      b.classList.toggle('field', isFieldTag(t));
+      tickRecent(b);
+      b.addEventListener('click', () => menuToggle(t, b.classList.contains('has')));
       return b;
     });
     if (!recent.length) {
@@ -3790,7 +3800,7 @@
     }
     $('tmRecent').replaceChildren(...recent);
     $('tmInput').value = '';
-    $('tmName').value = queuedName(im) ?? im.name;
+    menuName = $('tmName').value = queuedName(im) ?? im.name;
     $('tmName').title = hashes.length > 1 ? 'Names the image clicked, not the selection' : '';
     menu.hidden = false;
     const first = $('tmRecent').querySelector('button') || $('tmInput');
@@ -3803,6 +3813,37 @@
     menu.style.left = fit(x - r.width / 2, r.width, window.innerWidth) + 'px';
     menu.style.top = fit(y - (f.top - r.top + f.height / 2), r.height, window.innerHeight) + 'px';
     if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
+  }
+
+  /**
+   * Tick a recent tag of the tag menu, or not, by the queue as it is
+   * (menuHasTag), with its tooltip.
+   * @param {HTMLElement} b - The tag's button
+   * @returns {void}
+   */
+  function tickRecent(b) {
+    const t = b.dataset.tag, has = menuHasTag(t);
+    b.querySelector('.tick')?.remove();
+    b.classList.toggle('has', has);
+    if (has) b.prepend(glyph('tick', '✓ '));
+    b.title = [has ? 'Click to remove this tag' : '', isFieldTag(t) ? previewLines(t, menuHashes) : '']
+      .filter(Boolean).join('\n');
+  }
+
+  /**
+   * Show another tab's queued changes in the tag menu, if open (WEB-48):
+   * its ticks, its name box unless in use, and the gear menu's arrows.
+   * @returns {void}
+   */
+  function refreshTagMenu() {
+    if ($('tagMenu').hidden || !menuImage) return;
+    popRecentTag(null);
+    for (const b of $('tmRecent').querySelectorAll('button')) tickRecent(b);
+    const box = $('tmName');
+    if (box.value === menuName && document.activeElement !== box) {
+      menuName = box.value = queuedName(menuImage) ?? menuImage.name;
+    }
+    if (!$('tmGearMenu').hidden) openGearMenu(document.activeElement?.dataset.tag);
   }
 
   /**
@@ -3976,7 +4017,7 @@
   function closeTagMenu(keepName = true) {
     if ($('tagMenu').hidden) return;
     closeGearMenu();
-    if (keepName !== false && menuImage) queueName(menuImage, $('tmName').value);
+    if (keepName !== false && menuImage) queueName(menuImage, $('tmName').value, menuName);
     $('tagMenu').hidden = true;
     popRecentTag(null);
     $('tmInput').blur();
@@ -3998,15 +4039,17 @@
    * Act on a recent tag clicked (WEB-25), and close the tag menu. A ticked
    * one is removed from every image the menu targets: a queued addition is
    * unqueued, and a tag the image has is queued for removal. Any other is
-   * added to the images without it, a queued removal being unqueued.
+   * added to the images without it, a queued removal being unqueued. The
+   * tick shown decides which, whatever another tab has queued since.
    * @param {string} tag
+   * @param {boolean} ticked - Whether the menu showed it ticked
    * @returns {void}
    */
-  function menuToggle(tag) {
+  function menuToggle(tag, ticked) {
     const hashes = menuHashes;
-    const ticked = menuHasTag(tag);
     closeTagMenu();
     if (!hashes.length) return;
+    syncQueue();
     // Sorted before any change, as each changes how files stand
     const standing = (s) => hashes.filter((h) => tagStanding(h, tag) === s);
     const undo = standing(ticked ? 'adding' : 'removing');
@@ -4016,6 +4059,10 @@
     if (change.length && !ticked) noteRecent([tag]);
     const add = (list) => `add ${tag} to ${targetWords(list)}`;
     const remove = (list) => `remove ${tag} from ${targetWords(list)}`;
+    if (!undo.length && !change.length) {
+      toast('Already done in another tab: ' + (ticked ? remove : add)(hashes));
+      return;
+    }
     const said = [];
     if (undo.length) said.push('Unqueued: ' + (ticked ? add : remove)(undo));
     if (change.length) said.push('Queued: ' + (ticked ? remove : add)(change) + (ticked ? '' : leftOutNote([tag], change)));
@@ -4035,6 +4082,7 @@
     closeTagMenu();
     if (!tag || !hashes.length) return;
     if (OP_TAGS[tag]) { queueOpTag(tag, hashes); return; }
+    syncQueue();
     queueTag('TAG', hashes, tag);
     noteRecent([tag]);
     toast(`Queued: add ${tag} to ${targetWords(hashes)}` + leftOutNote([tag], hashes), isFieldTag(tag) ? 4000 : undefined);
@@ -4065,6 +4113,7 @@
     const gif = gifHashes(op, hashes);
     if (gif && !gif.hashes.length) { toast(gif.note); return; }
     if (gif) hashes = gif.hashes;
+    syncQueue();
     const added = queueOp(op, hashes);
     if (!added.length) { toast('Already queued: ' + tag); return; }
     const n = gif ? `${added.length.toLocaleString()} ${added.length === 1 ? 'image' : 'images'}` : targetWords(added);
@@ -4157,6 +4206,7 @@
    * @returns {void}
    */
   function unqueueOp(op, hash) {
+    syncQueue();
     for (const p of pending) if (p.op === op) p.hashes = p.hashes.filter((h) => h !== hash);
     pending = pending.filter(hasWork);
     queueShown();
@@ -4513,7 +4563,8 @@
    * (WEB-46), as the info line's chips do: queue adding it, unqueue that,
    * queue removing it, or unqueue that, keeping it. A tag toggles itself, a
    * LINK alias queues its own name (as the context menu would), a SEEALSO
-   * link toggles its target. A reserved tag does nothing.
+   * link toggles its target. A reserved tag does nothing. The entry's color
+   * decides which, whatever another tab has queued since.
    * @param {HTMLElement} b - The entry's name button, button.tn
    * @returns {void}
    */
@@ -4522,13 +4573,15 @@
     const tag = b.dataset.link !== undefined ? b.dataset.target : b.dataset.path;
     if (!im || !tag || reservedTop(tag) || reservedTop(tagKey(tag))) return;
     const k = keyFor(im, tag);
+    const on = b.classList.contains('vadd') || (b.classList.contains('vhas') && !b.classList.contains('vgone'));
+    syncQueue();
     // Remove by the file's own spelling, as the info line's × does
     const own = im.tags.find((t) => tagKey(t) === k);
     if (own) {
-      if (untagEntry(im.hash, own)) unqueueTag('UNTAG', im.hash, own);
-      else queueTag('UNTAG', [im.hash], own);
-    } else if (queuedTags(im).some((t) => keyFor(im, t) === k)) unqueueTag('TAG', im.hash, tag);
-    else {
+      if (!on) unqueueTag('UNTAG', im.hash, own);
+      else if (!untagEntry(im.hash, own)) queueTag('UNTAG', [im.hash], own);
+    } else if (on) unqueueTag('TAG', im.hash, tag);
+    else if (!queuedTags(im).some((t) => keyFor(im, t) === k)) {
       queueTag('TAG', [im.hash], tag);
       noteRecent([tag]);
     }
@@ -5038,6 +5091,7 @@
   function queueTree(change, note = '') {
     const l = (s) => s.toLowerCase();
     const adds = (p) => p.op === 'SEEALSO' && !p.target.startsWith('!');
+    syncQueue();
     pending = pending.filter((p) => !(isTreeChange(p) && p.op === change.op &&
       p.kind === change.kind && l(p.src) === l(change.src) &&
       (!adds(change) || l(p.target) === l(change.target))));
@@ -5052,7 +5106,9 @@
    * @returns {void}
    */
   function unqueueTree(entry) {
+    syncQueue();
     const gone = treeChangesFor(entry);
+    if (!gone.length) { toast('Already unqueued in another tab'); return; }
     pending = pending.filter((p) => !gone.includes(p));
     savePending();
     toast('Unqueued: ' + gone.map(treeLine).join(', '));
@@ -5307,21 +5363,84 @@
   // ------------------------------------------------------- queued changes
 
   /**
-   * Save queued changes in the browser, so a reload doesn't lose them,
-   * offer the tags they add in autocomplete, and mark the tree entries
-   * with a queued change.
+   * How many changes are queued, as the badge gives it: an image once for
+   * each entry naming it, and a tree change as one (WEB-41).
+   * @returns {number}
+   */
+  function pendingTotal() {
+    return pending.reduce((sum, p) => sum + (isTreeChange(p) ? 1 : p.hashes.length), 0);
+  }
+
+  /**
+   * Read the saved queue into this tab's copy, if it differs from what the
+   * tab last read or wrote. Nothing saved is an empty queue. Storage the
+   * browser won't read, or a copy it wouldn't save (queueUnsaved), leaves
+   * the copy as it is.
+   * @returns {boolean} Whether the copy was replaced
+   */
+  function readQueue() {
+    if (queueUnsaved) return false;
+    let text;
+    try { text = localStorage.getItem(storeKey); } catch (e) { return false; }
+    if (text === queueSeen) return false;
+    queueSeen = text;
+    let saved = null;
+    try { saved = JSON.parse(text); } catch (e) { /* unreadable, so empty */ }
+    ({ pending = [], ...queueRest } = saved || {});
+    return true;
+  }
+
+  /**
+   * Take up changes other tabs made to the queue (WEB-48), and show them.
+   * Every action that changes the queue, or acts on what it holds, calls
+   * this first, so that its save holds their changes too. Nothing is
+   * dropped as done or lost here: only loadPending does that, as only a
+   * page just loaded is sure to have the newest data.
+   * @returns {void}
+   */
+  function syncQueue() {
+    if (!readQueue()) return;
+    showQueueMarks();
+    refreshTiles();
+    refreshTagMenu();
+    if (!$('lightbox').hidden) {
+      // Redrawing the info line would end a name being typed in it
+      if (!$('lbCaption').querySelector('.lbnameedit')) showLightbox();
+      else if (document.body.classList.contains('fvtree')) renderViewTreeMarks(view[lbIndex]);
+    }
+    if ($('pendingDlg').open) refreshPendingDlg();
+  }
+
+  /**
+   * Save this tab's copy of the queue in the browser, for a reload and the
+   * library's other tabs, and show it (showQueueMarks). The caller has
+   * called syncQueue before making its change.
    * @returns {void}
    */
   function savePending() {
+    showQueueMarks();
+    const text = JSON.stringify({ ...queueRest, pending });
+    if (text === queueSeen && !queueUnsaved) return;
+    try {
+      localStorage.setItem(storeKey, text);
+      queueSeen = text;
+      queueUnsaved = false;
+    } catch (e) { queueUnsaved = true; /* storage off or full */ }
+  }
+
+  /**
+   * Show the queue in the badge and its tooltip, offer the tags it adds in
+   * autocomplete, and mark the tree entries with a queued change.
+   * @returns {void}
+   */
+  function showQueueMarks() {
     pendingHashes = new Set(pending.flatMap((p) => p.hashes || []));
-    // A tree change counts as one (WEB-41)
-    const n = pending.reduce((sum, p) => sum + (isTreeChange(p) ? 1 : p.hashes.length), 0);
+    const n = pendingTotal();
     $('pendingCount').textContent = n.toLocaleString();
     $('pendingCount').classList.toggle('on', n > 0);
     $('pendingBtn').dataset.tip = n ? `Queued changes (${n.toLocaleString()})` : 'Queued changes';
     refreshVocab();
     renderTreeQueued();
-    try { localStorage.setItem(storeKey, JSON.stringify({ pending })); } catch (e) { /* private mode */ }
   }
 
   /**
@@ -5339,8 +5458,8 @@
    * @returns {void}
    */
   function loadPending() {
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(storeKey) || '{}').pending || []; } catch (e) { saved = []; }
+    readQueue();
+    let saved = pending;
     const tree = saved.filter(isTreeChange);
     const done = treeChangesDone(tree);
     saved = saved.filter((p) => !isTreeChange(p));
@@ -5415,6 +5534,7 @@
     const gif = ops.length ? gifHashes(OP_TAGS[ops[0]].op, hashes) : null;
     if (gif && !gif.hashes.length) { toast(gif.note); return; }
     const done = [];
+    syncQueue();
     if (tags.length) {
       cancelOpposite(op, hashes, tags);
       pending.push({ op, tags, hashes, at: tags.some(isFieldTag) ? Date.now() / 1000 : undefined });
@@ -5662,6 +5782,57 @@
    * @returns {void}
    */
   function showPending() {
+    syncQueue();
+    renderPendingDlg();
+    $('pendingDlg').showModal();
+  }
+
+  /**
+   * Show another tab's queued changes in the open dialog: only the
+   * manifest and the note on operations, keeping the manifest's scroll and
+   * selection, unless the queue is now empty, or was.
+   * @returns {void}
+   */
+  function refreshPendingDlg() {
+    const text = $('manifestText');
+    if (!text || !pending.length) { renderPendingDlg(); return; }
+    const { scrollTop, selectionStart, selectionEnd } = text;
+    text.value = manifestText();
+    text.setSelectionRange(selectionStart, selectionEnd);
+    text.scrollTop = scrollTop;
+    $('utilNote').replaceWith(utilityNote());
+  }
+
+  /**
+   * Empty the queue, for every tab, once the user confirms it. If another
+   * tab changed it while that was asked, nothing is discarded, and it asks
+   * again (WEB-48).
+   * @param {boolean} [again=false] - It changed since it was last asked
+   * @returns {void}
+   */
+  function discardPending(again = false) {
+    syncQueue();
+    if (!pending.length) return;
+    const n = pendingTotal(), asked = queueSeen;
+    if (!confirm((again ? 'The queue has changed, so nothing was discarded.\n\n' : '') +
+      `Discard ${n === 1 ? 'the 1 queued change' : `all ${n.toLocaleString()} queued changes`}? ` +
+      'This includes any from other tabs.')) return;
+    // The question holds up this tab, so let it hear of other tabs' saves
+    setTimeout(() => {
+      syncQueue();
+      if (queueSeen !== asked) { discardPending(true); return; }
+      pending = [];
+      savePending();
+      refreshTiles();
+      $('pendingDlg').close();
+    }, DISCARD_WAIT);
+  }
+
+  /**
+   * Fill the queued changes dialog for the queue as it is.
+   * @returns {void}
+   */
+  function renderPendingDlg() {
     const body = $('pendingBody');
     body.replaceChildren();
     if (!pending.length) {
@@ -5669,7 +5840,6 @@
         'To have SIL copy, move, remove, refetch or export them as GIF, add the tag SILCOPY, SILMOVE, SILREMOVE, SILREFETCH or SILMAKEGIF. ' +
         'To name an image, use the box at the top of its right-click menu, or click its name in the full window view (its hash, with I for the extended info line), or press \' there. ' +
         'To rename, map, link or remove a tag, right-click it in the tag tree.</p>';
-      $('pendingDlg').showModal();
       return;
     }
     const name = manifestName();
@@ -5690,21 +5860,20 @@
     $('utilNote').replaceWith(utilityNote());
     $('manifestText').value = manifestText();
     $('dlBtn').addEventListener('click', () => {
+      syncQueue();
+      // Emptied in another tab: the dialog now says so
+      if (!pending.length) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([manifestText()], { type: 'text/plain' }));
       a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
-    $('copyBtn').addEventListener('click', (e) => copyText(manifestText(), e.currentTarget));
-    $('clearBtn').addEventListener('click', () => {
-      if (!confirm('Discard every queued change?')) return;
-      pending = [];
-      savePending();
-      refreshTiles();
-      $('pendingDlg').close();
+    $('copyBtn').addEventListener('click', (e) => {
+      syncQueue();
+      if (pending.length) copyText(manifestText(), e.currentTarget);
     });
-    $('pendingDlg').showModal();
+    $('clearBtn').addEventListener('click', () => discardPending());
   }
 
   /**
@@ -6980,7 +7149,7 @@
     $('tmName').addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      if (menuImage && queueName(menuImage, $('tmName').value)) closeTagMenu();
+      if (menuImage && queueName(menuImage, $('tmName').value, menuName)) closeTagMenu();
     });
     attachComplete($('tmInput'), {
       onPick: menuPick,
@@ -7370,6 +7539,11 @@
     });
 
     window.addEventListener('focus', refreshStamp);
+    // Other tabs' queued changes (WEB-48): as saved, and on focus, as a
+    // browser may not announce saves between file:// pages. A null key is
+    // the storage being cleared
+    window.addEventListener('storage', (e) => { if (e.key === storeKey || e.key === null) syncQueue(); });
+    window.addEventListener('focus', syncQueue);
   }
 
   /**

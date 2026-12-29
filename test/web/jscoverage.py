@@ -147,9 +147,17 @@ class JsCoverage:
         self.called = set()
         self.ran = bytearray()
         if driver:
-            driver.execute_cdp_cmd("Profiler.enable", {})
-            driver.execute_cdp_cmd(
-                "Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
+            self.start()
+
+    def start(self):
+        """Start counting in the browser's current tab, which each tab needs.
+
+        Returns:
+            None
+        """
+        self.driver.execute_cdp_cmd("Profiler.enable", {})
+        self.driver.execute_cdp_cmd(
+            "Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
 
     def take(self):
         """Add the current page's counts, which V8 then resets.

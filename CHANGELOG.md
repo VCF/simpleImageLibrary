@@ -14,6 +14,26 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Changed
+
+* WebSIL: Discard all changes gives the number of changes, and says that it
+  includes those from other tabs. If the queue changed while it was asking,
+  nothing is discarded, and it asks again ([WEB-32], [WEB-48])
+
+### Fixed
+
+* WebSIL: several tabs of one library now share one queue of changes. Before,
+  each saved its own copy over the others', losing their changes and bringing
+  back ones already discarded. A tab shows changes made in another, in its
+  badge, tiles, info line, tag tree, menus and queued changes dialog. Reload tabs
+  opened before updating ([WEB-23], [WEB-48])
+
+### Internal
+
+* Requirements for several tabs at once, and for concurrent use of a library
+  ([WEB-48], [TECH-03])
+* Browser tests with two tabs, in `test/web/test_tabs.py` ([WEB-48])
+
 ## 2.17.0 - 2026-12-28
 
 Not released: a version tag only.
@@ -785,6 +805,7 @@ The initial release.
 [TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
 [TECH-02]: docs/requirements.md#tech-02
+[TECH-03]: docs/requirements.md#tech-03
 [WEB-01]: docs/requirements.md#web-01
 [WEB-03]: docs/requirements.md#web-03
 [WEB-04]: docs/requirements.md#web-04
@@ -815,4 +836,5 @@ The initial release.
 [WEB-45]: docs/requirements.md#web-45
 [WEB-46]: docs/requirements.md#web-46
 [WEB-47]: docs/requirements.md#web-47
+[WEB-48]: docs/requirements.md#web-48
 [UI-03]: docs/requirements.md#ui-03

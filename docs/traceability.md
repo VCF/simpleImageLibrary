@@ -8,12 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1588 tests (1122 BATS, 466 browser), 0 without a requirement tag. Requirements 83/85 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1610 tests (1122 BATS, 488 browser), 0 without a requirement tag. Requirements 85/85 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
-- Requirement TECH-03 (Concurrency): no test is tagged with it
-- Requirement WEB-48 (Several tabs at once): no test is tagged with it
+None.
 
 ## Requirements
 
@@ -21,7 +20,7 @@ check it. Run one requirement's tests with eg
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 2 | utils 2 |
 | TECH-02 | Testing | 46 | coverage 6, jobs 10, quick 12, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
-| TECH-03 | Concurrency | 0 |  |
+| TECH-03 | Concurrency | 22 | web/test_tabs 22 |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 70 | help 13, params 57 |
@@ -103,7 +102,7 @@ check it. Run one requirement's tests with eg
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
-| WEB-48 | Several tabs at once | 0 |  |
+| WEB-48 | Several tabs at once | 22 | web/test_tabs 22 |
 
 ## Parameters
 
@@ -119,7 +118,7 @@ check it. Run one requirement's tests with eg
 | CHECK | 47 |  |
 | CLEANTREE | 12 |  |
 | CLEANUNDERSCORE | 8 |  |
-| COPY | 46 | CP (2), SILCOPY (13) |
+| COPY | 49 | CP (2), SILCOPY (15) |
 | DUPEPSNR | 9 |  |
 | DUPETAG | 20 |  |
 | FILEFOLDER | 24 |  |
@@ -132,18 +131,18 @@ check it. Run one requirement's tests with eg
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 23 |  |
 | LIBRARY | 354 |  |
-| LINK | 65 |  |
+| LINK | 66 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 25 | MV (1), SILMOVE (7) |
-| NAME | 91 | RENAME (5) |
+| NAME | 95 | RENAME (5) |
 | PREVIEW | 41 |  |
 | REBUILD | 49 |  |
 | REFETCH | 74 |  |
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 40 |  |
+| REMOVE | 41 |  |
 | SEEALSO | 22 |  |
 | SHARED | 12 |  |
 | SHRINK | 94 |  |
@@ -156,11 +155,11 @@ check it. Run one requirement's tests with eg
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 259 | TAGS (8) |
+| TAG | 266 | TAGS (8) |
 | TAGRENAME | 37 | RENAMETAG (17) |
 | THRESHOLD | 19 |  |
 | TOR | 17 | USETOR (3) |
-| UNTAG | 39 | UNTAGS (1) |
+| UNTAG | 41 | UNTAGS (1) |
 | VIDEOFOLDER | 13 |  |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
