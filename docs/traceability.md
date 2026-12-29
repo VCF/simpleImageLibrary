@@ -8,11 +8,12 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1588 tests (1122 BATS, 466 browser), 0 without a requirement tag. Requirements 83/83 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1588 tests (1122 BATS, 466 browser), 0 without a requirement tag. Requirements 83/85 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
-None.
+- Requirement TECH-03 (Concurrency): no test is tagged with it
+- Requirement WEB-48 (Several tabs at once): no test is tagged with it
 
 ## Requirements
 
@@ -20,6 +21,7 @@ None.
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 2 | utils 2 |
 | TECH-02 | Testing | 46 | coverage 6, jobs 10, quick 12, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
+| TECH-03 | Concurrency | 0 |  |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 70 | help 13, params 57 |
@@ -101,6 +103,7 @@ None.
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
+| WEB-48 | Several tabs at once | 0 |  |
 
 ## Parameters
 

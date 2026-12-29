@@ -111,6 +111,54 @@ agent consumption
   refuses even muted playback otherwise. The player's tests run in both its
   modes, custom and native ([WEB-37](#web-37))
 
+<a id="tech-03"></a>
+# TECH-03 Concurrency
+
+Several SIL runs, browser tabs and machines may use one library at once, each
+with its own, perhaps old, view of it. None may lose or misapply another's work
+unnoticed
+
+## Principles
+
+* **Name files by identity.** A saved or handed-over change names a file by its
+  full hash or audio ID, never by its position, name or path, so it reaches that
+  file or none
+* **Reread, change, save.** Whatever keeps shared state rereads it just before
+  changing it, applies only its own change, and saves the result. It never saves
+  a copy read earlier. If the steps can be interrupted by another writer, a lock
+  covers them all ([REQ-12](#req-12))
+* **Old views are expected.** A page or manifest may be days older than the
+  library. A change that can't be named by identity, eg a tag's, records the
+  data it was made from, and the user is told when that is old
+* **Running twice is safe.** A manifest may be run again, or overlap another, so
+  a change already made should have no further effect. Where it can't be so (eg
+  an export, or a file removed then loaded again), its requirement says so
+* **Nothing is lost silently.** A change that can no longer be made is reported,
+  never just dropped
+
+## For new work
+
+* A requirement that adds saved or shared state (a library file, browser storage,
+  a manifest line) says:
+  * Who may read and write it at once: runs, tabs, machines
+  * What happens when two of them change it, and when one of them is stale
+  * Whether an older SIL, or a tab opened before an update, can still read and
+    write it, and what is lost if it does
+* State that one tab or run alone uses is kept there, and not saved
+* Where the last writer wins is acceptable (eg a display setting), the
+  requirement says so, so that it is a choice
+* Shared state has a test with two writers, one of them stale
+
+## Where it stands
+
+| State | Kept safe by |
+| ----- | ------------ |
+| Library files | A lock for each run ([REQ-12](#req-12)) |
+| A library in git, on several machines | Files that merge by line ([REQ-10](#req-10)) |
+| WebSIL's queue and display settings | Reread, change, save ([WEB-48](#web-48)) |
+| WebSIL's recent tags | Nothing: the last tab to add one wins ([WEB-25](#web-25)). Accepted, as only a convenience is lost |
+| Manifest file names | Nothing: two downloaded in one minute share a name ([WEB-32](#web-32)). Accepted, as browsers keep both files, but the command shown may name the other one |
+
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
 
@@ -2501,8 +2549,8 @@ the WEB requirements use them
 * A page can't change the library, so changes made on it are queued, and given
   to the user as a manifest to run with SIL ([WEB-23](#web-23))
 * What the browser keeps, in its local storage, so a reload keeps it:
-  * For each library: the queue ([WEB-23](#web-23)) and the recent tags
-    ([WEB-25](#web-25))
+  * For each library: the queue ([WEB-23](#web-23)), the changes lost from it
+    ([WEB-48](#web-48)) and the recent tags ([WEB-25](#web-25))
   * For every library alike: Tiles ([WEB-17](#web-17)), Layout
     ([WEB-18](#web-18)), Gather tags ([WEB-22](#web-22)), the theme ([WEB-11](#web-11)) and the pixel ratio
     chosen with `P` ([WEB-08](#web-08))
@@ -2511,6 +2559,7 @@ the WEB requirements use them
     opens at the bottom right and at full volume ([WEB-37](#web-37))
   * A browser that refuses local storage (eg some private windows) keeps
     nothing, and the page still works
+  * Tabs open at once share all of it, as [WEB-48](#web-48) says
 
 ## Audio
 
@@ -3126,7 +3175,8 @@ The WEB requirements name the page's parts as follows
 ## The queue
 
 * Queued changes are kept in the browser, for each library, until the data shows
-  them done, so a reload keeps them ([WEB-01](#web-01))
+  them done, so a reload keeps them ([WEB-01](#web-01)). Every tab of a library
+  shares one queue ([WEB-48](#web-48))
 * Adding or removing a tag takes any queued opposite change for that image and
   tag off the queue, so a removal queued before an addition can't outlive it and
   undo it in a later manifest
@@ -3139,7 +3189,8 @@ The WEB requirements name the page's parts as follows
   tag it stands for
 * Names ([WEB-29](#web-29)) and operations ([WEB-27](#web-27)) say when they are
   done
-* A change to an image the data no longer has is dropped
+* A change to an image the data no longer has is dropped, and reported unless the
+  queue explains it ([WEB-48](#web-48))
 * Tag tree changes ([WEB-41](#web-41)) are queue entries of their own, naming
   tags, not images, with their own done detection
 
@@ -3485,7 +3536,8 @@ The WEB requirements name the page's parts as follows
   * Download manifest, as `WebSIL_Manifest_<YYYY-MM-DD>_<HHMM>.txt`
   * Copy to clipboard, which says above the button whether it worked, and if
     not, to select the text and copy it
-  * Discard all changes, after asking to confirm
+  * Discard all changes, after asking to confirm, for every tab
+    ([WEB-48](#web-48))
   * The command to run it, `sil LIBRARY=<library> BUILDWEB ~/Downloads/<file>`,
     to adjust if the browser saves elsewhere, and what to do with copied text
   * With operations queued that need or may want changes before the manifest
@@ -4081,7 +4133,9 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
 
 * Each is a queue entry of its own, naming tags and no images: the operation,
   source and target. A removal is `LINK` or `SEEALSO` with a `!` target, and a
-  see-also rename's target the name after the prefix
+  see-also rename's target the name after the prefix. It also records when the
+  data it was made from was built, as tags may change since
+  ([WEB-48](#web-48))
 * A new change replaces one of the same operation queued for the same entry,
   as the latest is meant, except that `SEEALSO`s to different tags are all
   kept. A new child link ([WEB-40](#web-40)) is an entry of the tag it is made
@@ -4393,3 +4447,92 @@ Files found by text in their name or ID, typed in the filter box
   searched, and has examples. The filter box's hint says it takes text
 * Possible later: `^` and `$` to anchor the text to the start or end. Until then
   they are ordinary characters (`^` is legal in a name)
+
+<a id="web-48"></a>
+# WEB-48 Several tabs at once
+
+Several tabs may show one library, some with older data than others. They work as
+one: no tab loses, or brings back, another's changes ([TECH-03](#tech-03))
+
+## One queue
+
+* Each library has one queue ([WEB-23](#web-23)) in a browser, shared by its
+  tabs. The saved queue is the queue; what a tab holds is a copy of it
+* Every action that changes the queue, or acts on what it holds (eg a tick that
+  adds or removes), first rereads the saved queue, then applies only its own
+  change and saves. So does making the manifest, to download or copy
+* Existing rules then apply across tabs as within one: the latest of two
+  opposite changes stands, whichever tab each was made in
+* A change taken off the queue in one tab is gone from all, and doesn't come
+  back when another tab saves
+* A tab shows another's changes (badge, tiles, info line, tag tree, and the
+  queued changes dialog if open) as they are saved, and on regaining focus, in
+  case the browser doesn't announce them for `file://` pages. This moves neither
+  scroll, selection, filters nor text being typed
+* A queued image that a tab's data lacks, eg one queued in a tab with newer data,
+  stays in the queue, the badge's count and the manifest. Only loading a page
+  drops changes as done or lost, as only then is its data the newest built
+* If the browser refuses to save the queue (storage off or full), the tab keeps
+  its own copy, and doesn't replace it with an older saved one
+* A tab opened with an earlier WebSIL knows none of this, and must be reloaded
+  after an update
+* Tabs share the queue when they have the same browser, profile and library
+  path. A library opened by two paths (eg a link or another mount), or in a
+  private window, has a queue for each
+
+## Discarding
+
+* Discard all changes ([WEB-32](#web-32)) empties the queue for every tab. The
+  confirmation gives the number of changes, and says that it includes those
+  from other tabs
+* If the queue changed while it was asking, nothing is discarded, and it asks
+  again with the new number
+
+## Lost changes
+
+* On loading, a queued change naming an image the data no longer has, as it was
+  removed or replaced, is taken off the queue and listed as lost
+* It isn't lost, but done, if the queue also has that image being removed, moved
+  or refetched ([WEB-27](#web-27)): the manifest that did so made its other
+  changes first. Nor is a copy, export or refetch that the data's build time
+  shows as done
+* A notice gives the number lost, and lists each change, eg `add Animal/Dog`,
+  with the full hashes of its images. It says they may have been made already,
+  if their manifest was run before the images went
+* The notice stays, through reloads and in every tab, until dismissed, which
+  dismisses it everywhere. Changes lost later are added to it. It is apart from
+  the notice that the data is out of date ([WEB-01](#web-01)), as both may show
+* The list is saved with the queue. It is only a record: nothing in it reaches
+  the manifest
+
+## Tag tree changes from old data
+
+* Images are named by hash, so an old tab can't tag the wrong one. Tag tree
+  changes ([WEB-41](#web-41)) go by name, and the tag may since have been
+  renamed, merged or made anew
+* One queued while the library has changed since the tab's data was built is
+  taken, with a message that the tag tree may have changed, and to check the
+  change or reload first
+* In the manifest, a comment before each tree change made from data older than
+  the library's last change says so, and gives when that data was built. This
+  goes by the data the change was made from, not the tab writing the manifest
+* A tree change queued by an earlier WebSIL has no such time, and no comment
+
+## Display settings
+
+* Changing a display setting ([WEB-01](#web-01)) saves only that one, keeping
+  what other tabs saved of the rest. For one setting, the last change wins
+* Other open tabs keep their look, and take the saved settings when reloaded, so
+  that two tabs can be laid out differently
+
+## Kept to each tab
+
+* Filters, sort, the tag tree's open tags, scroll, selection and the player
+  belong to a tab, and aren't saved ([WEB-01](#web-01))
+
+## Not included
+
+* The recent tags and the manifest's file name stay as they are
+  ([TECH-03](#tech-03))
+* A change to a replaced image isn't moved to its replacement. It could be, if
+  `BUILDWEB` gave the page the log of replaced images
