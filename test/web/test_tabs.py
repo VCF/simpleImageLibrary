@@ -18,6 +18,7 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support import expected_conditions
 
 from conftest import collect
+from test_gather import prefs
 from test_menu import (
     info_tag_button, info_tags, menu_add, open_menu, pick_recent, queued, recent,
     seed_recent, tile)
@@ -800,3 +801,108 @@ def test_a_tree_change_of_unknown_age_is_not_marked(page, tabs, aging):
     page.el("#pendingBtn").click()
     assert "TAGRENAME='Meme -> Joke'" in page.el("#manifestText").get_attribute("value")
     assert warned(page) == []
+
+
+# --- Display settings ---------------------------------------------------
+
+
+def look(page):
+    """How the current tab shows its display settings.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Returns:
+        dict: fit, layout, gather, theme (None for System) and viewTree.
+    """
+    return page.driver.execute_script(
+        "const on = (id) => document.querySelector(`#${id} [aria-pressed=true]`).dataset;"
+        "return {fit: on('fitSeg').fit, layout: on('layoutSeg').layout,"
+        " gather: document.getElementById('gatherBtn').getAttribute('aria-pressed') === 'true',"
+        " theme: document.documentElement.dataset.theme || null,"
+        " viewTree: document.body.classList.contains('fvtree')};")
+
+
+def choose(page, setting, value):
+    """Choose a display setting from the filter popover, opened and closed.
+
+    Args:
+        page: The WebSIL fixture.
+        setting: 'fit' or 'layout'.
+        value: eg 'fill' or 'tags'.
+
+    Returns:
+        None
+    """
+    page.el("#filterBtn").click()
+    page.el(f'#{setting}Seg [data-{setting}="{value}"]').click()
+    page.el("#filterBtn").click()
+
+
+PLAIN = {"fit": "fit", "layout": "grid", "gather": False, "theme": None, "viewTree": False}
+
+
+def test_a_display_setting_saves_only_itself(page, tabs):
+    choose(page, "fit", "fill")
+    page.el("#themeBtn").click()
+    # The other tab loaded before those, and keeps them when it saves its own
+    tabs.to(1)
+    choose(page, "layout", "tags")
+    page.el("#gatherBtn").click()
+    saved = {"fit": "fill", "theme": "dark", "layout": "tags", "gather": True}
+    assert prefs(page) == saved
+    assert look(page) == {**PLAIN, "layout": "tags", "gather": True}
+    # Each tab keeps its look until reloaded, then takes all that was saved
+    tabs.to(0)
+    assert look(page) == {**PLAIN, "fit": "fill", "theme": "dark"}
+    opened(page, "tree=open")
+    assert look(page) == {**saved, "viewTree": False}
+
+
+def test_a_setting_put_back_to_its_default_leaves_the_others(page, tabs):
+    for i in (0, 1):
+        tabs.to(i)
+        open_on(page, "Animal/Dog")
+    key(page, "t", "p")
+    assert prefs(page) == {"viewTree": True, "pixelRatio": 1}
+    # This tab's tree is closed, and its ratio the default, so each is a first step
+    tabs.to(0)
+    assert not look(page)["viewTree"]
+    key(page, "t", "t")
+    assert prefs(page) == {"pixelRatio": 1}
+    tabs.to(1)
+    assert look(page)["viewTree"]
+    key(page, "p", "p", "p", "p")
+    assert prefs(page) == {}
+
+
+def test_the_last_change_of_one_setting_wins(page, tabs):
+    choose(page, "fit", "fill")
+    tabs.to(1)
+    choose(page, "fit", "fit")
+    assert prefs(page) == {"fit": "fit"}
+    tabs.to(0)
+    assert look(page)["fit"] == "fill"
+
+
+@pytest.mark.req("WEB-20")
+def test_the_address_allows_for_settings_saved_by_another_tab(page, tabs):
+    choose(page, "fit", "fill")
+    choose(page, "layout", "tags")
+    page.el("#gatherBtn").click()
+    # Opened now, the address would start with those, unless it says otherwise
+    tabs.to(1)
+    page.el("#urlBtn").click()
+    settings = page.driver.current_url.split("#")[1]
+    assert settings == "tiles=fit&gather=off&layout=grid&tree=open"
+    opened(page, settings)
+    assert look(page) == PLAIN
+
+
+@pytest.mark.parametrize("saved", ["{not JSON", "null", "5"])
+def test_unreadable_display_settings_are_replaced(page, tabs, saved):
+    page.driver.execute_script("localStorage.setItem('websil:prefs', arguments[0]);", saved)
+    opened(page, "tree=open")
+    assert look(page) == PLAIN
+    page.el("#gatherBtn").click()
+    assert prefs(page) == {"gather": True}

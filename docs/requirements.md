@@ -2552,8 +2552,9 @@ the WEB requirements use them
   * For each library: the queue ([WEB-23](#web-23)), the changes lost from it
     ([WEB-48](#web-48)) and the recent tags ([WEB-25](#web-25))
   * For every library alike: Tiles ([WEB-17](#web-17)), Layout
-    ([WEB-18](#web-18)), Gather tags ([WEB-22](#web-22)), the theme ([WEB-11](#web-11)) and the pixel ratio
-    chosen with `P` ([WEB-08](#web-08))
+    ([WEB-18](#web-18)), Gather tags ([WEB-22](#web-22)), the theme ([WEB-11](#web-11)), the pixel ratio
+    chosen with `P` ([WEB-08](#web-08)), and whether the full window view's tag
+    tree is open ([WEB-46](#web-46))
   * Nothing else: filters, sort, the tag tree and the selection start afresh,
     unless the page's address holds them ([WEB-20](#web-20)), and the player
     opens at the bottom right and at full volume ([WEB-37](#web-37))
@@ -4529,6 +4530,9 @@ one: no tab loses, or brings back, another's changes ([TECH-03](#tech-03))
   what other tabs saved of the rest. For one setting, the last change wins
 * Other open tabs keep their look, and take the saved settings when reloaded, so
   that two tabs can be laid out differently
+* The bookmark button ([WEB-20](#web-20)) also writes `tiles`, `gather` or
+  `layout` where the tab differs from what another has saved, so that the
+  address opens as the tab looks
 
 ## Kept to each tab
 

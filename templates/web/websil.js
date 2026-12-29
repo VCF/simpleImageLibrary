@@ -326,6 +326,8 @@
   /**
    * Per-browser display settings: fit (tiles), layout, gather, theme, the
    * 1:1 pixel ratio, and viewTree, the tag tree open in the full window view.
+   * As this tab loaded or set them: another tab may have saved others since
+   * (WEB-48), which readPrefs gives. Changed only by savePref.
    */
   let prefs = {};
   /**
@@ -2375,9 +2377,7 @@
    * @returns {void}
    */
   function toggleViewTree() {
-    if (prefs.viewTree) delete prefs.viewTree;
-    else prefs.viewTree = true;
-    savePrefs();
+    savePref('viewTree', prefs.viewTree ? undefined : true);
     showViewTree();
   }
 
@@ -2549,9 +2549,7 @@
    */
   function pixelRatioStep() {
     const i = PIXEL_RATIOS.indexOf(prefs.pixelRatio);
-    if (i + 1 < PIXEL_RATIOS.length) prefs.pixelRatio = PIXEL_RATIOS[i + 1];
-    else delete prefs.pixelRatio;
-    savePrefs();
+    savePref('pixelRatio', PIXEL_RATIOS[i + 1]);
     placeImage();
     const p = pixelRatio();
     toast(`1:1 zoom: ${+p.ratio.toFixed(3)} screen px per page px (${p.from})`, 2500);
@@ -6790,14 +6788,17 @@
       // Not through add, which would encode the comma
       out.push(`sort=album,${SORT_NAMES[state.sortUnder]}`);
     } else if (state.sort !== 'date-desc') add('sort', SORT_NAMES[state.sort]);
+    // What a page opened from the address starts with is what the browser
+    // keeps, which another tab may have changed; this one, what it holds
+    const kept = [prefs, readPrefs()];
     // Fit is the default, but this browser may keep Fill instead
     const fill = document.body.classList.contains('fill');
-    if (fill || prefs.fit === 'fill') add('tiles', fill ? 'fill' : 'fit');
+    if (fill || kept.some((p) => p.fit === 'fill')) add('tiles', fill ? 'fill' : 'fit');
     // Off is the default, but this browser may keep it on
-    if (gather || prefs.gather) add('gather', gather ? 'on' : 'off');
+    if (gather || kept.some((p) => p.gather)) add('gather', gather ? 'on' : 'off');
     // Likewise Grid, which this browser may not keep
     const layout = $('layoutSeg').dataset.layout;
-    if (layout === 'tags' || prefs.layout === 'tags') add('layout', layout);
+    if (layout === 'tags' || kept.some((p) => p.layout === 'tags')) add('layout', layout);
     if (!$('tree').hidden) add('tree', 'open');
     return out.join('&');
   }
@@ -7054,11 +7055,26 @@
   // ---------------------------------------------------------- appearance
 
   /**
-   * Keep the display settings (prefs) for every library in this browser.
+   * The display settings saved in this browser, by any tab.
+   * @returns {Object} As prefs; empty if none are saved, or can be read
+   */
+  function readPrefs() {
+    try { return { ...JSON.parse(localStorage.getItem(PREFS_KEY)) }; } catch (e) { return {}; /* private mode */ }
+  }
+
+  /**
+   * Change one display setting in this tab, and save it for every library in
+   * this browser. Only that one is saved, over the rest as other tabs have
+   * left them (WEB-48). Those this tab doesn't take up until reloaded, so
+   * that tabs can be laid out differently.
+   * @param {string} key - The setting, as named in prefs
+   * @param {*} [value] - undefined returns it to its default
    * @returns {void}
    */
-  function savePrefs() {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* private mode */ }
+  function savePref(key, value) {
+    prefs[key] = value;
+    // JSON leaves out a setting that is undefined
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), [key]: value })); } catch (e) { /* private mode */ }
   }
 
   /**
@@ -7302,8 +7318,7 @@
     setGather(prefs.gather);
     $('gatherBtn').addEventListener('click', () => {
       setGather(!gather);
-      prefs.gather = gather;
-      savePrefs();
+      savePref('gather', gather);
     });
     $('tagBox').addEventListener('click', () => $('tagInput').focus());
 
@@ -7324,23 +7339,20 @@
       const b = e.target.closest('button');
       if (!b) return;
       setFit(b.dataset.fit);
-      prefs.fit = b.dataset.fit;
-      savePrefs();
+      savePref('fit', b.dataset.fit);
     });
     setLayout(prefs.layout);
     $('layoutSeg').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       setLayout(b.dataset.layout);
-      prefs.layout = b.dataset.layout;
-      savePrefs();
+      savePref('layout', b.dataset.layout);
       applyFilters();
     });
     $('themeBtn').addEventListener('click', () => {
       const names = Object.keys(THEMES);
-      prefs.theme = names[(names.indexOf(prefs.theme || 'auto') + 1) % names.length];
+      savePref('theme', names[(names.indexOf(prefs.theme || 'auto') + 1) % names.length]);
       applyTheme();
-      savePrefs();
     });
     // The filter popover closes on Escape (in the page's key handler, as
     // focus is often outside it), or a click outside it
@@ -7700,7 +7712,7 @@
    * @returns {void}
    */
   function start() {
-    try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (e) { /* private mode */ }
+    prefs = readPrefs();
     applyTheme();
     applyAccent(data && data.accent);
     const errors = window.SIL_ERRORS || [];

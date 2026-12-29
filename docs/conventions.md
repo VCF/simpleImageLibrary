@@ -131,6 +131,44 @@ Every new parameter needs all of the following, in the same change:
   locked file can release NFS locks; the holder's details have their own file
 * A halting `msgError` on lock refusal must not write logs. See `lockLibrary`
 
+## Concurrency
+
+Several runs, browser tabs and machines may use one library at once, each with
+its own, perhaps old, view of it. TECH-03 in
+[requirements.md](requirements.md#tech-03) has the principles, and what is
+accepted as unsafe.
+
+For new state that is saved or shared (a library file, browser storage, a
+manifest line), its requirement says:
+
+* Who may read and write it at once: runs, tabs, machines
+* What happens when two of them change it, and when one of them is stale
+* Whether an older SIL, or a tab opened before an update, can still read and
+  write it, and what is lost if it does
+* If the last writer wins, that this is a choice
+
+Then add it to the table in TECH-03. State that only one tab or run uses is
+kept there, and not saved.
+
+In code:
+
+* Name files by full hash or audio ID, never by position, name or path
+* Reread, change, save. Never save a copy read earlier:
+  * Library files: `useLibrary` takes the lock, which covers all three steps
+  * WebSIL's queue: call `syncQueue()` first in every action that changes the
+    queue or acts on what it holds, then change `pending`, then call
+    `savePending()`. Only loading a page drops changes as done or lost
+  * WebSIL's display settings: `savePref(key, value)` rereads, and saves that
+    one setting. `prefs` is only this tab's copy, so never save it whole
+* A control does what it showed when clicked, not what the reread state implies
+* Make a change safe to run twice. Report one that can't be made, rather than
+  dropping it
+
+Shared state has a test with two writers, one of them stale. For WebSIL, use
+`test/web/test_tabs.py`: its `tabs` fixture opens the library in two tabs, and
+`tabs.to(1)` moves to the second. `deafen(page)` stops a tab learning of the
+other's saves, as a browser may not announce them between `file://` pages.
+
 ## Comments and licensing
 
 * Use `#` comments only, including for multi-line blocks (no heredoc or

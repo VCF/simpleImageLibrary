@@ -36,11 +36,18 @@ See these documents for more detail:
   back ones already discarded. A tab shows changes made in another, in its
   badge, tiles, info line, tag tree, menus and queued changes dialog. Reload tabs
   opened before updating ([WEB-23], [WEB-48])
+* WebSIL: changing a display setting, eg the theme or layout, no longer undoes
+  others changed in another tab. Open tabs keep their look until reloaded
+  ([WEB-48])
+* WebSIL: the bookmark button allows for display settings saved by another tab,
+  so the address opens as the tab looks ([WEB-20], [WEB-48])
 
 ### Internal
 
 * Requirements for several tabs at once, and for concurrent use of a library
   ([WEB-48], [TECH-03])
+* Conventions for concurrent use: what to settle for new shared state, how to
+  change it safely, and how to test it ([TECH-03])
 * Browser tests with two tabs, in `test/web/test_tabs.py` ([WEB-48])
 
 ## 2.17.0 - 2026-12-28
