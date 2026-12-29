@@ -153,6 +153,9 @@
    * parameter they write. A removal is LINK or SEEALSO with a '!' target.
    */
   const TREE_OPS = new Set(['REMAP', 'LINK', 'TAGRENAME', 'SEEALSO']);
+  /** Shown for a tag tree change queued from data older than the library (WEB-48). */
+  const OLD_TREE_NOTE = 'The library has changed since this page\'s data was built, so the tag tree may ' +
+    'be different now: check this change, or unqueue it and reload the page with current data first';
   /** Queue operations that are COPY or MOVE blocks, which need a target library. */
   const SEND_OPS = new Set(['COPY', 'MOVE']);
   /**
@@ -374,7 +377,16 @@
   let pendingHashes = new Set();
   /** The saved queue's text as this tab last read or wrote it, null for none. */
   let queueSeen = null;
-  /** What is saved beside the queue, kept when saving it, eg by a newer WebSIL. */
+  /**
+   * Changes taken off the queue as their files left the library (WEB-48), saved
+   * with it until the user dismisses their notice. Only a record: the change
+   * in words, eg 'add Animal/Dog', and the files it was for.
+   * @type {{change: string, hashes: string[]}[]}
+   */
+  let lost = [];
+  /** The lost changes the notice lists, as JSON, so it is redrawn only for others. */
+  let lostShown = '[]';
+  /** What else is saved beside the queue, kept when saving it, eg by a newer WebSIL. */
   let queueRest = {};
   /** The browser refused this tab's last save, so its copy is newer than the saved queue. */
   let queueUnsaved = false;
@@ -5015,6 +5027,8 @@
    * @property {('tag'|'alias'|'see'|'child')} kind - The tree entry's
    *     kind; 'child' for a LINK made as a new child of a tag, its src the
    *     new link's path in that tag
+   * @property {number} [built] - When the data it was made from was built
+   *     (epoch seconds), added by queueTree; none from an earlier WebSIL
    */
 
   /**
@@ -5083,7 +5097,9 @@
   /**
    * Queue a tree change and say so. It replaces a change of the same
    * operation queued for the same entry, as the latest is the one meant,
-   * except that SEEALSO links to different tags are each kept.
+   * except that SEEALSO links to different tags are each kept. It goes by
+   * name, so it notes when this tab's data was built, and says if the
+   * library has changed since (WEB-48).
    * @param {TreeChange} change
    * @param {string} [note] - Shown with it, eg CASE_NOTE
    * @returns {void}
@@ -5095,9 +5111,10 @@
     pending = pending.filter((p) => !(isTreeChange(p) && p.op === change.op &&
       p.kind === change.kind && l(p.src) === l(change.src) &&
       (!adds(change) || l(p.target) === l(change.target))));
-    pending.push(change);
+    pending.push({ ...change, built: data.built });
     savePending();
-    toast('Queued: ' + treeLine(change) + (note ? '. ' + note : ''), note ? 8000 : undefined);
+    const notes = [note, changedSince(data.built) ? OLD_TREE_NOTE : ''].filter(Boolean);
+    toast(['Queued: ' + treeLine(change), ...notes].join('. '), notes.length ? 8000 : undefined);
   }
 
   /**
@@ -5175,6 +5192,19 @@
     }
     if (p.kind === 'alias') return `# Rename the link ${p.src} to ${target}, pointing where it did. No files move`;
     return `# Rename ${p.src} to ${target}, moving its contents there (merged if it exists). Not remembered, unlike REMAP`;
+  }
+
+  /**
+   * The manifest's warning on a tree change made from data older than the
+   * library's last change (WEB-48), whichever tab writes the manifest.
+   * @param {TreeChange} p
+   * @returns {string[]} The comment, or none if the data was current, or
+   *     its age isn't known
+   */
+  function treeAgeComment(p) {
+    if (!changedSince(p.built)) return [];
+    return [`# CHECK THIS: made from page data built ${timeWords(new Date(p.built * 1000))}. The library has`,
+      '# changed since, so its tag tree may no longer be as it was then.'];
   }
 
   /**
@@ -5386,7 +5416,7 @@
     queueSeen = text;
     let saved = null;
     try { saved = JSON.parse(text); } catch (e) { /* unreadable, so empty */ }
-    ({ pending = [], ...queueRest } = saved || {});
+    ({ pending = [], lost = [], ...queueRest } = saved || {});
     return true;
   }
 
@@ -5419,7 +5449,7 @@
    */
   function savePending() {
     showQueueMarks();
-    const text = JSON.stringify({ ...queueRest, pending });
+    const text = JSON.stringify({ ...queueRest, ...(lost.length ? { lost } : {}), pending });
     if (text === queueSeen && !queueUnsaved) return;
     try {
       localStorage.setItem(storeKey, text);
@@ -5430,7 +5460,8 @@
 
   /**
    * Show the queue in the badge and its tooltip, offer the tags it adds in
-   * autocomplete, and mark the tree entries with a queued change.
+   * autocomplete, mark the tree entries with a queued change, and list the
+   * lost changes.
    * @returns {void}
    */
   function showQueueMarks() {
@@ -5441,6 +5472,78 @@
     $('pendingBtn').dataset.tip = n ? `Queued changes (${n.toLocaleString()})` : 'Queued changes';
     refreshVocab();
     renderTreeQueued();
+    renderLost();
+  }
+
+  /**
+   * Show the notice of lost changes (WEB-48), or hide it if there are none.
+   * Left alone if it lists them already, as the user may be copying a hash.
+   * @returns {void}
+   */
+  function renderLost() {
+    const text = JSON.stringify(lost);
+    if (text === lostShown) return;
+    lostShown = text;
+    const n = lost.reduce((sum, r) => sum + r.hashes.length, 0);
+    $('lostNote').hidden = !n;
+    $('lostCount').textContent = n === 1 ? '1 queued change was lost' : `${n.toLocaleString()} queued changes were lost`;
+    $('lostList').replaceChildren(...lost.map((r) => {
+      const li = document.createElement('li');
+      li.append(r.change + ':', ...r.hashes.flatMap((h) => {
+        const code = document.createElement('code');
+        code.textContent = h;
+        return [' ', code];
+      }));
+      return li;
+    }));
+  }
+
+  /**
+   * Dismiss the lost changes the notice lists, in every tab. Any another
+   * tab has found since, not yet seen here, stay.
+   * @returns {void}
+   */
+  function dismissLost() {
+    const seen = new Map(lost.map((r) => [r.change, new Set(r.hashes)]));
+    syncQueue();
+    lost = lost.map((r) => ({ ...r, hashes: r.hashes.filter((h) => !seen.get(r.change)?.has(h)) }))
+      .filter((r) => r.hashes.length);
+    savePending();
+  }
+
+  /**
+   * What a queue entry would do to its files, for the list of lost changes.
+   * @param {Object} p - A queue entry, not a tree change
+   * @returns {string} eg 'add Animal/Dog'
+   */
+  function changeWords(p) {
+    if (p.op === 'TAG') return 'add ' + p.tags.join(', ');
+    if (p.op === 'UNTAG') return 'remove ' + p.tags.join(', ');
+    if (p.op === 'NAME') return p.name ? 'name it ' + p.name : 'remove its name';
+    return OP_TAGS[OP_TAG_OF[p.op]].verb.replace('{n} ', '');
+  }
+
+  /**
+   * List as lost the queued changes to files the data no longer has
+   * (WEB-48), joining those listed before. Not lost but done are:
+   * all changes to a file also queued to be removed, moved or refetched,
+   * as the manifest that did so made its other changes first; and an
+   * operation the data's build time shows as done.
+   * @param {Object[]} entries - Queue entries, without tree changes
+   * @param {function(Object): boolean} opDone - Whether an entry is an
+   *     operation taken as done
+   * @returns {void}
+   */
+  function noteLost(entries, opDone) {
+    const leaving = new Set(entries.filter((p) => ['REMOVE', 'MOVE', 'REFETCH'].includes(p.op)).flatMap((p) => p.hashes));
+    for (const p of entries) {
+      const gone = opDone(p) ? [] : p.hashes.filter((h) => !imageByHash.has(h) && !leaving.has(h));
+      if (!gone.length) continue;
+      const change = changeWords(p);
+      let r = lost.find((x) => x.change === change);
+      if (!r) lost.push(r = { change, hashes: [] });
+      r.hashes = [...new Set([...r.hashes, ...gone])];
+    }
   }
 
   /**
@@ -5454,7 +5557,8 @@
    * preview gives (a removal, once it hasn't), or for all once the data
    * is rebuilt after it was queued, as the page can't be sure of its
    * preview. Tree changes are done as treeChangesDone finds, and are kept
-   * after the rest, in their order.
+   * after the rest, in their order. Changes to files the library no longer
+   * has are dropped too, those not done being listed as lost (noteLost).
    * @returns {void}
    */
   function loadPending() {
@@ -5474,7 +5578,10 @@
     // does. So is a refetch: one that replaced its image has no hash left
     // in the data, but one that didn't (eg no web source) leaves no mark
     const unmarked = new Set(['COPY', 'REFETCH', 'MAKEGIF']);
-    pending = pending.filter((p) => !unmarked.has(p.op) || !(data.built > p.at));
+    const opDone = (p) => unmarked.has(p.op) && data.built > p.at;
+    // Before those done are dropped, as a refetch explains its file's absence
+    noteLost(pending, opDone);
+    pending = pending.filter((p) => !opDone(p));
     for (const p of pending) {
       if ((p.op === 'TAG' || p.op === 'UNTAG') && data.built > p.at) p.tags = p.tags.filter((t) => !isFieldTag(t));
     }
@@ -5709,6 +5816,15 @@
   }
 
   /**
+   * A date and time for a manifest comment, in the user's style and zone.
+   * @param {Date} date
+   * @returns {string} eg '11/21/2026, 10:42:07 AM EST'
+   */
+  function timeWords(date) {
+    return date.toLocaleString(undefined, { timeZone: TIME_ZONE, timeZoneName: 'short' });
+  }
+
+  /**
    * The queued changes as a SIL manifest. LIBRARY is given, so it works
    * from any folder, eg Downloads. Names follow every tag change, which
    * then ends, then tag tree changes (WEB-41, treeOrder), then operations, so that images are tagged and named before
@@ -5720,7 +5836,7 @@
    */
   function manifestText() {
     const lines = [
-      `# WebSIL changes, ${new Date().toLocaleString(undefined, { timeZone: TIME_ZONE, timeZoneName: 'short' })}`,
+      `# WebSIL changes, ${timeWords(new Date())}`,
       '# Files are given by hash. Run with:',
       `#   sil LIBRARY=${shellQuote(libraryPath)} BUILDWEB <this file>`,
       `LIBRARY=${libraryPath}`,
@@ -5758,7 +5874,7 @@
         '# then moves, each before a move of its source or target. They follow the',
         '# tag changes, so a tag queued under an old name moves with its rename,',
         '# and come before operations, so copies carry the new tags.');
-      for (const p of treeOrder(tree)) lines.push(treeComment(p), treeLine(p));
+      for (const p of treeOrder(tree)) lines.push(...treeAgeComment(p), treeComment(p), treeLine(p));
     }
     for (const p of opBlocks()) lines.push('', ...(SEND_OPS.has(p.op) ? sendBlock(p) : opBlock(p)));
     return lines.join('\n') + '\n';
@@ -5785,6 +5901,7 @@
     syncQueue();
     renderPendingDlg();
     $('pendingDlg').showModal();
+    refreshStamp();
   }
 
   /**
@@ -6118,6 +6235,16 @@
   // ----------------------------------------------------------- staleness
 
   /**
+   * Whether the library has changed since some page data was built, by the
+   * stamp as last read.
+   * @param {(number|undefined)} built - Epoch seconds; undefined if unknown
+   * @returns {boolean} False if either time is unknown
+   */
+  function changedSince(built) {
+    return !!window.SIL_STAMP && window.SIL_STAMP.changed > built;
+  }
+
+  /**
    * Compare the data's build time with the stamp left by the last sil run
    * to change the library, and say if the page is out of date.
    * @returns {void}
@@ -6129,7 +6256,7 @@
     if (s.built > data.built) {
       note.innerHTML = 'This page\'s data has been rebuilt. <button type="button" id="reloadBtn">Reload</button>';
       $('reloadBtn').addEventListener('click', () => location.reload());
-    } else if (s.changed > data.built) {
+    } else if (changedSince(data.built)) {
       note.innerHTML = 'The library has changed since this page\'s data was built ' +
         `(${data.builtText}; last change ${s.changedText}). To update it, run <code></code> and reload.`;
       note.querySelector('code').textContent = cmd;
@@ -6139,13 +6266,20 @@
   }
 
   /**
-   * Reread web/silStamp.js, eg when the user returns from a terminal.
+   * Reread web/silStamp.js, eg when the user returns from a terminal. If the
+   * library has changed, an open queued changes dialog takes that up, for
+   * its comments on tree changes (treeAgeComment).
    * @returns {void}
    */
   function refreshStamp() {
     const sc = document.createElement('script');
     sc.src = 'web/silStamp.js?' + Date.now();
-    sc.onload = () => { sc.remove(); checkStale(); };
+    const before = window.SIL_STAMP?.changed;
+    sc.onload = () => {
+      sc.remove();
+      checkStale();
+      if ($('pendingDlg').open && window.SIL_STAMP?.changed !== before) refreshPendingDlg();
+    };
     sc.onerror = () => sc.remove();
     document.head.append(sc);
   }
@@ -7544,6 +7678,7 @@
     // the storage being cleared
     window.addEventListener('storage', (e) => { if (e.key === storeKey || e.key === null) syncQueue(); });
     window.addEventListener('focus', syncQueue);
+    $('lostDismiss').addEventListener('click', dismissLost);
   }
 
   /**

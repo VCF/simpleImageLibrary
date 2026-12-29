@@ -9,6 +9,9 @@ The test library (see conftest.py) shows animated.gif (Meme), plasma.png
 (Animal/Dog) and transparent.png (Animal/Cat, Meme).
 """
 
+import re
+import shutil
+
 import pytest
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.keys import Keys
@@ -19,7 +22,7 @@ from test_menu import (
     info_tag_button, info_tags, menu_add, open_menu, pick_recent, queued, recent,
     seed_recent, tile)
 from test_selection import hashes, modifier_click, opened, toast_says, type_tags
-from test_treemenu import open_tree_menu, tree_button
+from test_treemenu import open_tree_menu, queue_tree, tree_button
 from test_view import key, open_on
 from test_websil import image_hash, pending_manifest
 
@@ -365,13 +368,13 @@ def test_a_queue_the_browser_will_not_save_is_not_replaced(page, tabs):
 def test_what_is_saved_beside_the_queue_is_kept(page, tabs):
     gif, dog, cat = hashes(page)
     tabs.to(1)
-    save_queue(page, [], lost=["a  record"])
+    save_queue(page, [], later=["a  record"])
     tabs.to(0)
     add_tag(page, dog, "Mine")
     opened(page)
     assert page.driver.execute_script(
         "return JSON.parse(localStorage.getItem('websil:' + window.SIL_DATA.library))") == {
-            "pending": [tag(dog, "Mine")], "lost": ["a  record"]}
+            "pending": [tag(dog, "Mine")], "later": ["a  record"]}
 
 
 # --- Showing another tab's changes --------------------------------------
@@ -582,3 +585,218 @@ def test_the_queue_is_reread_on_loading(page, tabs):
     add_tag(page, image_hash(page, "Animal/Dog"), "Before")
     opened(page)
     assert badge(page) == "1"
+
+
+# --- Lost changes -------------------------------------------------------
+
+
+def lost(page):
+    """The changes the notice of lost changes lists.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Returns:
+        list[tuple[str, list[str]]]: Each change and its images' hashes, eg
+        [('add Animal/Dog', ['ffff...'])]; empty with no notice shown.
+    """
+    if not page.visible("#lostNote"):
+        return []
+    return [(change, hashes) for change, hashes in page.driver.execute_script(
+        "return [...document.querySelectorAll('#lostList li')].map((li) =>"
+        " [li.firstChild.textContent.replace(/:$/, ''),"
+        "  [...li.querySelectorAll('code')].map((c) => c.textContent)])")]
+
+
+def built(page):
+    """When the current tab's data was built.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Returns:
+        int: Epoch seconds.
+    """
+    return page.driver.execute_script("return window.SIL_DATA.built")
+
+
+def test_changes_to_gone_images_are_listed_until_dismissed(page, tabs):
+    gif, dog, cat = hashes(page)
+    other = "e" * 40
+    save_queue(page, [
+        {"op": "TAG", "tags": ["My  pets", "Animal/Dog"], "hashes": [GONE, dog, other]},
+        tag(GONE, "Meme", op="UNTAG"),
+        {"op": "NAME", "tags": [], "hashes": [GONE], "name": "Old Rex"},
+        {"op": "NAME", "tags": [], "hashes": [other], "name": ""},
+        {"op": "COPY", "tags": [], "hashes": [GONE], "at": built(page) + 60}])
+    # A tab already open only takes the changes up: its data may be older
+    tabs.to(1)
+    wait_badge(page, 7)
+    assert lost(page) == []
+    opened(page)
+    expected = [
+        ("add My  pets, Animal/Dog", [GONE, other]), ("remove Meme", [GONE]),
+        ("name it Old Rex", [GONE]), ("remove its name", [other]),
+        ("copy to another library", [GONE])]
+    assert lost(page) == expected
+    text = page.el("#lostNote").text
+    assert "6 queued changes were lost" in text and "may have been made already" in text
+    assert [p["hashes"] for p in queued(page)] == [[dog]]
+    assert GONE not in "\n".join(pending_manifest(page))
+    # In every tab, and through a reload, with later ones joining
+    tabs.to(0)
+    page.wait(lambda d: lost(page) == expected)
+    page.driver.execute_script(
+        "const k = 'websil:' + window.SIL_DATA.library, q = JSON.parse(localStorage.getItem(k));"
+        "q.pending.push(arguments[0]); localStorage.setItem(k, JSON.stringify(q));",
+        {"op": "UNTAG", "tags": ["Meme"], "hashes": [GONE, other]})
+    opened(page)
+    expected[1] = ("remove Meme", [GONE, other])
+    assert lost(page) == expected
+    page.el("#lostDismiss").click()
+    assert lost(page) == []
+    tabs.to(1)
+    page.wait(lambda d: lost(page) == [])
+    opened(page)
+    assert lost(page) == []
+    assert [p["hashes"] for p in queued(page)] == [[dog]]
+
+
+def test_one_lost_change_is_counted_as_one(page, tabs):
+    save_queue(page, [tag(GONE, "Pets")])
+    opened(page)
+    assert page.el("#lostCount").text == "1 queued change was lost"
+
+
+@pytest.mark.parametrize("op", ["REMOVE", "MOVE", "REFETCH"])
+@pytest.mark.parametrize("age", [-60, 60])
+def test_changes_made_by_the_run_that_took_the_image_are_done(page, tabs, op, age):
+    save_queue(page, [
+        tag(GONE, "Pets"), {"op": "NAME", "tags": [], "hashes": [GONE], "name": "Rex"},
+        {"op": op, "tags": [], "hashes": [GONE], "at": built(page) + age}])
+    opened(page)
+    assert queued(page) == [] and lost(page) == []
+
+
+@pytest.mark.parametrize("op", ["COPY", "MAKEGIF"])
+def test_a_copy_or_export_older_than_the_data_is_done(page, tabs, op):
+    save_queue(page, [{"op": op, "tags": [], "hashes": [GONE], "at": built(page) - 60}])
+    opened(page)
+    assert queued(page) == [] and lost(page) == []
+
+
+def test_dismissing_keeps_lost_changes_not_yet_seen(page, tabs):
+    first = {"change": "add Pets", "hashes": [GONE]}
+    save_queue(page, [], lost=[first])
+    opened(page)
+    assert lost(page) == [("add Pets", [GONE])]
+    deafen(page)
+    tabs.to(1)
+    save_queue(page, [], lost=[{"change": "add Pets", "hashes": [GONE, "e" * 40]},
+                               {"change": "add Unseen", "hashes": [GONE]}])
+    tabs.to(0)
+    page.el("#lostDismiss").click()
+    assert lost(page) == [("add Pets", ["e" * 40]), ("add Unseen", [GONE])]
+
+
+def test_discard_keeps_the_lost_changes(page, tabs):
+    gif, dog, cat = hashes(page)
+    save_queue(page, [tag(GONE, "Pets"), tag(dog, "Pets")])
+    opened(page)
+    page.el("#pendingBtn").click()
+    page.el("#clearBtn").click()
+    alert_text(page)
+    page.driver.switch_to.alert.accept()
+    page.wait(lambda d: page.el("#pendingDlg").get_attribute("open") is None)
+    opened(page)
+    assert queued(page) == [] and lost(page) == [("add Pets", [GONE])]
+
+
+# --- Tag tree changes from old data -------------------------------------
+
+
+@pytest.fixture
+def aging(tabs, site):
+    """Two tabs on a copy of the test library, whose files' times can be set.
+
+    Yields:
+        Callable: aging(changed, rebuilt=0) writes the library's last change
+        and its data's build as so many seconds after the first build. The
+        current tab then regains focus, which rereads the change.
+    """
+    page = tabs.page
+    lib = site / "aging tabs"
+    shutil.rmtree(lib, ignore_errors=True)
+    shutil.copytree(site / "lib", lib, symlinks=True)
+    files = {name: (lib / "web" / name).read_text() for name in ("silStamp.js", "imageData.js")}
+    first = built(page)
+
+    def age(changed, rebuilt=0):
+        for name, text in files.items():
+            text = re.sub(r'"changed":\d+', f'"changed":{first + changed}', text)
+            text, n = re.subn(r'"built":\d+', f'"built":{first + rebuilt}', text, count=1)
+            assert n == 1
+            (lib / "web" / name).write_text(text)
+        page.driver.execute_script("window.dispatchEvent(new Event('focus'))")
+        page.wait(lambda d: d.execute_script(
+            "return window.SIL_STAMP.changed") == first + changed)
+
+    age(0)
+    for i in (1, 0):
+        tabs.to(i)
+        page.open("tree=open", library=lib.name)
+        page.wait_count("3")
+    yield age
+
+
+def warned(page):
+    """The tree changes the manifest marks as made from old data.
+
+    Args:
+        page: The WebSIL fixture, with the queued changes dialog open.
+
+    Returns:
+        list[str]: Their lines, eg ["TAGRENAME='Meme -> Joke'"].
+    """
+    lines = page.el("#manifestText").get_attribute("value").splitlines()
+    return [next(x for x in lines[i:] if not x.startswith("#"))
+            for i, line in enumerate(lines) if line.startswith("# CHECK THIS")]
+
+
+def test_a_tree_change_from_old_data_is_marked_in_any_tab(page, tabs, aging):
+    old = built(page)
+    aging(60)
+    queue_tree(page, tree_button(page, "Meme"), "TAGRENAME", "Old Joke")
+    toast_says(page, "Queued: TAGRENAME='Meme -> Old Joke'. The library has changed since")
+    assert queued(page)[0]["built"] == old
+    # A tab with the rebuilt data marks that change, and not its own
+    aging(60, rebuilt=120)
+    tabs.to(1)
+    page.open("tree=open", library="aging tabs")
+    queue_tree(page, tree_button(page, "Animal/Dog"), "TAGRENAME", "Animal/Hound")
+    toast = page.el("#toast").text
+    assert "Animal/Hound" in toast and "has changed" not in toast
+    page.el("#pendingBtn").click()
+    assert warned(page) == ["TAGRENAME='Meme -> Old Joke'"]
+    when = page.driver.execute_script(
+        "return new Date(arguments[0] * 1000).toLocaleString(undefined, {"
+        " timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, timeZoneName: 'short'})", old)
+    text = page.el("#manifestText").get_attribute("value")
+    assert f"page data built {when}. The library has" in text
+
+
+def test_the_open_manifest_marks_a_change_once_the_library_changes(page, tabs, aging):
+    queue_tree(page, tree_button(page, "Meme"), "TAGRENAME", "Joke")
+    assert "has changed" not in page.el("#toast").text
+    page.el("#pendingBtn").click()
+    assert warned(page) == []
+    aging(60)
+    page.wait(lambda d: warned(page) == ["TAGRENAME='Meme -> Joke'"])
+
+
+def test_a_tree_change_of_unknown_age_is_not_marked(page, tabs, aging):
+    save_queue(page, [{"op": "TAGRENAME", "src": "Meme", "target": "Joke", "kind": "tag"}])
+    aging(60)
+    page.el("#pendingBtn").click()
+    assert "TAGRENAME='Meme -> Joke'" in page.el("#manifestText").get_attribute("value")
+    assert warned(page) == []

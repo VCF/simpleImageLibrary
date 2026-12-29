@@ -190,6 +190,12 @@
     <button type="button" id="selNoneBtn" class="ib tipr" data-tip="Clear selection" aria-label="Clear selection"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
   <div id="notice" class="notice" hidden></div>
+  <div id="lostNote" class="notice" role="status" hidden>
+    <button type="button" id="lostDismiss">Dismiss</button>
+    <b id="lostCount"></b>, as the library no longer has the files they were for: each was removed, or replaced by
+    another version. If their manifest was run before the files went, the changes may have been made already.
+    <ul id="lostList"></ul>
+  </div>
   <div id="urlNote" class="keyhelp" role="alert" title="Click to close" hidden>
     <h3>Ignored in this page's address (URL)</h3>
     <table id="urlNoteBody"></table>

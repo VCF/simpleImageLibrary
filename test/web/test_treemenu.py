@@ -168,12 +168,14 @@ def tree_queue(page):
         page: The WebSIL fixture, opened.
 
     Returns:
-        list[dict]: The TreeChange entries, in queue order.
+        list[dict]: The TreeChange entries, in queue order, without the time
+        of the data each was made from (`built`).
     """
     saved = page.driver.execute_script(
         "return localStorage.getItem('websil:' + window.SIL_DATA.library)")
     tree = {"REMAP", "LINK", "TAGRENAME", "SEEALSO"}
-    return [p for p in json.loads(saved or "{}").get("pending", []) if p["op"] in tree]
+    return [{k: v for k, v in p.items() if k != "built"}
+            for p in json.loads(saved or "{}").get("pending", []) if p["op"] in tree]
 
 
 def tree_block(lines):

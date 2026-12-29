@@ -14,6 +14,15 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: a notice lists queued changes that were lost, as their images have
+  been removed or replaced, until dismissed. Before, they were dropped without
+  a word ([WEB-48])
+* WebSIL: a tag tree change queued after the library has changed says that the
+  tag tree may be different now. The manifest marks each one made from old
+  data, and gives when that data was built ([WEB-41], [WEB-48])
+
 ### Changed
 
 * WebSIL: Discard all changes gives the number of changes, and says that it

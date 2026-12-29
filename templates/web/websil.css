@@ -301,6 +301,8 @@ svg.i.f { fill: currentColor; stroke: none; }
   border-top: 1px solid var(--line); border-left: 4px solid var(--select);
 }
 .notice code { user-select: all; }
+#lostDismiss { float: right; margin-left: 12px; }
+#lostList { margin: 4px 0 0; padding-left: 20px; max-height: 25vh; overflow: auto; overflow-wrap: anywhere; }
 
 /* Its height is capped to the room by the input, by attachComplete */
 #complete {

@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1610 tests (1122 BATS, 488 browser), 0 without a requirement tag. Requirements 85/85 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1619 tests (1122 BATS, 497 browser), 0 without a requirement tag. Requirements 85/85 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
@@ -20,7 +20,7 @@ None.
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 2 | utils 2 |
 | TECH-02 | Testing | 46 | coverage 6, jobs 10, quick 12, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
-| TECH-03 | Concurrency | 22 | web/test_tabs 22 |
+| TECH-03 | Concurrency | 31 | web/test_tabs 31 |
 | UI-01 | User transparency & messaging | 6 | sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 70 | help 13, params 57 |
@@ -102,7 +102,7 @@ None.
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
-| WEB-48 | Several tabs at once | 22 | web/test_tabs 22 |
+| WEB-48 | Several tabs at once | 31 | web/test_tabs 31 |
 
 ## Parameters
 
@@ -118,7 +118,7 @@ None.
 | CHECK | 47 |  |
 | CLEANTREE | 12 |  |
 | CLEANUNDERSCORE | 8 |  |
-| COPY | 49 | CP (2), SILCOPY (15) |
+| COPY | 50 | CP (2), SILCOPY (15) |
 | DUPEPSNR | 9 |  |
 | DUPETAG | 20 |  |
 | FILEFOLDER | 24 |  |
@@ -130,13 +130,13 @@ None.
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 23 |  |
-| LIBRARY | 354 |  |
+| LIBRARY | 355 |  |
 | LINK | 66 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 25 | MV (1), SILMOVE (7) |
-| NAME | 95 | RENAME (5) |
+| NAME | 97 | RENAME (5) |
 | PREVIEW | 41 |  |
 | REBUILD | 49 |  |
 | REFETCH | 74 |  |
@@ -155,11 +155,11 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 266 | TAGS (8) |
-| TAGRENAME | 37 | RENAMETAG (17) |
+| TAG | 267 | TAGS (8) |
+| TAGRENAME | 40 | RENAMETAG (17) |
 | THRESHOLD | 19 |  |
 | TOR | 17 | USETOR (3) |
-| UNTAG | 41 | UNTAGS (1) |
+| UNTAG | 42 | UNTAGS (1) |
 | VIDEOFOLDER | 13 |  |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
