@@ -157,7 +157,7 @@ unnoticed
 | A library in git, on several machines | Files that merge by line ([REQ-10](#req-10)) |
 | WebSIL's queue and display settings | Reread, change, save ([WEB-48](#web-48)) |
 | WebSIL's recent tags | Nothing: the last tab to add one wins ([WEB-25](#web-25)). Accepted, as only a convenience is lost |
-| Manifest file names | Nothing: two downloaded in one minute share a name ([WEB-32](#web-32)). Accepted, as browsers keep both files, but the command shown may name the other one |
+| Manifest file names | Nothing: the name has the minute the queued changes dialog was opened, so two downloaded from one dialog, or from two opened in one minute, share it ([WEB-32](#web-32)). Accepted, as browsers keep both files, but the command shown may name the other one |
 
 <a id="ui-01"></a>
 # UI-01 User transparency & messaging
@@ -3533,7 +3533,9 @@ The WEB requirements name the page's parts as follows
   selection bar, operations with the operation tags, names from the context
   menu or the info line, and tag tree changes from the tree menu
   ([WEB-40](#web-40))
-* Otherwise it explains that the page can't change the library, and offers:
+* Otherwise it explains that the page can't change the library, that the changes
+  include any from other tabs, and that each tab is to be reloaded once the
+  manifest has run ([WEB-48](#web-48)). It offers:
   * Download manifest, as `WebSIL_Manifest_<YYYY-MM-DD>_<HHMM>.txt`
   * Copy to clipboard, which says above the button whether it worked, and if
     not, to select the text and copy it

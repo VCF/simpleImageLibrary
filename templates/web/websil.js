@@ -5960,8 +5960,9 @@
     const name = manifestName();
     const cmd = `sil LIBRARY=${shellQuote(libraryPath)} BUILDWEB ~/Downloads/${name}`;
     body.innerHTML = `
-      <p>This page can't change the library itself. Save these changes as a manifest and run it
-      with sil, which also rebuilds this page's data. Then reload the page.</p>
+      <p>This page can't change the library itself. Save these changes, which include any from this
+      library's other tabs, as a manifest and run it with sil, which also rebuilds the page's data.
+      Then reload the page, in each tab.</p>
       <div class="buttons">
         <button type="button" class="primary" id="dlBtn">Download manifest</button>
         <button type="button" id="copyBtn">Copy to clipboard</button>

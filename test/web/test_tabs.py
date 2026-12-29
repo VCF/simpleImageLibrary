@@ -444,6 +444,9 @@ def test_the_open_dialog_follows_the_queue(page, tabs):
     tabs.to(0)
     page.wait(lambda d: "COPY" in page.el("#manifestText").get_attribute("value"))
     assert "SILCOPY" in page.el("#utilNote").text
+    intro = page.el("#pendingBody p").text
+    assert "include any from this library's other tabs" in intro
+    assert "reload the page, in each tab" in intro
     assert page.driver.execute_script(
         "const t = document.getElementById('manifestText');"
         "return [t.selectionStart, t.selectionEnd, t.scrollTop]") == [3, 9, 200]

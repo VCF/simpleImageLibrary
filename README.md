@@ -311,7 +311,8 @@ not even a network connection.
   `from` and `to` (YYYY-MM-DD), `min` and `max` file size (eg `200kb`), `type`,
   `sort` (`newest`, `oldest`, `name`, `album`, `largest`, `smallest`, `random`;
   or `album` over another, eg `album,name`), `tiles` (`fit`,
-  `fill`), `layout` (`grid`, `tags`) and `tree` (`open`)
+  `fill`), `gather` (`on`, `off`), `layout` (`grid`, `tags`) and `tree`
+  (`open`)
 * **Bookmark a file**: the bookmark icon in an image's right-click menu does
   the same, and adds the file (`file`, and in By Tag its `section`). Opening
   it scrolls straight to the file and rings it, or with `full=on` (added in
@@ -332,6 +333,19 @@ not even a network connection.
   sil LIBRARY=~/Pictures/sil BUILDWEB ~/Downloads/WebSIL_Manifest_2026-11-21_1042.txt
   ```
 
+* **Several tabs** of one library, in the same browser, share one queue: each
+  shows the changes made in the others, the manifest holds them all, and
+  Discard all changes empties the queue for every tab. Filters, sort and
+  selection are each tab's own. After running the manifest, reload every tab.
+  A tab with old data still tags the right images, as they go by hash, but tag
+  tree changes go by name: one made from data older than the library's last
+  change is marked `# CHECK THIS` in the manifest. The library opened by
+  another path, or in a private window, has a queue of its own
+* **Lost changes**: if an image was removed or replaced before its queued
+  changes were made, they can't be. On loading, the page takes them off the
+  queue and lists them in a notice, each with the full hashes of its images,
+  which stays until dismissed. They may have been made already, if their
+  manifest was run before the images went
 * **Right-click** an image, in the grid or the full window view, to add a tag
   to it, or use the icons at the top: the gear lists SIL operations (make a
   GIF, copy, move, refetch, remove) and copies its ID, the next opens it in a

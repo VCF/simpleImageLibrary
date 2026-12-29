@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.18.0 - 2026-12-29
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: a notice lists queued changes that were lost, as their images have
@@ -28,6 +32,9 @@ See these documents for more detail:
 * WebSIL: Discard all changes gives the number of changes, and says that it
   includes those from other tabs. If the queue changed while it was asking,
   nothing is discarded, and it asks again ([WEB-32], [WEB-48])
+* WebSIL: the queued changes dialog says that the changes include those from
+  other tabs, and to reload each tab after running the manifest ([WEB-32],
+  [WEB-48])
 
 ### Fixed
 
