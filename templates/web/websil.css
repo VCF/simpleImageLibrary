@@ -31,6 +31,9 @@
   --see: #2dd4bf;
   /* Text filters (WEB-47), which aren't tags */
   --match: #b9d84a;
+  /* Clusters of similar images (WEB-49), in turn along the grid: clear of
+     the marks for selected, queued and playing */
+  --clusterA: var(--kAudio); --clusterB: var(--kImages);
   --heat: #22a855;
   /* The statistics' kinds (WEB-10): clear of the accent's default blue.
      Video shares --field's orange, which never shows in the statistics */
@@ -596,6 +599,18 @@ body.selecting .tile { cursor: pointer; }
 .tile.playing { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tile.playing.sel { outline-color: var(--select); }
 .tile.playing .playb { background: var(--accent); color: var(--accentInk); }
+/* In Similar sort (WEB-49): a bar under each tile of a cluster, in one of two
+   colors, rounded and set in at the cluster's ends. The picture is made
+   shorter, as the bar would hide the edge being compared */
+.tile .clusbar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
+  background: var(--clusterA); pointer-events: none;
+}
+.tile .clusbar.other { background: var(--clusterB); }
+.tile .clusbar.first { left: 10px; border-radius: 4px 0 0 4px; }
+.tile .clusbar.last { right: 10px; border-radius: 0 4px 4px 0; }
+.tile.clustered img, .tile.clustered video { height: calc(100% - 10px); }
+.tile.clustered .kind { bottom: 14px; }
 #empty { color: var(--ink2); text-align: center; padding: 60px 20px; }
 #empty code { background: var(--raise); padding: 2px 6px; border-radius: 4px; user-select: all; white-space: pre-wrap; text-align: left; display: inline-block; max-width: 100%; }
 

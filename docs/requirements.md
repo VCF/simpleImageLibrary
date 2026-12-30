@@ -4788,14 +4788,18 @@ doubt
   2. All other files, in the underlying sort
 * Clusters come from all the pairs, whatever the filters, so filtering never
   splits one. A cluster with only one file shown has nothing to compare, so that
-  file is with the others
+  file is with the others. If a filter hides the image that joins two others,
+  those two are still a cluster
 * A pair stays after its images are reviewed and untagged. To see only those
   still to review, filter by the `DUPETAG` tag
 * Neighbouring clusters are marked so that it is clear where one ends and the
-  next starts. The marks are real elements, not generated content
+  next starts: a bar under each of a cluster's tiles, in one of two colors in
+  turn, and rounded at the cluster's two ends, so it doesn't rely on color
+  alone. The picture is made a little shorter to make room, as its edges may be
+  what differs. The marks are real elements, not generated content
   ([WEB-01](#web-01)), and don't hide other tile marks (selected, queued)
 * In the By Tag layout, each section is sorted by itself, so a cluster there has
-  only the files in that section
+  only the files in that section, and a file alone there is with the others
 * The full window view and slideshow step through the files in this order
 * With Random underneath, choosing Similar keeps the current shuffle, and the
   Shuffle button is hidden, as for Album

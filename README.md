@@ -313,8 +313,8 @@ not even a network connection.
   The settings are `tag` (once per filter, as typed in the filter box),
   `text` (the same, for text filters, eg `text=!~dog`),
   `from` and `to` (YYYY-MM-DD), `min` and `max` file size (eg `200kb`), `type`,
-  `sort` (`newest`, `oldest`, `name`, `album`, `largest`, `smallest`, `random`;
-  or `album` over another, eg `album,name`), `tiles` (`fit`,
+  `sort` (`newest`, `oldest`, `name`, `album`, `similar`, `largest`,
+  `smallest`, `random`; or `album` or `similar` over another, eg `album,name`), `tiles` (`fit`,
   `fill`), `gather` (`on`, `off`), `layout` (`grid`, `tags`) and `tree`
   (`open`)
 * **Bookmark a file**: the bookmark icon in an image's right-click menu does
@@ -395,6 +395,13 @@ not even a network connection.
   by several images shows its number, eg `~2`, in another color. Names are
   queued as `NAME=` lines, after the tag changes
 
+* **Similar images**: the Similar sort shows the images recorded as pairs, by
+  `FINDDUPES` or by a load that was in doubt, side by side: surest first, the
+  largest file first in each group, and a colored bar under each group. All
+  other images follow, in the order of the sort chosen before it. Images stay
+  together after you have reviewed and untagged them; filter by the `DUPETAG`
+  tag to see only those left. The sort is offered once pairs are recorded and
+  `BUILDWEB` has been run
 * **Audio**: audio files are tiles too, showing their cover art, title and
   artist, with a play button in the corner. The full window view shows the
   cover beside the details (album, track, year, length). The type filter has

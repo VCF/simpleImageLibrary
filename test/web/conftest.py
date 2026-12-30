@@ -184,6 +184,44 @@ ALBUMS = """\
 }
 """
 
+# lib's data replaced, for the Similar sort (WEB-49); the files don't exist.
+# Rows are: name, tag, second tag, day of January 2020, bytes. The clusters:
+#   Owl    PSNR 45, files of one size
+#   Duck   PSNR 30 and FINGERPRINT 99: Big and Small are joined only by Mid
+#   Crop   CROP 80 and FINGERPRINT 99
+#   Tie, Doubt   both FINGERPRINT 95
+# Lone Old and Lone New are in none
+SIMILAR = """\
+{
+  const rows = [
+    ['Doubt B', '', '', 2, 600],
+    ['Duck Small', 'Meme', '', 5, 100],
+    ['Lone Old', '', '', 1, 1000],
+    ['Crop A', '', '', 2, 300],
+    ['Owl Old', 'Bird', '', 2, 400],
+    ['Duck Mid', 'Bird', 'Meme', 3, 500],
+    ['Tie B', '', '', 4, 40],
+    ['Crop B', 'Solo', '', 3, 200],
+    ['Duck Big', 'Bird', '', 1, 900],
+    ['Owl New', 'Bird', '', 4, 400],
+    ['Lone New', 'Solo', '', 5, 10],
+    ['Doubt A', '', '', 1, 700],
+    ['Tie A', '', '', 4, 50],
+  ];
+  const d = window.SIL_DATA, at = (name) => rows.findIndex((r) => r[0] === name);
+  d.tags = ['Bird', 'Meme', 'Solo'];
+  d.aliases = [];
+  d.remaps = [];
+  d.images = rows.map(([name, one, two, day, bytes], i) => [
+    'abc' + String(i).padStart(37, '0'), 'gif', bytes, '2020-01-0' + day,
+    [one, two].filter(Boolean).map((t) => d.tags.indexOf(t)), name]);
+  d.pairs = [['Doubt A', 'Doubt B', 'FINGERPRINT', 95.0], ['Tie A', 'Tie B', 'FINGERPRINT', 95.0],
+    ['Crop A', 'Crop B', 'FINGERPRINT', 99.0], ['Crop A', 'Crop B', 'CROP', 80.0],
+    ['Duck Mid', 'Duck Small', 'FINGERPRINT', 99.0], ['Duck Big', 'Duck Mid', 'PSNR', 30.0],
+    ['Owl New', 'Owl Old', 'PSNR', 45.0]].map(([a, b, ...rest]) => [at(a), at(b), ...rest]);
+}
+"""
+
 # Driver commands to look for, in order: the kind of browser each drives,
 # and the browser command to start, or None for the driver's own choice
 DRIVERS = [
@@ -257,7 +295,10 @@ def site(tmp_path_factory):
         with SEEALSO links, see SEEALSO), `longlinks` (lib with links too
         long for their tag tree rows, see LONGLINKS), `popular` (lib with Space tags
         added, see POPULAR), `crowded` (lib with 40 like-named tags added,
-        see CROWDED) and `many` (lib with MANY untagged GIFs from
+        see CROWDED), `similar` (lib with its data replaced, see SIMILAR),
+        `old similar` (lib with data from before pairs were recorded),
+        `albums similar` (albums with its images, Apple and Banana, a pair)
+        and `many` (lib with MANY untagged GIFs from
         2020-01-01 added, far more than a batch of tiles; their files
         don't exist).
     """
@@ -336,6 +377,10 @@ def site(tmp_path_factory):
     variant(root, "longlinks", (r"\Z", "\n" + LONGLINKS))
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
     variant(root, "crowded", (r"\Z", "\n" + CROWDED))
+    variant(root, "similar", (r"\Z", "\n" + SIMILAR))
+    variant(root, "old similar", (r'"pairs":\[\],\n', ""))
+    variant(root, "albums similar", (r"\Z", "\nwindow.SIL_DATA.pairs = [[0, 1, 'PSNR', 40.0]];\n"),
+            source="albums", file="audioData.js")
     rows = (f"for (let i = 0; i < {MANY}; i++) window.SIL_DATA.images.push("
             "['a' + String(i).padStart(31, '0'), 'gif', 1000, '2020-01-01', []]);\n")
     variant(root, "many", (r"\Z", "\n" + rows))

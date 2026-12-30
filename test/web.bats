@@ -229,17 +229,43 @@ function imageRow {
   assert_output '"remaps":[],'
 }
 
+# bats test_tags=WEB-01,WEB-49
+@test "buildWeb records pairs of stored images, by their place in the data" {
+  local gone third first second
+  gone="$(printf 'e%.0s' {1..40})"
+  storeImage "$DATA/transparent.png" third
+  { printf '%s %s PSNR 34.25\n' "$plasma" "$anim"
+    printf '%s %s FINGERPRINT 91\n' "$anim" "$plasma"
+    printf '%s %s CROP 97.5\n' "$plasma" "$gone"; } | pairsAdd
+  printf 'not a pair\n' >> "$SIL_LIBRARY/images/dupePairs.txt"
+  buildWeb 2> /dev/null
+  ## Images are listed by hash, and counted from 0
+  read -r first second < <(printf '%s\n' "$plasma" "$anim" "$third" | LC_ALL=C sort \
+    | grep -nvx "$third" | cut -d: -f1 | paste -sd ' ')
+  run grep '^"pairs":' "$SIL_LIBRARY/web/imageData.js"
+  assert_output --regexp "^\"pairs\":\[\[$(( first - 1 )),$(( second - 1 )),\"FINGERPRINT\",91\.0\],\
+\[$(( first - 1 )),$(( second - 1 )),\"PSNR\",34\.[23]\]\],\$"
+}
+
+# bats test_tags=WEB-01,WEB-49
+@test "buildWeb records no pairs for a library without them" {
+  buildWeb 2> /dev/null
+  run grep '^"pairs":' "$SIL_LIBRARY/web/imageData.js"
+  assert_output '"pairs":[],'
+}
+
 # bats test_tags=WEB-01
 @test "buildWeb data is valid JavaScript, even for an awkward library path" {
   command -v node > /dev/null || skip "node is not installed"
   local odd="$TEST_SANDBOX/it's \"odd\" \\ here"
   mv "$SIL_LIBRARY" "$odd"
   SIL_LIBRARY="$odd"
+  printf '%s %s PSNR 34.2\n' "$plasma" "$anim" | pairsAdd
   buildWeb 2> /dev/null
   run node -e 'global.window = {}; require(process.argv[1]);
-    const d = window.SIL_DATA; console.log(d.library, d.images.length)' "$odd/web/imageData.js"
+    const d = window.SIL_DATA; console.log(d.library, d.images.length, d.pairs.length)' "$odd/web/imageData.js"
   assert_success
-  assert_output "$odd 2"
+  assert_output "$odd 2 1"
 }
 
 # bats test_tags=REQ-10,WEB-02
@@ -308,6 +334,28 @@ function imageRow {
   assert_success
   assert_file_not_contains "$stamp" '"changed":1,'
   assert_file_contains "$stamp" 'TAG=Cat'
+}
+
+# bats test_tags=WEB-01,WEB-49
+@test "a search updates the stamp if it records a pair, even with no tag to give" {
+  convert -size 100x80 -seed 1 plasma:fractal "one  a.png"
+  convert "one  a.png" -quality 50 "one  b.jpg"
+  local a b stamp="$SIL_LIBRARY/web/silStamp.js"
+  storeImage "one  a.png" a
+  storeImage "one  b.jpg" b
+  buildWeb 2> /dev/null
+  sed -i 's/"changed":[0-9]*/"changed":1/' "$stamp"
+  run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" DUPETAG= FINDDUPES="$a"
+  assert_success
+  assert_output --partial "new: 1"
+  assert_file_not_contains "$stamp" '"changed":1,'
+  ## Found before: nothing changes
+  buildWeb 2> /dev/null
+  sed -i 's/"changed":[0-9]*/"changed":1/' "$stamp"
+  run "$PROJECT_ROOT/sil" LIBRARY="$SIL_LIBRARY" DUPETAG= FINDDUPES="$a"
+  assert_success
+  assert_output --partial "new: 0"
+  assert_file_contains "$stamp" '"changed":1,'
 }
 
 # bats test_tags=WEB-01

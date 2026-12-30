@@ -222,9 +222,20 @@
    * @property {string} [px] - Dimensions in pixels, eg 1000x520, once the full
    *   window view has loaded it
    * @property {number} rand  - Position in the random order; see shuffle
+   * @property {?Cluster} cluster - The similar images it is among (WEB-49)
    * @property {string[]} [texts] - What text filters search, once asked for;
    *   see searchedTexts
    */
+
+  /**
+   * Images joined by pairs of similar images, directly or through others
+   * (WEB-49, REQ-20).
+   * @typedef {Object} Cluster
+   * @property {number} rank  - The place in PAIR_METRICS of its surest pair's metric
+   * @property {number} score - Its best score by that metric
+   */
+  /** Metrics pairs are recorded with (REQ-20), surest first, as their scores can't be compared. */
+  const PAIR_METRICS = ['PSNR', 'CROP', 'FINGERPRINT'];
 
   /**
    * A text filter (WEB-47).
@@ -264,10 +275,14 @@
   let images = [];
   /** @type {Map<string, Img>} Images by hash. */
   const imageByHash = new Map();
-  /** @type {Img[]} Images passing the filters, in sort order, each once. */
+  /**
+   * @type {Img[]} Images passing the filters, each once, in sort order: for
+   * Similar, that of the sort beneath it, as layOut gathers the clusters.
+   */
   let matched = [];
   /**
-   * @type {Img[]} Images as laid out: matched, or in By Tag layout, matched
+   * @type {Img[]} Images as laid out: matched, with clusters gathered in
+   * Similar sort, or in By Tag layout, matched
    * under each tag, so an image may appear more than once. Tiles, the
    * selection range and the full window view count positions in this.
    */
@@ -278,6 +293,8 @@
    * has itself, and whether it stands for untagged images.
    */
   let sections = new Map();
+  /** @type {Map<number, string>} In Similar sort, the classes of the cluster bars, by view position. */
+  let clusterBars = new Map();
   let rendered = 0;
   /** The library's tags and aliases, with their image counts. */
   let libraryVocab = [];
@@ -306,7 +323,7 @@
     /** @type {TextFilter[]} In the order added. */
     texts: [],
     sizeMin: null, sizeMax: null, type: '', sort: 'date-desc', onlySelected: false,
-    // The sort Album is laid over (WEB-16); unused by the others
+    // The sort Album or Similar is laid over (WEB-16); unused by the others
     sortUnder: 'date-desc',
   };
   /** @type {Set<string>} The albums known to have two or more discs (WEB-35), as albumKey gives them. */
@@ -549,8 +566,10 @@
         // Audio only: missing from audioData.js, eg data built by an older SIL
         meta: AUDIO_EXT.has(ext) ? audio.get(hash) || { ...NO_META } : null,
         rand: 0,
+        cluster: null,
       };
     });
+    loadClusters();
     images.forEach((im) => imageByHash.set(im.hash, im));
     for (const im of images) if (im.audio && im.meta.album && saysMultiDisc(im.meta)) multiDisc.add(albumKey(im.meta));
     countLinked();
@@ -560,6 +579,34 @@
       libraryVocab.push({ label: alias, target, alias: true, count: tagCount.get(target.toLowerCase()) || 0 });
     }
     addRemapSources();
+  }
+
+  /**
+   * Gather the images in pairs (WEB-49) into clusters: pairs sharing an
+   * image are in the same one, without limit. Data built by an older SIL
+   * has no pairs.
+   * @returns {void}
+   */
+  function loadClusters() {
+    const pairs = data.pairs || [];
+    /** @type {Map<number, number>} Image number -> one nearer its cluster's top, which is its own. */
+    const above = new Map();
+    const top = (n) => {
+      while (above.get(n) !== n) { above.set(n, above.get(above.get(n))); n = above.get(n); }
+      return n;
+    };
+    for (const [a, b] of pairs) {
+      for (const n of [a, b]) if (!above.has(n)) above.set(n, n);
+      above.set(top(a), top(b));
+    }
+    /** @type {Map<number, Cluster>} Clusters by their top image's number. */
+    const clusters = new Map();
+    for (const [a, , metric, score] of pairs) {
+      const rank = PAIR_METRICS.indexOf(metric), c = clusters.get(top(a));
+      if (!c) clusters.set(top(a), { rank, score });
+      else if (rank < c.rank || (rank === c.rank && score > c.score)) Object.assign(c, { rank, score });
+    }
+    for (const n of above.keys()) images[n].cluster = clusters.get(top(n));
   }
 
   /**
@@ -1222,6 +1269,25 @@
   }
 
   /**
+   * Whether a sort is laid over another, which orders what it doesn't.
+   * @param {string} sort - A sortSel value
+   * @returns {boolean}
+   */
+  function isLaidOver(sort) {
+    return sort === 'album' || sort === 'similar';
+  }
+
+  /**
+   * Whether the library has what a sort needs, so it can be offered.
+   * @param {string} sort - A sortSel value
+   * @returns {boolean}
+   */
+  function canSort(sort) {
+    if (sort === 'album') return hasAudio();
+    return sort !== 'similar' || images.some((im) => im.cluster);
+  }
+
+  /**
    * Fill the type filter with the library's suffixes, under their kinds:
    * each kind the library holds, then its suffixes alphabetically,
    * indented. The indent is in the text, as Firefox and Chromium pad
@@ -1300,7 +1366,8 @@
         (p.track === null ? 0 : (p.disc ?? 1) - (q.disc ?? 1) || p.track - q.track);
     };
     if (s.sort === 'album') view.sort((a, b) => albumFirst(a, b) || orders[s.sortUnder](a, b));
-    else view.sort(orders[s.sort]);
+    // layOut then gathers the clusters, as each By Tag section has its own
+    else view.sort(orders[s.sort === 'similar' ? s.sortUnder : s.sort]);
     matched = view;
     layOut();
     $('count').textContent = matched.length === images.length
@@ -1320,18 +1387,53 @@
   }
 
   /**
+   * Put images in Similar order (WEB-49): clusters first, the surest and
+   * closest leading, each with its largest file first, then the other
+   * images. Of a cluster with one image here, that image is with the others.
+   * What this leaves equal keeps the order given. Adds the clusters' bars.
+   * @param {Img[]} ims - In the order of the sort beneath
+   * @param {number} at - The view position the first will have
+   * @returns {Img[]}
+   */
+  function gatherClusters(ims, at) {
+    /** @type {Map<Cluster, Img[]>} */
+    const members = new Map();
+    for (const im of ims) {
+      if (!im.cluster) continue;
+      if (!members.has(im.cluster)) members.set(im.cluster, []);
+      members.get(im.cluster).push(im);
+    }
+    const place = new Map(ims.map((im, i) => [im, i]));
+    const groups = [...members].filter(([, own]) => own.length > 1);
+    for (const [, own] of groups) own.sort((a, b) => b.bytes - a.bytes);
+    groups.sort(([c, a], [d, b]) => c.rank - d.rank || d.score - c.score || place.get(a[0]) - place.get(b[0]));
+    const out = [];
+    groups.forEach(([, own], g) => own.forEach((im, i) => {
+      clusterBars.set(at + out.length, ['clusbar', g % 2 && 'other', !i && 'first', i === own.length - 1 && 'last']
+        .filter(Boolean).join(' '));
+      out.push(im);
+    }));
+    const gathered = new Set(out);
+    for (const im of ims) if (!gathered.has(im)) out.push(im);
+    return out;
+  }
+
+  /**
    * Lay the matched images out as the layout setting asks, into view and
    * sections. Grid shows each once. By Tag gives each tag an image has
    * itself (not those above it) a section, holding its images in sort
    * order. Sections run depth first through the tag tree, each level's
    * tags sorted alphabetically ignoring case, so Animal comes before
    * Animal/Dog and Animal/Dog/Puppy before Animal/Zebra. A tag with no
-   * images of its own has no section; untagged images come last.
+   * images of its own has no section; untagged images come last. In Similar
+   * sort, clusters are gathered in the grid, or in each section by itself.
    * @returns {void}
    */
   function layOut() {
     sections = new Map();
-    if ($('layoutSeg').dataset.layout !== 'tags') { view = matched; return; }
+    clusterBars = new Map();
+    const arrange = state.sort === 'similar' ? gatherClusters : (ims) => ims;
+    if ($('layoutSeg').dataset.layout !== 'tags') { view = arrange(matched, 0); return; }
     /** @type {Map<string, {label: string, ims: Img[]}>} Sections by lowercased tag. */
     const byTag = new Map();
     const untagged = [];
@@ -1356,7 +1458,7 @@
     for (const g of groups) {
       sections.set(view.length, { label: g.label, n: g.ims.length, none: !!g.none });
       // Not push(...ims): spreading a very large tag's images overflows the stack
-      for (const im of g.ims) view.push(im);
+      for (const im of arrange(g.ims, view.length)) view.push(im);
     }
   }
 
@@ -1992,6 +2094,10 @@
       kind.className = 'kind';
       kind.textContent = im.video ? '▶ ' + im.ext : im.ext;
       tile.append(kind);
+    }
+    if (clusterBars.has(i)) {
+      tile.classList.add('clustered');
+      tile.append(glyph(clusterBars.get(i), ''));
     }
     tile.title = describe(im);
     return tile;
@@ -6746,7 +6852,7 @@
 
   /** Sort orders as named in the page's address, by their sortSel value. */
   const SORT_NAMES = {
-    'date-desc': 'newest', 'date-asc': 'oldest', name: 'name', album: 'album', 'size-desc': 'largest', 'size-asc': 'smallest', random: 'random',
+    'date-desc': 'newest', 'date-asc': 'oldest', name: 'name', album: 'album', similar: 'similar', 'size-desc': 'largest', 'size-asc': 'smallest', random: 'random',
   };
   /** The address fragment the page last wrote or read, so the hashchange it may cause is ignored. */
   let urlSeen = null;
@@ -6785,9 +6891,9 @@
     if (state.sizeMin !== null) add('min', $('sizeMin').value.trim());
     if (state.sizeMax !== null) add('max', $('sizeMax').value.trim());
     if (state.type) add('type', state.type);
-    if (state.sort === 'album' && state.sortUnder !== 'date-desc') {
+    if (isLaidOver(state.sort) && state.sortUnder !== 'date-desc') {
       // Not through add, which would encode the comma
-      out.push(`sort=album,${SORT_NAMES[state.sortUnder]}`);
+      out.push(`sort=${SORT_NAMES[state.sort]},${SORT_NAMES[state.sortUnder]}`);
     } else if (state.sort !== 'date-desc') add('sort', SORT_NAMES[state.sort]);
     // What a page opened from the address starts with is what the browser
     // keeps, which another tab may have changed; this one, what it holds
@@ -6923,14 +7029,15 @@
           else no('no files of this type');
           break;
         case 'sort': {
-          const usable = Object.keys(SORT_NAMES).filter((k) => k !== 'album' || hasAudio());
+          const usable = Object.keys(SORT_NAMES).filter(canSort);
           const named = (name) => usable.find((k) => SORT_NAMES[k] === name);
           const [first, ...rest] = value.toLowerCase().split(',').map((x) => x.trim());
           const sort = named(first), under = rest.length ? named(rest[0]) : 'date-desc';
           if (first === 'album' && !sort) no('no audio files to sort by album');
-          else if (sort === 'album' && (!under || under === 'album' || rest.length > 1)) {
-            no('album may be followed by one of ' + usable.filter((k) => k !== 'album').map((k) => SORT_NAMES[k]).join(', '));
-          } else if (!sort || (sort !== 'album' && rest.length)) {
+          else if (first === 'similar' && !sort) no('no pairs of similar images recorded to sort by');
+          else if (isLaidOver(sort) && (!under || isLaidOver(under) || rest.length > 1)) {
+            no(`${first} may be followed by one of ` + usable.filter((k) => !isLaidOver(k)).map((k) => SORT_NAMES[k]).join(', '));
+          } else if (!sort || (!isLaidOver(sort) && rest.length)) {
             no('sort is one of ' + usable.map((k) => SORT_NAMES[k]).join(', '));
           } else { set.sort = sort; set.under = under; }
           break;
@@ -7329,8 +7436,9 @@
     // Shuffle is there for a new order while Random stays chosen
     $('sortSel').addEventListener('change', () => {
       if ($('sortSel').value === 'random') shuffle();
-      // Album is laid over the sort it replaces, keeping a shuffle as it is
-      if ($('sortSel').value === 'album' && state.sort !== 'album') state.sortUnder = state.sort;
+      // Album and Similar are laid over the sort they replace, keeping a
+      // shuffle as it is, but not over each other
+      if (isLaidOver($('sortSel').value) && !isLaidOver(state.sort)) state.sortUnder = state.sort;
       readFilterInputs();
     });
     $('shuffleBtn').addEventListener('click', () => { shuffle(); applyFilters(); });
@@ -7397,7 +7505,7 @@
     });
     fillTypes();
     // Removed, not hidden, as some browsers show hidden options
-    if (!hasAudio()) $('sortSel').querySelector('[value="album"]').remove();
+    for (const o of [...$('sortSel').options]) if (!canSort(o.value)) o.remove();
     wirePlayer();
 
     $('treeBtn').addEventListener('click', () => setTree($('tree').hidden));

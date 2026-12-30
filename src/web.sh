@@ -14,6 +14,7 @@
 
 srcLib "fetch"
 srcLib "index"
+srcLib "pairs"
 srcLib "tags"
 
 ## Page files copied from templates/web on each BUILDWEB, so a library
@@ -159,10 +160,11 @@ function webStamp {
 
 #######################################
 # Test whether this run changed what a library's web page shows: images
-# stored or removed, and tag folders or links made or removed. Each of
-# these adds or removes a folder entry, which updates the folder's time,
-# so only folders are compared, not every link. The fingerprint index
-# and sources list, in images/ itself, are not shown, so are skipped.
+# stored or removed, tag folders or links made or removed, and pairs of
+# similar images recorded. All but the last add or remove a folder entry,
+# which updates the folder's time, so only folders are compared, not every
+# link. The pairs file is compared itself; the fingerprint index and sources
+# list, beside it in images/, are not shown, so are skipped.
 # Changes made before this run's BUILDWEB are already in its data.
 # Arguments:
 #   $1 - Absolute library path
@@ -173,6 +175,7 @@ function webStamp {
 function libraryChangedSince {
     local lib="$1" ref="$2"
     [[ "$lib/web/imageData.js" -nt "$ref" ]] && ref="$lib/web/imageData.js"
+    [[ -f "$lib/images/dupePairs.txt" && "$lib/images/dupePairs.txt" -nt "$ref" ]] && return 0
     [[ -n "$({ find "$lib/tags" -type d -newer "$ref" -print -quit
         find "$lib/images" -mindepth 1 -type d -newer "$ref" -print -quit
         } 2> /dev/null)" ]]
@@ -211,6 +214,8 @@ function stampChangedLibraries {
 #                                   (remapTag), so the page can tell a
 #                                   queued tag is done under its new name
 #   N <image hash> <link name>    - named images (REQ-16), eg Duck~2
+#   P <hash> <hash> <metric> <score> - pairs of similar images (REQ-20),
+#                                   including any no longer stored
 #   L <folder> <image file name>  - every tag link, date tag included;
 #                                   the file name is the link target's
 #   I <image file name> <bytes>   - every stored file, audio included
@@ -255,6 +260,7 @@ function webFacts {
         for key in "${!_silNameStems[@]}"; do
             printf 'N\t%s\t%s\n' "$key" "${_silNameStems[$key]}"
         done
+        pairsList | awk -v OFS='\t' '{ print "P", $1, $2, $3, $4 }'
     ) | sed 's/\\/\\\\/g; s/"/\\"/g'
     find "$SIL_LIBRARY/images" -mindepth 2 -maxdepth 2 -type f \
         -printf 'I\t%f\t%s\n' | LC_ALL=C sort
@@ -325,7 +331,9 @@ function webImportSettings {
 # which come before the images.
 # Also records "prefix", how many leading hash characters tell every
 # image apart, so the page can show short names. Images arrive sorted by
-# hash, so it is one more than the longest prefix neighbors share. Last
+# hash, so it is one more than the longest prefix neighbors share. "pairs"
+# are the similar images recorded (WEB-49), each [image number, image number,
+# metric, score], the numbers counting the images from 0. Last
 # comes "bytes", the images' total file size, which buildWeb reports. The
 # header also carries "accent", the page's WEBACCENT color, and
 # "timeZone", this computer's (localTimeZone), for browsers that hide theirs,
@@ -357,6 +365,7 @@ function webDataJs {
         $1 == "A" { aliasList = aliasList (nAlias++ ? "," : "") "[" q($2) "," q($3) "]"; next }
         $1 == "S" { seeList = seeList (nSee++ ? "," : "") "[" q($2) "," q($3) "]"; next }
         $1 == "N" { named[$2] = $3; next }
+        $1 == "P" { pair[nPairs++] = $2 FS $3 FS $4 FS $5; next }
         $1 == "R" { remapList = remapList (nRemap++ ? "," : "") "[" q($2) "," q($3) "]"; next }
         $1 == "L" {
             dir = substr($2, 3)
@@ -382,6 +391,8 @@ function webDataJs {
             printf " * the numbers indexing the tags list, then its link name if it has a\n"
             printf " * name (NAME, eg Duck~2). \"prefix\" is how many leading\n"
             printf " * hash characters tell every image apart; \"bytes\" is their total file size.\n"
+            printf " * \"pairs\" are similar images, each [image, image, metric, score], numbering\n"
+            printf " * the images from 0.\n"
             printf " * \"accent\" is the page color, from WEBACCENT.\n"
             printf " * \"timeZone\" is the build computer time zone, for browsers that hide theirs.\n"
             printf " * \"pixelRatio\" is WEBPIXELRATIO, for 1:1 zoom in browsers that hide theirs.\n"
@@ -403,13 +414,23 @@ function webDataJs {
             if (n + 1 > prefix) prefix = n + 1
             prev = hash
             bytes += $3
+            row[hash] = nImages + 0
             printf "%s[%s,%s,%s,%s,[%s]%s]", (nImages++ ? ",\n" : "\n"), q(hash), \
                 q(substr($2, dot + 1)), $3, (($2 in added) ? q(added[$2]) : "null"), imgTags[$2], \
                 ((hash in named) ? "," q(named[hash]) : "")
         }
-        ## Capped, as two files with one hash (eg x.jpg and x.png) never differ
-        ## %.0f, as %d may cap at 2 GB in other awks
-        END { start(); printf "],\n\"prefix\":%d,\"bytes\":%.0f};\n", (prefix > 40 ? 40 : prefix), bytes }'
+        END {
+            start()
+            printf "],\n\"pairs\":["
+            for (n = 0; n < nPairs; n++) {
+                split(pair[n], p, FS)
+                if (!(p[1] in row) || !(p[2] in row)) continue
+                printf "%s[%d,%d,%s,%s]", (nShown++ ? "," : ""), row[p[1]], row[p[2]], q(p[3]), p[4]
+            }
+            ## Capped, as two files with one hash (eg x.jpg and x.png) never differ
+            ## %.0f, as %d may cap at 2 GB in other awks
+            printf "],\n\"prefix\":%d,\"bytes\":%.0f};\n", (prefix > 40 ? 40 : prefix), bytes
+        }'
 }
 
 #######################################

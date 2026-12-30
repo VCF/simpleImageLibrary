@@ -1480,6 +1480,9 @@ image. Use it for images stored before `DUPEPSNR` was added, or with a stricter
     Pairs found: 2, new: 1, in clusters: 1. Images tagged: 2
   ```
 
+* To look through them in WebSIL, run `BUILDWEB` after the search, then choose the
+  Similar sort (`WEB-49`), which shows each cluster side by side, eg
+  `sil FINDDUPES=ALL BUILDWEB`
 * A cluster of more than 10 images is likely to be a chain of unrelated pictures.
   A warning says which setting to raise
 * Comparing pictures is slow: with `DUPEBY=PSNR`, allow several minutes for a

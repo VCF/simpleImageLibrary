@@ -8,12 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1681 tests (1179 BATS, 502 browser), 0 without a requirement tag. Requirements 86/88 tagged, parameters and aliases 76/76 named, outcomes 32/32 named.
+1696 tests (1182 BATS, 514 browser), 0 without a requirement tag. Requirements 87/88 tagged, parameters and aliases 76/76 named, outcomes 32/32 named.
 
 ## Gaps
 
 - Requirement REQ-21 (Matching crops): no test is tagged with it
-- Requirement WEB-49 (Similar sort): no test is tagged with it
 
 ## Requirements
 
@@ -58,10 +57,10 @@ check it. Run one requirement's tests with eg
 | AUD-02 | Audio identity and storage | 27 | album 9, audio 9, audioFields 1, audioLoad 8 |
 | AUD-03 | Audio names | 3 | audioFields 3 |
 | AUD-04 | Album folders | 35 | album 32, audio 1, audioFields 1, preview 1 |
-| WEB-01 | WebSIL web page | 32 | copy 1, maintain 1, web 26, web/test_generated 1, web/test_websil 2, webcache 1 |
+| WEB-01 | WebSIL web page | 35 | copy 1, maintain 1, web 29, web/test_generated 1, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 16 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
-| WEB-04 | Full window view | 18 | web/test_audio 1, web/test_keys 4, web/test_menubar 2, web/test_selection 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-04 | Full window view | 19 | web/test_audio 1, web/test_keys 4, web/test_menubar 2, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
 | WEB-05 | Full window view: info line | 18 | web/test_audio 1, web/test_menu 5, web/test_menubar 1, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
@@ -73,11 +72,11 @@ check it. Run one requirement's tests with eg
 | WEB-13 | Date filter | 19 | web/test_keys 1, web/test_settings 18 |
 | WEB-14 | File size filter | 7 | web/test_settings 7 |
 | WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
-| WEB-16 | Sort order | 15 | web/test_audio 9, web/test_settings 4, web/test_websil 2 |
+| WEB-16 | Sort order | 21 | web/test_audio 9, web/test_settings 4, web/test_similar 6, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
-| WEB-18 | Layout: grid or by tag | 6 | web/test_player 1, web/test_websil 5 |
+| WEB-18 | Layout: grid or by tag | 7 | web/test_player 1, web/test_similar 1, web/test_websil 5 |
 | WEB-19 | Tag filters | 16 | web 1, web/test_gather 3, web/test_settings 1, web/test_textfilter 2, web/test_websil 9 |
-| WEB-20 | Settings in the page's address | 27 | web/test_audio 7, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_tabs 1, web/test_textfilter 4, web/test_websil 6 |
+| WEB-20 | Settings in the page's address | 31 | web/test_audio 7, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_similar 4, web/test_tabs 1, web/test_textfilter 4, web/test_websil 6 |
 | WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 19 | web/test_gather 14, web/test_textfilter 1, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 17 | web 2, web/test_menu 9, web/test_websil 6 |
@@ -106,7 +105,7 @@ check it. Run one requirement's tests with eg
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
 | WEB-48 | Several tabs at once | 36 | web/test_tabs 36 |
-| WEB-49 | Similar sort | 0 |  |
+| WEB-49 | Similar sort | 15 | web 3, web/test_similar 12 |
 
 ## Parameters
 
@@ -118,16 +117,16 @@ check it. Run one requirement's tests with eg
 | AUDIOAUTOTITLE | 7 |  |
 | AUTOTAG | 22 |  |
 | AUTOTITLE | 18 |  |
-| BUILDWEB | 66 |  |
+| BUILDWEB | 69 |  |
 | CHECK | 53 |  |
 | CLEANTREE | 12 |  |
 | CLEANUNDERSCORE | 8 |  |
 | COPY | 51 | CP (2), SILCOPY (15) |
 | DUPEBY | 8 |  |
 | DUPEPSNR | 14 |  |
-| DUPETAG | 25 |  |
+| DUPETAG | 26 |  |
 | FILEFOLDER | 24 |  |
-| FINDDUPES | 10 |  |
+| FINDDUPES | 11 |  |
 | FLATTEN | 13 |  |
 | GIFFOLDER | 6 |  |
 | GITWEB | 13 | WEBGIT (2) |
@@ -136,7 +135,7 @@ check it. Run one requirement's tests with eg
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 24 |  |
-| LIBRARY | 367 |  |
+| LIBRARY | 373 |  |
 | LINK | 66 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
