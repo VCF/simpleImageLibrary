@@ -398,7 +398,10 @@ not even a network connection.
 
 * **Similar images**: the Similar sort shows the images recorded as pairs, by
   `FINDDUPES` or by a load that was in doubt, side by side: surest first, the
-  largest file first in each group, and a colored bar under each group. All
+  largest file first in each group, and a colored bar under each group, which
+  gives how alike each image is to its closest match, eg `PSNR 33.9 dB`. The
+  tooltip, and the extended info line (`I`) in the full window view, list each
+  match and its score. All
   other images follow, in the order of the sort chosen before it. Images stay
   together after you have reviewed and untagged them; filter by the `DUPETAG`
   tag to see only those left. The sort is offered once pairs are recorded and

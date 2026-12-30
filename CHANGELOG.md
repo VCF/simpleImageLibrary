@@ -35,7 +35,8 @@ See these documents for more detail:
   too ([REQ-20], [REQ-09], [REQ-10])
 * WebSIL: a Similar sort shows the images recorded as pairs side by side, surest
   first, with a colored bar under each group. It is laid over the sort chosen
-  before it, as Album is, and offered when the library has pairs. Run `BUILDWEB`
+  before it, as Album is, and offered when the library has pairs. The bars,
+  tooltips and extended info line give how alike the images are. Run `BUILDWEB`
   to add them to the page ([WEB-49], [WEB-16])
 
 ### Internal

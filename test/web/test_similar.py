@@ -178,8 +178,68 @@ def test_a_bar_covers_neither_the_picture_nor_the_other_marks(page):
           kind: y('.kind'), check: y('.check'), dot: y('.pdot') };""")
     for mark in ("img", "kind", "check", "dot"):
         assert box[mark][1] <= box["bar"][0], mark
-    # Taller than the 3px outline of a selected tile
-    assert box["tile"] - box["bar"][0] >= 6
+    # Tall enough for its text, clear of the 3px outline of a selected tile
+    assert box["tile"] - box["bar"][0] >= 14
+
+
+def scores(page):
+    """The score on each cluster bar.
+
+    Args:
+        page: The WebSIL fixture, opened.
+
+    Returns:
+        dict[str, str]: Image name to the text of its bar.
+    """
+    return dict(page.driver.execute_script(
+        "return [...document.querySelectorAll('#grid .clustered')].map((t) =>"
+        " [t.title.split('\\n')[0], t.querySelector('.clusbar').textContent])"))
+
+
+def test_each_bar_gives_the_score_of_its_image_s_surest_pair(page):
+    open_similar(page)
+    assert scores(page) == {
+        "Owl New": "PSNR 45.0 dB", "Owl Old": "PSNR 45.0 dB",
+        # Mid has a fingerprint pair too, with Small
+        "Duck Big": "PSNR 30.0 dB", "Duck Mid": "PSNR 30.0 dB",
+        "Duck Small": "Fingerprint 99.0%",
+        "Crop A": "Crop 80.0%", "Crop B": "Crop 80.0%",
+        "Tie A": "Fingerprint 95.0%", "Tie B": "Fingerprint 95.0%",
+        "Doubt A": "Fingerprint 95.0%", "Doubt B": "Fingerprint 95.0%"}
+
+
+@pytest.mark.parametrize("settings, expected", [
+    # Mid's surest pair is with Big, which the filter hides
+    ("tag=Meme", {"Duck Mid": "Fingerprint 99.0%", "Duck Small": "Fingerprint 99.0%"}),
+    # Joined only through Mid, so with no score of their own
+    ("text=!mid&text=duck", {"Duck Big": "", "Duck Small": ""}),
+])
+def test_a_bar_s_score_is_with_an_image_shown_beside_it(page, settings, expected):
+    open_similar(page, "sort=similar&" + settings)
+    assert scores(page) == expected
+
+
+@pytest.mark.req("WEB-03")
+def test_the_tooltip_lists_every_pair_in_similar_sort_only(page):
+    open_similar(page)
+    tip = ("return [...document.querySelectorAll('#grid .tile')]"
+           ".find((t) => t.title.startsWith('Duck Mid')).title")
+    assert page.driver.execute_script(tip).split("\n")[-2:] == [
+        "PSNR 30.0 dB: Duck Big", "Fingerprint 99.0%: Duck Small"]
+    pick_sort(page, "name")
+    page.wait(lambda d: "PSNR" not in d.execute_script(tip))
+
+
+@pytest.mark.req("WEB-05")
+def test_the_extended_info_line_lists_pairs_in_any_sort(page):
+    open_similar(page, "sort=name&text=crop")
+    page.el("#grid .tile").click()
+    page.wait(lambda d: page.visible("#lightbox"))
+    assert page.all("#lbCaption .alike") == []
+    page.el("body").send_keys("i")
+    page.wait(lambda d: page.all("#lbCaption .alike"))
+    assert [e.text for e in page.all("#lbCaption .alike")] == [
+        "Crop 80.0%: Crop B", "Fingerprint 99.0%: Crop B"]
 
 
 @pytest.mark.parametrize("settings, order, clusters", [

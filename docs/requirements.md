@@ -2926,7 +2926,8 @@ The WEB requirements name the page's parts as follows
   * Minimal, the default: the name, date, file size and tags
   * Extended: adds the image's place as `n / total` before the name, its
     dimensions in pixels once loaded, and its type, and gives an image with no
-    name its short hash in place of one
+    name its short hash in place of one. Images recorded as similar are listed
+    with their scores ([WEB-49](#web-49))
   * Hidden
 * The level is kept moving between images, and on leaving the view, so the
   view reopens at it. Only `R` ([WEB-09](#web-09)) resets it
@@ -4804,6 +4805,13 @@ doubt
   alone. The picture is made a little shorter to make room, as its edges may be
   what differs. The marks are real elements, not generated content
   ([WEB-01](#web-01)), and don't hide other tile marks (selected, queued)
+* How alike the images are is shown as eg `PSNR 33.9 dB`, `Crop 96.3%` or
+  `Fingerprint 95.3%`:
+  * On each bar, the image's surest and highest score with an image shown in the
+    same cluster. It is empty for one joined to them only through others hidden
+  * In the tooltip in this sort, and in the extended info line
+    ([WEB-05](#web-05)) in any sort, a line for each of the image's pairs, surest
+    first, naming the other image, shown or not. After five, the number left
 * In the By Tag layout, each section is sorted by itself, so a cluster there has
   only the files in that section, and a file alone there is with the others
 * The full window view and slideshow step through the files in this order

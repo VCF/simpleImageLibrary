@@ -223,6 +223,7 @@
    *   window view has loaded it
    * @property {number} rand  - Position in the random order; see shuffle
    * @property {?Cluster} cluster - The similar images it is among (WEB-49)
+   * @property {Pair[]} alike - Its pairs, the surest and closest first (WEB-49)
    * @property {string[]} [texts] - What text filters search, once asked for;
    *   see searchedTexts
    */
@@ -234,8 +235,17 @@
    * @property {number} rank  - The place in PAIR_METRICS of its surest pair's metric
    * @property {number} score - Its best score by that metric
    */
+  /**
+   * One of an image's pairs of similar images.
+   * @typedef {Object} Pair
+   * @property {Img} im        - The other image
+   * @property {string} metric - One of PAIR_METRICS
+   * @property {number} score
+   */
   /** Metrics pairs are recorded with (REQ-20), surest first, as their scores can't be compared. */
   const PAIR_METRICS = ['PSNR', 'CROP', 'FINGERPRINT'];
+  /** Most pairs a tooltip or the info line lists. */
+  const PAIRS_LISTED = 5;
 
   /**
    * A text filter (WEB-47).
@@ -293,7 +303,7 @@
    * has itself, and whether it stands for untagged images.
    */
   let sections = new Map();
-  /** @type {Map<number, string>} In Similar sort, the classes of the cluster bars, by view position. */
+  /** @type {Map<number, {cls: string, text: string}>} In Similar sort, the cluster bars' classes and scores, by view position. */
   let clusterBars = new Map();
   let rendered = 0;
   /** The library's tags and aliases, with their image counts. */
@@ -567,6 +577,7 @@
         meta: AUDIO_EXT.has(ext) ? audio.get(hash) || { ...NO_META } : null,
         rand: 0,
         cluster: null,
+        alike: [],
       };
     });
     loadClusters();
@@ -607,6 +618,37 @@
       else if (rank < c.rank || (rank === c.rank && score > c.score)) Object.assign(c, { rank, score });
     }
     for (const n of above.keys()) images[n].cluster = clusters.get(top(n));
+    for (const [a, b, metric, score] of pairs) {
+      images[a].alike.push({ im: images[b], metric, score });
+      images[b].alike.push({ im: images[a], metric, score });
+    }
+    for (const n of above.keys()) {
+      images[n].alike.sort((p, q) => PAIR_METRICS.indexOf(p.metric) - PAIR_METRICS.indexOf(q.metric) || q.score - p.score);
+    }
+  }
+
+  /**
+   * How alike a pair of images is, as shown to the user (WEB-49).
+   * @param {Pair} pair
+   * @returns {string} eg 'PSNR 33.9 dB', 'Crop 96.3%'
+   */
+  function scoreText({ metric, score }) {
+    const n = score.toFixed(1);
+    if (metric === 'PSNR') return `PSNR ${n} dB`;
+    return `${metric === 'CROP' ? 'Crop' : 'Fingerprint'} ${n}%`;
+  }
+
+  /**
+   * An image's pairs, each with its score and the other image, for its
+   * tooltip and info line.
+   * @param {Img} im
+   * @returns {string[]} eg ['PSNR 33.9 dB: Duck in a Tuxedo']; at most
+   *   PAIRS_LISTED, then how many more there are
+   */
+  function pairLines(im) {
+    const lines = im.alike.slice(0, PAIRS_LISTED).map((p) => `${scoreText(p)}: ${fileLabel(p.im)}`);
+    if (im.alike.length > PAIRS_LISTED) lines.push(`and ${im.alike.length - PAIRS_LISTED} more`);
+    return lines;
   }
 
   /**
@@ -1409,8 +1451,10 @@
     groups.sort(([c, a], [d, b]) => c.rank - d.rank || d.score - c.score || place.get(a[0]) - place.get(b[0]));
     const out = [];
     groups.forEach(([, own], g) => own.forEach((im, i) => {
-      clusterBars.set(at + out.length, ['clusbar', g % 2 && 'other', !i && 'first', i === own.length - 1 && 'last']
-        .filter(Boolean).join(' '));
+      const cls = ['clusbar', g % 2 && 'other', !i && 'first', i === own.length - 1 && 'last'].filter(Boolean).join(' ');
+      // None if its pairs are all with images not shown here
+      const best = im.alike.find((p) => own.includes(p.im));
+      clusterBars.set(at + out.length, { cls, text: best ? scoreText(best) : '' });
       out.push(im);
     }));
     const gathered = new Set(out);
@@ -2097,9 +2141,10 @@
     }
     if (clusterBars.has(i)) {
       tile.classList.add('clustered');
-      tile.append(glyph(clusterBars.get(i), ''));
+      const { cls, text } = clusterBars.get(i);
+      tile.append(glyph(cls, text));
     }
-    tile.title = describe(im);
+    tile.title = [describe(im), ...(state.sort === 'similar' ? pairLines(im) : [])].join('\n');
     return tile;
   }
 
@@ -2572,6 +2617,7 @@
     if (im.audio && im.meta.seconds !== null) add(playTime(im.meta.seconds));
     if (extended && im.px) add(im.px + ' px');
     if (extended) add(im.ext);
+    if (extended) for (const line of pairLines(im)) add(line, 'alike');
     const tags = document.createElement('span');
     tags.className = 'lbtags';
     const adding = queuedTags(im);

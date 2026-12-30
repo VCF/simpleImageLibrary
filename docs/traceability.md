@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1720 tests (1206 BATS, 514 browser), 0 without a requirement tag. Requirements 88/88 tagged, parameters and aliases 77/77 named, outcomes 32/32 named.
+1724 tests (1206 BATS, 518 browser), 0 without a requirement tag. Requirements 88/88 tagged, parameters and aliases 77/77 named, outcomes 32/32 named.
 
 ## Gaps
 
@@ -59,9 +59,9 @@ None.
 | AUD-04 | Album folders | 35 | album 32, audio 1, audioFields 1, preview 1 |
 | WEB-01 | WebSIL web page | 35 | copy 1, maintain 1, web 29, web/test_generated 1, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
-| WEB-03 | Page layout and terms | 16 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_video 5, web/test_websil 1 |
+| WEB-03 | Page layout and terms | 17 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_websil 1 |
 | WEB-04 | Full window view | 19 | web/test_audio 1, web/test_keys 4, web/test_menubar 2, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
-| WEB-05 | Full window view: info line | 18 | web/test_audio 1, web/test_menu 5, web/test_menubar 1, web/test_selection 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
+| WEB-05 | Full window view: info line | 19 | web/test_audio 1, web/test_menu 5, web/test_menubar 1, web/test_selection 1, web/test_similar 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
 | WEB-08 | Full window view: pixels per page pixel | 4 | web 2, web/test_view 2 |
@@ -105,7 +105,7 @@ None.
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
 | WEB-48 | Several tabs at once | 36 | web/test_tabs 36 |
-| WEB-49 | Similar sort | 15 | web 3, web/test_similar 12 |
+| WEB-49 | Similar sort | 19 | web 3, web/test_similar 16 |
 
 ## Parameters
 

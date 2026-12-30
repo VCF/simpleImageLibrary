@@ -33,7 +33,7 @@
   --match: #b9d84a;
   /* Clusters of similar images (WEB-49), in turn along the grid: clear of
      the marks for selected, queued and playing */
-  --clusterA: var(--kAudio); --clusterB: var(--kImages);
+  --clusterA: var(--kAudio); --clusterB: var(--kImages); --clusterInk: #000;
   --heat: #22a855;
   /* The statistics' kinds (WEB-10): clear of the accent's default blue.
      Video shares --field's orange, which never shows in the statistics */
@@ -50,7 +50,7 @@
     --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
     --accent: var(--accL); --accentInk: var(--accInkL);
     --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --match: #587000; --heat: #16a34a;
-    --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
+    --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c; --clusterInk: #fff;
     --glass: rgb(255 255 255 / 0.75);
     color-scheme: light;
   }
@@ -60,7 +60,7 @@
   --line: #dadee5; --ink: #1a1d22; --ink2: #5f6672;
   --accent: var(--accL); --accentInk: var(--accInkL);
   --exclude: #c2413a; --select: #c48a00; --pending: #1f8a50; --op: #8a3fb5; --optional: #2563eb; --field: #c2410c; --see: #0f766e; --match: #587000; --heat: #16a34a;
-  --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c;
+  --kImages: #0e8794; --kVideo: #c2570c; --kAudio: #b0268c; --clusterInk: #fff;
   --glass: rgb(255 255 255 / 0.75);
   color-scheme: light;
 }
@@ -600,17 +600,19 @@ body.selecting .tile { cursor: pointer; }
 .tile.playing.sel { outline-color: var(--select); }
 .tile.playing .playb { background: var(--accent); color: var(--accentInk); }
 /* In Similar sort (WEB-49): a bar under each tile of a cluster, in one of two
-   colors, rounded and set in at the cluster's ends. The picture is made
+   colors, rounded and set in at the cluster's ends, holding its best score. The picture is made
    shorter, as the bar would hide the edge being compared */
 .tile .clusbar {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
+  position: absolute; left: 0; right: 0; bottom: 0; height: 16px;
   background: var(--clusterA); pointer-events: none;
+  color: var(--clusterInk); font-size: 11px; line-height: 16px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tile .clusbar.other { background: var(--clusterB); }
-.tile .clusbar.first { left: 10px; border-radius: 4px 0 0 4px; }
-.tile .clusbar.last { right: 10px; border-radius: 0 4px 4px 0; }
-.tile.clustered img, .tile.clustered video { height: calc(100% - 10px); }
-.tile.clustered .kind { bottom: 14px; }
+.tile .clusbar.first { left: 10px; border-radius: 8px 0 0 8px; }
+.tile .clusbar.last { right: 10px; border-radius: 0 8px 8px 0; }
+.tile.clustered img, .tile.clustered video { height: calc(100% - 18px); }
+.tile.clustered .kind { bottom: 22px; }
 #empty { color: var(--ink2); text-align: center; padding: 60px 20px; }
 #empty code { background: var(--raise); padding: 2px 6px; border-radius: 4px; user-select: all; white-space: pre-wrap; text-align: left; display: inline-block; max-width: 100%; }
 
