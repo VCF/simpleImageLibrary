@@ -17,8 +17,9 @@ declare -g _silOutcome="" _silOutcomeDetail="" _silOutcomeHash=""
 
 ## Set by ingestFile: hashes of the stored images with a similar fingerprint, if
 ## none was confirmed as the same picture (confirmMatch), so that applyTags gives
-## them and the new image DUPETAG
-declare -ga _silDupeRejected=()
+## them and the new image DUPETAG, and recordDoubts pairs them with it; and the
+## fingerprint bits by which each differs, in the same order
+declare -ga _silDupeRejected=() _silDupeRejectedBits=()
 
 ## Set by ingestURI: 1 if the URI's file may be given an automatic name
 ## (REQ-17): newly stored (ADDED or SHRINK), or REFETCHED with no name
@@ -168,7 +169,8 @@ function setOutcome {
 # removed; the input file is left for the caller.
 # Globals:
 #   SIL_THRESHOLD, SIL_DUPEPSNR, SIL_KEEPLARGER; sets _silOutcome, _silOutcomeDetail,
-#   _silOutcomeHash, and _silDupeRejected (cleared here, set by confirmMatch)
+#   _silOutcomeHash, and _silDupeRejected and _silDupeRejectedBits (cleared
+#   here, set by confirmMatch)
 # Arguments:
 #   $1 - Recovered file (in the library's temp folder, no suffix)
 #   $2 - The URI it came from, for the record of any replacement
@@ -184,6 +186,7 @@ function ingestFile {
     _silOutcomeHash=""
     _silFailHints=""
     _silDupeRejected=()
+    _silDupeRejectedBits=()
 
     msgStatus "  Checking image"
     format="$(imageFormat "$file")"
@@ -350,7 +353,7 @@ function albumWarnUnmarked {
 # the closest if DUPEPSNR is 0.
 # Globals:
 #   SIL_DUPEPSNR; sets _silDupeRejected to every candidate if none is chosen,
-#   for DUPETAG
+#   for DUPETAG and pairs, and _silDupeRejectedBits to their differing bits
 # Arguments:
 #   $1 - The file as fetched, which is compared
 #   $2 - The file as it would be stored (after any shrinking)
@@ -368,7 +371,7 @@ function albumWarnUnmarked {
 #######################################
 function confirmMatch {
     local _file="$1" _matches="$3" _line="" _own _bits _hash _how _rc
-    local -a _lines _notes=() _rejected=()
+    local -a _lines _notes=() _rejected=() _rejectedBits=()
     if [[ ! "${SIL_DUPEPSNR:-0}" =~ [1-9] ]]; then
         _line="${_matches%%$'\n'*}"
     elif _own="$(fileHash "$2")"; then
@@ -399,12 +402,43 @@ function confirmMatch {
             *) msgWarn "  [!] Could not compare with ${_hash:0:12}, which has a similar fingerprint ($_bits of 256 bits differ); not treated as a duplicate of it" ;;
         esac
         _rejected+=("$_hash")
+        _rejectedBits+=("$_bits")
     done
     for _line in "${_notes[@]}"; do
         msgNote "$_line"
     done
     _silDupeRejected=("${_rejected[@]}")
+    _silDupeRejectedBits=("${_rejectedBits[@]}")
     return 1
+}
+
+#######################################
+# Record a newly stored image as a pair (REQ-20) with each stored image it
+# was stored despite resembling (confirmMatch), scored by fingerprint, as that
+# is all that matched. One whose file is missing is passed over, as CHECK would
+# report its pair.
+# Globals:
+#   _silDupeRejected, _silDupeRejectedBits
+# Arguments:
+#   $1 - Hash of the new image
+# Outputs:
+#   A warning to STDERR if the pairs can't be recorded
+# Returns:
+#   0 always, as the load goes on without them
+#######################################
+function recordDoubts {
+    local i
+    local -a lines=()
+    for i in "${!_silDupeRejected[@]}"; do
+        findStoredImage "${_silDupeRejected[i]}" > /dev/null || continue
+        lines+=("${_silDupeRejected[i]} ${_silDupeRejectedBits[i]}")
+    done
+    (( ${#lines[@]} )) || return 0
+    printf '%s\n' "${lines[@]}" \
+        | LC_ALL=C awk -v new="$1" '{ printf "%s %s FINGERPRINT %.1f\n", new, $1, (256 - $2) * 100 / 256 }' \
+        | pairsAdd \
+        || msgWarn "[!] Could not record similar images as pairs in $(pairsFile), or its line in .gitattributes"
+    return 0
 }
 
 #######################################
@@ -898,6 +932,7 @@ function ingestURI {
         dateTagImage "$_silOutcomeHash" || { msgWarn "[!] Could not apply the date tag"; rv=1; }
     fi
     applyTags "$_silOutcomeHash" "$fresh" || rv=1
+    (( isNew )) && recordDoubts "$_silOutcomeHash"
     if (( isNew && _silTagsApplied == 0 )); then
         if markUntagged "$_silOutcomeHash"; then
             msgInfo "  Tagged: $_silUntaggedTag"

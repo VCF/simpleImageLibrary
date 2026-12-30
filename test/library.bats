@@ -78,7 +78,7 @@ gitq() {
   initLibrary "$TEST_SANDBOX/lib"
   git -C lib init -q
   local file
-  for file in images/fingerprints.txt images/sources.txt RemappedTags.txt ReplacedImages.tsv; do
+  for file in images/fingerprints.txt images/sources.txt images/dupePairs.txt RemappedTags.txt ReplacedImages.tsv; do
     run git -C lib check-attr merge "$file"
     assert_output "$file: merge: union"
   done

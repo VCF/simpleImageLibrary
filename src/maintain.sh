@@ -5,8 +5,8 @@ srcLib "tags"
 
 #######################################
 # List every file under the library's images folder, except the
-# fingerprint index, sources, local sources, layout and names files and
-# the list of commercial audio (images/.gitignore).
+# fingerprint index, sources, local sources, layout, names and pairs files
+# and the list of commercial audio (images/.gitignore).
 # Globals:
 #   SIL_LIBRARY
 # Outputs:
@@ -16,7 +16,8 @@ function listImageFiles {
     find "$SIL_LIBRARY/images" -type f ! -path "$(indexFile)" \
         ! -path "$(sourcesFile)" ! -path "$(localSourcesFile)" \
         ! -path "$(layoutFile "$SIL_LIBRARY")" \
-        ! -path "$(namesFile)" ! -path "$(audioIgnoreFile)" | sort
+        ! -path "$(namesFile)" ! -path "$(pairsFile)" \
+        ! -path "$(audioIgnoreFile)" | sort
 }
 
 #######################################
@@ -225,7 +226,7 @@ declare -gA _silMoved=()
 
 ## Journal of those moves in the library's .tmp folder, one 'old<TAB>new'
 ## line each, relative to the library, written before each move and
-## removed once links, sources and names follow. A REBUILD interrupted in
+## removed once links, sources, names and pairs follow. A REBUILD interrupted in
 ## between leaves it for the next one (loadMovesJournal). Not named sil.*,
 ## so clearLeftoverTemp keeps it
 declare -g _silMovesFile="rebuild.moves"
@@ -528,9 +529,9 @@ function indexRebuild {
 }
 
 #######################################
-# Update the sources, local sources and names files for images moved by
-# repairStoredImages, so each keeps its sources and name under its new
-# hash.
+# Update the sources, local sources, names and pairs files for images moved
+# by repairStoredImages, so each keeps its sources, name and pairs under its
+# new hash.
 # Globals:
 #   _silMoved
 # Returns:
@@ -546,6 +547,7 @@ function retargetSources {
     done
     sourcesRehash "$map" || rv=1
     namesRehash "$map" || rv=1
+    pairsRehash "$map" || rv=1
     rm -f -- "$map"
     return "$rv"
 }
@@ -578,8 +580,8 @@ function repairPermissions {
 # REBUILD (REQ-09): restore missing library files, keep the full paths of
 # local sources out of git (localSourcesIgnore), move images from an
 # older layout (REQ-05; stopping there if that fails), relink broken tag
-# links, repair stored image names and places while keeping their tags and
-# sources, correct the
+# links, repair stored image names and places while keeping their tags,
+# sources and pairs, tidy the pairs file (REQ-20), correct the
 # Untagged tag (TAG-03), relink the date tag's days, rewrite the list of
 # commercial audio (images/.gitignore, REQ-10), regenerate the
 # fingerprint index, then apply SHARED to the permissions of everything.
@@ -617,10 +619,12 @@ function libraryRebuild {
     loadMovesJournal
     repairStoredImages || rv=1
     retargetTagLinks
-    ## The journal is kept, for the next REBUILD, until sources and names
-    ## follow too
+    ## The journal is kept, for the next REBUILD, until sources, names and
+    ## pairs follow too. Pairs are only tidied then, as those left with an old
+    ## hash would be dropped
     if retargetSources; then
         rm -f -- "$(movesJournal)"
+        pairsTidy || rv=1
     else
         rv=1
     fi
@@ -757,7 +761,7 @@ function libraryCheck {
     local problems=0 indexProblems=0 n=0 oldLayout=0
     local -A stored=() indexed=() audio=() absent=() known=()
     local f rel name hash dir expected actual fix idName
-    local index line lineNum=0 action added=0 dropped=0 nameProblems ignoreProblems sourceProblems
+    local index line lineNum=0 action added=0 dropped=0 nameProblems ignoreProblems sourceProblems pairProblems
     local -a undated
 
     msgInfo "Checking library: $SIL_LIBRARY"
@@ -880,6 +884,8 @@ function libraryCheck {
     fi
     namesCheck known nameProblems
     problems=$(( problems + nameProblems ))
+    pairsCheck stored pairProblems
+    problems=$(( problems + pairProblems ))
 
     while IFS= read -r f; do
         fix="remove the link"

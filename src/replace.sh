@@ -71,8 +71,8 @@ function moveTagLinks {
 }
 
 #######################################
-# Move a stored image's tags, sources and place to its replacement, which
-# must already be stored. The replaced file is copied to the library's
+# Move a stored image's tags, sources, name, pairs and place to its
+# replacement, which must already be stored. The replaced file is copied to the library's
 # replaced folder and logged first, so that nothing is lost if this fails.
 # Globals:
 #   SIL_LIBRARY, _silReplacedDir, _silReplacedLog
@@ -108,6 +108,7 @@ function replaceStored {
     printf '%s %s\n' "$old" "$new" > "$map"
     sourcesRehash "$map" || rv=2
     namesRehash "$map" || rv=2
+    pairsRehash "$map" || rv=2
     rm -f -- "$map"
     indexRemove "$old" || rv=2
     if (( rv == 0 )); then

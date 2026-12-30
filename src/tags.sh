@@ -3,6 +3,8 @@
 srcLib "index"
 ## Link names (REQ-16), and _silTagLatin1, the letters allowed in tags
 srcLib "names"
+## Pairs of similar images (REQ-20), which follow an image's removal
+srcLib "pairs"
 ## Fields in tags (TAG-04) and automatic tags (TAG-07)
 srcLib "fields"
 
@@ -2034,9 +2036,9 @@ function remapAdd {
 
 #######################################
 # Remove a stored image from the library (REMOVE): the image file, every
-# tag link to it (including its date tag), its name, and its lines in the
-# fingerprint index, sources file and images/.gitignore (REQ-10). Folders
-# left empty are removed.
+# tag link to it (including its date tag), its name, its pairs (REQ-20), and
+# its lines in the fingerprint index, sources file and images/.gitignore
+# (REQ-10). Folders left empty are removed.
 # The file goes first, so if it can't be removed, nothing has changed.
 # Globals:
 #   SIL_LIBRARY
@@ -2059,5 +2061,5 @@ function removeImage {
     done
     find "$SIL_LIBRARY/images" -mindepth 1 -type d -empty -delete
     indexRemove "$hash" && sourcesRemove "$hash" && nameSet "$hash" "" \
-        && audioIgnoreRemove "$hash"
+        && pairsRemove "$hash" && audioIgnoreRemove "$hash"
 }

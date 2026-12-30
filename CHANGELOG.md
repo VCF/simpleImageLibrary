@@ -16,6 +16,14 @@ See these documents for more detail:
 
 ## 2.19.0 - 2026-12-30
 
+### Added
+
+* Images stored despite a similar fingerprint are recorded as pairs with those
+  they resemble, in `images/dupePairs.txt`, by loads, `COPY` and `MOVE`. Pairs
+  follow images that are removed, replaced or renamed; `CHECK` reports faulty
+  ones and `REBUILD` drops them. Git merges the file by line, in older libraries
+  too ([REQ-20], [REQ-09], [REQ-10])
+
 ### Internal
 
 * Requirements for finding duplicates already in a library, matching crops, and
@@ -827,6 +835,7 @@ The initial release.
 [REQ-07]: docs/requirements.md#req-07
 [REQ-08]: docs/requirements.md#req-08
 [REQ-09]: docs/requirements.md#req-09
+[REQ-10]: docs/requirements.md#req-10
 [REQ-11]: docs/requirements.md#req-11
 [REQ-16]: docs/requirements.md#req-16
 [REQ-17]: docs/requirements.md#req-17

@@ -1415,6 +1415,10 @@ together and check they aren't duplicates after all (`REQ-05`). That is when
   `DUPETAG=Check/@BaseName` gives each new image a folder of its own, holding it
   and the images it resembles
 * A stored image whose file is missing can't be tagged, and is skipped
+* The new image and each it resembles are also recorded as a pair in
+  `images/dupePairs.txt` (`REQ-20`), scored by the percentage of their
+  fingerprints that is the same. Pairs stay when you remove the tag, and go when
+  either image is removed. Lines, or the whole file, can be deleted
 * Not given to a `DUPE`, an `UPGRADED` or `REFETCHED` image, or if a later
   candidate is confirmed
 * `COPY` and `MOVE` give the target's `DUPETAG` to a copy newly stored there, and
@@ -1422,8 +1426,8 @@ together and check they aren't duplicates after all (`REQ-05`). That is when
 * A tag like any other: `REMAP` and `LINK` apply, and an image with only this
   tag isn't `Untagged`. Once you have checked the images, remove the tag from
   each of them with `UNTAG` or WebSIL
-* `DUPETAG=` gives no tag; the notes are still shown. `DUPEPSNR=0` gives none
-  either, as nothing is compared
+* `DUPETAG=` gives no tag; the notes are still shown, and pairs recorded.
+  `DUPEPSNR=0` gives neither tag nor pairs, as nothing is compared
 * Can be set anywhere, including `sil.conf`. A value that would be refused for
   every image stops SIL where it is set, as for `AUTOTAG`
 
@@ -1443,7 +1447,8 @@ Checks the library for problems and reports them, without changing anything
 Repairs the library from its stored images (see `REQ-09`), keeping tags wherever
 possible: restores missing library files, moves images from an older image
 layout (`REQ-05`), renames images whose content or place no longer matches their
-name, updates their tag links, and regenerates the fingerprint index
+name, updates their tag links, drops pairs of similar images that are no longer
+stored (`images/dupePairs.txt`), and regenerates the fingerprint index
 (`images/fingerprints.txt`)
 
 * Use after `CHECK` reports problems, after editing or adding files in `images`

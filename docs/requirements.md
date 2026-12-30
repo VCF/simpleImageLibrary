@@ -465,7 +465,8 @@ pictures' PSNR does: 2 dB for that pair, 33 dB or more for true duplicates
   isn't a failure
 * The new file and each candidate passed over, compared or not, are also
   recorded as a pair ([REQ-20](#req-20)), so WebSIL can show them together
-  ([WEB-49](#web-49)). This is so even if `DUPETAG` is empty. If a pair can't be
+  ([WEB-49](#web-49)), except one whose file is missing, as `CHECK` would report
+  the pair. This is so even if `DUPETAG` is empty. If a pair can't be
   recorded, a warning says so, and the load goes on
 * `DUPEPSNR=0` turns this off: the closest candidate is the match, uncompared,
   and nothing is given `DUPETAG` or recorded as a pair
@@ -1781,6 +1782,8 @@ never removes, replaces or merges an image
   * A pair has at most one line for each metric. If there are more, eg after a
     git merge, the highest score counts, and the rest are dropped the next time
     SIL rewrites the file
+  * A malformed line is ignored, but kept for the user to correct until `REBUILD`
+    drops it
 * Three things record pairs: a search; a load that stores a file despite a
   similar fingerprint ([REQ-05](#req-05), "Confirming a match"); and a `COPY` or
   `MOVE` that does so, in the target ([REQ-14](#req-14)). The last two are

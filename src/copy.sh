@@ -352,6 +352,7 @@ function copyStored {
     # shellcheck disable=SC2034  # Read by applyTags, in src/tags.sh
     printf -v SIL_TAG '%s' "$(IFS=,; printf '%s' "${tags[*]}")"
     applyTags "$newHash" "$fresh" || rv=1
+    (( isNew )) && recordDoubts "$newHash"
     if (( isNew && _silTagsApplied == 0 )); then
         markUntagged "$newHash" || { msgWarn "[!] Could not apply the $_silUntaggedTag tag"; rv=1; }
     elif [[ "$outcome" == DUPE ]]; then
