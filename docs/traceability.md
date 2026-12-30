@@ -8,11 +8,13 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1624 tests (1122 BATS, 502 browser), 0 without a requirement tag. Requirements 85/85 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
+1624 tests (1122 BATS, 502 browser), 0 without a requirement tag. Requirements 85/88 tagged, parameters and aliases 74/74 named, outcomes 32/32 named.
 
 ## Gaps
 
-None.
+- Requirement REQ-20 (Finding duplicates): no test is tagged with it
+- Requirement REQ-21 (Matching crops): no test is tagged with it
+- Requirement WEB-49 (Similar sort): no test is tagged with it
 
 ## Requirements
 
@@ -44,6 +46,8 @@ None.
 | REQ-17 | Automatic names | 27 | audioFields 8, fields 6, folder 1, manifest 1, params 1, replace 10 |
 | REQ-18 | Media folders | 75 | folder 44, preview 31 |
 | REQ-19 | Auditing past duplicates | 17 | auditDupes 17 |
+| REQ-20 | Finding duplicates | 0 |  |
+| REQ-21 | Matching crops | 0 |  |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
 | TAG-02 | Date tags | 15 | ingest 3, maintain 2, replace 3, tags 7 |
 | TAG-03 | Untagged images and tag names | 23 | copy 1, fields 2, ingest 4, replace 2, tags 13, web/test_menu 1 |
@@ -103,6 +107,7 @@ None.
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
 | WEB-48 | Several tabs at once | 36 | web/test_tabs 36 |
+| WEB-49 | Similar sort | 0 |  |
 
 ## Parameters
 

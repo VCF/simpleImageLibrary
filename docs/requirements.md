@@ -11,12 +11,15 @@ agent consumption
 
 * Use core bash wherever possible
 * Beyond that, use only tools from the standard Debian / Ubuntu repositories,
-  eg ImageMagick, ffmpeg (ffprobe, for video and audio) and perl. Python is
-  for tests only ([TECH-02](#tech-02))
+  eg ImageMagick, ffmpeg (ffprobe, for video and audio) and perl
+* Python is for tests ([TECH-02](#tech-02)), with one exception: matching crops
+  ([REQ-21](#req-21)), which needs OpenCV. It is optional, and SIL asks for it
+  only when crop matching is used
 * Every package SIL uses is listed in the README's installation section, with
   the commands it gives, what SIL uses it for, and whether it is required or
   optional. A test fails if a package SIL asks for when a tool is missing
-  (`requireTool`, `requirePerlModule`) isn't in that list
+  (`requireTool`, `requirePerlModule`, and the same for a Python module) isn't
+  in that list
   * A command alone isn't always enough: Ubuntu's `perl-base` gives `perl`
     without the `Unicode::Normalize` module that NFC needs
     ([TAG-03](#tag-03)), so SIL checks for the module itself
@@ -155,6 +158,8 @@ unnoticed
 | ----- | ------------ |
 | Library files | A lock for each run ([REQ-12](#req-12)) |
 | A library in git, on several machines | Files that merge by line ([REQ-10](#req-10)) |
+| Pairs of similar images | The run's lock, and merging by line ([REQ-20](#req-20)) |
+| The crop index | The run's lock. Out of git, and made again when missing or out of date ([REQ-21](#req-21)) |
 | WebSIL's queue and display settings | Reread, change, save ([WEB-48](#web-48)) |
 | WebSIL's recent tags | Nothing: the last tab to add one wins ([WEB-25](#web-25)). Accepted, as only a convenience is lost |
 | Manifest file names | Nothing: the name has the minute the queued changes dialog was opened, so two downloaded from one dialog, or from two opened in one minute, share it ([WEB-32](#web-32)). Accepted, as browsers keep both files, but the command shown may name the other one |
@@ -458,12 +463,18 @@ pictures' PSNR does: 2 dB for that pair, 33 dB or more for true duplicates
   A warning names it, and if the file is stored as new both are given `DUPETAG`
   too. A candidate whose file is missing can't be tagged, so is skipped, which
   isn't a failure
+* The new file and each candidate passed over, compared or not, are also
+  recorded as a pair ([REQ-20](#req-20)), so WebSIL can show them together
+  ([WEB-49](#web-49)). This is so even if `DUPETAG` is empty. If a pair can't be
+  recorded, a warning says so, and the load goes on
 * `DUPEPSNR=0` turns this off: the closest candidate is the match, uncompared,
-  and nothing is given `DUPETAG`
+  and nothing is given `DUPETAG` or recorded as a pair
 * `DUPETAG` is a tag, by default `Check - Potential Duplicates`, or several, as
   `TAG` takes them. It is a tag like any other: `REMAP` and `LINK` apply, and a
   file given it isn't `Untagged`. Empty (`DUPETAG=`), no tag is given, but the
   notes are still shown
+* A search for duplicates ([REQ-20](#req-20)) gives the same tag to what it
+  finds, so everything to review is in one place
 * The new file is given it with any `TAG` and automatic tags
   ([TAG-07](#tag-07)). The candidates are given it alone, and keep their own tags
   and date. Each candidate tagged is reported with its hash
@@ -480,7 +491,9 @@ pictures' PSNR does: 2 dB for that pair, 33 dB or more for true duplicates
 * It doesn't cover a URL already recorded as a source, which is a `DUPE` without
   being fetched, nor audio, which is matched by ID ([AUD-02](#aud-02))
 * Limits: a cropped, bordered or recolored copy may be stored as new, and nearly
-  blank pictures (eg pages of text) may still be confirmed though they differ
+  blank pictures (eg pages of text) may still be confirmed though they differ.
+  Crops aren't looked for on load, as that is too slow for each file; a search
+  finds them ([REQ-21](#req-21))
 
 ## Replacing an image with a higher resolution duplicate
 
@@ -490,8 +503,9 @@ its confirmed match if it has more pixels (width x height), as it would be store
 a `DUPE`
 
 * The replacement is stored under its own hash, and takes over every tag link
-  and source of the old image, whose index entry is removed. Later operations
-  (eg tagging) apply to the replacement
+  and source of the old image, and its pairs ([REQ-20](#req-20)). The old
+  image's index entry is removed. Later operations (eg tagging) apply to the
+  replacement
 * No date tag is added: the replacement keeps the old image's date
   ([TAG-02](#tag-02))
 * The old file moves to `replacedWithHigherRes/` in the library, and the change
@@ -997,6 +1011,9 @@ stored images. Run as action parameters, eg `sil CHECK` (see
   * A malformed names line, a name for an image that isn't stored, an image
     named more than once, or a name with characters not allowed
     ([REQ-16](#req-16))
+  * A malformed line in `images/dupePairs.txt` ([REQ-20](#req-20)), or a pair
+    with an image that isn't stored. A repeated pair isn't a problem, as git
+    merges make them, and a library without the file has none
   * Tag links not named after their image's name ([REQ-16](#req-16))
   * A tag symlink whose target no longer exists. If its image is stored
     elsewhere, `REBUILD` is given as the fix
@@ -1014,13 +1031,14 @@ stored images. Run as action parameters, eg `sil CHECK` (see
     correct `images/xx/` folder. This covers images edited after storage,
     misplaced files and wrong suffixes
   * Tag links to a renamed image are replaced by links pointing to its new file.
-    Its sources and name ([REQ-16](#req-16)) move to its new hash
+    Its sources, name ([REQ-16](#req-16)) and pairs ([REQ-20](#req-20)) move to
+    its new hash
   * Each rename is recorded in the library's `.tmp` folder before it is made,
-    and the record is removed once links, sources and names follow. A `REBUILD`
-    interrupted in between leaves it, and the next `REBUILD` finishes those
-    links, sources and names
+    and the record is removed once links, sources, names and pairs follow. A
+    `REBUILD` interrupted in between leaves it, and the next `REBUILD` finishes
+    them
   * If an image's correct name is already taken by an identical image, the extra
-    copy is removed and its tags moved to the remaining one
+    copy is removed and its tags and pairs moved to the remaining one
   * Files not named like stored images, or not readable as images, are left
     alone and reported
   * Dates any image with no date tag by the day its file was stored (its
@@ -1029,9 +1047,13 @@ stored images. Run as action parameters, eg `sil CHECK` (see
   * Tidies `images/names.txt` (one line per image, dropping names of images no
     longer stored), and renames tag links to their images' names
     ([REQ-16](#req-16))
+  * Tidies `images/dupePairs.txt`, dropping repeats, malformed lines and pairs
+    with an image no longer stored ([REQ-20](#req-20)). It never searches for
+    pairs
   * Remakes the date tag's next/previous links between days ([TAG-02](#tag-02))
   * Finally regenerates the fingerprint index, replacing the existing index only
     once the new one is complete
+* Neither reads or changes the crop index ([REQ-21](#req-21))
 * Each problem found by `CHECK` is reported with the action that would fix it,
   eg running `REBUILD`
 
@@ -1071,12 +1093,16 @@ date with `git pull`, and can add images themselves and `git push`
     (`images/localSources.txt`, [REQ-05](#req-05))
   * `.gitattributes` - merges `images/fingerprints.txt`, `images/sources.txt`,
     `images/.gitignore` (commercial audio, below),
-    `images/names.txt`, `RemappedTags.txt` and `ReplacedImages.tsv` with git's
+    `images/names.txt`, `images/dupePairs.txt` ([REQ-20](#req-20)),
+    `RemappedTags.txt` and `ReplacedImages.tsv` with git's
     built-in `union` driver, so images and remaps added by two people are
     combined rather than reported as a conflict
 * Libraries older than `KEEPLARGER` get its `.gitignore` and `.gitattributes`
   lines added at their first replacement, and those older than names
-  ([REQ-16](#req-16)) get theirs when an image is first named
+  ([REQ-16](#req-16)) get theirs when an image is first named. Those older than
+  pairs get their `.gitattributes` line when a pair is first recorded
+* The crop index keeps itself out of git, with a `.gitignore` of its own
+  ([REQ-21](#req-21))
 * Git does not keep empty folders, so `tags/.gitkeep` and the fingerprint index
   header keep `tags` and `images` in a fresh clone, which is then still
   recognized as a library
@@ -1149,8 +1175,11 @@ each
     by fingerprint here, which could act on a similar but different image
 * Removing an image removes, in one step: the stored file; every tag link to it,
   including its date tag ([TAG-02](#tag-02)); its fingerprint index line; its
-  source lines and local paths ([REQ-05](#req-05)); and its name ([REQ-16](#req-16)). Adding one of its sources
-  later adds it again as new
+  source lines and local paths ([REQ-05](#req-05)); its name
+  ([REQ-16](#req-16)); and every pair it is in ([REQ-20](#req-20)). Adding one of
+  its sources later adds it again as new
+  * The other image of a pair keeps its `DUPETAG`, as it may be in other pairs,
+    or have been given the tag by the user
   * The stored file goes first, so if it can't be removed (`STOREFAIL`, or
     `NOTMOVED` for a `MOVE`) the image is left as it was, with its tags
 * A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents left
@@ -1283,7 +1312,9 @@ from a manifest. See [parameters.md](./parameters.md) for both
   no name, the target's automatic name ([REQ-17](#req-17)). A duplicate already
   there is given neither. A copy stored though its fingerprint matched is also
   given the target's `DUPETAG`, as are the target's images it matched
-  ([REQ-05](#req-05))
+  ([REQ-05](#req-05)), and they are recorded as pairs in the target
+* The original's own pairs ([REQ-20](#req-20)) aren't copied, as the target may
+  not have the other image. A move removes them with the original
 * A move removes the original only once everything about its copy succeeded, so
   an image is never lost between libraries
 * [WEB-27](#web-27): WebSIL offers the reserved tags `SILCOPY` and `SILMOVE` to
@@ -1694,6 +1725,178 @@ URLs this may have happened to, and writes a manifest that loads them again
   be read or the manifest can't be written. With no local suspects or URLs to
   list, no manifest is written
 
+<a id="req-20"></a>
+# REQ-20 Finding duplicates
+
+`FINDDUPES` searches the stored images for ones that show the same picture, eg
+those stored before `DUPEPSNR` or under a stricter `THRESHOLD`, and crops, which
+a load doesn't look for. It only advises: it tags and reports what it finds, and
+never removes, replaces or merges an image
+
+## What is searched
+
+* `FINDDUPES=ALL` (any case) compares every stored image with every other
+* `FINDDUPES=<image>` compares one image with all the others. It is either:
+  * A stored image's hash, or its first characters ([REQ-03](#req-03))
+  * A local file. One identical to a stored image is taken as that image. Any
+    other is only compared: it is not loaded, and nothing of it is kept. A file
+    named `ALL` is given as `./ALL`
+* It is an action, carried out at its line in a manifest, so files loaded above
+  it are searched too. It can't be set in a configuration file
+* A URL is refused, saying to load it, which checks it for duplicates, or to
+  download it first. A hash matching no image or several, a missing or
+  unreadable file, and a file that isn't an image or video are errors, as for
+  `MAKEGIF` ([REQ-15](#req-15)), and nothing is searched
+* Animations and videos are compared by the frame their fingerprint uses
+  ([REQ-05](#req-05)), so can match a still image. Audio is left out, as it is
+  matched by ID ([AUD-02](#aud-02)); an audio ID or file is refused
+
+## How images are compared
+
+`DUPEBY` chooses the metric. It can be set in configuration files
+
+| `DUPEBY` | A pair is found when | Score |
+| -------- | -------------------- | ----- |
+| `PSNR` (default) | Fingerprints match at `THRESHOLD`, and the pictures' PSNR is at least `DUPEPSNR`: what makes a file a `DUPE` on loading | PSNR in dB. Identical pictures, and any over 100, score 100 |
+| `FINGERPRINT` | Fingerprints match at `THRESHOLD`. Fast, but finds unrelated pictures too | Percent of the 256 bits that are the same |
+| `CROP` | One picture is a crop of the other, or both show part of the same one, and the shared part scores at least `CROPSCORE` ([REQ-21](#req-21)) | Percent correlation of the shared part |
+
+* Higher is closer for each, but scores of different metrics can't be compared
+* Fingerprints are read from the index ([REQ-05](#req-05)). An image missing from
+  it is left out, with a warning giving `REBUILD` as the fix
+* `DUPEPSNR=0` turns off the check on loading, but `DUPEBY=PSNR` would then be
+  `FINGERPRINT`, so the search uses the default, with a note
+* A pair already recorded with a PSNR isn't compared again, as stored files don't
+  change
+* An image that can't be read is left out with a warning, and the search goes on
+
+## Pairs
+
+* Each pair found is recorded in `images/dupePairs.txt`, a plain text file. Lines
+  starting with `#` are comments; every other line is:
+  * `<hash> <hash> <metric> <score>`, eg `0a4d... f1d2... PSNR 34.2`
+  * The lower hash comes first, and scores have one decimal place. Lines are kept
+    sorted (C locale), so changes and merges stay small under git
+    ([REQ-10](#req-10))
+  * A pair has at most one line for each metric. If there are more, eg after a
+    git merge, the highest score counts, and the rest are dropped the next time
+    SIL rewrites the file
+* Three things record pairs: a search; a load that stores a file despite a
+  similar fingerprint ([REQ-05](#req-05), "Confirming a match"); and a `COPY` or
+  `MOVE` that does so, in the target ([REQ-14](#req-14)). The last two are
+  recorded as `FINGERPRINT`, as that is all that matched
+* A pair follows its images: it is removed with either ([REQ-11](#req-11)), and
+  given the new hash when `REBUILD`, `KEEPLARGER` or `REFETCH` changes one. It
+  keeps its score, which may then be slightly out. If both hashes become the
+  same, it is dropped
+* The file is made when a pair is first recorded, and can be deleted, or lines in
+  it, to forget pairs. A later search then finds, and tags, them as new
+
+## Tagging and review
+
+* Both images of each new pair are given `DUPETAG` ([REQ-05](#req-05)), beside
+  their own tags, keeping their dates. Empty (`DUPETAG=`), none is given, and the
+  pairs are still recorded and reported
+* **Untagging is the review.** A pair already recorded, by any metric, is reported
+  but not tagged again, so an image the user has looked at and untagged stays
+  untagged. An image reviewed before is tagged again if it is in a new pair
+* `@Field`s in `DUPETAG` are filled once for each cluster (below), from its image
+  with the most pixels, so images to compare share a folder
+* Comparing with a file that isn't stored tags every match each time, with fields
+  filled from that file, as there is no pair to record
+* Images are tagged before their pair is recorded. So a search that is
+  interrupted is finished by running it again, and never leaves a pair recorded
+  that wasn't tagged
+
+## Clusters and the report
+
+* Pairs are gathered into *clusters*: pairs sharing an image are in the same one,
+  without limit. With A and B a pair, and B and X, the cluster is A, B and X,
+  though A and X may not be alike
+* The report has the clusters of the pairs this search found, new or not, best
+  score first:
+  * For each image, the one with the most pixels first: its hash, name if it has
+    one, dimensions and file size
+  * For each pair, its score, the fingerprint bits that differ, and whether it is
+    new
+* It ends with the number of pairs, how many are new, the clusters, and the
+  images tagged. Finding none is said plainly, and isn't a failure
+* A cluster of more than 10 images is likely to be a chain of unrelated pictures,
+  as a loose minimum makes: `FINGERPRINT` at 90% made one of 131 from 7,000
+  images. A warning gives its number of images, the setting to raise
+  (`THRESHOLD`, `DUPEPSNR` or `CROPSCORE`), and how to forget its pairs
+* Progress is shown, as a search can take minutes ([UI-01](#ui-01))
+* The exit status is 0 whether or not pairs are found, and 1 if an image couldn't
+  be compared, tagged or recorded
+
+## Concurrent use
+
+* A search holds the library's lock throughout ([REQ-12](#req-12)), so other runs
+  are refused until it ends
+* Two clones may each record pairs. Git keeps both sides' lines
+  ([REQ-10](#req-10)). A pair one clone recorded with an image the other removed
+  is reported by `CHECK` and dropped by `REBUILD`; WebSIL ignores it
+* An older SIL works with the library, but doesn't know the file: its `CHECK`
+  reports `dupePairs.txt` as unexpected, and its `REMOVE` or `REBUILD` leaves
+  pairs with hashes no longer stored, which a newer `REBUILD` drops
+
+<a id="req-21"></a>
+# REQ-21 Matching crops
+
+A crop has another fingerprint: of images cropped to 90% of each side, about one
+in six still matched at 90% similarity, and to 80%, one in 25. `DUPEBY=CROP`
+([REQ-20](#req-20)) instead looks for small details the pictures share, in the
+same arrangement, then compares the part they have in common
+
+## The comparison
+
+* Two images are a pair if enough distinctive details match, one fits over the
+  other by moving and resizing alone, and the shared part, once aligned, has a
+  correlation of at least `CROPSCORE` percent
+* `CROPSCORE` is a percentage, 95 by default, and can be set in configuration
+  files
+* Whole copies are found too, whatever their dimensions, format or compression
+* Images made from one template, eg a meme with other captions, are different
+  images that a collector wants to keep, so aren't found by default. They
+  mostly score under 94, so a lower `CROPSCORE` includes them
+* Crops are found reliably down to about 70% of each side, usually at 50%, and
+  about half the time at 35%
+* Not found: mirrored copies, those turned by more than about 3 degrees, and
+  pictures with little detail (eg plain shapes, or a few words on a blank
+  background)
+* It is never used on loading, only by a search
+
+## OpenCV
+
+* It needs Python with OpenCV (`python3-opencv`), which is optional. Without it,
+  a `CROP` search halts before doing anything, giving the command to install it,
+  and `DUPEBY=PSNR` as the choice that doesn't need it. Nothing else in SIL asks
+  for it, even with `DUPEBY=CROP` in a configuration file
+* Every format SIL stores is compared, including those OpenCV can't read (eg
+  AVIF), as SIL gives it each picture in one it can
+
+## The crop index
+
+* The details of each image are slow to find, so are kept for later searches in
+  `cropIndex/`, at the top of the library. Expect about 20 KB an image, eg 140 MB
+  for 7,000
+* It is kept apart from the rest of the library. Only a `CROP` search reads or
+  writes it, and nothing is lost by deleting it: the next one makes it again
+* Every `CROP` search tells the user of it: its path, what it is for, its size on
+  disk, and that it may be deleted when no search is running
+* It holds a `README.txt` saying the same, for anyone who finds the folder, and a
+  `.gitignore` that keeps all of it out of git, in new and older libraries alike
+* Entries are by full hash. A search adds the images it lacks and drops those no
+  longer stored, so an image's details outlast `REMOVE` until the next `CROP`
+  search. It holds no pictures, only details as numbers
+* It records the method and settings it was made with. One made by another
+  version, or that is damaged, is made again
+* A search that is interrupted keeps the details found so far, where it can, and
+  never leaves a damaged index
+* A search with a file that isn't stored adds nothing about that file
+* It follows `SHARED` ([REQ-13](#req-13)) as other library files do
+
+<a id="tag-01"></a>
 # TAG-01 Tagging
 
 Tags are the core of SIL. Core image storage is not conducive for browsing, as
@@ -2532,11 +2735,13 @@ the WEB requirements use them
   * `web/imageData.js` - every stored file's hash (an audio file's ID),
     suffix, file size, date added, tag numbers and link name ([REQ-16](#req-16),
     eg `Duck~2`) if named, plus the tag folders, `LINK` aliases, `SEEALSO`
-    links, `REMAP`s, and how many leading hash characters tell every image
+    links, `REMAP`s, the pairs of similar images ([WEB-49](#web-49)), and how
+    many leading hash characters tell every image
     apart. Rebuilt only by `BUILDWEB`, as a large library takes a while
   * `web/silStamp.js` - when a run last changed the library, its command line
     with each local path cut to its last part ([REQ-05](#req-05)), and when the data was built. Written at exit by each run that changed what
-    the page shows (images stored or removed, tags or tag links made or removed)
+    the page shows (images stored or removed, tags or tag links made or removed,
+    pairs recorded)
     in a library that has a `web` folder, so eg a `COPY` source or a `CHECK`
     that finds nothing to fix leaves it alone
 * The page rereads `web/silStamp.js` when its window regains focus. A notice
@@ -2945,8 +3150,8 @@ The WEB requirements name the page's parts as follows
 <a id="web-16"></a>
 # WEB-16 Sort order
 
-* Sort is Newest (the default), Oldest, Name, Album, Largest file, Smallest
-  file or Random
+* Sort is Newest (the default), Oldest, Name, Album, Similar, Largest file,
+  Smallest file or Random
 * Images added the same day are in name order ([REQ-16](#req-16)), ignoring
   case, for both Newest and Oldest, so a sequence such as `Flan Step 01`, `Flan
   Step 02` keeps its order; unnamed images follow, by hash
@@ -2971,13 +3176,17 @@ The WEB requirements name the page's parts as follows
   Audio tiles then give the album, disc and track too ([WEB-35](#web-35)).
   Ties anywhere are in the underlying sort. With Random underneath, choosing
   Album keeps the current shuffle; the Shuffle button is hidden
+* Similar is offered only when the library has pairs of similar images. It puts
+  them together, and is laid over an underlying sort as Album is
+  ([WEB-49](#web-49)). Neither can be laid over the other: choosing one while the
+  other is on keeps the sort beneath
 * Name sorts named images alphabetically, ignoring case, then images sharing a
   name by their number, and puts unnamed images last, in Newest order
 * Largest file and Smallest file sort by file size, and break ties by hash
 * Random is a new order each time it is chosen. While it is, a Shuffle button in
   the toolbar gives another
-* In the page's address as `sort` ([WEB-20](#web-20)), Album with its underlying
-  sort, eg `sort=album,name`
+* In the page's address as `sort` ([WEB-20](#web-20)), Album and Similar with
+  their underlying sort, eg `sort=album,name`
 
 <a id="web-17"></a>
 # WEB-17 Tiles: fit or fill
@@ -3057,10 +3266,11 @@ The WEB requirements name the page's parts as follows
   * `from`, `to`
   * `min`, `max` (file size) as typed
   * `type`
-  * `sort` as `newest`, `oldest`, `name`, `album`, `largest`, `smallest` or
-    `random`. `album` may be followed by its underlying sort
-    ([WEB-16](#web-16)), eg `album,name`; alone it is over Newest, and is
-    written so. In a library without audio, `album` is a setting it can't use
+  * `sort` as `newest`, `oldest`, `name`, `album`, `similar`, `largest`,
+    `smallest` or `random`. `album` and `similar` may be followed by their
+    underlying sort ([WEB-16](#web-16)), eg `album,name`; alone they are over
+    Newest, and are written so. `album` is a setting it can't use in a library
+    without audio, as is `similar` in one without pairs
   * `tiles` (`fill`, or `fit` if this browser keeps Fill)
   * `gather` (`on`, or `off` if this browser keeps it on)
   * `layout` (`tags`, or `grid` if this browser keeps By Tag)
@@ -4547,3 +4757,43 @@ one: no tab loses, or brings back, another's changes ([TECH-03](#tech-03))
   ([TECH-03](#tech-03))
 * A change to a replaced image isn't moved to its replacement. It could be, if
   `BUILDWEB` gave the page the log of replaced images
+
+<a id="web-49"></a>
+# WEB-49 Similar sort
+
+Similar images shown side by side, to choose which to keep. They are those
+recorded as pairs ([REQ-20](#req-20)), by a search or by a load that was in
+doubt
+
+* `BUILDWEB` puts the pairs in the page's data ([WEB-01](#web-01)), with their
+  metric and score. A pair with an image that isn't stored is left out. Data
+  built by an older SIL has none, and the page works as before
+* Similar is one of the sorts ([WEB-16](#web-16)), offered only when the data has
+  pairs. It is laid over the sort chosen before it, the underlying sort, as Album
+  is:
+  1. Clusters, as REQ-20 defines them: all images joined by pairs, directly or
+     through others
+     * Those with a PSNR pair first, as they are the most certain, then those
+       with a `CROP` pair, then those with only `FINGERPRINT` pairs, which
+       include the doubts from loading
+     * Within each of these, by the cluster's best score by that metric, highest
+       first. Ties are in the underlying sort, by each cluster's first image
+     * In a cluster, the largest file first, then in the underlying sort
+  2. All other files, in the underlying sort
+* Clusters come from all the pairs, whatever the filters, so filtering never
+  splits one. A cluster with only one file shown has nothing to compare, so that
+  file is with the others
+* A pair stays after its images are reviewed and untagged. To see only those
+  still to review, filter by the `DUPETAG` tag
+* Neighbouring clusters are marked so that it is clear where one ends and the
+  next starts. The marks are real elements, not generated content
+  ([WEB-01](#web-01)), and don't hide other tile marks (selected, queued)
+* In the By Tag layout, each section is sorted by itself, so a cluster there has
+  only the files in that section
+* The full window view and slideshow step through the files in this order
+* With Random underneath, choosing Similar keeps the current shuffle, and the
+  Shuffle button is hidden, as for Album
+* Pairs are only shown: the page can't add or remove them, and queues nothing
+  about them. Images are tagged, untagged and removed as in any other sort
+* How clusters are ordered and marked is to be tried on a real library, and may
+  change

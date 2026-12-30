@@ -14,6 +14,13 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.19.0 - 2026-12-30
+
+### Internal
+
+* Requirements for finding duplicates already in a library, matching crops, and
+  a WebSIL sort showing similar images together ([REQ-20], [REQ-21], [WEB-49])
+
 ## 2.18.0 - 2026-12-29
 
 Not released: a version tag only.
@@ -825,6 +832,8 @@ The initial release.
 [REQ-17]: docs/requirements.md#req-17
 [REQ-18]: docs/requirements.md#req-18
 [REQ-19]: docs/requirements.md#req-19
+[REQ-20]: docs/requirements.md#req-20
+[REQ-21]: docs/requirements.md#req-21
 [TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
 [TECH-02]: docs/requirements.md#tech-02
@@ -860,4 +869,5 @@ The initial release.
 [WEB-46]: docs/requirements.md#web-46
 [WEB-47]: docs/requirements.md#web-47
 [WEB-48]: docs/requirements.md#web-48
+[WEB-49]: docs/requirements.md#web-49
 [UI-03]: docs/requirements.md#ui-03
