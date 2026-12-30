@@ -26,6 +26,8 @@ of standard open source tools, and aims to stay simple.
   pictures, so a rescaled or converted copy of an image isn't stored twice, with
   a separate record of every source. A copy with more pixels can optionally
   replace the stored image (`KEEPLARGER`)
+* **Duplicate search** (`FINDDUPES`): find copies already in a library, or those
+  of one image, tagged for you to review
 * **Refetch** a stored file from where it came from, a URL or local file, eg to
   shrink it differently (`REFETCH`). Full local paths are recorded for this, but
   kept out of git
@@ -134,7 +136,7 @@ The two differ in these ways:
 | Lasts for | The whole run | The URIs after it, up to the end of the manifest. Settings are then restored |
 | Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
-| `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `ALBUMFOLDER`, `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
+| `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `FINDDUPES`, `ALBUMFOLDER`, `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
 | `PREVIEW` | Nothing is loaded: folders given are listed on screen, and each manifest is previewed whole | Nothing from its line on is carried out: the rest is written as a preview |
 | Unknown `NAME=VALUE` | Halts | Reported and ignored |
 | Reports | On screen only | Also `<manifest>.txt.md`, and failures in `<manifest>.txt.err`, itself a manifest that can be renamed and rerun. Titles over 200 characters are listed there too, with their files' hashes, to be shortened |
@@ -226,6 +228,8 @@ types are:
 | `THRESHOLD` | Percent | `90%` | G L C M | How similar two images must be to count as duplicates. Use a high value, eg `98%`, to keep near-identical images apart |
 | `DUPEPSNR` | Decibels | `18` | G L C M | How closely a match found by `THRESHOLD` must resemble the stored image itself (PSNR, see `SHRINKMINPSNR`) to be a duplicate. Otherwise it is stored as a new image, as unrelated pictures can have similar fingerprints. `0` turns the check off |
 | `DUPETAG` | Tags | `Check - Potential Duplicates` | G L C M | Tags, as `AUTOTAG`, given to an image stored as new though `THRESHOLD` matched it to a stored one, because `DUPEPSNR` found the pictures differ or they couldn't be compared, and to the stored images it matched, so that you can review them together. Empty (`DUPETAG=`) for none |
+| `FINDDUPES` | `ALL`, hash or path | None | C M | Search the stored images for ones showing the same picture: every image with every other (`ALL`), or one image with the rest, given as a hash, which may be shortened, or a local file, which is only compared and not loaded. Those found are given `DUPETAG` and reported in groups; nothing is removed. Pairs are remembered in `images/dupePairs.txt`, so images you have reviewed and untagged aren't tagged again. Can take minutes for a large library |
+| `DUPEBY` | Metric | `PSNR` | G L C M | How `FINDDUPES` compares images. `PSNR`: as loading does, by `THRESHOLD` then `DUPEPSNR`. `FINGERPRINT`: by `THRESHOLD` alone, which is fast but finds unrelated images too. `CROP` is not yet available |
 | `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or fetched again with `REFETCH` |
 | `SHRINK` | Size | `0` (off) | G L C M | Target file size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images whose file size is at least this many times `SHRINK` |

@@ -327,14 +327,31 @@ function latestSource {
 #   0 on success, 1 if the file isn't stored
 #######################################
 function fieldsFor {
-    local hash="$1" src="$_silFieldSource" file name value store
+    local hash="$1" src="$_silFieldSource" file
     [[ -n "$src" ]] || src="$(latestSource "$hash")"
     [[ "$hash" == "$_silFieldHash" && "$src" == "$_silFieldSrc" ]] && return 0
     file="$(findStoredImage "$hash")" || return 1
+    fieldsFrom "$file" "$hash" "$src" "$(fileKind "$file")"
+}
+
+#######################################
+# Make any file the one fields are read from, stored or not. With
+# _silFieldSource set to its source, fieldsFor then keeps it for its hash.
+# Globals:
+#   Sets _silFieldHash, _silFieldSrc, _silFieldFileKind, _silFieldMeta,
+#   _silFieldMetaNames, _silFieldStore
+# Arguments:
+#   $1 - The file
+#   $2 - Its hash
+#   $3 - Its source, as latestSource gives it
+#   $4 - Its kind (fileKind)
+#######################################
+function fieldsFrom {
+    local file="$1" name value store
     fieldsLoad
-    _silFieldHash="$hash"
-    _silFieldSrc="$src"
-    _silFieldFileKind="$(fileKind "$file")"
+    _silFieldHash="$2"
+    _silFieldSrc="$3"
+    _silFieldFileKind="$4"
     _silFieldMeta=()
     _silFieldMetaNames=()
     _silFieldNoted=()

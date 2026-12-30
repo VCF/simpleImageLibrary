@@ -18,6 +18,13 @@ See these documents for more detail:
 
 ### Added
 
+* `FINDDUPES` searches a library for images showing the same picture: all of
+  them (`FINDDUPES=ALL`), or one, given by hash or as a local file. Those found
+  are tagged with `DUPETAG`, recorded as pairs and reported in clusters, for
+  review. Nothing is removed, and images untagged after a review stay untagged
+  ([REQ-20])
+* `DUPEBY` sets how it compares: `PSNR` (default), as loading does, or
+  `FINGERPRINT`, faster but looser. `CROP` is not yet available ([REQ-20])
 * Images stored despite a similar fingerprint are recorded as pairs with those
   they resemble, in `images/dupePairs.txt`, by loads, `COPY` and `MOVE`. Pairs
   follow images that are removed, replaced or renamed; `CHECK` reports faulty

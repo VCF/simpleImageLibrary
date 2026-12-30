@@ -43,6 +43,7 @@ be set in a library's `sil.conf` also has a commented example in
   * Decibels: a number, `0` or more, decimals allowed, with optional `dB`, eg
     `30`, `27.5` or `30dB` (see `SHRINKMINPSNR`)
   * Level: `HIGH`, `MEDIUM`, `LOW` or `OFF`, any case (see `SHRINKVID`)
+  * Metric: `PSNR`, `FINGERPRINT` or `CROP`, any case (see `DUPEBY`)
   * Color: a color name or hex color (see `WEBACCENT`)
 
 ## Configuration files
@@ -55,7 +56,8 @@ set in them; SIL warns and ignores those lines:
 
 * `TAG`, `UNTAG`, `REMOVE`, `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `STOPSIL`,
   `COPY`, `MOVE`, `STOPCOPY`, `STOPMOVE`, `ALBUMFOLDER`, `ALBUMART`,
-  `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` and `PREVIEW` - in neither file.
+  `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER`, `FINDDUPES` and `PREVIEW` - in
+  neither file.
   They apply to individual images or are one-time actions; use the command line
   or a manifest
 * `LIBRARY` - in `~/.sil.conf` only, as a default library
@@ -1423,6 +1425,8 @@ together and check they aren't duplicates after all (`REQ-05`). That is when
   candidate is confirmed
 * `COPY` and `MOVE` give the target's `DUPETAG` to a copy newly stored there, and
   to the target's images it resembles. The source's images aren't tagged
+* `FINDDUPES` gives the same tag to the images it finds. `@Field`s are then filled
+  from the image with the most pixels in each cluster, or the file searched for
 * A tag like any other: `REMAP` and `LINK` apply, and an image with only this
   tag isn't `Untagged`. Once you have checked the images, remove the tag from
   each of them with `UNTAG` or WebSIL
@@ -1430,6 +1434,72 @@ together and check they aren't duplicates after all (`REQ-05`). That is when
   `DUPEPSNR=0` gives neither tag nor pairs, as nothing is compared
 * Can be set anywhere, including `sil.conf`. A value that would be refused for
   every image stops SIL where it is set, as for `AUTOTAG`
+
+## FINDDUPES
+
+* Default: none
+* Value parameter: `ALL`, an image's hash or its first characters, or a local
+  file
+* Can't be set in configuration files: it is a one-time action
+
+Searches the stored images for ones that show the same picture, tags them for
+review and reports them (see `REQ-20`). It never removes, replaces or merges an
+image. Use it for images stored before `DUPEPSNR` was added, or with a stricter
+`THRESHOLD`
+
+* `FINDDUPES=ALL` compares every image with every other. `FINDDUPES=106b9886c90`
+  compares the image whose hash starts so with all the others
+* `FINDDUPES=~/Pictures/duck.jpg` does so for a local file. If the file is
+  already stored, it is taken as that image. If not, it is only compared: it
+  isn't loaded, and nothing of it is kept. Give a file named `ALL` as `./ALL`,
+  and download a URL first, or load it
+* Carried out once: on the command line, before any URIs; in a manifest, at its
+  line, so files loaded above it are searched too. A relative path is from the
+  current folder, or the manifest's
+* `DUPEBY` sets how images are compared. Animations and videos are compared by
+  one frame, so can match a still image. Audio is left out
+* Images found are given `DUPETAG`, beside their own tags. Look at them together,
+  remove any you don't want (`REMOVE`), and take the tag off the rest (`UNTAG`)
+* Pairs are recorded in `images/dupePairs.txt`. Pairs found before are reported
+  but not tagged again, so images you have untagged stay so, unless they are in a
+  new pair. Delete lines from the file, or all of it, to have them found as new.
+  Nothing is recorded for a file that isn't stored, so its matches are tagged
+  each time
+* Images are reported in clusters: any pairs sharing an image are together, so two
+  images in one cluster may not themselves be alike. The image with the most
+  pixels is first:
+
+  ```text
+    Cluster 1 of 1: 3 images
+      0e7f41fdfaa6, 1280x960, 235.9 KB, Duck in a Tuxedo
+      4b0a641d6935, 640x480, 406.8 KB
+      e11822d651e3, 640x480, 57.3 KB
+        PSNR 33.9 dB, 0 of 256 bits differ: 0e7f41fdfaa6 and e11822d651e3 (new)
+        PSNR 33.3 dB, 2 of 256 bits differ: 0e7f41fdfaa6 and 4b0a641d6935 (found before)
+      Tagged 2: Check - Potential Duplicates
+    Pairs found: 2, new: 1, in clusters: 1. Images tagged: 2
+  ```
+
+* A cluster of more than 10 images is likely to be a chain of unrelated pictures.
+  A warning says which setting to raise
+* Comparing pictures is slow: with `DUPEBY=PSNR`, allow several minutes for a
+  library of thousands. If it is interrupted, nothing is lost, but it starts again
+* `sil` exits with status 0 whether or not any are found, and 1 if an image
+  couldn't be compared, tagged or recorded. An image missing from the fingerprint
+  index is left out, with a warning; `REBUILD` adds it
+
+### DUPEBY
+
+* Default: `PSNR`
+* Metric parameter: `PSNR`, `FINGERPRINT` or `CROP`
+
+How `FINDDUPES` compares images. It has no effect on loading
+
+| Value | Finds |
+| ----- | ----- |
+| `PSNR` | Images whose fingerprints match at `THRESHOLD`, and whose pictures match at `DUPEPSNR`: what would be a `DUPE` when loading. With `DUPEPSNR=0`, its default is used |
+| `FINGERPRINT` | Images whose fingerprints match at `THRESHOLD`. Takes seconds, and finds some altered copies that `PSNR` misses, but unrelated pictures too. A higher `THRESHOLD` finds fewer |
+| `CROP` | Not yet available, so refused. It will find crops of a picture (`REQ-21`) |
 
 ## CHECK
 

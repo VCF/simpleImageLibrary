@@ -399,6 +399,24 @@ teardown() {
   assert_equal "$SIL_MAKEGIF" 106b9886c90
 }
 
+@test "DUPEBY takes a metric in any case; FINDDUPES has no default, and is refused in conf files" {
+  assert_equal "$SIL_DUPEBY" PSNR
+  assert_equal "${SIL_FINDDUPES:-unset}" unset
+  setParamToken DUPEBY=fingerPrint
+  assert_equal "$SIL_DUPEBY" FINGERPRINT
+  setParamToken DUPEBY=crop
+  assert_equal "$SIL_DUPEBY" CROP
+  run setParamToken DUPEBY=close
+  assert_failure
+  assert_output --partial "Invalid metric for DUPEBY: 'close'"
+  assert_output --partial "PSNR, FINGERPRINT or CROP"
+  printf 'DUPEBY=FINGERPRINT\nFINDDUPES=ALL\n' > my.conf
+  run parseParamFile my.conf
+  assert_failure
+  assert_output --partial "FINDDUPES can't be set in a configuration file"
+  refute_output --partial "DUPEBY"
+}
+
 @test "invalid size halts with examples and source" {
   run setParamToken "SHRINK=huge" "my.conf line 3"
   assert_failure

@@ -6,6 +6,7 @@ srcLib "report"
 srcLib "library"
 srcLib "copy"
 srcLib "gif"
+srcLib "dupes"
 srcLib "album"
 srcLib "folder"
 srcLib "preview"
@@ -36,7 +37,8 @@ declare -gA _silManifestBase=()
 # and TAGRENAME are carried out at their line, LINK waiting for the user if it
 # must ask.
 # GITWEB is recorded in the web page's stamp at its line, so it lasts.
-# MAKEGIF exports its image at its line. ALBUMFOLDER loads an album folder
+# MAKEGIF exports its image at its line, and FINDDUPES searches for
+# duplicates at its (findDuplicates, REQ-20). ALBUMFOLDER loads an album folder
 # at its line (albumLoad, AUD-04), with the ALBUMART given before it.
 # FILEFOLDER, IMAGEFOLDER and VIDEOFOLDER likewise load a folder tree
 # (folderLoad, REQ-18).
@@ -258,6 +260,19 @@ function parseManifest {
                 setParamToken "$line" "$path line $lineNum"
                 msgInfo "  MAKEGIF $SIL_MAKEGIF (line $lineNum)"
                 makeGif "$SIL_MAKEGIF" || rv=1
+                continue
+            fi
+            if [[ "$canon" == FINDDUPES ]]; then
+                if [[ -z "${SIL_LIBRARY:-}" ]]; then
+                    msgWarn "[!] FINDDUPES needs a library - ignored
+    Found in: $path line $lineNum"
+                    rv=1
+                    continue
+                fi
+                logErrBegin
+                setParamToken "$line" "$path line $lineNum"
+                msgInfo "  FINDDUPES $SIL_FINDDUPES (line $lineNum)"
+                findDuplicates "$SIL_FINDDUPES" "$base" || rv=1
                 continue
             fi
             ## Kept in the web page's stamp at once, as manifest settings

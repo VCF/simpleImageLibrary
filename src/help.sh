@@ -133,6 +133,14 @@ Downloads and duplicates:
                        to the stored images it resembles, to review them
                        together; empty for none (default
                        'Check - Potential Duplicates')
+  FINDDUPES=ALL        Search the library for images showing the same picture,
+                       and tag them with DUPETAG to review; none is removed
+  FINDDUPES=IMAGE      As ALL, for one image: a hash, which may be shortened,
+                       or a local file, which is only compared, not loaded
+  DUPEBY=METRIC        How FINDDUPES compares: PSNR, as loading does with
+                       THRESHOLD and DUPEPSNR, or FINGERPRINT, by THRESHOLD
+                       alone, which finds unrelated images too (default PSNR).
+                       CROP is not yet available
   REFETCH              Fetch stored files again and replace them, eg with
                        another SHRINK. Give a URL or local file loaded
                        before, or a hash, fetched from one of its sources

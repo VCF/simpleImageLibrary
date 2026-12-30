@@ -543,8 +543,8 @@ function parseUserTags {
 #   $2 - Tag paths, one per line
 #   $3 - Name of the variable to receive how many tags the image got or
 #        already had
-#   $4 - 'also' if it isn't the image being loaded, so messages name it
-#        (optional)
+#   $4 - 'also' if it isn't the image being loaded, so messages name it,
+#        or 'quiet' to show only problems, naming it too (optional)
 # Outputs:
 #   The tags, as the library has them (after REMAP, LINK and the case of
 #   existing folders), marking any the image already had '(existed)', and
@@ -572,7 +572,9 @@ function applyTagList {
         fi
     done <<< "$2"
     if (( _count )); then
-        if [[ -n "${4:-}" ]]; then
+        if [[ "${4:-}" == quiet ]]; then
+            :
+        elif [[ -n "${4:-}" ]]; then
             msgInfo "  Also tagged ${1:0:12}: $_applied"
         else
             msgInfo "  Tagged: $_applied"

@@ -42,6 +42,7 @@ srcLib "manifest"
 srcLib "maintain"
 srcLib "web"
 srcLib "gif"
+srcLib "dupes"
 srcLib "album"
 srcLib "folder"
 srcLib "preview"
@@ -74,7 +75,7 @@ folders="${SIL_FILEFOLDER:-}${SIL_IMAGEFOLDER:-}${SIL_VIDEOFOLDER:-}"
 ## With no library yet, manifests may name one (REQ-06); anything else
 ## needs one now
 needLibrary=0
-if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}$folders" ]]; then
+if flagIsSet CHECK || flagIsSet REBUILD || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_FINDDUPES:-}${SIL_ALBUMFOLDER:-}$folders" ]]; then
     needLibrary=1
 fi
 for arg in "${_silArgs[@]}"; do
@@ -121,7 +122,7 @@ fi
 ## Nothing else may change a library still in an older image layout, as
 ## REBUILD reported (or CHECK, run alone)
 if [[ -n "$maintainMode" && -n "${SIL_LIBRARY:-}" ]] && ! layoutProblem "$SIL_LIBRARY" > /dev/null; then
-    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_ALBUMFOLDER:-}$folders" ]]; then
+    if (( ${#_silArgs[@]} )) || flagIsSet BUILDWEB || [[ -n "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_FINDDUPES:-}${SIL_ALBUMFOLDER:-}$folders" ]]; then
         msgWarn "[!] Nothing more was done, as the library's images are still in an older layout"
     fi
     exit 1
@@ -152,6 +153,11 @@ fi
 if [[ -n "${SIL_MAKEGIF:-}" ]]; then
     msgInfo "MAKEGIF $SIL_MAKEGIF"
     makeGif "$SIL_MAKEGIF" || status=1
+fi
+## Before any URIs, which are checked for duplicates as they load
+if [[ -n "${SIL_FINDDUPES:-}" ]]; then
+    msgInfo "FINDDUPES $SIL_FINDDUPES"
+    findDuplicates "$SIL_FINDDUPES" || status=1
 fi
 ## GITWEB is recorded in the stamp now, and applied to .gitignore by BUILDWEB
 if [[ -n "${SIL_GITWEB:-}" ]] && ! flagIsSet BUILDWEB; then
@@ -218,7 +224,7 @@ SIL_ALBUMFOLDER=""
 if (( ${#_silArgs[@]} == 0 )); then
     if flagIsSet BUILDWEB; then
         buildWeb || status=1
-    elif ! flagIsSet REBUILD && ! flagIsSet CHECK && [[ -z "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}" ]]; then
+    elif ! flagIsSet REBUILD && ! flagIsSet CHECK && [[ -z "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_FINDDUPES:-}" ]]; then
         msgInfo "No images or manifests given, nothing more to do"
     fi
     exit "$status"

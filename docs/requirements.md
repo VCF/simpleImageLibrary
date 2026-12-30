@@ -1743,7 +1743,8 @@ never removes, replaces or merges an image
     other is only compared: it is not loaded, and nothing of it is kept. A file
     named `ALL` is given as `./ALL`
 * It is an action, carried out at its line in a manifest, so files loaded above
-  it are searched too. It can't be set in a configuration file
+  it are searched too. On the command line, it comes before any URIs. It can't be
+  set in a configuration file
 * A URL is refused, saying to load it, which checks it for duplicates, or to
   download it first. A hash matching no image or several, a missing or
   unreadable file, and a file that isn't an image or video are errors, as for
@@ -1764,7 +1765,8 @@ never removes, replaces or merges an image
 
 * Higher is closer for each, but scores of different metrics can't be compared
 * Fingerprints are read from the index ([REQ-05](#req-05)). An image missing from
-  it is left out, with a warning giving `REBUILD` as the fix
+  it is left out, with a warning giving `REBUILD` as the fix. If it is the one
+  searched for, nothing is searched
 * `DUPEPSNR=0` turns off the check on loading, but `DUPEBY=PSNR` would then be
   `FINGERPRINT`, so the search uses the default, with a note
 * A pair already recorded with a PSNR isn't compared again, as stored files don't
@@ -1809,7 +1811,7 @@ never removes, replaces or merges an image
   filled from that file, as there is no pair to record
 * Images are tagged before their pair is recorded. So a search that is
   interrupted is finished by running it again, and never leaves a pair recorded
-  that wasn't tagged
+  that wasn't tagged. Nor is a pair recorded if either image couldn't be tagged
 
 ## Clusters and the report
 
@@ -1828,7 +1830,8 @@ never removes, replaces or merges an image
   as a loose minimum makes: `FINGERPRINT` at 90% made one of 131 from 7,000
   images. A warning gives its number of images, the setting to raise
   (`THRESHOLD`, `DUPEPSNR` or `CROPSCORE`), and how to forget its pairs
-* Progress is shown, as a search can take minutes ([UI-01](#ui-01))
+* Progress is shown, as a search can take minutes ([UI-01](#ui-01)). Up to four
+  pairs of pictures are compared at once, fewer with fewer cores, to limit memory
 * The exit status is 0 whether or not pairs are found, and 1 if an image couldn't
   be compared, tagged or recorded
 

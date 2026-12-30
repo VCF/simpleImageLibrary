@@ -697,6 +697,7 @@ sandboxState() {
   done
   for arg in REMOVE "UNTAG=*" CHECK REBUILD BUILDWEB GITWEB "LINK=A -> B" \
     "SEEALSO=A -> B" "REMAP=A -> B" "TAGRENAME=A -> B" MAKEGIF=abcdef \
+    FINDDUPES=ALL \
     "ALBUMFOLDER=$PICS" ALBUMART=a.jpg; do
     run --separate-stderr "$PROJECT_ROOT/sil" "LIBRARY=new" PREVIEW "$arg" "FILEFOLDER=$PICS" \
       "my  list.txt"

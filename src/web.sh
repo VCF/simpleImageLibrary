@@ -90,7 +90,7 @@ function webCommandLine {
             name="$(paramCanonical "$(trim "${arg%%=*}")")"
             case "$name" in
                 LIBRARY | ALBUMFOLDER | ALBUMART | FILEFOLDER | IMAGEFOLDER \
-                    | VIDEOFOLDER | GIFFOLDER)
+                    | VIDEOFOLDER | GIFFOLDER | FINDDUPES)
                     [[ "$arg" != *=* ]] \
                         || arg="${arg%%=*}=$(basename -- "$(unquote "$(trim "${arg#*=}")")")"
                     ;;

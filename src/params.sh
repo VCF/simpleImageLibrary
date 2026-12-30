@@ -16,6 +16,7 @@
 ##   number  - positive decimal, eg '2' or '1.5'
 ##   decibels - decimal, 0 or more, from eg '30', '27.5' or '30dB'
 ##   level   - HIGH, MEDIUM, LOW or OFF, from eg 'hi', 'm', 'Lo', 'no'
+##   metric  - PSNR, FINGERPRINT or CROP: how images are compared (REQ-20)
 ##   color   - a name from _silAccentNames, or a hex color as '#rrggbb',
 ##             from eg 'Teal', '#3A7', '3a7bd5'
 declare -gA _silParamType=(
@@ -46,6 +47,8 @@ declare -gA _silParamType=(
     [THRESHOLD]=percent
     [DUPEPSNR]=decibels
     [DUPETAG]=value
+    [FINDDUPES]=value
+    [DUPEBY]=metric
     [CHECK]=flag
     [REBUILD]=flag
     [BUILDWEB]=flag
@@ -120,6 +123,7 @@ declare -gA _silParamDefault=(
     [THRESHOLD]=90
     [DUPEPSNR]=18
     [DUPETAG]="Check - Potential Duplicates"
+    [DUPEBY]=PSNR
     [TOR]=0
     [HEADLESS]=0
     [WEBACCENT]=blue
@@ -192,6 +196,7 @@ declare -gA _silParamScope=(
     [STOPCOPY]=action
     [STOPMOVE]=action
     [MAKEGIF]=action
+    [FINDDUPES]=action
     [ALBUMFOLDER]=action
     [ALBUMART]=action
     [FILEFOLDER]=action
@@ -328,6 +333,10 @@ function normalizeParamValue {
                 *)                  return 1 ;;
             esac
             ;;
+        metric)
+            [[ "${value^^}" =~ ^(PSNR|FINGERPRINT|CROP)$ ]] || return 1
+            printf '%s\n' "${value^^}"
+            ;;
         color)
             local hex="${value,,}"
             hex="${hex#\#}"
@@ -450,6 +459,7 @@ function setParamToken {
             [number]="2 or 1.5"
             [decibels]="30, 27.5 or 30dB"
             [level]="HIGH, MEDIUM, LOW (or H, M, L) or OFF"
+            [metric]="PSNR, FINGERPRINT or CROP"
             [color]="${_silAccentNames[*]}, or a hex color such as #3a7bd5"
         )
         msgError "[!] Invalid ${type/#size/file size} for $canon: '$value'
