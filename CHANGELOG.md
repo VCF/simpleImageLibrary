@@ -39,6 +39,11 @@ See these documents for more detail:
   tooltips and extended info line give how alike the images are. Run `BUILDWEB`
   to add them to the page ([WEB-49], [WEB-16])
 
+### Changed
+
+* WebSIL: Reset filters also returns the sort to Newest. Run `BUILDWEB` to update
+  the page ([WEB-12])
+
 ### Internal
 
 * Requirements for finding duplicates already in a library, matching crops, and

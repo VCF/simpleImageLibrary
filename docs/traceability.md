@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1724 tests (1206 BATS, 518 browser), 0 without a requirement tag. Requirements 88/88 tagged, parameters and aliases 77/77 named, outcomes 32/32 named.
+1725 tests (1206 BATS, 519 browser), 0 without a requirement tag. Requirements 88/88 tagged, parameters and aliases 77/77 named, outcomes 32/32 named.
 
 ## Gaps
 
@@ -68,11 +68,11 @@ None.
 | WEB-09 | Full window view: reset | 2 | web/test_view 2 |
 | WEB-10 | Library statistics | 10 | web 2, web/test_audio_page 5, web/test_settings 2, web/test_websil 1 |
 | WEB-11 | Theme and accent color | 4 | web 2, web/test_settings 2 |
-| WEB-12 | Settings drawer | 10 | web/test_settings 9, web/test_textfilter 1 |
+| WEB-12 | Settings drawer | 11 | web/test_settings 9, web/test_similar 1, web/test_textfilter 1 |
 | WEB-13 | Date filter | 19 | web/test_keys 1, web/test_settings 18 |
 | WEB-14 | File size filter | 7 | web/test_settings 7 |
 | WEB-15 | Type filter | 4 | web/test_audio 1, web/test_settings 3 |
-| WEB-16 | Sort order | 21 | web/test_audio 9, web/test_settings 4, web/test_similar 6, web/test_websil 2 |
+| WEB-16 | Sort order | 22 | web/test_audio 9, web/test_settings 4, web/test_similar 7, web/test_websil 2 |
 | WEB-17 | Tiles: fit or fill | 3 | web/test_audio 1, web/test_settings 2 |
 | WEB-18 | Layout: grid or by tag | 7 | web/test_player 1, web/test_similar 1, web/test_websil 5 |
 | WEB-19 | Tag filters | 16 | web 1, web/test_gather 3, web/test_settings 1, web/test_textfilter 2, web/test_websil 9 |
@@ -105,7 +105,7 @@ None.
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
 | WEB-48 | Several tabs at once | 36 | web/test_tabs 36 |
-| WEB-49 | Similar sort | 19 | web 3, web/test_similar 16 |
+| WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
 
 ## Parameters
 

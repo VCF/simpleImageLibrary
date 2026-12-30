@@ -188,7 +188,7 @@ def test_drawer_filters_combine_with_the_tag_filters(page):
 
 
 @pytest.mark.req("WEB-12")
-def test_reset_clears_the_filters_but_not_sort_tiles_or_layout(page):
+def test_reset_clears_the_filters_and_sort_but_not_tiles_or_layout(page):
     day = built_day(opened(page)).isoformat()
     page.open(f"tag=Meme&from={day}&min=1kb&type=png&sort=oldest&tiles=fill&layout=tags")
     page.wait_count("1 / 3")
@@ -199,7 +199,8 @@ def test_reset_clears_the_filters_but_not_sort_tiles_or_layout(page):
     for field in ("dateFrom", "sizeMin", "typeSel"):
         assert page.el(f"#{field}").get_attribute("value") == ""
     assert page.el("#filterSummary").text == "No filters set"
-    assert page.el("#sortSel").get_attribute("value") == "date-asc"
+    assert page.el("#sortSel").get_attribute("value") == "date-desc"
+    assert "sort=" not in address(page)
     assert page.driver.execute_script("return document.body.classList.contains('fill')")
     assert page.el('#layoutSeg button[data-layout="tags"]').get_attribute("aria-pressed") == "true"
 

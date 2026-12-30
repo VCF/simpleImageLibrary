@@ -3072,7 +3072,8 @@ The WEB requirements name the page's parts as follows
   set, so a filter hidden in the drawer isn't forgotten
 * The drawer ends with a summary, `No filters set` or eg `2 filters set` (the
   dates count as one, as do the file sizes), and Reset filters, which clears the
-  date, file size, type, tag and text filters, leaving Sort, Tiles and Layout as they
+  date, file size, type, tag and text filters and returns Sort to Newest
+  ([WEB-16](#web-16)), dropping any underlying sort. Tiles and Layout stay as they
   are
 
 <a id="web-13"></a>

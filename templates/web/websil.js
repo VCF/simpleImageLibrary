@@ -7545,6 +7545,7 @@
     }).observe($('bar'));
     $('resetBtn').addEventListener('click', () => {
       for (const id of ['dateFrom', 'dateTo', 'sizeMin', 'sizeMax', 'typeSel']) $(id).value = '';
+      $('sortSel').value = state.sortUnder = 'date-desc';
       addingTo = false;
       state.include = []; state.exclude = []; state.texts = [];
       readFilterInputs();

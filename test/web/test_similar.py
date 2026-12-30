@@ -93,6 +93,18 @@ def test_the_address_remembers_the_sort_under_similar(page):
         assert address(page) == written
 
 
+@pytest.mark.req("WEB-12", "WEB-16")
+def test_reset_filters_returns_similar_to_newest(page):
+    open_similar(page, "sort=similar,name")
+    page.el("#filterBtn").click()
+    page.el("#resetBtn").click()
+    assert address(page) == ""
+    assert bars(page) == []
+    # Nor is the old sort left beneath
+    pick_sort(page, "similar")
+    assert address(page) == "sort=similar"
+
+
 @pytest.mark.req("WEB-16")
 def test_similar_over_random_keeps_the_shuffle(page):
     open_similar(page, "")
