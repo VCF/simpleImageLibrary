@@ -229,7 +229,8 @@ types are:
 | `DUPEPSNR` | Decibels | `18` | G L C M | How closely a match found by `THRESHOLD` must resemble the stored image itself (PSNR, see `SHRINKMINPSNR`) to be a duplicate. Otherwise it is stored as a new image, as unrelated pictures can have similar fingerprints. `0` turns the check off |
 | `DUPETAG` | Tags | `Check - Potential Duplicates` | G L C M | Tags, as `AUTOTAG`, given to an image stored as new though `THRESHOLD` matched it to a stored one, because `DUPEPSNR` found the pictures differ or they couldn't be compared, and to the stored images it matched, so that you can review them together. Empty (`DUPETAG=`) for none |
 | `FINDDUPES` | `ALL`, hash or path | None | C M | Search the stored images for ones showing the same picture: every image with every other (`ALL`), or one image with the rest, given as a hash, which may be shortened, or a local file, which is only compared and not loaded. Those found are given `DUPETAG` and reported in groups; nothing is removed. Pairs are remembered in `images/dupePairs.txt`, so images you have reviewed and untagged aren't tagged again. Can take minutes for a large library |
-| `DUPEBY` | Metric | `PSNR` | G L C M | How `FINDDUPES` compares images. `PSNR`: as loading does, by `THRESHOLD` then `DUPEPSNR`. `FINGERPRINT`: by `THRESHOLD` alone, which is fast but finds unrelated images too. `CROP` is not yet available |
+| `DUPEBY` | Metric | `PSNR` | G L C M | How `FINDDUPES` compares images. `PSNR`: as loading does, by `THRESHOLD` then `DUPEPSNR`. `FINGERPRINT`: by `THRESHOLD` alone, which is fast but finds unrelated images too. `CROP`: images that are crops of one another, whatever their dimensions; needs `python3-opencv`, and keeps a `cropIndex/` folder in the library, which can be deleted |
+| `CROPSCORE` | Percent | `95%` | G L C M | How closely the part that two images share must match, for `DUPEBY=CROP` to find them. A lower value, eg `85%`, includes memes made from one template with other captions |
 | `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or fetched again with `REFETCH` |
 | `SHRINK` | Size | `0` (off) | G L C M | Target file size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images whose file size is at least this many times `SHRINK` |
@@ -465,6 +466,12 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    sudo apt install python3-mutagen flac vorbis-tools opustags
    ```
 
+   To find cropped copies of images with `DUPEBY=CROP`, also install OpenCV:
+
+   ```bash
+   sudo apt install python3-opencv
+   ```
+
    The packages, and what SIL uses each for. SIL stops with the command to
    install one if it is missing when needed:
 
@@ -483,6 +490,7 @@ Debian and Ubuntu; on Ubuntu, `findimagedupes` is in the `universe` repository.
    | `flac` | `metaflac` | `ALBUMFOLDER`: the same for FLAC | Optional |
    | `vorbis-tools` | `vorbiscomment` | `ALBUMFOLDER`: the same for Ogg Vorbis | Optional |
    | `opustags` | `opustags` | `ALBUMFOLDER`: the same for Opus (in Ubuntu's `universe`) | Optional |
+   | `python3-opencv` | `python3`, with `cv2` | `DUPEBY=CROP`: finding images that are crops of one another | Optional |
 
 2. Get the code, wherever you would like to keep it. SIL needs the whole folder,
    not just the `sil` script. Either:

@@ -76,6 +76,16 @@ EOF
   assert_output --partial "sudo apt install some-pkg"
 }
 
+# bats test_tags=TECH-01
+@test "requirePythonModule passes for present modules, halts with install hint" {
+  requirePythonModule sys python3 "test"
+  run requirePythonModule no_such_module_xyz some-pkg "do things"
+  assert_failure
+  assert_output --partial "Required Python module 'no_such_module_xyz' is not installed"
+  assert_output --partial "sudo apt install some-pkg"
+  assert_output --partial "do things"
+}
+
 ## Every package SIL asks for when a tool is missing is in the README's
 ## package table, with the command or module asked for, and the required
 ## ones in its apt install line (TECH-01)
@@ -91,7 +101,7 @@ EOF
     if [[ "$row" == *"| Required |" ]]; then
       [[ " $apt " == *" $pkg "* ]] || fail "required package '$pkg' isn't in the README's apt install line"
     fi
-  done < <(grep -ohE 'require(Tool|PerlModule) [A-Za-z:]+ [a-z0-9.+-]+' \
+  done < <(grep -ohE 'require(Tool|PerlModule|PythonModule) [A-Za-z0-9:]+ [a-z0-9.+-]+' \
              "$PROJECT_ROOT/sil.sh" "$PROJECT_ROOT"/src/*.sh | awk '{print $2, $3}' | sort -u)
   (( found > 5 )) || fail "found only $found packages SIL asks for"
 }

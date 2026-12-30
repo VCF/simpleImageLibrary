@@ -244,6 +244,25 @@ function requirePerlModule {
 }
 
 #######################################
+# Halt with install instructions if a Python module is not available
+# (UI-01), or Python itself isn't. Python is asked as SIL runs its helpers,
+# with -I, which leaves out modules from the user's own folders.
+# Arguments:
+#   $1 - Module name, eg cv2
+#   $2 - Debian/Ubuntu package that provides it
+#   $3 - What SIL needs it for
+# Returns:
+#   0 if available; otherwise halts (msgError)
+#######################################
+function requirePythonModule {
+    python3 -I -c "import $1" 2> /dev/null && return 0
+    msgError "[!] Required Python module '$1' is not installed
+    It is needed to: $3
+    Install it with:
+      sudo apt install $2"
+}
+
+#######################################
 # Format a byte count for people, eg 512000 -> '500 KB'.
 # Arguments:
 #   $1 - Byte count

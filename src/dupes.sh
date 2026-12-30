@@ -8,6 +8,7 @@ srcLib "fetch"
 srcLib "fields"
 srcLib "tags"
 srcLib "ingest"
+srcLib "crop"
 srcLib "maintain"
 
 ## A cluster of more images than this is probably a chain of unrelated ones
@@ -303,6 +304,61 @@ function dupesByPsnr {
 }
 
 #######################################
+# Find the pairs of images that share part of a picture (DUPEBY=CROP).
+# Globals:
+#   SIL_CROPSCORE, _silDupeOwnHash
+# Arguments:
+#   $1 - Name of the array to receive "<score> <differing bits> <hash> <hash>"
+#        lines, for pairs of at least CROPSCORE
+#   $2 - Hash of the one image to compare with the others; empty to compare
+#        every image with every other
+# Inputs:
+#   Fingerprint index lines, one per image, on STDIN, including any for a
+#   file that isn't stored
+# Outputs:
+#   Progress, warnings and the notice of the crop index to STDERR
+# Returns:
+#   0 on success, 1 if an image couldn't be compared, or the search failed
+#######################################
+function dupesByCrop {
+    local _dir _work _rc=0 _rv=0
+    if ! cropIndexMake; then
+        msgWarn "[!] The crop index can't be written, so nothing was searched: $(cropIndexDir)"
+        return 1
+    fi
+    _dir="$(silTempDir)" && _work="$(mktemp -d --tmpdir="$_dir" sil.XXXXXX)" || return 1
+    grep . > "$_work/prints.txt"
+    cut -d ' ' -f 1 "$_work/prints.txt" > "$_work/hashes.txt"
+    grep -vxF -- "${_silDupeOwnHash:-none}" "$_work/hashes.txt" \
+        | cropIndexUpdate "$_work" || _rc=$?
+    cropIndexNotice
+    if (( _rc < 2 )); then
+        _rv="$_rc"
+        _rc=0
+        cropPairs "$_work" "$2" < "$_work/hashes.txt" > "$_work/pairs.txt" || _rc=$?
+    fi
+    if (( _rc > 1 )); then
+        msgWarn "[!] Matching crops failed, for the reason given above"
+        rm -rf -- "$_work"
+        return 1
+    fi
+    (( ! _rc )) || _rv=1
+    mapfile -t "$1" < <(perl -e '
+        my ($least, $prints, $pairs) = @ARGV;
+        my %print;
+        open my $in, "<", $prints or exit 1;
+        while (<$in>) { $print{$1} = pack("H64", $2) if /^(\w{40}) (\w{64})$/ }
+        open $in, "<", $pairs or exit 1;
+        while (<$in>) {
+            my ($one, $two, $score) = split;
+            my $bits = unpack("%32b*", $print{$one} ^ $print{$two});
+            print "$score $bits $one $two\n" if $score >= $least;
+        }' -- "$SIL_CROPSCORE" "$_work/prints.txt" "$_work/pairs.txt")
+    rm -rf -- "$_work"
+    return "$_rv"
+}
+
+#######################################
 # Gather pairs into clusters: pairs sharing an image are in the same one,
 # without limit (REQ-20).
 # Inputs:
@@ -474,11 +530,11 @@ function dupesCluster {
 
     for _pair in "$@"; do
         read -r _score _bits _one _two <<< "$_pair"
-        if [[ "$SIL_DUPEBY" == PSNR ]]; then
-            _text+=$'\n'"      PSNR $_score dB"
-        else
-            _text+=$'\n'"      $_score% similar"
-        fi
+        case "$SIL_DUPEBY" in
+            PSNR) _text+=$'\n'"      PSNR $_score dB" ;;
+            CROP) _text+=$'\n'"      Shared part $_score% alike" ;;
+            *) _text+=$'\n'"      $_score% similar" ;;
+        esac
         _text+=", $_bits of 256 bits differ: $(dupesLabel "$_one") and $(dupesLabel "$_two")"
         [[ -z "$_silDupeOwnHash" ]] || continue
         if [[ -z "${_dcKnown["$_one $_two"]:-}" ]]; then
@@ -496,6 +552,7 @@ function dupesCluster {
     if (( ${#_images[@]} > _silClusterLarge )); then
         _setting=THRESHOLD
         [[ "$SIL_DUPEBY" != PSNR ]] || _setting=DUPEPSNR
+        [[ "$SIL_DUPEBY" != CROP ]] || _setting=CROPSCORE
         _text="[!] This cluster has ${#_images[@]} images, so is likely to be a chain of unrelated pictures
     To find only closer pairs, raise $_setting"
         [[ -n "$_silDupeOwnHash" ]] || _text+=". To forget pairs already found, delete their
@@ -510,7 +567,8 @@ function dupesCluster {
 # REQ-20), by the metric DUPEBY: tag those found for review, record them as
 # pairs, and report them in clusters. No image is removed or replaced.
 # Globals:
-#   SIL_LIBRARY, SIL_DUPEBY, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_DUPETAG
+#   SIL_LIBRARY, SIL_DUPEBY, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_CROPSCORE,
+#   SIL_DUPETAG
 # Arguments:
 #   $1 - ALL, or the one image to search for: a stored image's hash or its
 #        first characters, or a local file
@@ -526,9 +584,7 @@ function dupesCluster {
 function findDuplicates {
     local only="" rv=0
     if [[ "$SIL_DUPEBY" == CROP ]]; then
-        msgWarn "[!] DUPEBY=CROP is not yet available, so nothing was searched
-    Use DUPEBY=PSNR, or DUPEBY=FINGERPRINT"
-        return 1
+        requirePythonModule cv2 python3-opencv "match crops (DUPEBY=CROP); DUPEBY=PSNR doesn't need it"
     fi
     requireImageTools
     ## Only for this search
@@ -599,9 +655,13 @@ $text
     else
         msgInfo "  Searching $count images by $SIL_DUPEBY"
     fi
-    msgStatus "  Comparing fingerprints"
-    mapfile -t similar < <(dupesSimilar "$SIL_THRESHOLD" "$only" <<< "$prints")
-    if (( ${#similar[@]} == 0 )); then
+    if [[ "$SIL_DUPEBY" != CROP ]]; then
+        msgStatus "  Comparing fingerprints"
+        mapfile -t similar < <(dupesSimilar "$SIL_THRESHOLD" "$only" <<< "$prints")
+    fi
+    if [[ "$SIL_DUPEBY" == CROP ]]; then
+        dupesByCrop found "$only" <<< "$prints" || rv=1
+    elif (( ${#similar[@]} == 0 )); then
         :
     elif [[ "$SIL_DUPEBY" == PSNR ]]; then
         dupesByPsnr found < <(printf '%s\n' "${similar[@]}") || rv=1

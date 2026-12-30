@@ -417,6 +417,14 @@ teardown() {
   refute_output --partial "DUPEBY"
 }
 
+@test "CROPSCORE is a percentage, 95 by default" {
+  assert_equal "$SIL_CROPSCORE" 95
+  setParamToken CROPSCORE=90%
+  assert_equal "$SIL_CROPSCORE" 90
+  run setParamToken CROPSCORE=high
+  assert_failure
+}
+
 @test "invalid size halts with examples and source" {
   run setParamToken "SHRINK=huge" "my.conf line 3"
   assert_failure

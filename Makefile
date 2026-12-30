@@ -62,5 +62,5 @@ lint:
 	shellcheck sil.sh src/*.sh tools/*.sh test/*.bats test/test_helper.bash \
 	  test/traceability.sh test/runTimed.sh test/coverage.sh test/jobs.sh \
 	  test/quick.sh
-	flake8 test/web
-	pydocstyle --convention=google test/web
+	flake8 src test/web
+	pydocstyle --convention=google src test/web

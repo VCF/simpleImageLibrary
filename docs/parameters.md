@@ -1456,7 +1456,8 @@ image. Use it for images stored before `DUPEPSNR` was added, or with a stricter
 * Carried out once: on the command line, before any URIs; in a manifest, at its
   line, so files loaded above it are searched too. A relative path is from the
   current folder, or the manifest's
-* `DUPEBY` sets how images are compared. Animations and videos are compared by
+* `DUPEBY` sets how images are compared, eg `sil DUPEBY=CROP FINDDUPES=ALL` to find
+  crops. Animations and videos are compared by
   one frame, so can match a still image. Audio is left out
 * Images found are given `DUPETAG`, beside their own tags. Look at them together,
   remove any you don't want (`REMOVE`), and take the tag off the rest (`UNTAG`)
@@ -1502,7 +1503,35 @@ How `FINDDUPES` compares images. It has no effect on loading
 | ----- | ----- |
 | `PSNR` | Images whose fingerprints match at `THRESHOLD`, and whose pictures match at `DUPEPSNR`: what would be a `DUPE` when loading. With `DUPEPSNR=0`, its default is used |
 | `FINGERPRINT` | Images whose fingerprints match at `THRESHOLD`. Takes seconds, and finds some altered copies that `PSNR` misses, but unrelated pictures too. A higher `THRESHOLD` finds fewer |
-| `CROP` | Not yet available, so refused. It will find crops of a picture (`REQ-21`) |
+| `CROP` | Images that are crops of one another, or show part of the same picture, whatever their dimensions and format, if the part they share matches at `CROPSCORE`. Whole copies are found too. `THRESHOLD` isn't used |
+
+`DUPEBY=CROP` (see `REQ-21`):
+
+* Needs OpenCV: `sudo apt install python3-opencv`. Without it, the search halts
+  before doing anything. Nothing else in SIL needs it
+* Finds most crops that keep half or more of each side. Mirrored or turned copies
+  aren't found, nor pictures with little detail, eg a few words on white
+* Keeps what it learns of each image in `cropIndex/`, at the top of the library,
+  so the first search is the slowest: about 9 minutes for 7,000 images on an
+  8-core computer, and 2 or 3 after that. Allow about 20 KB of disk an image
+* Each search tells you of that folder. You may delete it when no search is
+  running, and the next `CROP` search makes it again. It holds no pictures, is
+  kept out of git, and nothing else in SIL uses it
+* It runs at low priority, on at most half the cores, and no more than four. For
+  7,000 images it needs about 1.4 GB of memory
+
+### CROPSCORE
+
+* Default: `95%`
+* Percent parameter
+
+How closely the part that two images share must match, for `DUPEBY=CROP` to find
+them, as the percent correlation of its shades of grey
+
+* Memes made from one template, with other captions, are different images, so the
+  default leaves most of them out. They mostly score under 94: a lower value, eg
+  `85%`, includes them
+* Raise it if unrelated images are found
 
 ## CHECK
 

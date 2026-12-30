@@ -264,23 +264,32 @@ function middleFrame {
 # Arguments:
 #   $1 - Image path
 #   $2 - Output PNG path
+#   $3 - Most pixels along the output's longest edge, if fewer than the
+#        image's will do, which is faster (default: the image's own)
 # Returns:
 #   0 on success, 1 if the frame could not be extracted
 #######################################
 function fingerprintFrame {
-    local format durations k
+    local format durations k scale=""
+    local -a hint=() resize=()
+    if [[ -n "${3:-}" ]]; then
+        ## The hint lets a JPEG be read at a fraction of its dimensions
+        hint=(-define "jpeg:size=$(( $3 * 2 ))x$(( $3 * 2 ))")
+        resize=(-resize "$3x$3>")
+        scale=",scale=w='min($3,iw)':h='min($3,ih)':force_original_aspect_ratio=decrease"
+    fi
     format="$(imageFormat "$1")"
     durations="$(frameDurations "$1" "$format")"
     if ! isVideoFormat "$format" && (( $(grep -c . <<< "$durations") <= 1 )); then
-        convert "$(magickInput "$1")[0]" -strip "$2" 2> /dev/null
+        convert "${hint[@]}" "$(magickInput "$1")[0]" "${resize[@]}" -strip "$2" 2> /dev/null
         return
     fi
     k="$(middleFrame <<< "$durations")"
     if [[ "$format" == WEBP ]]; then
         convert "$1" -coalesce -background white -alpha remove miff:- 2> /dev/null \
-            | convert "miff:-[$k]" -strip "$2" 2> /dev/null
+            | convert "miff:-[$k]" "${resize[@]}" -strip "$2" 2> /dev/null
     else
-        ffmpeg -v error -y -i "file:$1" -map 0:V:0 -vf "$_silFlattenVf,select=eq(n\,$k)" \
+        ffmpeg -v error -y -i "file:$1" -map 0:V:0 -vf "$_silFlattenVf,select=eq(n\,$k)$scale" \
             -fps_mode passthrough -frames:v 1 "file:$2" < /dev/null 2> /dev/null
     fi
 }

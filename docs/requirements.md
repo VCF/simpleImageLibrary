@@ -1865,11 +1865,13 @@ same arrangement, then compares the part they have in common
 * Images made from one template, eg a meme with other captions, are different
   images that a collector wants to keep, so aren't found by default. They
   mostly score under 94, so a lower `CROPSCORE` includes them
-* Crops are found reliably down to about 70% of each side, usually at 50%, and
-  about half the time at 35%
+* Crops keeping 80% or more of each side are nearly always found, and those of 70%
+  nine times in ten. At 50% it is about seven in ten, and at 35% four in ten
 * Not found: mirrored copies, those turned by more than about 3 degrees, and
   pictures with little detail (eg plain shapes, or a few words on a blank
   background)
+* Of many copies of one picture, `ALL` may not find every pair, but finds enough
+  for them to share a cluster. A search for one image finds all of its matches
 * It is never used on loading, only by a search
 
 ## OpenCV
@@ -1879,7 +1881,11 @@ same arrangement, then compares the part they have in common
   and `DUPEBY=PSNR` as the choice that doesn't need it. Nothing else in SIL asks
   for it, even with `DUPEBY=CROP` in a configuration file
 * Every format SIL stores is compared, including those OpenCV can't read (eg
-  AVIF), as SIL gives it each picture in one it can
+  AVIF), as SIL gives it each picture in one it can, as a small copy
+* It runs at low priority, on at most half the cores and no more than four, so that
+  the machine stays usable
+* It uses only modules installed for all users, so nothing in the user's own
+  folders is run
 
 ## The crop index
 
@@ -1897,8 +1903,8 @@ same arrangement, then compares the part they have in common
   search. It holds no pictures, only details as numbers
 * It records the method and settings it was made with. One made by another
   version, or that is damaged, is made again
-* A search that is interrupted keeps the details found so far, where it can, and
-  never leaves a damaged index
+* A search that is interrupted keeps the details found so far, but for the last
+  few hundred images, and never leaves a damaged index
 * A search with a file that isn't stored adds nothing about that file
 * It follows `SHARED` ([REQ-13](#req-13)) as other library files do
 

@@ -24,7 +24,10 @@ See these documents for more detail:
   review. Nothing is removed, and images untagged after a review stay untagged
   ([REQ-20])
 * `DUPEBY` sets how it compares: `PSNR` (default), as loading does, or
-  `FINGERPRINT`, faster but looser. `CROP` is not yet available ([REQ-20])
+  `FINGERPRINT`, faster but looser, or `CROP`, for images that are crops of one
+  another, whose shared part matches at `CROPSCORE` (default `95%`). `CROP` needs
+  `python3-opencv`, and keeps what it learns in `cropIndex/` in the library, which
+  can be deleted. No other part of SIL needs either ([REQ-20], [REQ-21])
 * Images stored despite a similar fingerprint are recorded as pairs with those
   they resemble, in `images/dupePairs.txt`, by loads, `COPY` and `MOVE`. Pairs
   follow images that are removed, replaced or renamed; `CHECK` reports faulty
@@ -39,6 +42,8 @@ See these documents for more detail:
 
 * Requirements for finding duplicates already in a library, matching crops, and
   a WebSIL sort showing similar images together ([REQ-20], [REQ-21], [WEB-49])
+* Python may now be used in SIL itself, but only to match crops
+  (`src/cropMatch.py`). `make lint` checks it too ([TECH-01])
 
 ## 2.18.0 - 2026-12-29
 
@@ -854,6 +859,7 @@ The initial release.
 [REQ-19]: docs/requirements.md#req-19
 [REQ-20]: docs/requirements.md#req-20
 [REQ-21]: docs/requirements.md#req-21
+[TECH-01]: docs/requirements.md#tech-01
 [TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
 [TECH-02]: docs/requirements.md#tech-02

@@ -23,7 +23,9 @@ You are assisting a human programmer with a goal to:
   method, and the return value.
   * For bash, use the Google Shell Style Guide
   * For javascript, use JSDoc
-  * For python (browser tests only), use Google-style docstrings
+  * For python, use Google-style docstrings. Python is only for the browser
+    tests and `src/cropMatch.py` (matching crops with OpenCV, which is
+    optional); use bash for everything else
 
 * Follow implementation conventions in `docs/conventions.md`
 

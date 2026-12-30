@@ -58,6 +58,8 @@ function testsFor {
     src/fields.sh | src/tagFields*.tsv)
       printf 'test/%s.bats\n' fields audioFields ;;
     src/ingest.sh) printf 'test/%s.bats\n' ingest fetch audioLoad ;;
+    src/cropMatch.py) echo test/crop.bats ;;
+    src/dupes.sh) printf 'test/%s.bats\n' dupes crop ;;
     src/fetch.sh) printf 'test/%s.bats\n' fetch ingest ;;
     src/*.sh)
       name="${1#src/}"

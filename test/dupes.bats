@@ -237,16 +237,6 @@ assert_no_temp_files() {
   assert_output "$(ordered "$AGAIN" "$SMALL") PSNR 100.0"
 }
 
-@test "DUPEBY=CROP is refused, with nothing searched" {
-  storeCopies
-  setParamToken "DUPEBY=crop"
-  run findDuplicates ALL
-  assert_failure
-  assert_output --partial "[!] DUPEBY=CROP is not yet available"
-  assert_not_exists "$PAIRS"
-  assert_equal "$(reviewed)" ""
-}
-
 @test "an animation matches a still of its middle frame" {
   local still anim
   convert -size 100x80 -seed 1 plasma:fractal still.png

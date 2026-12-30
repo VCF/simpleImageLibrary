@@ -10,6 +10,7 @@ live in [requirements.md](./requirements.md); parameter specs in
 | -------------------- | --------------------------------------------------- |
 | `sil.sh` (`sil`)     | Entry point; sources libraries via `srcLib`         |
 | `src/<name>.sh`      | Function libraries, loaded with `srcLib "<name>"`   |
+| `src/cropMatch.py`   | Matches crops with OpenCV, run by `src/crop.sh` (see [Python](#python)) |
 | `tools/<name>.sh`    | Utility scripts run on their own, beside SIL, using its libraries. Included in releases |
 | `test/<name>.bats`   | Tests for `src/<name>.sh` or `tools/<name>.sh`. `report.sh` is tested in `manifest.bats`, as it only serves manifests; `fetch.bats` covers what `ingest.bats` can't test with real downloads |
 | `test/test_helper.bash` | Shared test setup (`load test_helper`)           |
@@ -52,6 +53,22 @@ live in [requirements.md](./requirements.md); parameter specs in
   functions. Copy captures to a local straight after the match
 * Read files with `while IFS= read -r line || [[ -n "$line" ]]` to keep
   backslashes and the final unterminated line
+
+## Python
+
+Bash is SIL's language. Python is only for the browser tests and
+`src/cropMatch.py`, which matches crops with OpenCV (TECH-01, REQ-21). Don't add
+it elsewhere without a requirement that says so
+
+* It stays optional: call `requirePythonModule` where it is about to be used, and
+  nowhere else. The package goes in the README's package table
+* Run it as `python3 -I`, so that nothing in the user's own folders is imported
+* Bash keeps the library, settings and messages: the helper is given folders and
+  hashes, and prints results. Bash also reads the pictures, by the tools that know
+  every format SIL stores
+* Google-style docstrings, at most 100 characters a line; `make lint` checks both
+* Test it through the bash that calls it. A test needing the package skips
+  without it (`needOpenCv` in `test/crop.bats`)
 
 ## Messaging (UI-01, UI-02)
 
@@ -281,7 +298,7 @@ firefox or chromium snap on Ubuntu (each includes its driver). Set
   `page.wait(condition)`
 * Find elements by the ids and classes `websil.js` already uses; don't add
   markup only for tests
-* Python is only used here. Document functions with Google-style docstrings
+* Document functions with Google-style docstrings (see [Python](#python))
 
 ## Changelog
 
