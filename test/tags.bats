@@ -389,6 +389,45 @@ storeOn() {
   assert_dir_exists lib/tags/Meme/Politics
 }
 
+@test "pruneTagFolder keeps a folder whose LINK alias has a name tags can't have, or is beside a broken one" {
+  mkdir -p lib/tags/Meme/Politics
+  ln -s Meme/Politics lib/tags/v1.5
+  ln -s gone/away lib/tags/Broken
+  pruneTagFolder "$(realpath lib/tags/Meme/Politics)"
+  assert_dir_exists lib/tags/Meme/Politics
+  rm lib/tags/v1.5
+  pruneTagFolder "$(realpath lib/tags/Meme/Politics)"
+  assert_not_exists lib/tags/Meme
+}
+
+@test "pruneTagFolder searches the tag tree only for emptied folders, and once for several" {
+  tagImage "$hash" Fine
+  mkdir -p lib/tags/Empty/One lib/tags/Empty/Two lib/tags/Bare
+  # shellcheck disable=SC2317 # stand-in, called by pruneTagFolder
+  tagFolderLinks() { echo searched >> searches; }
+  pruneTagFolder "$(realpath lib/tags/Fine)"
+  assert_not_exists searches
+  assert_link_exists "lib/tags/Fine/$hash.png"
+  pruneTagFolder "$(realpath lib/tags/Empty/One)" "$(realpath lib/tags/Fine)" \
+    "$(realpath lib/tags/Empty/Two)" "$(realpath lib/tags/Bare)"
+  assert_not_exists lib/tags/Empty
+  assert_not_exists lib/tags/Bare
+  run cat searches
+  assert_output searched
+}
+
+@test "tagFolderLinks lists LINK and SEEALSO links, not files or the date tag" {
+  tagImage "$hash" Animal/Dog
+  _silToday=2026-01-01 dateTagImage "$hash" 2> /dev/null
+  _silToday=2026-01-02 dateTagImage "$hash" 2> /dev/null
+  linkTag "Dog -> Animal/Dog" 2> /dev/null
+  seeAlsoTag "Wolf -> Animal/Dog" 2> /dev/null
+  run tagFolderLinks "$(realpath lib/tags)"
+  assert_line --partial "lib/tags/Dog"
+  assert_line --partial "lib/tags/Wolf/See also - "
+  assert_equal "${#lines[@]}" 2
+}
+
 # bats test_tags=TAG-02
 @test "pruneTagFolder removes an emptied day and relinks its neighbours" {
   local day

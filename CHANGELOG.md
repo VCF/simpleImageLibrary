@@ -53,6 +53,9 @@ See these documents for more detail:
 
 ### Changed
 
+* Removing an image or a tag is much faster in large libraries on a network
+  drive: the tag tree is searched for `LINK`s only when a tag's folder is left
+  empty, and then without reading the link of every image ([REQ-11])
 * WebSIL: Reset filters also returns the sort to Newest. Run `BUILDWEB` to update
   the page ([WEB-12])
 

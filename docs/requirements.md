@@ -1230,6 +1230,11 @@ each
 * A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents left
   empty, except a folder that a `LINK` points to. A date tag's day left empty is
   removed and the chain of days relinked around it
+  * The tag tree is searched for `LINK`s only once a folder is found empty.
+    Links to files are told by the suffix of their name, not read, as that takes
+    many seconds in a large library on a network drive. So a link to a tag's
+    folder made by hand and named like a file, eg `Dog.jpg`, doesn't keep the
+    folder. `LINK` can't make one, as tags hold no `.`
 * A `SEEALSO` link, `See also - <tag>` in a tag's folder, only points the way to
   a related tag. It is not an alias: nothing counts or filters through it, and
   it keeps no folder from being removed. A folder holding nothing but such links

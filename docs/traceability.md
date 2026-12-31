@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1772 tests (1218 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1775 tests (1221 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -35,7 +35,7 @@ None.
 | REQ-08 | Handling issues and problems during image processing | 120 | album 1, audioFields 1, copy 9, fetch 4, fields 2, folder 5, ingest 24, manifest 30, preview 3, replace 39, sil 2 |
 | REQ-09 | Library maintenance | 62 | audioLoad 2, crop 1, dupes 1, maintain 52, pairs 6 |
 | REQ-10 | Git-friendly libraries | 44 | album 4, audio 6, audioLoad 6, copy 1, folder 1, gif 2, index 2, ingest 1, library 3, maintain 2, pairs 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 122 | copy 2, ingest 13, manifest 9, pairs 1, preview 1, replace 4, sil 7, tags 81, utils 1, web/test_keepdupe 1, web/test_treemenu 2 |
+| REQ-11 | Changing and removing images | 125 | copy 2, ingest 13, manifest 9, pairs 1, preview 1, replace 4, sil 7, tags 84, utils 1, web/test_keepdupe 1, web/test_treemenu 2 |
 | REQ-12 | One run at a time | 24 | copy 1, crop 1, dupes 1, folder 1, index 2, library 12, preview 1, sil 5 |
 | REQ-13 | File permissions | 14 | crop 1, gif 1, index 2, maintain 2, pairs 1, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 46 | copy 42, fields 1, pairs 1, preview 1, tags 1 |
@@ -139,7 +139,7 @@ None.
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 24 |  |
 | LIBRARY | 382 |  |
-| LINK | 66 |  |
+| LINK | 68 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
@@ -151,7 +151,7 @@ None.
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 61 |  |
-| SEEALSO | 22 |  |
+| SEEALSO | 23 |  |
 | SHARED | 15 |  |
 | SHRINK | 94 |  |
 | SHRINKMINPSNR | 15 |  |

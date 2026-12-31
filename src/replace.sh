@@ -113,7 +113,8 @@ function replaceStored {
     indexRemove "$old" || rv=2
     if (( rv == 0 )); then
         rm -f -- "$oldFile"
-        find "$SIL_LIBRARY/images" -mindepth 1 -type d -empty -delete
+        ## Fails, as it should, while the folder holds other images
+        rmdir -- "$(dirname -- "$oldFile")" 2> /dev/null || true
     fi
     return "$rv"
 }

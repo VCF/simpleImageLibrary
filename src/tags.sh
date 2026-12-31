@@ -724,7 +724,45 @@ function isDayFolder {
 }
 
 #######################################
-# Remove a tag folder left empty (eg by UNTAG or REMOVE), then any
+# Test whether a tag folder is empty but for links that keep no folder:
+# "see also" links (SEEALSO) and, in a day folder, its next/previous links.
+# Globals:
+#   _silSeeAlsoPrefix
+# Arguments:
+#   $1 - Tag folder (physical path)
+# Returns:
+#   0 if empty, 1 otherwise
+#######################################
+function isTagFolderEmpty {
+    local -a ignore=(-name "$_silSeeAlsoPrefix*")
+    isDayFolder "$1" && ignore=(-name 'next-*' -o -name 'previous-*')
+    [[ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! \( -type l \( "${ignore[@]}" \) \) -print -quit)" ]]
+}
+
+#######################################
+# List the links in the tag tree that may point to tag folders (LINK and
+# SEEALSO), outside the date tag. Reading each link of a large library takes
+# many seconds over a network, so links to files are told by name alone: they
+# end in a suffix SIL stores files with, eg '.jpg'. No tag does, as tags can't
+# hold a '.' (parseTags).
+# Globals:
+#   _silDateTag, _silImageSuffix, _silAudioSuffix
+# Arguments:
+#   $1 - The library's tags folder (physical path)
+# Outputs:
+#   One link path per line to STDOUT
+#######################################
+function tagFolderLinks {
+    local suffix
+    local -a files=()
+    for suffix in "${_silImageSuffix[@]}" "${_silAudioSuffix[@]}"; do
+        files+=(! -name "*.$suffix")
+    done
+    find "$1" -path "$1/$_silDateTag" -prune -o "${files[@]}" -type l -print
+}
+
+#######################################
+# Remove tag folders left empty (eg by UNTAG or REMOVE), then any
 # parents left empty, up to the tags folder. A folder that a LINK points
 # to is kept, so the link isn't broken. "See also" links (SEEALSO) count
 # for neither: a folder holding only them is empty, and is removed with
@@ -732,40 +770,49 @@ function isDayFolder {
 # their own folders empty in turn. A day folder of the date tag counts
 # as empty when only its next/previous links remain; the chain of days
 # is then relinked around it.
+# The tree is only searched for links once a folder is found to be empty, and
+# once however many are: give all the folders of an operation in one call.
 # Globals:
-#   SIL_LIBRARY, _silDateTag, _silSeeAlsoPrefix
+#   SIL_LIBRARY, _silSeeAlsoPrefix
 # Arguments:
-#   $1 - Tag folder (physical path)
+#   $@ - Tag folders (physical paths)
 #######################################
 function pruneTagFolder {
-    local dir="$1" root targets link relink=0 removed=0
-    local -a dangling
+    local dir link root targets="" searched=0 relink=0 removed=0
+    local -a aliases=() seeAlso=() emptied=()
     root="$(realpath -- "$SIL_LIBRARY/tags")"
-    ## Links between days (TAG-02) don't count: only LINK aliases
-    targets="$(find "$root" -type l -xtype d ! -path "$root/$_silDateTag/*" \
-        ! -name "$_silSeeAlsoPrefix*" -exec realpath -- {} + 2> /dev/null)"
-    while [[ "$dir" == "$root"/* && -d "$dir" ]]; do
-        grep -qxF -- "$dir" <<< "$targets" && break
-        if isDayFolder "$dir"; then
-            [[ -z "$(find "$dir" -mindepth 1 -maxdepth 1 \
-                ! -name 'next-*' ! -name 'previous-*')" ]] || break
-            find "$dir" -mindepth 1 -maxdepth 1 -type l -delete
-            relink=1
-        elif [[ -z "$(find "$dir" -mindepth 1 -maxdepth 1 \
-            ! \( -type l -name "$_silSeeAlsoPrefix*" \) -print -quit)" ]]; then
-            find "$dir" -mindepth 1 -maxdepth 1 -type l -name "$_silSeeAlsoPrefix*" -delete
-        fi
-        rmdir -- "$dir" 2> /dev/null || break
-        removed=1
-        dir="$(dirname -- "$dir")"
+    for dir in "$@"; do
+        while [[ "$dir" == "$root"/* && -d "$dir" ]]; do
+            isTagFolderEmpty "$dir" || break
+            if (( ! searched )); then
+                while IFS= read -r link; do
+                    if [[ "${link##*/}" == "$_silSeeAlsoPrefix"* ]]; then
+                        seeAlso+=("$link")
+                    else
+                        aliases+=("$link")
+                    fi
+                done < <(tagFolderLinks "$root")
+                ## Fails if any is broken, but still gives the rest
+                targets="$(printf '%s\0' "${aliases[@]}" | xargs -0 realpath -- 2> /dev/null)" || true
+                searched=1
+            fi
+            grep -qxF -- "$dir" <<< "$targets" && break
+            isDayFolder "$dir" && relink=1
+            find "$dir" -mindepth 1 -maxdepth 1 -type l \( -name "$_silSeeAlsoPrefix*" \
+                -o -name 'next-*' -o -name 'previous-*' \) -delete
+            rmdir -- "$dir" 2> /dev/null || break
+            removed=1
+            dir="$(dirname -- "$dir")"
+        done
     done
     (( relink )) && relinkDays
     (( removed )) || return 0
-    mapfile -t dangling < <(find "$root" -xtype l -name "$_silSeeAlsoPrefix*" ! -path "$root/$_silDateTag/*")
-    for link in "${dangling[@]}"; do
+    for link in "${seeAlso[@]}"; do
+        [[ -L "$link" && ! -e "$link" ]] || continue
         rm -f -- "$link"
-        pruneTagFolder "$(dirname -- "$link")"
+        emptied+=("$(dirname -- "$link")")
     done
+    (( ${#emptied[@]} )) && pruneTagFolder "${emptied[@]}"
     return 0
 }
 
@@ -827,6 +874,7 @@ function untagImage {
 #######################################
 function applyUntags {
     local tags tag link root shown rv=0 removed="" absent="" given
+    local -a emptied=()
     [[ -n "${SIL_UNTAG:-}" ]] || return 0
     if [[ ",$SIL_UNTAG," =~ ,[[:space:]]*\*[[:space:]]*, ]]; then
         root="$(realpath -- "$SIL_LIBRARY/tags")"
@@ -836,8 +884,9 @@ function applyUntags {
             tag="$(dirname -- "$link")"
             removed="${removed:+$removed, }${tag#"$root"/}"
             _silTagsRemoved=$(( _silTagsRemoved + 1 ))
-            pruneTagFolder "$tag"
+            emptied+=("$tag")
         done <<< "$(userTagLinks "$1" | LC_ALL=C sort)"
+        pruneTagFolder "${emptied[@]}"
         if [[ -n "$removed" ]]; then
             msgInfo "  Untagged: $removed"
         else
@@ -2057,7 +2106,7 @@ function remapAdd {
 #######################################
 function removeImage {
     local hash="$1" keeper="${2:-}" image link given=1
-    local -a links
+    local -a links emptied=()
     image="$(findStoredImage "$hash")" || return 1
     image="$(realpath -- "$image")"
     rm -f -- "$image" || return 1
@@ -2071,9 +2120,11 @@ function removeImage {
     for link in "${links[@]}"; do
         [[ "$(realpath -m -- "$link")" == "$image" ]] || continue
         rm -f -- "$link"
-        pruneTagFolder "$(realpath -- "$(dirname -- "$link")")"
+        emptied+=("$(realpath -- "$(dirname -- "$link")")")
     done
-    find "$SIL_LIBRARY/images" -mindepth 1 -type d -empty -delete
+    pruneTagFolder "${emptied[@]}"
+    ## Fails, as it should, while the folder holds other images
+    rmdir -- "$(dirname -- "$image")" 2> /dev/null || true
     indexRemove "$hash" && { (( ! given )) || sourcesRemove "$hash"; } \
         && nameSet "$hash" "" && pairsRemove "$hash" && audioIgnoreRemove "$hash" \
         && (( given ))
