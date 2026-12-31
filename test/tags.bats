@@ -1571,6 +1571,85 @@ renameLinks() {
   assert_output --partial "lib/tags/Meme/Rex.png"
 }
 
+## Record the arguments of each find in finds.txt, to see what is searched
+# shellcheck disable=SC2317,SC2329 # stands in for find in the code tested
+watchFind() {
+  find() {
+    printf '%s\n' "$*" >> "$BATS_TEST_TMPDIR/finds.txt"
+    command find "$@"
+  }
+}
+
+@test "an image's links are found by name, without reading every link" {
+  tagImage "$hash" Animal/Dog
+  tagImage "$hash" Meme
+  dateTagImage "$hash" 2> /dev/null
+  nameSet "$hash" "Rex"
+  watchFind
+  run userTagLinks "$hash"
+  assert_line --partial "lib/tags/Animal/Dog/Rex.png"
+  assert_line --partial "lib/tags/Meme/Rex.png"
+  assert_equal "${#lines[@]}" 2
+  hasDateTag "$hash"
+
+  ## Its date tag shows that the names can be trusted
+  untagImage "$hash" Meme
+  untagImage "$hash" Animal/Dog
+  run hasUserTags "$hash"
+  assert_failure
+  run grep -E "lib/tags(/Date)? -type l -lname" "$BATS_TEST_TMPDIR/finds.txt"
+  assert_failure
+}
+
+@test "walkTagLinks lists links by name, and doesn't follow links to folders" {
+  local files
+  fileLinkPattern files
+  tagImage "$hash" "Big Animal/Dog"
+  ln -s "Big Animal" lib/tags/Pet
+  ln -s "../../images/x.png" lib/tags/Rex.png
+  run walkTagLinks lib/tags "$files"
+  assert_output "lib/tags/Pet"
+  run walkTagLinks lib/tags "$files" Rex.png "$hash"
+  assert_line "lib/tags/Pet"
+  assert_line "lib/tags/Rex.png"
+  assert_line "lib/tags/Big Animal/Dog/$hash.png"
+  assert_equal "${#lines[@]}" 3
+  mkdir lib/tags/Empty
+  run walkTagLinks lib/tags/Empty "$files"
+  assert_success
+  refute_output
+}
+
+@test "links are found by hash name too, but only by target" {
+  local other
+  storeImage "$PROJECT_ROOT/test/data/images/transparent.png" other
+  tagImage "$hash" Meme
+  tagImage "$other" Animal
+  nameSet "$other" "Rex"
+  ## Named, but its link left with the hash (eg an interrupted rename)
+  printf '%s Duck\n' "$hash" >> lib/images/names.txt
+  ## Another image's link, with the name this one's would have
+  mv lib/tags/Animal/Rex.png lib/tags/Animal/Duck.png
+  run userTagLinks "$hash"
+  assert_output --partial "lib/tags/Meme/$hash.png"
+  assert_equal "${#lines[@]}" 1
+}
+
+@test "a link with another name is missed beside one with the right name" {
+  tagImage "$hash" Meme
+  tagImage "$hash" Animal
+  mv "lib/tags/Meme/$hash.png" lib/tags/Meme/Rex.png
+  run userTagLinks "$hash"
+  assert_output --partial "lib/tags/Animal/$hash.png"
+  refute_output --partial "Rex.png"
+  run imageLinks lib/tags "$hash.png" all
+  assert_line "lib/tags/Meme/Rex.png"
+  assert_line "lib/tags/Animal/$hash.png"
+  nameRelinkAll
+  run userTagLinks "$hash"
+  assert_line --partial "lib/tags/Meme/$hash.png"
+}
+
 @test "tagging again adds no second link beside a renamed one" {
   tagImage "$hash" Meme
   renameLinks "$hash" "Rex"

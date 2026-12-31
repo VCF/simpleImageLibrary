@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1776 tests (1222 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1780 tests (1226 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -46,7 +46,7 @@ None.
 | REQ-19 | Auditing past duplicates | 17 | auditDupes 17 |
 | REQ-20 | Finding duplicates | 78 | crop 23, dupes 30, pairs 25 |
 | REQ-21 | Matching crops | 23 | crop 23 |
-| TAG-01 | Tagging | 27 | sil 2, tags 25 |
+| TAG-01 | Tagging | 31 | sil 2, tags 29 |
 | TAG-02 | Date tags | 17 | dupes 1, ingest 3, maintain 2, replace 3, tags 8 |
 | TAG-03 | Untagged images and tag names | 24 | copy 1, dupes 1, fields 2, ingest 4, replace 2, tags 13, web/test_menu 1 |
 | TAG-04 | Extracted tags | 17 | audioFields 1, dupes 1, fields 14, folder 1 |

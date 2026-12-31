@@ -44,7 +44,7 @@ function replacedLogAdd {
 
 #######################################
 # Point all of an image's tag links at another stored image, each renamed
-# for its new target (movedLinkName). Links are found by target. Its date
+# for its new target (movedLinkName). Links of any name are found. Its date
 # tag is one of these, so the replacement keeps the date the image first
 # entered the library.
 # Globals:
@@ -59,7 +59,7 @@ function moveTagLinks {
     local old="$1" new="$2" real link dir rv=0
     local -a links
     real="$(realpath -- "$old")"
-    mapfile -t links < <(find "$SIL_LIBRARY/tags" -type l -lname "*/${old##*/}")
+    mapfile -t links < <(imageLinks "$(realpath -- "$SIL_LIBRARY/tags")" "$old" all)
     for link in "${links[@]}"; do
         [[ "$(realpath -m -- "$link")" == "$real" ]] || continue
         dir="$(dirname -- "$link")"

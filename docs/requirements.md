@@ -1235,6 +1235,18 @@ each
     many seconds in a large library on a network drive. So a link to a tag's
     folder made by hand and named like a file, eg `Dog.jpg`, doesn't keep the
     folder. `LINK` can't make one, as tags hold no `.`
+* An image's tag links are looked for by name: the one they should have
+  ([REQ-16](#req-16)), or its hash. A link counts only if it points to the image.
+  Reading every link takes many seconds in a large library on a network drive,
+  so that is only done if none is found by name. Folders are told from links by
+  name too, so one made by hand and named like a file, eg `Dog.jpg`, isn't
+  searched
+  * If only some of an image's links have another name, eg after a git merge of
+    `images/names.txt`, or one renamed by hand, `UNTAG=*`, `REMOVE`, `COPY`,
+    `MOVE` and `CLEANTREE` miss those. `CHECK` reports them, and `REBUILD`
+    renames them. `REMOVE` leaves such a link broken, which `CHECK` reports too
+  * `KEEPLARGER` and `REFETCH` read every link when they replace an image, as a
+    link missed would lose the tag
 * A `SEEALSO` link, `See also - <tag>` in a tag's folder, only points the way to
   a related tag. It is not an alias: nothing counts or filters through it, and
   it keeps no folder from being removed. A folder holding nothing but such links

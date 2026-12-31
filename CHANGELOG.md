@@ -53,9 +53,10 @@ See these documents for more detail:
 
 ### Changed
 
-* Removing an image or a tag is much faster in large libraries on a network
-  drive: the tag tree is searched for `LINK`s only when a tag's folder is left
-  empty, and then without reading the link of every image ([REQ-11])
+* Tagging, untagging and removing an image are much faster in large libraries on
+  a network drive, as SIL no longer reads the link of every image. It finds an
+  image's tag links by name, so run `REBUILD` if `CHECK` reports links not named
+  after their images, eg after a git merge ([REQ-11], [REQ-16])
 * WebSIL: Reset filters also returns the sort to Newest. Run `BUILDWEB` to update
   the page ([WEB-12])
 
