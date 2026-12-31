@@ -14,7 +14,9 @@ See these documents for more detail:
 
 ## Unreleased
 
-## 2.19.0 - 2026-12-30
+## 2.19.0 - 2026-12-31
+
+Not released: a version tag only.
 
 ### Added
 
