@@ -222,6 +222,49 @@ $c https://example.com/x
 $c https://example.com/w"
 }
 
+@test "sourcesHandOver puts sources before the other image's own, without repeats" {
+  local a=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  local b=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  local c=cccccccccccccccccccccccccccccccccccccccc
+  sourceRecord "$a" "https://example.com/a  one"
+  sourceRecord "$c" https://example.com/other
+  sourceRecord "$b" https://example.com/first
+  sourceRecord "$b" https://example.com/shared
+  ## Shared, and listed for $a last: $b's own newest must stay its newest
+  sourceRecord "$a" https://example.com/shared
+  sourceRecord "$a" 'file:back\slash.png'
+  localSourceRecord "$b" "/my  pics/b.png"
+  localSourceRecord "$a" "/my  pics/a.png"
+  sourcesHandOver "$a" "$b"
+  run grep -v '^#' lib/images/sources.txt
+  assert_output "$c https://example.com/other
+$b https://example.com/a  one
+$b file:back\\slash.png
+$b https://example.com/first
+$b https://example.com/shared"
+  run localSourcesOf "$b"
+  assert_output "/my  pics/a.png
+/my  pics/b.png"
+  run localSourcesOf "$a"
+  assert_output ""
+}
+
+@test "sourcesHandOver to an image with no sources keeps their order" {
+  local a=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  local b=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  sourceRecord "$a" https://example.com/z
+  sourceRecord "$a" https://example.com/x
+  sourcesHandOver "$a" "$b"
+  run sourcesOf "$b"
+  assert_output "https://example.com/z
+https://example.com/x"
+  assert_file_not_exists lib/images/localSources.txt
+  ## Nothing to give is no failure, and changes nothing
+  cp lib/images/sources.txt before.txt
+  sourcesHandOver "$a" "$b"
+  assert_files_equal before.txt lib/images/sources.txt
+}
+
 @test "sourceRecord keeps a source as recorded; sourceAdd records it first" {
   local h=0123456789abcdef0123456789abcdef01234567
   sourceRecord "$h" file:cat.jpg

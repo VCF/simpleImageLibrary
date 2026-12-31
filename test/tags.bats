@@ -1320,6 +1320,40 @@ END
   grep -q "^$hash " lib/images/sources.txt
 }
 
+@test "removeImage given another image hands it the sources" {
+  storeImage "$PROJECT_ROOT/test/data/images/animated.gif" other
+  sourceAdd "$other" https://example.com/b.gif
+  sourceAdd "$hash" https://example.com/a.png
+  localSourceRecord "$hash" "/my  pics/a.png"
+  tagImage "$hash" Animal/Dog
+  removeImage "$hash" "$other"
+  run sourcesOf "$other"
+  assert_output "https://example.com/a.png
+https://example.com/b.gif"
+  run localSourcesOf "$other"
+  assert_output "/my  pics/a.png"
+  run grep -rc "$hash" lib/images/fingerprints.txt lib/images/sources.txt lib/images/localSources.txt
+  refute_output --regexp ":[1-9]"
+  ## Only the sources are given
+  assert_not_exists lib/tags/Animal
+}
+
+@test "removeImage leaves sources it couldn't hand over under the old hash" {
+  storeImage "$PROJECT_ROOT/test/data/images/animated.gif" other
+  sourceAdd "$hash" https://example.com/a.png
+  tagImage "$hash" Animal/Dog
+  sourcesHandOver() { return 1; }
+  run removeImage "$hash" "$other"
+  assert_failure
+  assert_output --partial "[!] Could not give the sources of $hash to $other"
+  run sourcesOf "$hash"
+  assert_output "https://example.com/a.png"
+  ## The rest of the removal is still finished
+  assert_not_exists lib/tags/Animal
+  run indexHas "$hash"
+  assert_failure
+}
+
 @test "removeImage keeps other images in shared tag folders" {
   storeImage "$PROJECT_ROOT/test/data/images/animated.gif" other
   tagImage "$hash" Shared

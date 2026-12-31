@@ -417,6 +417,14 @@ teardown() {
   refute_output --partial "DUPEBY"
 }
 
+@test "SOURCESTO has no default, and an empty value clears it" {
+  assert_equal "${SIL_SOURCESTO:-unset}" unset
+  setParamToken SourcesTo=106b9886c90
+  assert_equal "$SIL_SOURCESTO" 106b9886c90
+  setParamToken SOURCESTO=
+  assert_equal "$SIL_SOURCESTO" ""
+}
+
 @test "CROPSCORE is a percentage, 95 by default" {
   assert_equal "$SIL_CROPSCORE" 95
   setParamToken CROPSCORE=90%

@@ -55,6 +55,8 @@ Tags and images:
                        removes its name. One image only, or every file of
                        a FILEFOLDER, numbered (alias RENAME)
   REMOVE               Remove images from the library
+  SOURCESTO=HASH       With REMOVE, give the sources of the images removed to
+                       this stored image, so their URLs aren't loaded again
   ALBUMFOLDER=PATH     Load the folder of one ripped CD: its tracks, given its
                        cover and marked as a CD, so kept out of git. Refused
                        with guidance if not a CD's folder (alias CDFOLDER)

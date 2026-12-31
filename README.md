@@ -134,7 +134,7 @@ The two differ in these ways:
 | Quoting | Follows shell rules: quote values with spaces or special characters, eg `'LINK=A -> B'`, `UNTAG='*'` | Not needed; one pair of surrounding quotes is removed |
 | Position | All parameters before the first URI | Any line; `LIBRARY` before the first URI |
 | Lasts for | The whole run | The URIs after it, up to the end of the manifest. Settings are then restored |
-| Repeating | The last value is used for everything | Each value applies until the next. `TAG=` and `UNTAG=` clear the earlier value |
+| Repeating | The last value is used for everything | Each value applies until the next. `TAG=`, `UNTAG=` and `SOURCESTO=` clear the earlier value |
 | Relative paths | From the current folder | From the manifest's folder |
 | `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `MAKEGIF`, `FINDDUPES`, `ALBUMFOLDER`, `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER` | One of each, before any URIs | Any number, each carried out at its line |
 | `PREVIEW` | Nothing is loaded: folders given are listed on screen, and each manifest is previewed whole | Nothing from its line on is carried out: the rest is written as a preview |
@@ -191,6 +191,7 @@ types are:
 | `HEADLESS` | Flag | Off | G C M | Never ask a question. What needs a yes or no (`LINK` moving images, a duplicate bringing a new `NAME`) is left undone as `NEEDSANSWER`, and listed in a manifest's error log to retry at a terminal |
 | `REFETCH` | Flag | Off | G L C M | Fetch stored files again and replace them, eg with a different `SHRINK`. Given a URL or local path that a stored file records as its source, that file is replaced; one not recorded loads as usual. Given a hash, the file is fetched from one of its recorded sources. Tags and names are kept, and automatic ones added as on a first load |
 | `REMOVE` | Flag | Off | C M | Remove files from the library, with their tags and records |
+| `SOURCESTO` | Hash | None | C M | With `REMOVE`, give the sources of the files removed to this stored file, eg the duplicate being kept, so that their URLs aren't loaded again. The hash may be shortened to 6 or more characters. If it isn't another stored file, nothing is removed. `SOURCESTO=` clears it |
 | `COPY`, `CP`, `SILCOPY` | `SOURCE -> TARGET` | None | M | Copy the files whose hashes follow, one per line, from library `SOURCE` to library `TARGET`, with their tags, sources and names. `SOURCE ->` may be left out, for the library in use. Both must exist. A hash may be shortened to 6 or more characters. The block ends at the next line that isn't a hash or a `NAME`, which names the next copy. In the target they are added as new files, with its settings, and dated today. `SILCOPY` is a reserved tag |
 | `MOVE`, `MV`, `SILMOVE` | `SOURCE -> TARGET` | None | M | As `COPY`, then remove each file from `SOURCE` once its copy succeeded. `SILMOVE` is a reserved tag |
 | `STOPCOPY` | Flag | Off | M | End a `COPY` or `MOVE` block. Does nothing else; for legibility |

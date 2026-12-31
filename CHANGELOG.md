@@ -28,6 +28,11 @@ See these documents for more detail:
   another, whose shared part matches at `CROPSCORE` (default `95%`). `CROP` needs
   `python3-opencv`, and keeps what it learns in `cropIndex/` in the library, which
   can be deleted. No other part of SIL needs either ([REQ-20], [REQ-21])
+* `SOURCESTO` has `REMOVE` give the sources of the images it removes to another
+  stored image, eg the duplicate being kept, so that running an old manifest
+  again doesn't download and store them again. If it doesn't name another stored
+  image, nothing is removed, and the outcome is `NOTREMOVED` ([REQ-11],
+  [REQ-05], [REQ-08])
 * Images stored despite a similar fingerprint are recorded as pairs with those
   they resemble, in `images/dupePairs.txt`, by loads, `COPY` and `MOVE`. Pairs
   follow images that are removed, replaced or renamed; `CHECK` reports faulty

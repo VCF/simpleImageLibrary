@@ -25,6 +25,7 @@ declare -gA _silParamType=(
     [UNTAG]=value
     [NAME]=value
     [REMOVE]=flag
+    [SOURCESTO]=value
     [LINK]=value
     [SEEALSO]=value
     [REMAP]=value
@@ -147,6 +148,7 @@ declare -gA _silParamClearable=(
     [TAG]=1
     [UNTAG]=1
     [NAME]=1
+    [SOURCESTO]=1
     [COPY]=1
     [MOVE]=1
     [AUTOTAG]=1
@@ -184,6 +186,7 @@ declare -gA _silParamScope=(
     [UNTAG]=image
     [NAME]=image
     [REMOVE]=image
+    [SOURCESTO]=image
     [LINK]=action
     [SEEALSO]=action
     [REMAP]=action
@@ -759,7 +762,7 @@ function restoreParams {
 #######################################
 # Test whether a manifest line gives a setting an empty value that
 # restores it (restoreParam): one that isn't a flag (where 'NAME=' means
-# on) or cleared by an empty value (TAG, UNTAG, COPY, MOVE).
+# on) or cleared by an empty value (_silParamClearable, eg TAG).
 # Globals:
 #   _silParamType, _silParamClearable
 # Arguments:

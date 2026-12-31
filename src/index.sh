@@ -623,6 +623,55 @@ function sourcesRemove {
 }
 
 #######################################
+# Give an image's lines in a sources or local sources file to another image.
+# They go before the other's own, as the newest source must stay one of its
+# own (REQ-05); one it already has is dropped. With none of its own, they
+# stay where they are.
+# Arguments:
+#   $1 - The file; may be missing
+#   $2 - Function that writes it: sourcesWrite or localSourcesWrite
+#   $3 - Hash of the image giving them
+#   $4 - Hash of the image receiving them
+# Returns:
+#   0 on success, 1 if the file can't be written
+#######################################
+function sourceLinesHandOver {
+    local tmp
+    grep -q "^$3 " -- "$1" 2> /dev/null || return 0
+    tmp="$(silMktemp)" || return 1
+    awk -v from="$3" -v to="$4" '
+        /^#/ { next }
+        { n++; line[n] = $0; hash[n] = $1; source[n] = substr($0, 42) }
+        $1 == to { own[source[n]] = 1; if (!first) first = n }
+        END {
+            for (i = 1; i <= n; i++) {
+                if (i == first)
+                    for (j = 1; j <= n; j++)
+                        if (hash[j] == from && !(source[j] in own)) print to " " source[j]
+                if (hash[i] != from) print line[i]
+                else if (!first) print to " " source[i]
+            }
+        }' "$1" | "$2" "$tmp"
+    placeLibraryFile "$tmp" "$1"
+}
+
+#######################################
+# Give every source of an image, and their full paths, to another image
+# (SOURCESTO).
+# Arguments:
+#   $1 - Hash of the image giving them
+#   $2 - Hash of the image receiving them
+# Returns:
+#   0 on success, 1 if either file can't be written
+#######################################
+function sourcesHandOver {
+    local rv=0
+    sourceLinesHandOver "$(sourcesFile)" sourcesWrite "$1" "$2" || rv=1
+    sourceLinesHandOver "$(localSourcesFile)" localSourcesWrite "$1" "$2" || rv=1
+    return "$rv"
+}
+
+#######################################
 # Change image hashes in a sources or local sources file.
 # Arguments:
 #   $1 - The file; may be missing

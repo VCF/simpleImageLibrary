@@ -532,7 +532,8 @@ a `DUPE`
   This assumes a URL rarely changes to show a different image. Local files are
   always fingerprinted, as `file:<name>` doesn't identify a file uniquely
 * Unlike the fingerprint index, sources can't be regenerated, so lines are only
-  removed with their image (`REMOVE`, [REQ-11](#req-11)). `REBUILD` changes
+  removed with their image (`REMOVE`, [REQ-11](#req-11)), which can instead give
+  them to another image (`SOURCESTO`, below). `REBUILD` changes
   hashes in it when it renames an image ([REQ-09](#req-09)), and `KEEPLARGER`
   when it replaces one; neither removes a line
 * Lines are added at the end, so the file runs oldest to newest; `REFETCH` of a
@@ -564,14 +565,31 @@ shared through git
 * A path is a record, not a duplicate check: local files are always checked by
   what they hold, as a file may have changed since
 * Paths follow their image as its other sources do: removed with it (`REMOVE`,
-  [REQ-11](#req-11)), given its new hash by `REBUILD`, `KEEPLARGER` and
-  `REFETCH`, and taken to the other library by `COPY` and `MOVE`
-  ([REQ-14](#req-14))
+  [REQ-11](#req-11)) or given to another image (`SOURCESTO`, below), given its new
+  hash by `REBUILD`, `KEEPLARGER` and `REFETCH`, and taken to the other library
+  by `COPY` and `MOVE` ([REQ-14](#req-14))
 * Full paths are never written to `sources.txt`, `ReplacedImages.tsv` or
   WebSIL's data, which may be shared. WebSIL has only a file's name; a manifest
   queued there names the image by its hash, and SIL finds the path when it runs
   the manifest
 * A clone of the library has no paths, and works without them
+
+### Handing sources over
+
+When one of several duplicates is chosen and the others removed, their sources
+would be forgotten, so a manifest run again would fetch and store them again.
+`REMOVE` with `SOURCESTO=<hash>` ([REQ-11](#req-11)) gives them to the image kept
+
+* Both the sources and the local paths of the removed image become the kept
+  image's. One the kept image already has isn't repeated, and keeps its place
+* They go before the kept image's own, in the order they had. The newest source
+  is the first choice of `REFETCH`, and the one that source fields are filled from
+  ([TAG-06](#tag-06)), and this must stay one of the kept image's own. If it has
+  none of its own, the newest handed over is used
+* A URL handed over is then a `DUPE` of the kept image, without being downloaded.
+  This isn't so for a local file, which is always checked by what it holds. It is
+  a `DUPE` only if it matches the kept image as any file must, so a removed crop
+  is stored as new if its file is loaded again
 
 ### Refetching
 
@@ -664,8 +682,8 @@ Both ways, a match is then replaced:
 * An empty value for a setting that isn't a flag (eg `SHRINK=`) restores the
   value it had before the manifest changed it: from the command line, the
   library's `sil.conf` (after any `LIBRARY` line), `~/.sil.conf` or the default.
-  `TAG=`, `UNTAG=`, `COPY=` and `MOVE=` clear their setting instead, and a flag
-  is set off with `NAME=off`
+  `TAG=`, `UNTAG=`, `SOURCESTO=`, `COPY=` and `MOVE=` clear their setting
+  instead, and a flag is set off with `NAME=off`
 * `LIBRARY` may be set in a manifest, before its first URI (later, it is ignored
   with a warning). The library is created if needed, and its `sil.conf` applied
   below the manifest's own settings ([REQ-02](#req-02)). A relative path is
@@ -887,6 +905,7 @@ characters.
 | NOFILE      | Local file does not exist                                   |
 | UNREADABLE  | Local file exists but cannot be read (permissions)          |
 | NOHASH      | A hash URI ([REQ-03](#req-03)) does not match exactly one image in the library |
+| NOTREMOVED  | With `REMOVE`, `SOURCESTO` doesn't name another stored image to give the sources to ([REQ-11](#req-11)), so the image was kept, unchanged |
 | NOTSTORED   | With `REMOVE` or `UNTAG`, the URI is not a known source or a stored file ([REQ-11](#req-11)); nothing is downloaded |
 | NOSOURCE    | With `REFETCH`, a hash URI's image has no source to fetch again: no URL, and no recorded path of a local file ([REQ-05](#req-05)) |
 | NOMATCH     | With `REFETCH`, a hash URI's image was fetched again, but no longer shows the same picture (PSNR under `REFETCHPSNR`), so was left as it is. For audio, the fetched file has a different ID ([AUD-02](#aud-02)) |
@@ -918,8 +937,8 @@ characters.
       path, and each one again whenever it differs before a later failed URI. A
       retry therefore uses the original settings, whatever the configuration
       files or command line say then
-      * The first failure's image parameters (`TAG` first, then `REMOVE` and
-        `UNTAG`) follow the others after a blank line
+      * The first failure's image parameters (`TAG` first, then `REMOVE`,
+        `SOURCESTO` and `UNTAG`) follow the others after a blank line
     * Values are written so they read back the same, eg file sizes in bytes
       (`SHRINK=512000b`) and percents with `%`
     * Relative paths are kept as written; they still work for a renamed copy in
@@ -962,8 +981,8 @@ characters.
       the failed URIs
     * Comments are wrapped to lines of 80 characters or less, except a title,
       library or path given as one
-    * A `TAG` or `UNTAG` cleared in the manifest is written as `TAG=` or
-      `UNTAG=` before the next failed URI it applied to
+    * A `TAG`, `UNTAG` or `SOURCESTO` cleared in the manifest is written with no
+      value (eg `TAG=`) before the next failed URI it applied to
     * Failures from before a parameter was first set are kept before it: groups
       start again where a parameter is first set, and a reason may then appear
       more than once
@@ -1178,11 +1197,36 @@ each
   including its date tag ([TAG-02](#tag-02)); its fingerprint index line; its
   source lines and local paths ([REQ-05](#req-05)); its name
   ([REQ-16](#req-16)); and every pair it is in ([REQ-20](#req-20)). Adding one of
-  its sources later adds it again as new
+  its sources later adds it again as new, unless they were given to another image
+  (`SOURCESTO`, below)
   * The other image of a pair keeps its `DUPETAG`, as it may be in other pairs,
     or have been given the tag by the user
   * The stored file goes first, so if it can't be removed (`STOREFAIL`, or
     `NOTMOVED` for a `MOVE`) the image is left as it was, with its tags
+* `SOURCESTO=<hash>` has `REMOVE` give the sources and local paths of each image it
+  removes to another stored image, the one kept ([REQ-05](#req-05), "Handing
+  sources over"). It is a setting of `REMOVE`, and does nothing without it, so
+  that a removal and its handover can't be separated
+  * It is a stored image's hash, or its first 6 or more characters. It is looked
+    up for each image removed, so may name one stored earlier in the manifest
+  * It is checked before anything is changed. If it isn't a hash, matches no
+    image or several, or is the image to remove, that image is kept, unchanged,
+    and is `NOTREMOVED` ([REQ-08](#req-08))
+  * In a manifest it applies to every removal after it, until changed or cleared
+    (`SOURCESTO=`). It can't be set in a configuration file
+  * Only sources are given. Tags, the name and pairs go with the image
+  * `MOVE` ([REQ-14](#req-14)) ignores it, as its sources go with the copy
+  * Running it again changes nothing: a removed hash is `NOHASH`, and a URL handed
+    over now identifies the kept image, which is `NOTREMOVED`
+  * It changes the two sources files under the run's lock ([REQ-12](#req-12)). If
+    they can't be written, the image is gone, but its lines stay under its old
+    hash rather than being lost; this is `STOREFAIL`, with a warning naming both
+    hashes
+  * In git, a clone that adds a source to an image that another removes with
+    `SOURCESTO` is left with that line under the removed hash, which `CHECK`
+    reports
+  * An older SIL ignores the line with a warning, and so forgets the sources of
+    the images it removes
 * A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents left
   empty, except a folder that a `LINK` points to. A date tag's day left empty is
   removed and the chain of days relinked around it

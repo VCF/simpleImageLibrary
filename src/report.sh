@@ -25,6 +25,7 @@ declare -gA _silOutcomeMeaning=(
     [NOFILE]="Local file does not exist"
     [UNREADABLE]="Local file can't be read"
     [NOHASH]="No single image in the library has this hash, or starts with it"
+    [NOTREMOVED]="Not removed, as SOURCESTO isn't the hash of another stored image"
     [NOTSTORED]="Not a stored image; REMOVE and UNTAG never download"
     [NOSOURCE]="REFETCH of a hash: the image has no URL or local path to fetch again"
     [NOMATCH]="REFETCH of a hash: the file no longer matches the stored image"

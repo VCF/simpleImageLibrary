@@ -716,6 +716,32 @@ EOF2
   assert_output 2
 }
 
+# bats test_tags=REQ-11,REQ-08
+@test "SOURCESTO in a manifest applies until cleared, and a failure keeps it for a retry" {
+  local plasma anim clear
+  cp "$PROJECT_ROOT/test/data/images/transparent.png" work/
+  processURI work/plasma.png 2> /dev/null
+  processURI work/animated.gif 2> /dev/null
+  processURI work/transparent.png 2> /dev/null
+  plasma="$(fileHash work/plasma.png)"
+  anim="$(fileHash work/animated.gif)"
+  clear="$(fileHash work/transparent.png)"
+  printf '%s\n' REMOVE "SOURCESTO=$plasma" "$anim" "$plasma" SOURCESTO= "$clear" missing.png \
+    REMOVE=off > work/m.txt
+  run parseManifest work/m.txt
+  assert_failure
+  assert_output --partial "[REMOVED] ${anim:0:12} - 1 source given to ${plasma:0:12}"
+  assert_output --partial "[NOTREMOVED] ${plasma:0:12}"
+  assert_output --partial "[REMOVED] ${clear:0:12}"
+  refute_output --partial "[REMOVED] ${clear:0:12} -"
+  run sourcesOf "$plasma"
+  assert_output "file:animated.gif
+file:plasma.png"
+  ## The retry has SOURCESTO for the one failure, and not for the next
+  run grep -v '^#' work/m.txt.err
+  assert_output --regexp "SOURCESTO=$plasma"$'\n+'"$plasma"$'\n+'"SOURCESTO="$'\n'"missing.png"
+}
+
 @test "an empty SHRINK restores the setting from before the manifest" {
   SIL_SHRINK=$(( 100 * 1024 ))
   printf 'SHRINK=2mb\nSHRINK=\nTHRESHOLD=\n' > work/m.txt

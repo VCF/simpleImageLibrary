@@ -2041,20 +2041,32 @@ function remapAdd {
 # tag link to it (including its date tag), its name, its pairs (REQ-20), and
 # its lines in the fingerprint index, sources file and images/.gitignore
 # (REQ-10). Folders left empty are removed.
-# The file goes first, so if it can't be removed, nothing has changed.
+# The file goes first, so if it can't be removed, nothing has changed. Any
+# handover of its sources is next, to be the least likely to be interrupted.
 # Globals:
 #   SIL_LIBRARY
 # Arguments:
 #   $1 - Image hash
+#   $2 - Optional full hash of another stored image, to be given its sources
+#        (SOURCESTO)
+# Outputs:
+#   A warning to STDERR if the sources couldn't be given
 # Returns:
-#   0 on success, 1 if the image isn't stored or can't be removed
+#   0 on success, 1 if the image isn't stored or can't be removed, or its
+#   sources couldn't be given; they then stay recorded under its hash
 #######################################
 function removeImage {
-    local hash="$1" image link
+    local hash="$1" keeper="${2:-}" image link given=1
     local -a links
     image="$(findStoredImage "$hash")" || return 1
     image="$(realpath -- "$image")"
     rm -f -- "$image" || return 1
+    if [[ -n "$keeper" ]] && ! sourcesHandOver "$hash" "$keeper"; then
+        given=0
+        msgWarn "[!] Could not give the sources of $hash to $keeper
+    Its lines are still in images/sources.txt and images/localSources.txt
+    Fix: make those files writable, then change its hash in them to the other"
+    fi
     mapfile -t links < <(find "$SIL_LIBRARY/tags" -type l -lname "*/${image##*/}")
     for link in "${links[@]}"; do
         [[ "$(realpath -m -- "$link")" == "$image" ]] || continue
@@ -2062,6 +2074,7 @@ function removeImage {
         pruneTagFolder "$(realpath -- "$(dirname -- "$link")")"
     done
     find "$SIL_LIBRARY/images" -mindepth 1 -type d -empty -delete
-    indexRemove "$hash" && sourcesRemove "$hash" && nameSet "$hash" "" \
-        && pairsRemove "$hash" && audioIgnoreRemove "$hash"
+    indexRemove "$hash" && { (( ! given )) || sourcesRemove "$hash"; } \
+        && nameSet "$hash" "" && pairsRemove "$hash" && audioIgnoreRemove "$hash" \
+        && (( given ))
 }

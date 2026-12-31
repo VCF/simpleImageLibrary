@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1725 tests (1206 BATS, 519 browser), 0 without a requirement tag. Requirements 88/88 tagged, parameters and aliases 77/77 named, outcomes 32/32 named.
+1736 tests (1217 BATS, 519 browser), 0 without a requirement tag. Requirements 88/88 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -23,26 +23,26 @@ None.
 | TECH-03 | Concurrency | 36 | web/test_tabs 36 |
 | UI-01 | User transparency & messaging | 9 | crop 2, dupes 1, sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
-| UI-03 | Parameters and command line usage | 72 | help 13, params 59 |
+| UI-03 | Parameters and command line usage | 73 | help 13, params 60 |
 | UI-04 | Actionable feedback for load failures | 9 | ingest 3, manifest 2, shrink 4 |
 | REQ-01 | Command line operation | 43 | help 13, sil 30 |
 | REQ-02 | Configuration and customization | 36 | folder 1, ingest 1, library 15, params 13, preview 3, sil 3 |
 | REQ-03 | Image URIs | 22 | copy 1, dupes 1, ingest 19, preview 1 |
 | REQ-04 | Image recovery | 11 | fetch 7, index 1, ingest 3 |
-| REQ-05 | Image hashing, fingerprints and storage | 219 | album 4, audioFields 2, copy 5, dupes 1, folder 2, image 34, index 24, ingest 43, maintain 19, manifest 2, pairs 6, params 1, replace 70, sil 5, web 1 |
-| REQ-06 | Manifest files | 89 | dupes 4, folder 4, gif 2, ingest 1, manifest 33, preview 31, replace 1, sil 8, web 5 |
+| REQ-05 | Image hashing, fingerprints and storage | 222 | album 4, audioFields 2, copy 5, dupes 1, folder 2, image 34, index 26, ingest 44, maintain 19, manifest 2, pairs 6, params 1, replace 70, sil 5, web 1 |
+| REQ-06 | Manifest files | 91 | dupes 4, folder 4, gif 2, ingest 1, manifest 34, preview 32, replace 1, sil 8, web 5 |
 | REQ-07 | Image shrinking | 81 | album 1, copy 1, ingest 2, manifest 1, replace 4, shrink 71, webcache 1 |
-| REQ-08 | Handling issues and problems during image processing | 119 | album 1, audioFields 1, copy 9, fetch 4, fields 2, folder 5, ingest 24, manifest 29, preview 3, replace 39, sil 2 |
+| REQ-08 | Handling issues and problems during image processing | 120 | album 1, audioFields 1, copy 9, fetch 4, fields 2, folder 5, ingest 24, manifest 30, preview 3, replace 39, sil 2 |
 | REQ-09 | Library maintenance | 62 | audioLoad 2, crop 1, dupes 1, maintain 52, pairs 6 |
 | REQ-10 | Git-friendly libraries | 44 | album 4, audio 6, audioLoad 6, copy 1, folder 1, gif 2, index 2, ingest 1, library 3, maintain 2, pairs 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 113 | copy 1, ingest 10, manifest 8, pairs 1, replace 4, sil 7, tags 79, utils 1, web/test_treemenu 2 |
+| REQ-11 | Changing and removing images | 121 | copy 2, ingest 13, manifest 9, pairs 1, preview 1, replace 4, sil 7, tags 81, utils 1, web/test_treemenu 2 |
 | REQ-12 | One run at a time | 24 | copy 1, crop 1, dupes 1, folder 1, index 2, library 12, preview 1, sil 5 |
 | REQ-13 | File permissions | 14 | crop 1, gif 1, index 2, maintain 2, pairs 1, params 3, sil 4 |
-| REQ-14 | Copying and moving images between libraries | 45 | copy 41, fields 1, pairs 1, preview 1, tags 1 |
+| REQ-14 | Copying and moving images between libraries | 46 | copy 42, fields 1, pairs 1, preview 1, tags 1 |
 | REQ-15 | Exporting as GIF | 29 | gif 21, index 5, tags 1, web/test_websil 2 |
 | REQ-16 | Image names | 118 | audioFields 3, copy 6, fields 2, folder 11, gif 3, manifest 15, names 43, preview 5, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 27 | audioFields 8, fields 6, folder 1, manifest 1, params 1, replace 10 |
-| REQ-18 | Media folders | 75 | folder 44, preview 31 |
+| REQ-18 | Media folders | 76 | folder 44, preview 32 |
 | REQ-19 | Auditing past duplicates | 17 | auditDupes 17 |
 | REQ-20 | Finding duplicates | 78 | crop 23, dupes 30, pairs 25 |
 | REQ-21 | Matching crops | 23 | crop 23 |
@@ -141,14 +141,14 @@ None.
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
-| MOVE | 26 | MV (1), SILMOVE (7) |
+| MOVE | 27 | MV (1), SILMOVE (7) |
 | NAME | 98 | RENAME (5) |
-| PREVIEW | 41 |  |
+| PREVIEW | 42 |  |
 | REBUILD | 58 |  |
 | REFETCH | 75 |  |
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 42 |  |
+| REMOVE | 47 |  |
 | SEEALSO | 22 |  |
 | SHARED | 15 |  |
 | SHRINK | 94 |  |
@@ -158,10 +158,11 @@ None.
 | SHRINKTRIGGER | 10 |  |
 | SHRINKVID | 27 |  |
 | SHRINKVIDPSNR | 6 |  |
+| SOURCESTO | 7 |  |
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 267 | TAGS (8) |
+| TAG | 268 | TAGS (8) |
 | TAGRENAME | 40 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |
@@ -178,11 +179,11 @@ None.
 | SHRINK | success | 94 |
 | UPGRADED | success | 9 |
 | REFETCHED | success | 42 |
-| DUPE | success | 57 |
-| FOUND | success | 19 |
-| REMOVED | success | 22 |
+| DUPE | success | 58 |
+| FOUND | success | 20 |
+| REMOVED | success | 24 |
 | COPIED | success | 10 |
-| MOVED | success | 19 |
+| MOVED | success | 20 |
 | UNREACHABLE | failure | 3 |
 | TIMEOUT | failure | 9 |
 | NOTFOUND | failure | 6 |
@@ -195,6 +196,7 @@ None.
 | NOFILE | failure | 27 |
 | UNREADABLE | failure | 4 |
 | NOHASH | failure | 6 |
+| NOTREMOVED | failure | 3 |
 | NOTSTORED | failure | 6 |
 | NOSOURCE | failure | 3 |
 | NOMATCH | failure | 9 |

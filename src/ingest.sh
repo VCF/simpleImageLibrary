@@ -578,11 +578,71 @@ function knownImage {
 }
 
 #######################################
+# Find the image that SOURCESTO names, to be given the sources of an image
+# about to be removed.
+# Globals:
+#   SIL_SOURCESTO
+# Arguments:
+#   $1 - Hash of the image to be removed
+#   $2 - Name of the variable to receive the full hash
+# Outputs:
+#   Why it can't be used, if so, to STDERR
+# Returns:
+#   0 if it names one other stored image, 1 otherwise
+#######################################
+function sourcesKeeper {
+    local _path _full
+    if [[ ! "$SIL_SOURCESTO" =~ ^[0-9A-Fa-f]{6,40}$ ]]; then
+        msgWarn "[!] SOURCESTO needs a hash, or at least its first 6 characters: '$SIL_SOURCESTO'"
+        return 1
+    fi
+    findStoredPrefix "$SIL_SOURCESTO" _path || return 1
+    _full="${_path##*/}"
+    _full="${_full%%.*}"
+    if [[ "$_full" == "$1" ]]; then
+        msgWarn "[!] SOURCESTO names the image to be removed"
+        return 1
+    fi
+    printf -v "$2" '%s' "$_full"
+}
+
+#######################################
+# Remove a stored image (REMOVE), first giving its sources to the image that
+# SOURCESTO names, if set. If that can't be used, the image is kept.
+# Globals:
+#   SIL_SOURCESTO
+# Arguments:
+#   $1 - Image hash
+# Outputs:
+#   The outcome to STDERR
+# Returns:
+#   0 on success, 1 on failure
+#######################################
+function removeStored {
+    local hash="$1" keeper="" note="" count
+    if [[ -n "${SIL_SOURCESTO:-}" ]]; then
+        if ! sourcesKeeper "$hash" keeper; then
+            reportOutcome NOTREMOVED "${hash:0:12} kept, as SOURCESTO=$SIL_SOURCESTO isn't another stored image
+Correct it, or to remove the image and forget its sources, leave SOURCESTO out" "$hash"
+            return 1
+        fi
+        count="$(sourcesOf "$hash" | wc -l)"
+        note=" - $count source$( (( count == 1 )) || echo s) given to ${keeper:0:12}"
+    fi
+    if removeImage "$hash" "$keeper"; then
+        reportOutcome REMOVED "${hash:0:12}$note" "$hash"
+        return 0
+    fi
+    reportOutcome STOREFAIL "Could not remove ${hash:0:12} from the library" "$hash"
+    return 1
+}
+
+#######################################
 # Act on a stored image that a URI identified: remove it (REMOVE), or
 # report it FOUND and apply SIL_UNTAG then SIL_TAG, so that
 # 'TAG=New UNTAG=*' replaces every tag with New.
 # Globals:
-#   SIL_REMOVE, SIL_TAG, SIL_UNTAG
+#   SIL_REMOVE, SIL_SOURCESTO, SIL_TAG, SIL_UNTAG
 # Arguments:
 #   $1 - Image hash
 #   $2 - How it was identified, for the FOUND report (optional)
@@ -594,12 +654,8 @@ function knownImage {
 function updateStored {
     local hash="$1" rv=0
     if flagIsSet REMOVE; then
-        if removeImage "$hash"; then
-            reportOutcome REMOVED "${hash:0:12}" "$hash"
-            return 0
-        fi
-        reportOutcome STOREFAIL "Could not remove ${hash:0:12} from the library" "$hash"
-        return 1
+        removeStored "$hash"
+        return
     fi
     reportOutcome FOUND "${hash:0:12}${2:+ - $2}" "$hash"
     applyUntags "$hash" || rv=1
@@ -775,7 +831,7 @@ function requireImageTools {
 # whose fields were refused (TAG-04) makes the outcome BADTAGFIELD, though
 # the image keeps its other tags.
 # Globals:
-#   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_DUPETAG,
+#   SIL_TAG, SIL_UNTAG, SIL_REMOVE, SIL_SOURCESTO, SIL_THRESHOLD, SIL_DUPEPSNR, SIL_DUPETAG,
 #   SIL_REFETCH, SIL_KEEPLARGER; _silNameNext, _silNameNextSet, _silNameHolding; _silTagFieldFault,
 #   _silAutoNameDue, _silNameUsedLong, _silAlbumOn
 # Arguments:

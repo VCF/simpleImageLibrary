@@ -54,8 +54,8 @@ precedence). Blank lines and lines starting with `#` are ignored.
 Configuration files hold settings that apply broadly. Some parameters can't be
 set in them; SIL warns and ignores those lines:
 
-* `TAG`, `UNTAG`, `REMOVE`, `LINK`, `SEEALSO`, `REMAP`, `TAGRENAME`, `STOPSIL`,
-  `COPY`, `MOVE`, `STOPCOPY`, `STOPMOVE`, `ALBUMFOLDER`, `ALBUMART`,
+* `TAG`, `UNTAG`, `REMOVE`, `SOURCESTO`, `LINK`, `SEEALSO`, `REMAP`,
+  `TAGRENAME`, `STOPSIL`, `COPY`, `MOVE`, `STOPCOPY`, `STOPMOVE`, `ALBUMFOLDER`, `ALBUMART`,
   `FILEFOLDER`, `IMAGEFOLDER`, `VIDEOFOLDER`, `FINDDUPES` and `PREVIEW` - in
   neither file.
   They apply to individual images or are one-time actions; use the command line
@@ -288,11 +288,43 @@ Removes images from the library. The URI must identify a stored image, as for
   `sil REMOVE https://example.com/funny.jpg`
 * Removes the stored file, every tag link to it (including its date tag), and
   its lines in the fingerprint index and sources file. Reported as `REMOVED`
-* Its sources are forgotten: adding the same URL later adds the image again
+* Its sources are forgotten: adding the same URL later adds the image again. To
+  keep them, give them to another image with `SOURCESTO`
 * Can't be set in configuration files. In a manifest it applies, like any
   parameter, to every URI after it until set off with `REMOVE=off`
 * `TAG` and `UNTAG` are not applied to removed images
 * A library under git keeps the removed image in its history (`REQ-10`)
+
+### SOURCESTO
+
+* Default: none
+* Used only with `REMOVE`
+
+Gives the sources of each image removed to another stored image. Use it when
+removing duplicates of an image you are keeping: a manifest that lists their URLs
+can then be run again without downloading and storing them again
+
+* The value is the hash of the image to keep, or its first 6 or more characters,
+  eg `sil REMOVE SOURCESTO=106b9886c90 f1d2d2f924e9`. In a manifest:
+
+  ```
+  REMOVE
+  SOURCESTO=106b9886c90ae1b5f2a0d5d0e7c9b1a2f3e4d5c6
+  f1d2d2f924e986ac86fdf7b36c94bcdf32beec15
+  SOURCESTO=
+  REMOVE=off
+  ```
+* If it doesn't name exactly one stored image, or names the image being removed,
+  nothing is removed and the image is reported as `NOTREMOVED`
+* Both URLs and the full paths of local files are given. They count as older than
+  the kept image's own sources, so `REFETCH` still offers its own first
+* Only URLs are recognized without looking at the file. A local file is always
+  compared by its picture, so one that differs enough, such as a crop, is stored
+  as new if loaded again
+* Tags, names and the date tag aren't given: use `TAG` and `NAME` on the kept image
+* Can't be set in configuration files. In a manifest it applies to every image
+  removed after it, until changed, or cleared with `SOURCESTO=`
+* It has no effect without `REMOVE`, or on images in a `MOVE` block
 
 ### LINK
 
@@ -1460,7 +1492,8 @@ image. Use it for images stored before `DUPEPSNR` was added, or with a stricter
   crops. Animations and videos are compared by
   one frame, so can match a still image. Audio is left out
 * Images found are given `DUPETAG`, beside their own tags. Look at them together,
-  remove any you don't want (`REMOVE`), and take the tag off the rest (`UNTAG`)
+  remove any you don't want (`REMOVE`, with `SOURCESTO` so that their URLs aren't
+  loaded again), and take the tag off the rest (`UNTAG`)
 * Pairs are recorded in `images/dupePairs.txt`. Pairs found before are reported
   but not tagged again, so images you have untagged stay so, unless they are in a
   new pair. Delete lines from the file, or all of it, to have them found as new.

@@ -972,6 +972,76 @@ DUPETAG_DEFAULT="Check - Potential Duplicates"
   assert_output --partial "[REMOVED]"
 }
 
+# bats test_tags=REQ-05
+@test "REMOVE with SOURCESTO: a removed image's URL is then a DUPE of the one kept" {
+  local keep gone
+  startServer
+  cp "$DATA/plasma.png" www/keep
+  cp "$DATA/animated.gif" www/gone
+  processURI "$URL/keep" 2> /dev/null
+  keep="$_silLastHash"
+  processURI "$URL/gone" 2> /dev/null
+  gone="$_silLastHash"
+  SIL_REMOVE=1
+  SIL_SOURCESTO="${keep:0:8}"
+  run processURI "$gone"
+  assert_success
+  assert_output --partial "[REMOVED] ${gone:0:12} - 1 source given to ${keep:0:12}"
+  run sourcesOf "$keep"
+  assert_output "$URL/gone
+$URL/keep"
+  ## Run again by its URL, which now identifies the image kept
+  run processURI "$URL/gone"
+  assert_failure
+  assert_output --partial "[NOTREMOVED]"
+  findStoredImage "$keep"
+  ## An old manifest doesn't bring it back
+  SIL_REMOVE=0
+  SIL_SOURCESTO=""
+  run processURI "$URL/gone"
+  assert_success
+  assert_output --partial "[DUPE] ${keep:0:12} - known source"
+  run grep -c "GET /gone" server.log
+  assert_output 1
+}
+
+@test "a SOURCESTO that isn't one other stored image keeps the image: NOTREMOVED" {
+  local hash bad
+  cp "$DATA/plasma.png" "red  plasma.png"
+  SIL_TAG="Big  Dog"
+  processURI "red  plasma.png" 2> /dev/null
+  hash="$_silLastHash"
+  cp lib/images/sources.txt before.txt
+  SIL_REMOVE=1
+  ## Not a hash, too short, not stored, and the image itself
+  for bad in "not a hash" "${hash:0:5}" 0123456789ab "${hash^^}" "${hash:0:10}"; do
+    SIL_SOURCESTO="$bad"
+    run processURI "$hash"
+    assert_failure
+    assert_output --partial "[NOTREMOVED] ${hash:0:12} kept, as SOURCESTO=$bad"
+    findStoredImage "$hash"
+    assert_link_exists "lib/tags/Big Dog/$hash.png"
+    assert_files_equal before.txt lib/images/sources.txt
+  done
+  ## Several images starting alike
+  mkdir -p "lib/images/${hash:0:2}"
+  touch "lib/images/${hash:0:2}/${hash:0:8}00000000000000000000000000000000.png"
+  SIL_SOURCESTO="${hash:0:8}"
+  run processURI "$hash"
+  assert_failure
+  assert_output --partial "2 images have a hash starting"
+  assert_output --partial "[NOTREMOVED]"
+  findStoredImage "$hash"
+}
+
+@test "SOURCESTO does nothing without REMOVE" {
+  processURI "$DATA/plasma.png" 2> /dev/null
+  SIL_SOURCESTO="not a hash"
+  run processURI "$_silLastHash"
+  assert_success
+  assert_output --partial "[FOUND]"
+}
+
 @test "UNTAG removes tags from a known image, alongside TAG" {
   processURI "$DATA/plasma.png" 2> /dev/null
   SIL_TAG=Old

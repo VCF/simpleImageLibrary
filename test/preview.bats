@@ -391,6 +391,20 @@ x  y.png"
   assert_line "$PICS/a  one.png"
 }
 
+# bats test_tags=REQ-11
+@test "REMOVE and SOURCESTO in effect are carried into a preview, as is clearing it" {
+  local hash=0123456789abcdef0123456789abcdef01234567
+  manifest REMOVE SOURCESTO=106b9886c90 PREVIEW "$hash" SOURCESTO= REMOVE=off
+  runManifest
+  assert_success
+  run body
+  assert_output --partial "REMOVE=on
+SOURCESTO=106b9886c90
+$hash
+SOURCESTO=
+REMOVE=off"
+}
+
 @test "a folder not found, refused or not given keeps its line after the reason" {
   mkdir "empty  one"
   manifest PREVIEW "IMAGEFOLDER=no  such" "FILEFOLDER=empty  one" "VIDEOFOLDER=$LIB" \

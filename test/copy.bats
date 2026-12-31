@@ -159,6 +159,16 @@ $png $TEST_SANDBOX/more  pics/again.png"
   grep -q "^$png /" a/images/localSources.txt
 }
 
+# bats test_tags=REQ-11
+@test "MOVE ignores SOURCESTO: the sources go with the copy" {
+  printf 'SOURCESTO=%s\nMOVE a -> b\n%s\n' "$png" "$gif" > m.txt
+  run "$sil" m.txt
+  assert_success
+  assert_output --partial "[MOVED]"
+  run grep -h "animated.gif" a/images/sources.txt b/images/sources.txt
+  assert_output "$gif file:animated.gif"
+}
+
 # bats test_tags=REQ-08
 @test "a MOVE whose copy is incomplete is NOTMOVED, and a retry finishes it" {
   (( EUID != 0 )) || skip "root can write to any folder"
