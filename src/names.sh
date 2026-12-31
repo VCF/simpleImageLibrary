@@ -180,15 +180,19 @@ function cleanName {
 # shared is numbered by its place among the group's hashes, sorted. If a
 # hash has more than one line (eg after a git union merge), the last
 # counts. Does nothing if the file hasn't changed since it was last read.
+# What is read within $(...) or a pipeline is lost when that ends, so an
+# operation on an image, or a loop over links, calls this first: the
+# functions it then runs in $(...) find the names already read.
 # Globals:
 #   SIL_LIBRARY; sets _silNames, _silNameStems, _silNamesStamp
 #######################################
 function namesLoad {
     local LC_ALL=C.UTF-8
-    local file stamp line hash key
+    local file="$SIL_LIBRARY/images/names.txt" stamp line hash key
     local -A count=() seen=()
-    file="$(namesFile)"
-    stamp="$file $(stat -c '%i %Y %s' -- "$file" 2> /dev/null || :)"
+    ## Checked often, so it starts only one process
+    stamp="$(stat -c '%i %Y %s' -- "$file" 2> /dev/null)" || stamp=""
+    stamp="$file $stamp"
     [[ "$stamp" == "$_silNamesStamp" ]] && return 0
     _silNames=()
     _silNameStems=()
@@ -216,10 +220,11 @@ function namesLoad {
 }
 
 #######################################
-# Write _silNames to the names file, sorted by hash, one line per image.
+# Write _silNames to the names file, sorted by hash, one line per image,
+# and read it back, for the link names it changes (namesLoad).
 # Older libraries get the file's git union merge setting (REQ-10).
 # Globals:
-#   SIL_LIBRARY, _silNames
+#   SIL_LIBRARY, _silNames; sets _silNameStems, _silNamesStamp
 # Returns:
 #   0 on success, 1 if the file can't be written
 #######################################
@@ -235,8 +240,10 @@ function namesWrite {
             printf '%s %s\n' "$hash" "${_silNames[$hash]}"
         done | LC_ALL=C sort
     } > "$tmp" || { rm -f -- "$tmp"; return 1; }
-    placeLibraryFile "$tmp" "$(namesFile)" \
-        && ensureFileLine "$SIL_LIBRARY/.gitattributes" "images/names.txt merge=union"
+    placeLibraryFile "$tmp" "$(namesFile)" || return 1
+    _silNamesStamp=""
+    namesLoad
+    ensureFileLine "$SIL_LIBRARY/.gitattributes" "images/names.txt merge=union"
 }
 
 #######################################
@@ -256,18 +263,28 @@ function nameOf {
 
 #######################################
 # The name a stored file's tag links are given: its image's name stem
-# (namesLoad), or its hash if unnamed, with the file's suffix. Returned
-# through a variable, as it is used for every link in a library.
-# Globals:
-#   _silNameStems
+# (namesLoad), or its hash if unnamed, with the file's suffix.
 # Arguments:
 #   $1 - Stored image path, or file name
 #   $2 - Name of the variable to receive the link name
 #######################################
 function nameLinkFor {
+    namesLoad
+    nameLinkLoaded "$1" "$2"
+}
+
+#######################################
+# As nameLinkFor, for a loop over many links: it doesn't look whether the
+# names file has changed, which would start a process for every link.
+# Globals:
+#   _silNameStems (loaded by the caller)
+# Arguments:
+#   $1 - Stored image path, or file name
+#   $2 - Name of the variable to receive the link name
+#######################################
+function nameLinkLoaded {
     local _file="${1##*/}"
     local _hash="${_file%%.*}"
-    namesLoad
     printf -v "$2" '%s.%s' "${_silNameStems[$_hash]:-$_hash}" "${_file#*.}"
 }
 
@@ -305,9 +322,10 @@ function nameSharers {
 function renameTagLinks {
     local link target want aside move rv=0
     local -a moves=()
+    namesLoad
     while IFS=$'\t' read -r link target; do
         [[ -n "$link" ]] || continue
-        nameLinkFor "$target" want
+        nameLinkLoaded "$target" want
         [[ "${link##*/}" == "$want" ]] && continue
         aside="${link%/*}/.sil-name.${target##*/}"
         ## One already aside (an interrupted rename) only needs its new name
@@ -391,10 +409,11 @@ function nameRelinkAll {
 #######################################
 function misnamedTagLinks {
     local link target want
+    namesLoad
     while IFS=$'\t' read -r link target; do
         target="${target##*/}"
         [[ "$target" =~ $_silStoredNameRe ]] || continue
-        nameLinkFor "$target" want
+        nameLinkLoaded "$target" want
         [[ "${link##*/}" == "$want" ]] || printf '%s\n' "$link"
     done < <(find "$SIL_LIBRARY/tags" -type l -xtype f -printf '%p\t%l\n')
 }
@@ -462,7 +481,6 @@ function namesRehash {
     done < "$1"
     (( ${#moved[@]} )) || return 0
     namesWrite || return 1
-    namesLoad
     for name in "${names[@]}"; do
         mapfile -t -O "${#affected[@]}" affected < <(nameSharers "$name")
     done

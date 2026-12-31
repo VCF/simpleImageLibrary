@@ -49,6 +49,9 @@ live in [requirements.md](./requirements.md); parameter specs in
 * A function returning through a caller-named variable must prefix its own
   locals with `_` (`local _hash`). Otherwise a caller choosing the same name
   (`storeImage file hash`) gets the function's local set, not its own
+* Whatever a function caches in a global is lost when it runs inside `$(...)` or
+  a pipeline. Fill the cache first, in the shell that calls it repeatedly: see
+  `namesLoad`, which otherwise reads the names file again for every use
 * `BASH_REMATCH` is overwritten by every `=~` match, including inside called
   functions. Copy captures to a local straight after the match
 * Read files with `while IFS= read -r line || [[ -n "$line" ]]` to keep

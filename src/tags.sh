@@ -306,12 +306,13 @@ function fileLinkPattern {
 #   One link path per line to STDOUT
 #######################################
 function walkTagLinks {
-    local entry name
+    ## Bytes match faster than characters, and whole paths faster than names
+    ## cut from them, which counts with thousands of links
+    local LC_ALL=C entry
     for entry in "$1"/*; do
-        name="${entry##*/}"
         # shellcheck disable=SC2053 # $2 is a pattern
-        if [[ "$name" == $2 ]]; then
-            [[ -n "${3:-}" && ( "$name" == "$3" || "$name" == "$4".* ) && -L "$entry" ]] \
+        if [[ "$entry" == $2 ]]; then
+            [[ -n "${3:-}" && ( "$entry" == "$1/$3" || "$entry" == "$1/$4".* ) && -L "$entry" ]] \
                 && printf '%s\n' "$entry"
         elif [[ -L "$entry" ]]; then
             printf '%s\n' "$entry"
@@ -1202,6 +1203,7 @@ function moveTagContents {
     local from="$1" to="$2" item rel dest image rv=0
     local -a items
     mapfile -t items < <(find "$from" -mindepth 1 ! -type d | sort)
+    namesLoad
     for item in "${items[@]}"; do
         rel="${item#"$from"/}"
         if [[ "$rel" == */* ]]; then

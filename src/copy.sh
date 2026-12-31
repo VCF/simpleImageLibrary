@@ -300,12 +300,14 @@ function copyStored {
     fi
     hash="${srcFile##*/}"
     hash="${hash%%.*}"
+    namesLoad
     mapfile -t tags < <(userTagPaths "$hash")
     mapfile -t sources < <(sourcesOf "$hash")
     mapfile -t paths < <(localSourcesOf "$hash")
     srcName="$(nameOf "$hash")" || srcName=""
 
     reloadParamsForLibrary "$tgt" "$@"
+    namesLoad
     syncRemaps || rv=1
     msgStatus "  Copying to $tgt"
     if ! fetchURI "$srcFile" tmp; then

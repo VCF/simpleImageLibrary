@@ -142,6 +142,61 @@ $plasma Plasma"
   assert_output "Second"
 }
 
+## Have namesLoad add a line to the file 'reads' each time it reads the names
+## file, in subshells too, rather than finding it unchanged
+countNameReads() {
+  eval "$(declare -f namesLoad | sed '1s/namesLoad/realNamesLoad/')"
+  # shellcheck disable=SC2317
+  namesLoad() {
+    local was="$_silNamesStamp"
+    realNamesLoad
+    [[ "$was" == "$_silNamesStamp" ]] || echo read >> reads
+  }
+  : > reads
+}
+
+@test "the names file is read once for many images, and once more per NAME" {
+  nameSet "$trans" "Big  Duck" 2> /dev/null
+  nameSet "$anim" "Big Dog" 2> /dev/null
+  _silNamesStamp=""
+  countNameReads
+  SIL_CLEANTREE=1
+  SIL_TAG="Farm Animal,Farm Animal/Water Bird"
+  processURI "$trans" 2> /dev/null
+  processURI "$anim" 2> /dev/null
+  processURI "$plasma" 2> /dev/null
+  assert_equal "$(wc -l < reads)" 1
+  assert [ -L "lib/tags/Farm Animal/Water Bird/Big Dog.gif" ]
+
+  nameNextSet "Red Plasma" test
+  processURI "$plasma" 2> /dev/null
+  processURI "$anim" 2> /dev/null
+  assert_equal "$(wc -l < reads)" 2
+  assert [ -L "lib/tags/Farm Animal/Water Bird/Red Plasma.png" ]
+}
+
+@test "moving a tag's images reads the names file once" {
+  nameSet "$trans" "Big Duck" 2> /dev/null
+  tagImage "$trans" "Old Tag"
+  tagImage "$anim" "Old Tag"
+  tagImage "$plasma" "Old Tag"
+  _silNamesStamp=""
+  countNameReads
+  moveTagContents "$(realpath "lib/tags/Old Tag")" "New Tag"
+  assert_equal "$(wc -l < reads)" 1
+  assert [ -L "lib/tags/New Tag/Big Duck.png" ]
+}
+
+@test "namesWrite leaves the link names it changed ready to use" {
+  local link
+  nameSet "$trans" "Duck"
+  nameLinkLoaded "$trans.png" link
+  assert_equal "$link" "Duck.png"
+  nameSet "$anim" "duck"
+  nameLinkLoaded "$trans.png" link
+  assert_equal "$link" "Duck~1.png"
+}
+
 @test "new libraries merge the names file by union; older ones gain it" {
   grep -qx "images/names.txt merge=union" lib/.gitattributes
   grep -v names.txt lib/.gitattributes > x && mv x lib/.gitattributes

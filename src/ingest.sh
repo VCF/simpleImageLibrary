@@ -848,6 +848,8 @@ function requireImageTools {
 #######################################
 function processURI {
     local rv=0 named
+    ## With no library, ingestURI is never reached (sil.sh, parseManifest)
+    namesLoad
     nameTake
     _silNameMode=ask
     _silLastOutcome=""

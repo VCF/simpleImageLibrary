@@ -57,6 +57,10 @@ See these documents for more detail:
   a network drive, as SIL no longer reads the link of every image. It finds an
   image's tag links by name, so run `REBUILD` if `CHECK` reports links not named
   after their images, eg after a git merge ([REQ-11], [REQ-16])
+* Manifests that tag many images are several times faster, even on a local disk,
+  if the library has many named images or tags: the names are read once, not
+  several times for each image. `CHECK` and `REBUILD` gain too, and SIL starts
+  sooner if `sil.conf` has many comments ([REQ-16])
 * WebSIL: Reset filters also returns the sort to Newest. Run `BUILDWEB` to update
   the page ([WEB-12])
 

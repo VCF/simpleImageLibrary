@@ -74,6 +74,7 @@ function countImageLinks {
 #######################################
 function relinkBrokenTags {
     local link dir target hash image fixed=0
+    namesLoad
     while IFS= read -r link; do
         target="$(readlink -- "$link")"
         target="${target##*/}"

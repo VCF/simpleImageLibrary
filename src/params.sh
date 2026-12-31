@@ -612,8 +612,9 @@ function parseParamFile {
 
     while IFS= read -r line || [[ -n "$line" ]]; do
         lineNum=$(( lineNum + 1 ))
+        ## Before trim, which starts a process: a sil.conf is mostly comments
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
         line="$(trim "$line")"
-        [[ -z "$line" || "$line" == \#* ]] && continue
         if isParamToken "$line"; then
             canon="$(paramCanonical "$(trim "${line%%=*}")")"
             if paramAllowedInConf "$canon" "$kind" "$path line $lineNum"; then

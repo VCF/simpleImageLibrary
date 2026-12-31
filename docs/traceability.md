@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1780 tests (1226 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1783 tests (1229 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -40,7 +40,7 @@ None.
 | REQ-13 | File permissions | 14 | crop 1, gif 1, index 2, maintain 2, pairs 1, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 46 | copy 42, fields 1, pairs 1, preview 1, tags 1 |
 | REQ-15 | Exporting as GIF | 29 | gif 21, index 5, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 118 | audioFields 3, copy 6, fields 2, folder 11, gif 3, manifest 15, names 43, preview 5, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
+| REQ-16 | Image names | 121 | audioFields 3, copy 6, fields 2, folder 11, gif 3, manifest 15, names 46, preview 5, replace 3, sil 7, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 27 | audioFields 8, fields 6, folder 1, manifest 1, params 1, replace 10 |
 | REQ-18 | Media folders | 76 | folder 44, preview 32 |
 | REQ-19 | Auditing past duplicates | 17 | auditDupes 17 |
@@ -121,7 +121,7 @@ None.
 | AUTOTITLE | 18 |  |
 | BUILDWEB | 70 |  |
 | CHECK | 60 |  |
-| CLEANTREE | 12 |  |
+| CLEANTREE | 13 |  |
 | CLEANUNDERSCORE | 8 |  |
 | COPY | 51 | CP (2), SILCOPY (15) |
 | CROPSCORE | 5 |  |
@@ -144,7 +144,7 @@ None.
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 28 | MV (1), SILMOVE (7) |
-| NAME | 106 | RENAME (5) |
+| NAME | 107 | RENAME (5) |
 | PREVIEW | 42 |  |
 | REBUILD | 58 |  |
 | REFETCH | 75 |  |
@@ -164,7 +164,7 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 278 | TAGS (8) |
+| TAG | 280 | TAGS (8) |
 | TAGRENAME | 40 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |
