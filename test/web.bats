@@ -87,7 +87,7 @@ function imageRow {
   buildWeb 2> /dev/null
   want='"importSettings":{"MAXEDGE":"1920","SHRINK":"1536kb","SHRINKTRIGGER":"2","SHRINKMINSAVE":"25",'
   want+='"SHRINKMINQUAL":"55","SHRINKMINPSNR":"30","FLATTEN":"on","MAXVIDEDGE":"1280","SHRINKVID":"LOW",'
-  want+='"SHRINKVIDPSNR":"18","REFETCHPSNR":"18"},'
+  want+='"SHRINKVIDPSNR":"18","REFETCHPSNR":"18","DUPETAG":"Check - Potential Duplicates"},'
   grep -qF "$want" "$SIL_LIBRARY/web/imageData.js"
 }
 
@@ -111,6 +111,18 @@ function imageRow {
     run webImportSettings
     assert_output --partial "$want"
   done
+}
+
+# bats test_tags=WEB-50
+@test "webImportSettings gives DUPETAG, by default and as sil.conf sets it" {
+  run webImportSettings
+  assert_output --partial ',"DUPETAG":"Check - Potential Duplicates"}'
+  printf 'DUPETAG=Check/Two  words, Review/@BaseName\n' > "$SIL_LIBRARY/sil.conf"
+  run webImportSettings
+  assert_output --partial ',"DUPETAG":"Check/Two  words, Review/@BaseName"}'
+  printf 'DUPETAG=\n' > "$SIL_LIBRARY/sil.conf"
+  run webImportSettings
+  assert_output --partial ',"DUPETAG":""}'
 }
 
 # bats test_tags=WEB-10

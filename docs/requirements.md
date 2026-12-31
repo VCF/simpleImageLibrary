@@ -3508,6 +3508,8 @@ The WEB requirements name the page's parts as follows
 * From top to bottom it holds:
   * The menu bar ([WEB-43](#web-43)), with the name box ([WEB-26](#web-26))
     to its right, taking the rest of the line
+  * In the Similar sort, `Keep this duplicate version` ([WEB-50](#web-50)), for
+    an image shown with others similar to it
   * A heading saying what tags will be added to: `this image` (`this audio
     file`), or eg `3 selected images` (`files`, when the selection holds
     audio)
@@ -3670,6 +3672,18 @@ The WEB requirements name the page's parts as follows
 ## SILREMOVE
 
 * Queues a `REMOVE` block: `REMOVE`, the hashes, `REMOVE=off`
+* Those queued by keeping a duplicate ([WEB-50](#web-50)) follow the others in the
+  block, after a `SOURCESTO=<hash>` line for each image kept
+  ([REQ-11](#req-11)), and `SOURCESTO=` ends them. Eg:
+
+  ```
+  REMOVE
+  a334a2fde71246f6dbee457a3d696da43bca2e34
+  SOURCESTO=106b9886c90ae1b5f2a0d5d0e7c9b1a2f3e4d5c6
+  f1d2d2f924e986ac86fdf7b36c94bcdf32beec15
+  SOURCESTO=
+  REMOVE=off
+  ```
 * Done once the data no longer has its images
 * Its chip in the full window view (above) is red with yellow text; its `×`
   says "Don't remove from the library"
@@ -4862,7 +4876,87 @@ doubt
 * The full window view and slideshow step through the files in this order
 * With Random underneath, choosing Similar keeps the current shuffle, and the
   Shuffle button is hidden, as for Album
-* Pairs are only shown: the page can't add or remove them, and queues nothing
-  about them. Images are tagged, untagged and removed as in any other sort
+* Pairs are only shown: the page can't add or remove them. Images are tagged,
+  untagged and removed as in any other sort, and one can be kept in place of the
+  others of its cluster in one step ([WEB-50](#web-50))
 * How clusters are ordered and marked is to be tried on a real library, and may
   change
+
+<a id="web-50"></a>
+# WEB-50 Keep a duplicate
+
+Choosing which of several similar images to keep means moving the others' tags,
+name and sources to it, then removing them. One choice queues it all
+
+* `Keep this duplicate version` is in the context menu ([WEB-24](#web-24)), just
+  above its heading, of the grid and the full window view. It is there only in
+  the Similar sort ([WEB-49](#web-49)), for an image whose cluster has another
+  image shown
+* A `?` beside it explains, on hover or focus, what it will queue, with the
+  number of images to be removed
+* It keeps the image clicked, even when the menu targets a selection
+* The *others* are all the images of its cluster that the filters show, joined to
+  it directly or through others, in whatever section of the By Tag layout. One
+  the filters hide isn't touched, as the user can't see it
+* It closes the menu, and queues ordinary changes ([WEB-23](#web-23)), shown,
+  changed and taken off the queue as any others are. Nothing is queued that says
+  they belong together. One toast sums them up
+* The library's `DUPETAG` ([REQ-05](#req-05)) is recognized by its value in the
+  configuration files when the data was built, which `BUILDWEB` records with the
+  import settings ([WEB-27](#web-27)). It may be several tags, and `REMAP` and
+  `LINK` apply. A `@Field` in it stands for any text in that level, as it may have
+  been filled from another image; a tag with nothing but fields is not
+  recognized, as every tag would match. With data built by an older SIL none is
+
+## Tags
+
+* Tags the others have, or have queued to be added, are queued for the image kept
+  if it lacks them. They are given as they are, even one above or below a tag it
+  has
+* Not given: `DUPETAG`; reserved tags ([TAG-03](#tag-03)); a tag queued to be
+  removed from the other image; and one queued to be removed from the image kept,
+  as the user has decided on that
+* A field tag queued for another image ([WEB-33](#web-33)) is given as the tag it
+  makes for that image. One the page can't fill in isn't given, and the toast says
+  so
+* `DUPETAG` is queued to be removed from the image kept once its cluster is
+  settled: every other image of it, shown or not, is queued to be removed or moved
+
+## Name
+
+* The names available are those of the image kept and the others, without numbers,
+  a queued name standing for the image's own ([WEB-29](#web-29)). Names differing
+  only in case are one
+* With one, it is queued for the image kept, unless that is its name already.
+  With several, a dialog asks which, starting on the kept image's own name, if it
+  has one, else that of the largest file. Cancel, or Escape, queues nothing at
+  all, not even the tags and removals
+* A name just typed in the menu's name box is taken, without asking. One that is
+  refused leaves the menu open, and nothing is queued
+
+## Removals
+
+* The others are queued for `SILREMOVE` ([WEB-27](#web-27)), their sources going
+  to the image kept (`SOURCESTO`), so that running an old manifest doesn't load
+  them again
+* One queued already is not queued twice, but its sources now go to the image
+  kept, even if the filters hide it. One queued for `SILMOVE` is left at that, as
+  its sources go with it
+* If the image kept was itself queued to be removed, that is taken off the queue.
+  So another image of the cluster can be chosen later: the first choice is then
+  removed, and the rest follow the new one. Tags and a name queued for the first
+  stay queued for it, and count as its own
+* If the image kept is later queued to be removed or moved too, the others are
+  removed without `SOURCESTO`, as it won't be there to take their sources
+* If it has left the library in some other way (eg replaced by a refetch) before
+  the manifest is run, `SOURCESTO` names no stored image, so SIL keeps the others
+  (`NOTREMOVED`). This is wanted, as they may be the only copies left
+
+## Several tabs
+
+* The image kept is saved in the queue with its removals, by full hash, and is
+  shared by tabs as the rest is ([WEB-48](#web-48)): the last choice made for an
+  image stands
+* A tab opened with an earlier WebSIL keeps it, but writes no `SOURCESTO`, so the
+  sources would be forgotten, and a removal it queues may join those of an image
+  kept. Such a tab must be reloaded, as WEB-48 says

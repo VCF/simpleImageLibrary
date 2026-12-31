@@ -817,7 +817,7 @@ def test_right_click_menu_names_the_image(page):
     # After the menu bar (WEB-43), above the tag box
     order = page.driver.execute_script(
         "return [...document.querySelectorAll('#tagMenu button, #tagMenu a, #tagMenu input')]"
-        ".map((e) => e.id).filter((id) => id)")
+        ".filter((e) => e.id && e.offsetParent).map((e) => e.id)")
     assert order[:6] == ["tmGear", "tmOpen", "tmSelect", "tmBookmark", "tmName", "tmInput"]
     box.send_keys(Keys.CONTROL, "a")
     box.send_keys("Spinning  thing")

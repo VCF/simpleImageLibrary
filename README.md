@@ -407,6 +407,12 @@ not even a network connection.
   together after you have reviewed and untagged them; filter by the `DUPETAG`
   tag to see only those left. The sort is offered once pairs are recorded and
   `BUILDWEB` has been run
+* **Keep one duplicate**: in the Similar sort, right-click the image to keep and
+  choose Keep this duplicate version. It queues adding the tags of the other
+  images in its group, `SILREMOVE` for them, with their sources going to the image
+  kept (`SOURCESTO`), and removing its `DUPETAG` tag. If it has no name it takes
+  theirs, and if there are different names you are asked which to use. Only images
+  the filters show are removed. Hover the `?` beside it for a summary
 * **Audio**: audio files are tiles too, showing their cover art, title and
   artist, with a play button in the corner. The full window view shows the
   cover beside the details (album, track, year, length). The type filter has

@@ -322,6 +322,18 @@
   <div id="pendingBody"></div>
 </dialog>
 
+<!-- Which name an image kept takes (WEB-50) -->
+<dialog id="nameDlg" aria-labelledby="nameHead">
+  <form method="dialog">
+    <h2 id="nameHead">Which name should the image kept have?</h2>
+    <div id="nameList"></div>
+    <div class="buttons">
+      <button class="primary">Keep this version</button>
+      <button type="button" id="nameCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="tooltip" role="tooltip" hidden></div>
 <div id="hovertip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden></div>
@@ -335,6 +347,11 @@
       <button type="button" id="tmBookmark" class="ib" data-tip="Update URL with SIL settings and this image" aria-label="Update URL with SIL settings and this image"><svg class="i"><use href="#i-bookmark"/></svg></button>
     </div>
     <input id="tmName" autocomplete="off" spellcheck="false" placeholder="Optional name">
+  </div>
+  <!-- Keep a duplicate (WEB-50), in the Similar sort -->
+  <div id="tmKeep" class="trop" hidden>
+    <button type="button" id="tmKeepBtn" class="trname">Keep this duplicate version</button>
+    <button type="button" id="tmKeepInfo" class="trinfo"><span class="q" aria-hidden="true">?</span></button>
   </div>
   <div id="tmHead"></div>
   <input id="tmInput" autocomplete="off" spellcheck="false" placeholder="Tag to add">

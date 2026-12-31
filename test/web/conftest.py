@@ -222,6 +222,28 @@ SIMILAR = """\
 }
 """
 
+# Changes to SIMILAR's data, for keeping one duplicate (WEB-50): a DUPETAG, all
+# its clusters given it, and fewer names, so some clusters have one to choose
+KEEP = """\
+{
+  const d = window.SIL_DATA;
+  d.importSettings.DUPETAG = 'Check - Dupes, Review/@BaseName';
+  const give = (at, ...tags) => tags.forEach((t) => {
+    if (!d.tags.includes(t)) d.tags.push(t);
+    d.images[at][4].push(d.tags.indexOf(t));
+  });
+  for (const at of [0, 1, 3, 4, 5, 6, 7, 8, 9, 11, 12]) give(at, 'Check - Dupes');
+  give(1, 'Comics/Other thing');      // Duck Small
+  give(3, 'Review/Some file');        // Crop A
+  give(4, 'Untagged');                // Owl Old
+  give(9, 'Bird/Night bird');         // Owl New
+  d.images[4][5] = '';                // Owl Old
+  d.images[5][5] = '';                // Duck Mid
+  d.images[6][5] = 'Tie one~2';       // Tie B
+  d.images[12][5] = 'tie One~1';      // Tie A
+}
+"""
+
 # Driver commands to look for, in order: the kind of browser each drives,
 # and the browser command to start, or None for the driver's own choice
 DRIVERS = [
@@ -296,6 +318,7 @@ def site(tmp_path_factory):
         long for their tag tree rows, see LONGLINKS), `popular` (lib with Space tags
         added, see POPULAR), `crowded` (lib with 40 like-named tags added,
         see CROWDED), `similar` (lib with its data replaced, see SIMILAR),
+        `keep` (similar with a DUPETAG and other changes, see KEEP),
         `old similar` (lib with data from before pairs were recorded),
         `albums similar` (albums with its images, Apple and Banana, a pair)
         and `many` (lib with MANY untagged GIFs from
@@ -378,6 +401,7 @@ def site(tmp_path_factory):
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
     variant(root, "crowded", (r"\Z", "\n" + CROWDED))
     variant(root, "similar", (r"\Z", "\n" + SIMILAR))
+    variant(root, "keep", (r"\Z", "\n" + SIMILAR + KEEP))
     variant(root, "old similar", (r'"pairs":\[\],\n', ""))
     variant(root, "albums similar", (r"\Z", "\nwindow.SIL_DATA.pairs = [[0, 1, 'PSNR', 40.0]];\n"),
             source="albums", file="audioData.js")

@@ -244,6 +244,8 @@
    */
   /** Metrics pairs are recorded with (REQ-20), surest first, as their scores can't be compared. */
   const PAIR_METRICS = ['PSNR', 'CROP', 'FINGERPRINT'];
+  /** @type {RegExp[]} What matches the library's DUPETAG tags, as tagKey gives them (loadDupeTags). */
+  const dupeTags = [];
   /** Most pairs a tooltip or the info line lists. */
   const PAIRS_LISTED = 5;
 
@@ -395,12 +397,14 @@
    * when they were queued (epoch seconds), to compare with the data's
    * build. A REFETCH queued by an earlier version may give a SHRINK for
    * its images, in KB ('' for the library's own). NAME names one image (REQ-16), '' removing its name.
+   * A REMOVE may give in `to` the hash of the image kept in place of its own,
+   * which takes their sources (WEB-50).
    * Tag tree changes (TREE_OPS, WEB-41) have no tags or hashes: see
    * TreeChange.
    * A copy of the queue saved in the browser, which every tab of the library
    * shares (WEB-48): syncQueue refreshes it before each use.
    * @type {({op: ('TAG'|'UNTAG'|'NAME'|'COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF'),
-   *     tags: string[], hashes: string[], at: ?number, shrink: ?string, name: ?string}|TreeChange)[]}
+   *     tags: string[], hashes: string[], at: ?number, shrink: ?string, name: ?string, to: ?string}|TreeChange)[]}
    */
   let pending = [];
   let pendingHashes = new Set();
@@ -590,6 +594,7 @@
       libraryVocab.push({ label: alias, target, alias: true, count: tagCount.get(target.toLowerCase()) || 0 });
     }
     addRemapSources();
+    loadDupeTags();
   }
 
   /**
@@ -625,6 +630,31 @@
     for (const n of above.keys()) {
       images[n].alike.sort((p, q) => PAIR_METRICS.indexOf(p.metric) - PAIR_METRICS.indexOf(q.metric) || q.score - p.score);
     }
+  }
+
+  /**
+   * Read the library's DUPETAG (WEB-50), which may be several tags. A field
+   * in one matches any text in its level, as SIL may have filled it from
+   * another image. One with only fields is left out: any tag would match.
+   * @returns {void}
+   */
+  function loadDupeTags() {
+    for (const given of (data.importSettings?.DUPETAG || '').split(',')) {
+      const tag = isFieldTag(given) ? parseRule(given).rule : cleanTag(given);
+      // Around each group of fields, eg @Title|@BaseName|None
+      const literal = tagKey(tag).split(/@[a-z0-9]+(?:\|@[a-z0-9]+)*(?:\|[^/]*)?/);
+      if (!/[\p{L}\p{Nd}]/u.test(literal.join(''))) continue;
+      dupeTags.push(new RegExp(`^${literal.map((t) => t.replace(/[^\p{L}\p{Nd} /]/gu, '\\$&')).join('[^/]+')}$`));
+    }
+  }
+
+  /**
+   * Whether a tag is the library's DUPETAG, or one of them.
+   * @param {string} tag
+   * @returns {boolean}
+   */
+  function isDupeTag(tag) {
+    return dupeTags.some((re) => re.test(tagKey(tag)));
   }
 
   /**
@@ -2958,6 +2988,20 @@
   }
 
   /**
+   * Change the queue to give an image a name, in place of any queued for it.
+   * One it already has only takes that off the queue. The caller saves.
+   * @param {Img} im
+   * @param {string} name - As cleanName gives it; '' removes the image's name
+   * @returns {boolean} False if it has that name, or has it queued, already
+   */
+  function setName(im, name) {
+    if (name === (queuedName(im) ?? im.name)) return false;
+    pending = pending.filter((p) => !(p.op === 'NAME' && p.hashes[0] === im.hash));
+    if (name !== im.name) pending.push({ op: 'NAME', tags: [], hashes: [im.hash], name });
+    return true;
+  }
+
+  /**
    * Queue naming an image, replacing any name queued for it before. A name
    * the image already has takes it off the queue instead. Says what was
    * queued, or why a name was refused; says nothing if nothing changed.
@@ -2972,9 +3016,7 @@
     const { name, problem } = cleanName(text);
     if (problem) { toast(`Name not queued: ${problem}`); return false; }
     syncQueue();
-    if (name === (queuedName(im) ?? im.name)) return true;
-    pending = pending.filter((p) => !(p.op === 'NAME' && p.hashes[0] === im.hash));
-    if (name !== im.name) pending.push({ op: 'NAME', tags: [], hashes: [im.hash], name });
+    if (!setName(im, name)) return true;
     toast(name === im.name ? 'Name change unqueued'
       : name ? `Queued: name this image ${name}` : 'Queued: remove this image\'s name');
     queueShown();
@@ -3943,6 +3985,7 @@
     $('tmBookmark').dataset.tip = mark;
     $('tmBookmark').setAttribute('aria-label', mark);
     showMenuSelect();
+    $('tmKeep').hidden = !dupesShown(im).length;
     $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
     const recent = recentTags.map((t) => {
       const b = document.createElement('button');
@@ -4182,6 +4225,7 @@
     if (keepName !== false && menuImage) queueName(menuImage, $('tmName').value, menuName);
     $('tagMenu').hidden = true;
     popRecentTag(null);
+    hideTreeTip();
     $('tmInput').blur();
     $('tmName').blur();
     menuHashes = [];
@@ -4331,22 +4375,24 @@
    * Queue a SIL operation (OP_TAGS) on some images, leaving out those
    * already queued for it in any entry (WEB-27). Joins the last queue
    * entry if it is the same operation (and no SHRINK, which only earlier
-   * versions gave), so stepping through images makes one entry. The
-   * caller saves.
+   * versions gave), and for the same image kept, so stepping through images
+   * makes one entry. The caller saves.
    * @param {('COPY'|'MOVE'|'REMOVE'|'REFETCH'|'MAKEGIF')} op
    * @param {string[]} hashes
+   * @param {string} [to] - For REMOVE, the hash of the image kept in place of
+   *     these, which takes their sources (WEB-50)
    * @returns {string[]} The hashes queued, those not queued for it before
    */
-  function queueOp(op, hashes) {
+  function queueOp(op, hashes, to) {
     const had = new Set(pending.filter((p) => p.op === op).flatMap((p) => p.hashes));
     const added = [...new Set(hashes)].filter((h) => !had.has(h));
     if (!added.length) return added;
     const last = pending[pending.length - 1];
     const at = Date.now() / 1000;
-    if (last && last.op === op && !last.shrink) {
+    if (last && last.op === op && !last.shrink && last.to === to) {
       last.hashes.push(...added);
       last.at = at;
-    } else pending.push({ op, tags: [], hashes: [...added], at });
+    } else pending.push({ op, tags: [], hashes: [...added], at, to });
     return added;
   }
 
@@ -4369,8 +4415,188 @@
    */
   function unqueueOp(op, hash) {
     syncQueue();
-    for (const p of pending) if (p.op === op) p.hashes = p.hashes.filter((h) => h !== hash);
+    dropOp(op, [hash]);
+    queueShown();
+  }
+
+  /**
+   * Take files out of every queued entry of an operation. The caller saves.
+   * @param {string} op - eg 'COPY'
+   * @param {string[]} hashes
+   * @returns {void}
+   */
+  function dropOp(op, hashes) {
+    for (const p of pending) if (p.op === op) p.hashes = p.hashes.filter((h) => !hashes.includes(h));
     pending = pending.filter(hasWork);
+  }
+
+  // ----------------------------------------------------- keep a duplicate
+
+  /**
+   * The images 'Keep this duplicate version' (WEB-50) would remove in favor
+   * of one: the others of its cluster the filters show, wherever By Tag puts
+   * them, largest file first.
+   * @param {Img} im
+   * @returns {Img[]} Empty outside the Similar sort, or if there are none
+   */
+  function dupesShown(im) {
+    if (state.sort !== 'similar' || !im.cluster) return [];
+    return matched.filter((x) => x !== im && x.cluster === im.cluster).sort((a, b) => b.bytes - a.bytes);
+  }
+
+  /**
+   * What the ? beside 'Keep this duplicate version' says.
+   * @param {Img} im - The image clicked
+   * @returns {string}
+   */
+  function keepTip(im) {
+    const n = dupesShown(im).length;
+    const [others, their, them] = n === 1 ? ['the similar image', 'Its', 'it']
+      : [`the ${n.toLocaleString()} similar images`, 'Their', 'them'];
+    return `Queues keeping this image in place of ${others} shown with it:\n\n` +
+      `• ${their} tags are added to this image, if it lacks them\n` +
+      `• ${their} name is given to this image. You will be asked if there are different names\n` +
+      `• SILREMOVE is queued for ${them}. ${their} sources go to this image, so running an old manifest ` +
+      `won't load ${them} again\n` +
+      '• The tag marking possible duplicates is removed from this image\n\n' +
+      'Everything goes in Queued changes, where nothing happens until you run the manifest, and each ' +
+      'change can be undone as usual.';
+  }
+
+  /**
+   * Keep the image the tag menu was opened on in place of those similar to it
+   * (WEB-50), asking for its name first if several are available. A name just
+   * typed in the menu is taken as it is; if refused, the menu stays open.
+   * @returns {void}
+   */
+  function menuKeep() {
+    const im = menuImage;
+    if (!im) return;
+    const others = dupesShown(im);
+    const text = $('tmName').value;
+    let typed;
+    if (text !== menuName) {
+      const { name, problem } = cleanName(text);
+      if (problem) { toast(`Name not queued: ${problem}`); return; }
+      typed = name;
+    }
+    closeTagMenu(false);
+    syncQueue();
+    if (typed !== undefined) { queueKeep(im, others, typed); return; }
+    /** @type {Map<string, {name: string, own: boolean}>} By lowercased name, the kept image's first. */
+    const names = new Map();
+    for (const x of [im, ...others]) {
+      const name = queuedName(x) ?? x.name;
+      if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), { name, own: x === im });
+    }
+    const list = [...names.values()];
+    if (list.length > 1) askName(list, (name) => queueKeep(im, others, name));
+    else queueKeep(im, others, list[0]?.name);
+  }
+
+  /**
+   * Ask which name an image kept is to have.
+   * @param {{name: string, own: boolean}[]} names - The first is preselected;
+   *     own marks the image's own
+   * @param {function(string): void} then - Given the name chosen. Not called
+   *     if the user cancels
+   * @returns {void}
+   */
+  function askName(names, then) {
+    const dlg = $('nameDlg');
+    $('nameList').replaceChildren(...names.map(({ name, own }, i) => {
+      const label = document.createElement('label');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'keepName';
+      radio.value = name;
+      radio.checked = !i;
+      const text = document.createElement('span');
+      text.textContent = name;
+      label.append(radio, text);
+      if (own) {
+        const note = document.createElement('span');
+        note.className = 'muted';
+        note.textContent = "this image's name";
+        label.append(note);
+      }
+      return label;
+    }));
+    // Not on close, which comes later, and for a cancel too
+    dlg.querySelector('form').onsubmit = () => then($('nameList').querySelector('input:checked').value);
+    dlg.showModal();
+    $('nameList').querySelector('input').focus();
+  }
+
+  /**
+   * The tags an image kept takes from those removed in its favor (WEB-50): all
+   * they have or have queued that it lacks, but reserved tags, DUPETAG, and
+   * any whose removal is queued, from them or from it.
+   * @param {Img} im - The image kept
+   * @param {Img[]} others
+   * @returns {{tags: string[], unknown: string[]}} The tags, and the field
+   *     tags queued for the others that only SIL could fill in
+   */
+  function tagsToKeep(im, others) {
+    const tags = new Map(), unknown = new Set();
+    for (const x of others) {
+      for (const t of [...x.tags.filter((o) => tagStanding(x.hash, o) === 'has'), ...queuedTags(x)]) {
+        let tag = t;
+        if (isFieldTag(t)) {
+          const p = previewRule(t, x);
+          if (p.skip !== null) continue;
+          if (!p.known) { unknown.add(t); continue; }
+          tag = p.text;
+        }
+        if (!reservedTop(tag) && !isDupeTag(tag) && !tagStanding(im.hash, tag)) tags.set(tagKey(tag), tag);
+      }
+    }
+    return { tags: [...tags.values()], unknown: [...unknown] };
+  }
+
+  /**
+   * Queue keeping one of several similar images (WEB-50): the others' tags and
+   * a name for it, their removal, their sources going to it, and, once all of
+   * its cluster is leaving, the removal of its DUPETAG. Says in a toast what
+   * was queued.
+   * @param {Img} im - The image kept
+   * @param {Img[]} others - Those to remove
+   * @param {string} [name] - Its name, '' to remove it; leave out to keep it
+   * @returns {void}
+   */
+  function queueKeep(im, others, name) {
+    syncQueue();
+    const said = [];
+    if (opQueued('REMOVE', im.hash)) {
+      dropOp('REMOVE', [im.hash]);
+      said.push('keep this image, its removal unqueued');
+    }
+    const { tags, unknown } = tagsToKeep(im, others);
+
+    const cluster = images.filter((x) => x !== im && x.cluster === im.cluster);
+    const keptFor = (x) => pending.find((p) => p.op === 'REMOVE' && p.hashes.includes(x.hash))?.to;
+    const go = cluster.filter((x) => !opQueued('MOVE', x.hash) && keptFor(x) !== im.hash &&
+      (others.includes(x) || opQueued('REMOVE', x.hash))).map((x) => x.hash);
+    if (go.length) {
+      // Out of any entry for another image kept, or for none
+      dropOp('REMOVE', go);
+      queueOp('REMOVE', go, im.hash);
+      said.push(`remove ${go.length === 1 ? 'the similar image' : `${go.length.toLocaleString()} similar images`}`);
+    }
+    if (tags.length) {
+      cancelOpposite('TAG', [im.hash], tags);
+      pending.push({ op: 'TAG', tags, hashes: [im.hash] });
+      said.push(`add ${tags.join(', ')} to this one`);
+    }
+    if (name !== undefined && setName(im, name)) said.push(name ? `name it ${name}` : 'remove its name');
+    const left = cluster.filter((x) => !opQueued('REMOVE', x.hash) && !opQueued('MOVE', x.hash)).length;
+    const reviewed = left ? [] : im.tags.filter((t) => isDupeTag(t) && tagStanding(im.hash, t) === 'has');
+    for (const t of reviewed) queueTag('UNTAG', [im.hash], t);
+    if (reviewed.length) said.push(`remove ${reviewed.join(', ')} from it`);
+
+    toast((said.length ? 'Queued: ' + said.join('; ') : 'Already queued: keep this image') +
+      (left ? `. ${left.toLocaleString()} more similar ${left === 1 ? 'image is' : 'images are'} hidden by the filters, so not removed` : '') +
+      (unknown.length ? `. Not copied: ${unknown.join(', ')}, which only SIL can fill in` : ''), 6000);
     queueShown();
   }
 
@@ -5869,7 +6095,10 @@
    * changed if wanted (WEB-27); one queued with a SHRINK by an earlier
    * version sets it instead, and restores it after. MAKEGIF is one line
    * per image, each acted on at once.
-   * @param {{op: ('REMOVE'|'REFETCH'|'MAKEGIF'), hashes: string[], shrink: ?string}} p
+   * A REMOVE lists first the images with none kept in their place, then the
+   * rest after a SOURCESTO for each image kept (WEB-50).
+   * @param {{op: ('REMOVE'|'REFETCH'|'MAKEGIF'), hashes: string[], shrink: ?string,
+   *     byKept: Map<string, string[]>}} p - As opBlocks gives it
    * @returns {string[]} The block's lines
    */
   function opBlock(p) {
@@ -5884,10 +6113,15 @@
       ];
     }
     if (p.op === 'REMOVE') {
+      const kept = [...p.byKept].filter(([to]) => to);
       return [
         `# Remove ${countWords(p.hashes)} from this library: each file, its tags, and its`,
         '# records. A library under git keeps them in its history.',
-        'REMOVE', ...p.hashes, 'REMOVE=off',
+        ...(kept.length ? ['# Those after a SOURCESTO are duplicates of the image it names, which is given',
+          '# their sources, so that running an old manifest won\'t load them again.'] : []),
+        'REMOVE', ...(p.byKept.get('') || []),
+        ...kept.flatMap(([to, hashes]) => ['SOURCESTO=' + to, ...hashes]),
+        ...(kept.length ? ['SOURCESTO='] : []), 'REMOVE=off',
       ];
     }
     const lines = [
@@ -5946,8 +6180,10 @@
    * in OP_ORDER, each file listed once (WEB-27), wherever its entries fall
    * in the queue. A refetch queued with a SHRINK by an earlier version is
    * a block of its own, for each SHRINK, before the rest, so settings
-   * uncommented in the last block reach the end of the file.
-   * @returns {{op: string, hashes: string[], shrink: ?string}[]}
+   * uncommented in the last block reach the end of the file. byKept has a
+   * block's files by the image kept in their place (WEB-50), '' for none, as
+   * when that one is leaving too.
+   * @returns {{op: string, hashes: string[], shrink: ?string, byKept: Map<string, string[]>}[]}
    */
   function opBlocks() {
     const out = [];
@@ -5955,9 +6191,15 @@
       const blocks = new Map();
       for (const p of pending.filter((x) => x.op === op)) {
         const key = op === 'REFETCH' ? p.shrink || '' : '';
-        if (!blocks.has(key)) blocks.set(key, { op, hashes: [], shrink: key });
+        if (!blocks.has(key)) blocks.set(key, { op, hashes: [], shrink: key, byKept: new Map() });
         const b = blocks.get(key);
-        for (const h of p.hashes) if (!b.hashes.includes(h)) b.hashes.push(h);
+        const to = p.to && !opQueued('REMOVE', p.to) && !opQueued('MOVE', p.to) ? p.to : '';
+        for (const h of p.hashes) {
+          if (b.hashes.includes(h)) continue;
+          b.hashes.push(h);
+          if (!b.byKept.has(to)) b.byKept.set(to, []);
+          b.byKept.get(to).push(h);
+        }
       }
       const keys = [...blocks.keys()].sort((a, b) => (a === '') - (b === ''));
       out.push(...keys.map((k) => blocks.get(k)));
@@ -7449,6 +7691,14 @@
       e.preventDefault();
       submitTree();
     });
+    const keepInfo = $('tmKeepInfo');
+    keepInfo.setAttribute('aria-label', 'What Keep this duplicate version does');
+    for (const ev of ['mouseenter', 'focus']) {
+      keepInfo.addEventListener(ev, () => { if (menuImage) showTreeTip(keepInfo, keepTip(menuImage), $('tagMenu')); });
+    }
+    for (const ev of ['mouseleave', 'blur']) keepInfo.addEventListener(ev, hideTreeTip);
+    $('tmKeepBtn').addEventListener('click', menuKeep);
+    $('nameCancel').addEventListener('click', () => $('nameDlg').close());
     guardNameBox($('tmName'));
     $('tmName').addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;

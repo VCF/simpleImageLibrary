@@ -1461,7 +1461,9 @@ together and check they aren't duplicates after all (`REQ-05`). That is when
   from the image with the most pixels in each cluster, or the file searched for
 * A tag like any other: `REMAP` and `LINK` apply, and an image with only this
   tag isn't `Untagged`. Once you have checked the images, remove the tag from
-  each of them with `UNTAG` or WebSIL
+  each of them with `UNTAG` or WebSIL. WebSIL's Keep this duplicate version, in its
+  Similar sort, does so for the image kept. It goes by the `DUPETAG` in the
+  configuration files at the last `BUILDWEB`, not one given on the command line
 * `DUPETAG=` gives no tag; the notes are still shown, and pairs recorded.
   `DUPEPSNR=0` gives neither tag nor pairs, as nothing is compared
 * Can be set anywhere, including `sil.conf`. A value that would be refused for

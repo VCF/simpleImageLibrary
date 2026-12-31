@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1736 tests (1217 BATS, 519 browser), 0 without a requirement tag. Requirements 88/88 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1761 tests (1218 BATS, 543 browser), 0 without a requirement tag. Requirements 89/89 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -20,7 +20,7 @@ None.
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 4 | crop 1, utils 3 |
 | TECH-02 | Testing | 46 | coverage 6, jobs 10, quick 12, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
-| TECH-03 | Concurrency | 36 | web/test_tabs 36 |
+| TECH-03 | Concurrency | 37 | web/test_keepdupe 1, web/test_tabs 36 |
 | UI-01 | User transparency & messaging | 9 | crop 2, dupes 1, sil 1, utils 5 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 73 | help 13, params 60 |
@@ -35,7 +35,7 @@ None.
 | REQ-08 | Handling issues and problems during image processing | 120 | album 1, audioFields 1, copy 9, fetch 4, fields 2, folder 5, ingest 24, manifest 30, preview 3, replace 39, sil 2 |
 | REQ-09 | Library maintenance | 62 | audioLoad 2, crop 1, dupes 1, maintain 52, pairs 6 |
 | REQ-10 | Git-friendly libraries | 44 | album 4, audio 6, audioLoad 6, copy 1, folder 1, gif 2, index 2, ingest 1, library 3, maintain 2, pairs 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 121 | copy 2, ingest 13, manifest 9, pairs 1, preview 1, replace 4, sil 7, tags 81, utils 1, web/test_treemenu 2 |
+| REQ-11 | Changing and removing images | 122 | copy 2, ingest 13, manifest 9, pairs 1, preview 1, replace 4, sil 7, tags 81, utils 1, web/test_keepdupe 1, web/test_treemenu 2 |
 | REQ-12 | One run at a time | 24 | copy 1, crop 1, dupes 1, folder 1, index 2, library 12, preview 1, sil 5 |
 | REQ-13 | File permissions | 14 | crop 1, gif 1, index 2, maintain 2, pairs 1, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 46 | copy 42, fields 1, pairs 1, preview 1, tags 1 |
@@ -60,7 +60,7 @@ None.
 | WEB-01 | WebSIL web page | 35 | copy 1, maintain 1, web 29, web/test_generated 1, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 17 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_websil 1 |
-| WEB-04 | Full window view | 19 | web/test_audio 1, web/test_keys 4, web/test_menubar 2, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-04 | Full window view | 20 | web/test_audio 1, web/test_keepdupe 1, web/test_keys 4, web/test_menubar 2, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
 | WEB-05 | Full window view: info line | 19 | web/test_audio 1, web/test_menu 5, web/test_menubar 1, web/test_selection 1, web/test_similar 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
@@ -79,11 +79,11 @@ None.
 | WEB-20 | Settings in the page's address | 31 | web/test_audio 7, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_similar 4, web/test_tabs 1, web/test_textfilter 4, web/test_websil 6 |
 | WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 19 | web/test_gather 14, web/test_textfilter 1, web/test_treefind 1, web/test_websil 3 |
-| WEB-23 | Queued changes and the manifest | 17 | web 2, web/test_menu 9, web/test_websil 6 |
-| WEB-24 | Context menu | 11 | web/test_audio_page 5, web/test_menu 3, web/test_menubar 2, web/test_websil 1 |
+| WEB-23 | Queued changes and the manifest | 18 | web 2, web/test_keepdupe 1, web/test_menu 9, web/test_websil 6 |
+| WEB-24 | Context menu | 13 | web/test_audio_page 5, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 18 | web/test_audio_page 1, web/test_menu 16, web/test_selection 1 |
 | WEB-26 | Context menu: name | 4 | web/test_menubar 1, web/test_websil 3 |
-| WEB-27 | Operation tags | 34 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_menu 8, web/test_menubar 8, web/test_selection 3, web/test_websil 2 |
+| WEB-27 | Operation tags | 37 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_keepdupe 3, web/test_menu 8, web/test_menubar 8, web/test_selection 3, web/test_websil 2 |
 | WEB-28 | Tag autocomplete | 11 | web/test_menu 1, web/test_treemenu 3, web/test_websil 7 |
 | WEB-29 | Queueing names | 5 | web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
@@ -104,8 +104,9 @@ None.
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
 | WEB-46 | Tag tree in the full window view | 33 | web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
-| WEB-48 | Several tabs at once | 36 | web/test_tabs 36 |
+| WEB-48 | Several tabs at once | 37 | web/test_keepdupe 1, web/test_tabs 36 |
 | WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
+| WEB-50 | Keep a duplicate | 25 | web 1, web/test_keepdupe 24 |
 
 ## Parameters
 
@@ -117,15 +118,15 @@ None.
 | AUDIOAUTOTITLE | 7 |  |
 | AUTOTAG | 22 |  |
 | AUTOTITLE | 18 |  |
-| BUILDWEB | 69 |  |
-| CHECK | 55 |  |
+| BUILDWEB | 70 |  |
+| CHECK | 59 |  |
 | CLEANTREE | 12 |  |
 | CLEANUNDERSCORE | 8 |  |
 | COPY | 51 | CP (2), SILCOPY (15) |
 | CROPSCORE | 5 |  |
 | DUPEBY | 10 |  |
 | DUPEPSNR | 14 |  |
-| DUPETAG | 26 |  |
+| DUPETAG | 28 |  |
 | FILEFOLDER | 24 |  |
 | FINDDUPES | 12 |  |
 | FLATTEN | 13 |  |
@@ -136,19 +137,19 @@ None.
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 24 |  |
-| LIBRARY | 379 |  |
+| LIBRARY | 381 |  |
 | LINK | 66 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
-| MOVE | 27 | MV (1), SILMOVE (7) |
-| NAME | 98 | RENAME (5) |
+| MOVE | 28 | MV (1), SILMOVE (7) |
+| NAME | 105 | RENAME (5) |
 | PREVIEW | 42 |  |
 | REBUILD | 58 |  |
 | REFETCH | 75 |  |
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 47 |  |
+| REMOVE | 60 |  |
 | SEEALSO | 22 |  |
 | SHARED | 15 |  |
 | SHRINK | 94 |  |
@@ -158,15 +159,15 @@ None.
 | SHRINKTRIGGER | 10 |  |
 | SHRINKVID | 27 |  |
 | SHRINKVIDPSNR | 6 |  |
-| SOURCESTO | 7 |  |
+| SOURCESTO | 10 |  |
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 268 | TAGS (8) |
+| TAG | 277 | TAGS (8) |
 | TAGRENAME | 40 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |
-| UNTAG | 42 | UNTAGS (1) |
+| UNTAG | 51 | UNTAGS (1) |
 | VIDEOFOLDER | 13 |  |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
@@ -179,7 +180,7 @@ None.
 | SHRINK | success | 94 |
 | UPGRADED | success | 9 |
 | REFETCHED | success | 42 |
-| DUPE | success | 58 |
+| DUPE | success | 64 |
 | FOUND | success | 20 |
 | REMOVED | success | 24 |
 | COPIED | success | 10 |

@@ -43,6 +43,11 @@ See these documents for more detail:
   before it, as Album is, and offered when the library has pairs. The bars,
   tooltips and extended info line give how alike the images are. Run `BUILDWEB`
   to add them to the page ([WEB-49], [WEB-16])
+* WebSIL: Keep this duplicate version, in the Similar sort's right-click menu,
+  queues all it takes to keep one image of a group: the others' tags and name for
+  it, asking if there are different names, their removal, with their sources going
+  to it, and the removal of its `DUPETAG`. Run `BUILDWEB` to update the page, and
+  reload tabs opened before ([WEB-50], [WEB-24], [WEB-27])
 
 ### Changed
 
@@ -907,4 +912,5 @@ The initial release.
 [WEB-47]: docs/requirements.md#web-47
 [WEB-48]: docs/requirements.md#web-48
 [WEB-49]: docs/requirements.md#web-49
+[WEB-50]: docs/requirements.md#web-50
 [UI-03]: docs/requirements.md#ui-03
