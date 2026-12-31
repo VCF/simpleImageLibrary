@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1761 tests (1218 BATS, 543 browser), 0 without a requirement tag. Requirements 89/89 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1772 tests (1218 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -60,7 +60,7 @@ None.
 | WEB-01 | WebSIL web page | 35 | copy 1, maintain 1, web 29, web/test_generated 1, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 17 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_websil 1 |
-| WEB-04 | Full window view | 20 | web/test_audio 1, web/test_keepdupe 1, web/test_keys 4, web/test_menubar 2, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-04 | Full window view | 21 | web/test_audio 1, web/test_keepdupe 1, web/test_keys 4, web/test_menubar 2, web/test_notdupes 1, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
 | WEB-05 | Full window view: info line | 19 | web/test_audio 1, web/test_menu 5, web/test_menubar 1, web/test_selection 1, web/test_similar 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 11 | web/test_audio 2, web/test_keys 2, web/test_view 7 |
@@ -80,7 +80,7 @@ None.
 | WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 19 | web/test_gather 14, web/test_textfilter 1, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 18 | web 2, web/test_keepdupe 1, web/test_menu 9, web/test_websil 6 |
-| WEB-24 | Context menu | 13 | web/test_audio_page 5, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_websil 1 |
+| WEB-24 | Context menu | 14 | web/test_audio_page 5, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_notdupes 1, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 18 | web/test_audio_page 1, web/test_menu 16, web/test_selection 1 |
 | WEB-26 | Context menu: name | 4 | web/test_menubar 1, web/test_websil 3 |
 | WEB-27 | Operation tags | 37 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_keepdupe 3, web/test_menu 8, web/test_menubar 8, web/test_selection 3, web/test_websil 2 |
@@ -107,6 +107,7 @@ None.
 | WEB-48 | Several tabs at once | 37 | web/test_keepdupe 1, web/test_tabs 36 |
 | WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
 | WEB-50 | Keep a duplicate | 25 | web 1, web/test_keepdupe 24 |
+| WEB-51 | Not duplicates | 11 | web/test_notdupes 11 |
 
 ## Parameters
 
@@ -119,7 +120,7 @@ None.
 | AUTOTAG | 22 |  |
 | AUTOTITLE | 18 |  |
 | BUILDWEB | 70 |  |
-| CHECK | 59 |  |
+| CHECK | 60 |  |
 | CLEANTREE | 12 |  |
 | CLEANUNDERSCORE | 8 |  |
 | COPY | 51 | CP (2), SILCOPY (15) |
@@ -137,19 +138,19 @@ None.
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 48 |  |
 | KEEPLARGER | 24 |  |
-| LIBRARY | 381 |  |
+| LIBRARY | 382 |  |
 | LINK | 66 |  |
 | MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 28 | MV (1), SILMOVE (7) |
-| NAME | 105 | RENAME (5) |
+| NAME | 106 | RENAME (5) |
 | PREVIEW | 42 |  |
 | REBUILD | 58 |  |
 | REFETCH | 75 |  |
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 60 |  |
+| REMOVE | 61 |  |
 | SEEALSO | 22 |  |
 | SHARED | 15 |  |
 | SHRINK | 94 |  |
@@ -163,11 +164,11 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 6 | SILSTOP (2) |
-| TAG | 277 | TAGS (8) |
+| TAG | 278 | TAGS (8) |
 | TAGRENAME | 40 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |
-| UNTAG | 51 | UNTAGS (1) |
+| UNTAG | 52 | UNTAGS (1) |
 | VIDEOFOLDER | 13 |  |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
@@ -180,7 +181,7 @@ None.
 | SHRINK | success | 94 |
 | UPGRADED | success | 9 |
 | REFETCHED | success | 42 |
-| DUPE | success | 64 |
+| DUPE | success | 71 |
 | FOUND | success | 20 |
 | REMOVED | success | 24 |
 | COPIED | success | 10 |

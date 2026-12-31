@@ -425,10 +425,10 @@ teardown() {
   assert_equal "$SIL_SOURCESTO" ""
 }
 
-@test "CROPSCORE is a percentage, 95 by default" {
-  assert_equal "$SIL_CROPSCORE" 95
-  setParamToken CROPSCORE=90%
+@test "CROPSCORE is a percentage, 90 by default" {
   assert_equal "$SIL_CROPSCORE" 90
+  setParamToken CROPSCORE=85%
+  assert_equal "$SIL_CROPSCORE" 85
   run setParamToken CROPSCORE=high
   assert_failure
 }

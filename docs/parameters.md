@@ -1461,8 +1461,9 @@ together and check they aren't duplicates after all (`REQ-05`). That is when
   from the image with the most pixels in each cluster, or the file searched for
 * A tag like any other: `REMAP` and `LINK` apply, and an image with only this
   tag isn't `Untagged`. Once you have checked the images, remove the tag from
-  each of them with `UNTAG` or WebSIL. WebSIL's Keep this duplicate version, in its
-  Similar sort, does so for the image kept. It goes by the `DUPETAG` in the
+  each of them with `UNTAG` or WebSIL. In WebSIL's Similar sort, Keep this
+  duplicate version does so for the image kept, and Not duplicates for all the
+  images of a group. They go by the `DUPETAG` in the
   configuration files at the last `BUILDWEB`, not one given on the command line
 * `DUPETAG=` gives no tag; the notes are still shown, and pairs recorded.
   `DUPEPSNR=0` gives neither tag nor pairs, as nothing is compared
@@ -1557,16 +1558,19 @@ How `FINDDUPES` compares images. It has no effect on loading
 
 ### CROPSCORE
 
-* Default: `95%`
+* Default: `90%`
 * Percent parameter
 
 How closely the part that two images share must match, for `DUPEBY=CROP` to find
 them, as the percent correlation of its shades of grey
 
-* Memes made from one template, with other captions, are different images, so the
-  default leaves most of them out. They mostly score under 94: a lower value, eg
-  `85%`, includes them
-* Raise it if unrelated images are found
+* Memes made from one template, with other captions, are different images. The
+  default leaves many of them out, but finds those whose captions cover little of
+  the picture, or are beside it. A lower value, eg `85%`, includes more
+* Raise it, eg to `95%`, if too many such images are found. It then misses some
+  copies too: in a trial, one in five of those worth removing scored 90 to 95
+* For images found that are all worth keeping, use Not duplicates in WebSIL's
+  Similar sort (`WEB-51`)
 
 ## CHECK
 

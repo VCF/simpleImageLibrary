@@ -144,7 +144,7 @@ Downloads and duplicates:
                        alone, which finds unrelated images too (default PSNR).
                        CROP finds crops of a picture; it needs python3-opencv
   CROPSCORE=PCT        How closely the part two images share must match, for
-                       DUPEBY=CROP (default 95%)
+                       DUPEBY=CROP (default 90%)
   REFETCH              Fetch stored files again and replace them, eg with
                        another SHRINK. Give a URL or local file loaded
                        before, or a hash, fetched from one of its sources

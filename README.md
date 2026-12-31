@@ -231,7 +231,7 @@ types are:
 | `DUPETAG` | Tags | `Check - Potential Duplicates` | G L C M | Tags, as `AUTOTAG`, given to an image stored as new though `THRESHOLD` matched it to a stored one, because `DUPEPSNR` found the pictures differ or they couldn't be compared, and to the stored images it matched, so that you can review them together. Empty (`DUPETAG=`) for none |
 | `FINDDUPES` | `ALL`, hash or path | None | C M | Search the stored images for ones showing the same picture: every image with every other (`ALL`), or one image with the rest, given as a hash, which may be shortened, or a local file, which is only compared and not loaded. Those found are given `DUPETAG` and reported in groups; nothing is removed. Pairs are remembered in `images/dupePairs.txt`, so images you have reviewed and untagged aren't tagged again. Can take minutes for a large library |
 | `DUPEBY` | Metric | `PSNR` | G L C M | How `FINDDUPES` compares images. `PSNR`: as loading does, by `THRESHOLD` then `DUPEPSNR`. `FINGERPRINT`: by `THRESHOLD` alone, which is fast but finds unrelated images too. `CROP`: images that are crops of one another, whatever their dimensions; needs `python3-opencv`, and keeps a `cropIndex/` folder in the library, which can be deleted |
-| `CROPSCORE` | Percent | `95%` | G L C M | How closely the part that two images share must match, for `DUPEBY=CROP` to find them. A lower value, eg `85%`, includes memes made from one template with other captions |
+| `CROPSCORE` | Percent | `90%` | G L C M | How closely the part that two images share must match, for `DUPEBY=CROP` to find them. A lower value, eg `85%`, includes more memes made from one template with other captions |
 | `MAXEDGE` | Pixels | `0` (off) | G L C M | Most pixels a still image may have along its longest edge, eg `1920`. One with more is scaled down, keeping its format and transparency. Applies as images are added, or fetched again with `REFETCH` |
 | `SHRINK` | Size | `0` (off) | G L C M | Target file size for still images, which are re-encoded as JPEG |
 | `SHRINKTRIGGER` | Number | `2` | G L C M | Only shrink still images whose file size is at least this many times `SHRINK` |
@@ -413,6 +413,9 @@ not even a network connection.
   kept (`SOURCESTO`), and removing its `DUPETAG` tag. If it has no name it takes
   theirs, and if there are different names you are asked which to use. Only images
   the filters show are removed. Hover the `?` beside it for a summary
+* **Not duplicates**: in the same menu, for similar images that are all worth
+  keeping. It queues removing the `DUPETAG` tag from every image shown in the
+  group, so the next search leaves them untagged
 * **Audio**: audio files are tiles too, showing their cover art, title and
   artist, with a play button in the corner. The full window view shows the
   cover beside the details (album, track, year, length). The type filter has

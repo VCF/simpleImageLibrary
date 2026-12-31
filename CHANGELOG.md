@@ -25,7 +25,7 @@ See these documents for more detail:
   ([REQ-20])
 * `DUPEBY` sets how it compares: `PSNR` (default), as loading does, or
   `FINGERPRINT`, faster but looser, or `CROP`, for images that are crops of one
-  another, whose shared part matches at `CROPSCORE` (default `95%`). `CROP` needs
+  another, whose shared part matches at `CROPSCORE` (default `90%`). `CROP` needs
   `python3-opencv`, and keeps what it learns in `cropIndex/` in the library, which
   can be deleted. No other part of SIL needs either ([REQ-20], [REQ-21])
 * `SOURCESTO` has `REMOVE` give the sources of the images it removes to another
@@ -48,6 +48,8 @@ See these documents for more detail:
   it, asking if there are different names, their removal, with their sources going
   to it, and the removal of its `DUPETAG`. Run `BUILDWEB` to update the page, and
   reload tabs opened before ([WEB-50], [WEB-24], [WEB-27])
+* WebSIL: Not duplicates, in the same menu, queues removing the `DUPETAG` from
+  every image shown in a group, when all are worth keeping ([WEB-51], [WEB-24])
 
 ### Changed
 
@@ -913,4 +915,5 @@ The initial release.
 [WEB-48]: docs/requirements.md#web-48
 [WEB-49]: docs/requirements.md#web-49
 [WEB-50]: docs/requirements.md#web-50
+[WEB-51]: docs/requirements.md#web-51
 [UI-03]: docs/requirements.md#ui-03

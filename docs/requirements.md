@@ -1903,14 +1903,17 @@ same arrangement, then compares the part they have in common
 * Two images are a pair if enough distinctive details match, one fits over the
   other by moving and resizing alone, and the shared part, once aligned, has a
   correlation of at least `CROPSCORE` percent
-* `CROPSCORE` is a percentage, 95 by default, and can be set in configuration
-  files
+* `CROPSCORE` is a percentage, 90 by default, and can be set in configuration
+  files. In a trial on 7,000 memes, 59 pairs scored 90 or more. In 45 of them the
+  user removed an image as a copy, and 9 of those scored under 95
 * Whole copies are found too, whatever their dimensions, format or compression
 * Images made from one template, eg a meme with other captions, are different
-  images that a collector wants to keep, so aren't found by default. They
-  mostly score under 94, so a lower `CROPSCORE` includes them
+  images that a collector wants to keep. Many score under the default, so aren't
+  found, but those whose captions cover little of the shared part are. They are
+  dismissed after a look ([WEB-51](#web-51)). A lower `CROPSCORE` includes more
 * Crops keeping 80% or more of each side are nearly always found, and those of 70%
-  nine times in ten. At 50% it is about seven in ten, and at 35% four in ten
+  nine times in ten. At 50% it is about seven in ten, and at 35% four in ten (measured with
+  `CROPSCORE=95%`; a lower one finds no fewer)
 * Not found: mirrored copies, those turned by more than about 3 degrees, and
   pictures with little detail (eg plain shapes, or a few words on a blank
   background)
@@ -3509,7 +3512,8 @@ The WEB requirements name the page's parts as follows
   * The menu bar ([WEB-43](#web-43)), with the name box ([WEB-26](#web-26))
     to its right, taking the rest of the line
   * In the Similar sort, `Keep this duplicate version` ([WEB-50](#web-50)), for
-    an image shown with others similar to it
+    an image shown with others similar to it. Above it, `Not duplicates`
+    ([WEB-51](#web-51)), if any of them is still to review
   * A heading saying what tags will be added to: `this image` (`this audio
     file`), or eg `3 selected images` (`files`, when the selection holds
     audio)
@@ -4878,9 +4882,8 @@ doubt
   Shuffle button is hidden, as for Album
 * Pairs are only shown: the page can't add or remove them. Images are tagged,
   untagged and removed as in any other sort, and one can be kept in place of the
-  others of its cluster in one step ([WEB-50](#web-50))
-* How clusters are ordered and marked is to be tried on a real library, and may
-  change
+  others of its cluster in one step ([WEB-50](#web-50)), or all of them marked as
+  reviewed ([WEB-51](#web-51))
 
 <a id="web-50"></a>
 # WEB-50 Keep a duplicate
@@ -4960,3 +4963,27 @@ name and sources to it, then removing them. One choice queues it all
 * A tab opened with an earlier WebSIL keeps it, but writes no `SOURCESTO`, so the
   sources would be forgotten, and a removal it queues may join those of an image
   kept. Such a tab must be reloaded, as WEB-48 says
+
+<a id="web-51"></a>
+# WEB-51 Not duplicates
+
+Similar images can all be worth keeping, eg memes made from one template. One
+choice takes the `DUPETAG` ([REQ-05](#req-05)) off all of them
+
+* `Not duplicates` is in the context menu ([WEB-24](#web-24)), just above `Keep
+  this duplicate version` ([WEB-50](#web-50)), wherever that is offered, if there
+  is something for it to queue. So it isn't there once chosen, nor if the data has
+  no recognized `DUPETAG`
+* A `?` beside it explains, on hover or focus, what it will queue
+* It queues the removal of `DUPETAG`, or each of its tags, from the image clicked
+  and all the images of its cluster that the filters show, whether joined to it
+  directly or through others. They are ordinary changes ([WEB-23](#web-23)), one
+  for each tag, and are undone as any others are
+* It acts on the cluster of the image clicked, even when the menu targets a
+  selection
+* An image queued to be removed or moved is left at that, and not untagged. The
+  toast gives the number of these, and of those the filters hide, which keep
+  their tag
+* Nothing else changes: pairs are kept, so the images stay together in the Similar
+  sort, and a later search tags one again only if it is in a new pair
+  ([REQ-20](#req-20))

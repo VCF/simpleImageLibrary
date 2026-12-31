@@ -3986,6 +3986,7 @@
     $('tmBookmark').setAttribute('aria-label', mark);
     showMenuSelect();
     $('tmKeep').hidden = !dupesShown(im).length;
+    $('tmNotDupes').hidden = !toReview(im).size;
     $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
     const recent = recentTags.map((t) => {
       const b = document.createElement('button');
@@ -4589,7 +4590,7 @@
       said.push(`add ${tags.join(', ')} to this one`);
     }
     if (name !== undefined && setName(im, name)) said.push(name ? `name it ${name}` : 'remove its name');
-    const left = cluster.filter((x) => !opQueued('REMOVE', x.hash) && !opQueued('MOVE', x.hash)).length;
+    const left = cluster.filter((x) => !isLeaving(x)).length;
     const reviewed = left ? [] : im.tags.filter((t) => isDupeTag(t) && tagStanding(im.hash, t) === 'has');
     for (const t of reviewed) queueTag('UNTAG', [im.hash], t);
     if (reviewed.length) said.push(`remove ${reviewed.join(', ')} from it`);
@@ -4597,6 +4598,74 @@
     toast((said.length ? 'Queued: ' + said.join('; ') : 'Already queued: keep this image') +
       (left ? `. ${left.toLocaleString()} more similar ${left === 1 ? 'image is' : 'images are'} hidden by the filters, so not removed` : '') +
       (unknown.length ? `. Not copied: ${unknown.join(', ')}, which only SIL can fill in` : ''), 6000);
+    queueShown();
+  }
+
+  /**
+   * Whether an image is queued to leave the library.
+   * @param {Img} im
+   * @returns {boolean}
+   */
+  function isLeaving(im) {
+    return opQueued('REMOVE', im.hash) || opQueued('MOVE', im.hash);
+  }
+
+  /**
+   * What 'Not duplicates' (WEB-51) would untag: the DUPETAG tags of an image
+   * and those similar to it that the filters show, but not of any that are
+   * leaving, nor tags already queued for removal.
+   * @param {Img} im
+   * @returns {Map<string, string[]>} The hashes to take each tag off. Empty
+   *     outside the Similar sort, or with no similar image shown
+   */
+  function toReview(im) {
+    const out = new Map(), others = dupesShown(im);
+    if (!others.length) return out;
+    for (const x of [im, ...others]) {
+      if (isLeaving(x)) continue;
+      for (const t of x.tags) {
+        if (isDupeTag(t) && tagStanding(x.hash, t) === 'has') out.set(t, [...(out.get(t) || []), x.hash]);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * What the ? beside 'Not duplicates' says.
+   * @param {Img} im - The image clicked
+   * @returns {string}
+   */
+  function notDupesTip(im) {
+    const n = dupesShown(im).length;
+    return `Queues marking this image and the ${n === 1 ? 'similar image' : `${n.toLocaleString()} similar images`} ` +
+      'shown with it as reviewed, to keep them all: the tag marking possible duplicates is removed from each.\n\n' +
+      "They stay side by side in this sort, but FINDDUPES won't tag them again, unless it finds one to be like another image too.\n\n" +
+      'It goes in Queued changes, where nothing happens until you run the manifest, and can be undone as usual.';
+  }
+
+  /**
+   * Queue taking DUPETAG off the image the tag menu was opened on and those
+   * similar to it (WEB-51), and say so in a toast. A name just typed in the
+   * menu is queued too, as when the menu closes in any other way.
+   * @returns {void}
+   */
+  function menuNotDupes() {
+    const im = menuImage;
+    if (!im) return;
+    closeTagMenu();
+    syncQueue();
+    const review = toReview(im);
+    for (const [tag, hashes] of review) queueTag('UNTAG', hashes, tag);
+    const count = new Set([...review.values()].flat()).size;
+    const cluster = images.filter((x) => x.cluster === im.cluster);
+    const leaving = cluster.filter(isLeaving).length;
+    const shown = new Set([im, ...dupesShown(im)]);
+    const hidden = cluster.filter((x) => !shown.has(x) && !isLeaving(x)).length;
+    const some = (n) => `${n.toLocaleString()} similar ${n === 1 ? 'image is' : 'images are'}`;
+    toast((count ? `Queued: remove ${[...review.keys()].join(', ')} from ${count === 1 ? '1 image' : `${count.toLocaleString()} images`}`
+      : 'Already queued: not duplicates') +
+      (hidden ? `. ${some(hidden)} hidden by the filters, so not untagged` : '') +
+      (leaving ? `. ${some(leaving)} still queued to be removed or moved` : ''), 6000);
     queueShown();
   }
 
@@ -7691,13 +7760,16 @@
       e.preventDefault();
       submitTree();
     });
-    const keepInfo = $('tmKeepInfo');
-    keepInfo.setAttribute('aria-label', 'What Keep this duplicate version does');
-    for (const ev of ['mouseenter', 'focus']) {
-      keepInfo.addEventListener(ev, () => { if (menuImage) showTreeTip(keepInfo, keepTip(menuImage), $('tagMenu')); });
+    for (const [id, label, tip, act] of [['tmKeep', 'Keep this duplicate version', keepTip, menuKeep],
+      ['tmNotDupes', 'Not duplicates', notDupesTip, menuNotDupes]]) {
+      const info = $(id + 'Info');
+      info.setAttribute('aria-label', `What ${label} does`);
+      for (const ev of ['mouseenter', 'focus']) {
+        info.addEventListener(ev, () => { if (menuImage) showTreeTip(info, tip(menuImage), $('tagMenu')); });
+      }
+      for (const ev of ['mouseleave', 'blur']) info.addEventListener(ev, hideTreeTip);
+      $(id + 'Btn').addEventListener('click', act);
     }
-    for (const ev of ['mouseleave', 'blur']) keepInfo.addEventListener(ev, hideTreeTip);
-    $('tmKeepBtn').addEventListener('click', menuKeep);
     $('nameCancel').addEventListener('click', () => $('nameDlg').close());
     guardNameBox($('tmName'));
     $('tmName').addEventListener('keydown', (e) => {
