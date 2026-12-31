@@ -379,6 +379,22 @@ function silMktemp {
 }
 
 #######################################
+# Write a file that is put together from parts, such as a header and sorted
+# lines. Each part written by itself would leave the next out of step with the
+# file system's blocks, and an NFS client then waits for the server at each
+# write: over a second for a 700kb file, against 0.05.
+# Arguments:
+#   $1 - Path to write to (overwritten)
+# Inputs:
+#   The whole content, on STDIN
+# Returns:
+#   0 on success, 1 if the file can't be written
+#######################################
+function writeWhole {
+    dd of="$1" bs=128k iflag=fullblock status=none
+}
+
+#######################################
 # Add a line to a text file, unless it is already there.
 # Arguments:
 #   $1 - File path; created if missing

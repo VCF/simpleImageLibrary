@@ -161,6 +161,17 @@ EOF
   assert_output --regexp $'^\r\033\\[K'
 }
 
+# bats test_tags=REQ-05
+@test "writeWhole writes all it is given, in one piece, or fails" {
+  local dir="$BATS_TEST_TMPDIR"
+  { echo "# header"; seq 1 50000; } > "$dir/want"
+  echo "old content" > "$dir/got"
+  { echo "# header"; seq 1 25000; sleep 0.2; seq 25001 50000; } | writeWhole "$dir/got"
+  cmp "$dir/want" "$dir/got"
+  run writeWhole "$dir/no such folder/got" < "$dir/want"
+  assert_failure
+}
+
 # bats test_tags=REQ-10
 @test "ensureFileLine adds a line once, after a final line with no newline" {
   local dir

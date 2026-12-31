@@ -159,6 +159,7 @@ unnoticed
 | Library files | A lock for each run ([REQ-12](#req-12)) |
 | A library in git, on several machines | Files that merge by line ([REQ-10](#req-10)) |
 | Pairs of similar images | The run's lock, and merging by line ([REQ-20](#req-20)) |
+| The tag link list | Checked against the tags folder at every use, and the run's lock ([REQ-22](#req-22)) |
 | The crop index | The run's lock. Out of git, and made again when missing or out of date ([REQ-21](#req-21)) |
 | WebSIL's queue and display settings | Reread, change, save ([WEB-48](#web-48)) |
 | WebSIL's recent tags | Nothing: the last tab to add one wins ([WEB-25](#web-25)). Accepted, as only a convenience is lost |
@@ -1040,6 +1041,9 @@ stored images. Run as action parameters, eg `sil CHECK` (see
   * A stored image with no date tag ([TAG-02](#tag-02))
   * Date tag next/previous links that are missing or out of date
     ([TAG-02](#tag-02))
+  * A list of tag links that differs from the links in `tags/`, once checked
+    against it, which `REBUILD` makes again ([REQ-22](#req-22)). Bringing the
+    list up to date is the one thing `CHECK` writes, in `.tmp`
   * A missing standard library file ([REQ-10](#req-10))
 * `REBUILD` repairs what can be derived from the stored images, keeping tags
   wherever possible:
@@ -1230,23 +1234,9 @@ each
 * A tag folder left empty by `UNTAG` or `REMOVE` is removed, as are parents left
   empty, except a folder that a `LINK` points to. A date tag's day left empty is
   removed and the chain of days relinked around it
-  * The tag tree is searched for `LINK`s only once a folder is found empty.
-    Links to files are told by the suffix of their name, not read, as that takes
-    many seconds in a large library on a network drive. So a link to a tag's
-    folder made by hand and named like a file, eg `Dog.jpg`, doesn't keep the
-    folder. `LINK` can't make one, as tags hold no `.`
-* An image's tag links are looked for by name: the one they should have
-  ([REQ-16](#req-16)), or its hash. A link counts only if it points to the image.
-  Reading every link takes many seconds in a large library on a network drive,
-  so that is only done if none is found by name. Folders are told from links by
-  name too, so one made by hand and named like a file, eg `Dog.jpg`, isn't
-  searched
-  * If only some of an image's links have another name, eg after a git merge of
-    `images/names.txt`, or one renamed by hand, `UNTAG=*`, `REMOVE`, `COPY`,
-    `MOVE` and `CLEANTREE` miss those. `CHECK` reports them, and `REBUILD`
-    renames them. `REMOVE` leaves such a link broken, which `CHECK` reports too
-  * `KEEPLARGER` and `REFETCH` read every link when they replace an image, as a
-    link missed would lose the tag
+* An image's tag links are found by the file they point to, whatever they are
+  named, and links to tag folders likewise, from a list that is checked against
+  the tags folder at each use ([REQ-22](#req-22))
 * A `SEEALSO` link, `See also - <tag>` in a tag's folder, only points the way to
   a related tag. It is not an alias: nothing counts or filters through it, and
   it keeps no folder from being removed. A folder holding nothing but such links
@@ -1971,6 +1961,46 @@ same arrangement, then compares the part they have in common
   few hundred images, and never leaves a damaged index
 * A search with a file that isn't stored adds nothing about that file
 * It follows `SHARED` ([REQ-13](#req-13)) as other library files do
+
+<a id="req-22"></a>
+# REQ-22 Tag link list
+
+Finding an image's tags means finding its links. In a library of 20000 links on a
+network drive, reading them all takes about 25 seconds, and most operations would
+need to. So SIL keeps a list of them: `.tmp/tagLinks.list`, holding each tag folder,
+the links in it and where they point
+
+* The tags folder is always the truth, and the list only a copy. Deleting it is
+  always safe: it is made again when next needed
+* The list is never trusted as it stands. At every use, each folder is asked for
+  its inode and change time, which the file system updates whenever something in
+  the folder is added, removed or renamed. A folder that differs from the list is
+  read again. So changes made by hand, by git, by another machine or by an older
+  SIL are noticed without any of them having to update the list
+  * Asking costs one request per folder rather than one or more per link. With
+    many folders, four processes ask at once, as nearly all the time is waiting
+  * A folder changed within 2 seconds of being read isn't trusted next time, as a
+    second change in the same tick of a coarse clock would leave the same time.
+    The time is taken from the library's own file system, not this machine
+* Nothing else that changes tags has to update the list, so new code can't forget
+* The list is under the run's lock ([REQ-12](#req-12)). It is written in full
+  beside the old one, then moved into place, and has an end mark; one that is
+  damaged, or from another version, is made again. It is saved only once enough
+  has changed to be worth it, as an old list is as safe as a new one. If it can't
+  be saved, SIL works without it
+* It is out of git with the rest of `.tmp` ([REQ-10](#req-10)). A list copied with
+  a library to a new place doesn't match its folders, so is made again. An older
+  SIL ignores it
+* Known limit: a network drive's client may give a folder's old time for up to a
+  minute after another machine changed it, as it may give old folder contents
+  with no list at all. A run then may miss a link just made elsewhere. The list is
+  corrected at the next use, and what the run missed shows in `CHECK`: an image
+  removed leaves a broken link, and one renamed a link with the wrong name
+* `CHECK` and `REBUILD` don't rely on the list. `CHECK` reads every link itself, and
+  reports a list that differs. `REBUILD` deletes the list before it starts, then
+  repairs the links as they are on disk ([REQ-09](#req-09))
+* `REMOVE`, `TAG`, `UNTAG`, `NAME`, `COPY`, `MOVE` and `REFETCH` never search the
+  whole of `tags/` or `images/` by other means. A test checks this
 
 <a id="tag-01"></a>
 # TAG-01 Tagging

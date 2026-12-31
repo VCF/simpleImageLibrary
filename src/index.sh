@@ -210,8 +210,10 @@ function indexHas {
 #   Entry lines on STDIN; comment lines are dropped
 #######################################
 function indexWriteSorted {
-    indexWriteHeader "$1"
-    grep -v '^#' | LC_ALL=C sort -u >> "$1"
+    {
+        indexWriteHeader /dev/stdout
+        grep -v '^#' | LC_ALL=C sort -u
+    } | writeWhole "$1"
 }
 
 #######################################
@@ -347,12 +349,14 @@ function sourcesFile {
 #   Entry lines on STDIN; comment lines are dropped
 #######################################
 function sourcesWrite {
-    cat > "$1" << 'EOF'
+    {
+        cat << 'EOF'
 # SIL image sources - see REQ-05 in docs/requirements.md
 # Each line: <image hash> <source URI>
 # One line per distinct source of each image; removed with the image
 EOF
-    awk '!/^#/ && !seen[$0]++' >> "$1"
+        awk '!/^#/ && !seen[$0]++'
+    } | writeWhole "$1"
 }
 
 ## Line that keeps the full paths of local sources out of git (REQ-10)
@@ -378,12 +382,14 @@ function localSourcesFile {
 #   Entry lines on STDIN; comment lines are dropped
 #######################################
 function localSourcesWrite {
-    cat > "$1" << 'EOF'
+    {
+        cat << 'EOF'
 # SIL full paths of local image sources - see REQ-05 in docs/requirements.md
 # Each line: <image hash> <absolute path>
 # Private to this copy of the library: .gitignore keeps it out of git
 EOF
-    awk '!/^#/ && !seen[$0]++' >> "$1"
+        awk '!/^#/ && !seen[$0]++'
+    } | writeWhole "$1"
 }
 
 #######################################

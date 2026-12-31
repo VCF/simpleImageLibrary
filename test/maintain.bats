@@ -434,10 +434,11 @@ $anim /unplugged  drive/anim.gif"
 }
 
 ## Print every path in the library with its type, target, size, time and
-## content hash, so that any change at all shows up as a difference
+## content hash, so that any change at all shows up as a difference. All but
+## .tmp, where the tag link list (REQ-22) is brought up to date
 librarySnapshot() {
-  find lib -printf '%p %y %l %s %T@\n' | LC_ALL=C sort
-  find lib -type f -exec sha1sum {} + | LC_ALL=C sort
+  find lib -mindepth 1 -path lib/.tmp -prune -o -printf '%p %y %l %s %T@\n' | LC_ALL=C sort
+  find lib -path lib/.tmp -prune -o -type f -exec sha1sum {} + | LC_ALL=C sort
 }
 
 @test "CHECK changes nothing, however broken the library" {

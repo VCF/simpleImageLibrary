@@ -16,6 +16,7 @@ srcLib "fetch"
 srcLib "index"
 srcLib "pairs"
 srcLib "tags"
+srcLib "tagList"
 
 ## Page files copied from templates/web on each BUILDWEB, so a library
 ## picks up page changes from SIL updates: template name -> library path
@@ -164,8 +165,8 @@ function webStamp {
 # stored or removed, tag folders or links made or removed, and pairs of
 # similar images recorded. All but the last add or remove a folder entry,
 # which updates the folder's time, so only folders are compared, not every
-# link. The pairs file is compared itself; the fingerprint index and sources
-# list, beside it in images/, are not shown, so are skipped.
+# link (tagListSearch). The pairs file is compared itself; the fingerprint
+# index and sources list, beside it in images/, are not shown, so are skipped.
 # Changes made before this run's BUILDWEB are already in its data.
 # Arguments:
 #   $1 - Absolute library path
@@ -177,9 +178,9 @@ function libraryChangedSince {
     local lib="$1" ref="$2"
     [[ "$lib/web/imageData.js" -nt "$ref" ]] && ref="$lib/web/imageData.js"
     [[ -f "$lib/images/dupePairs.txt" && "$lib/images/dupePairs.txt" -nt "$ref" ]] && return 0
-    [[ -n "$({ find "$lib/tags" -type d -newer "$ref" -print -quit
-        find "$lib/images" -mindepth 1 -type d -newer "$ref" -print -quit
-        } 2> /dev/null)" ]]
+    [[ -n "$(SIL_LIBRARY="$lib" tagListSearch newer "$ref")" ]] && return 0
+    ## Not below images/xx, or find would ask what every image is
+    [[ -n "$(find "$lib/images" -mindepth 1 -maxdepth 1 -type d -newer "$ref" -print -quit 2> /dev/null)" ]]
 }
 
 #######################################
@@ -217,8 +218,8 @@ function stampChangedLibraries {
 #   N <image hash> <link name>    - named images (REQ-16), eg Duck~2
 #   P <hash> <hash> <metric> <score> - pairs of similar images (REQ-20),
 #                                   including any no longer stored
-#   L <folder> <image file name>  - every tag link, date tag included;
-#                                   the file name is the link target's
+#   L <folder> <image file name>  - every tag link to a stored file's name,
+#                                   date tag included, even if the file is gone
 #   I <image file name> <bytes>   - every stored file, audio included
 # Tag folders reached only through an alias are not listed twice. Tag
 # paths and names are escaped for JSON strings: SIL allows neither '"'
@@ -231,25 +232,24 @@ function stampChangedLibraries {
 #   Records to STDOUT
 #######################################
 function webFacts {
-    local tags="$SIL_LIBRARY/tags" alias target key
+    local root link target key kind
+    root="$(realpath -- "$SIL_LIBRARY/tags")" || return 1
     (
-        cd -- "$tags" || exit 1
-        find . -mindepth 1 -type d ! -path "./$_silDateTag" ! -path "./$_silDateTag/*" \
-            -printf 'D\t%P\n' | LC_ALL=C sort
-        find . -type l -xtype d ! -path "./$_silDateTag/*" ! -name "$_silSeeAlsoPrefix*" -printf '%P\n' \
-            | LC_ALL=C sort \
-            | while IFS= read -r alias; do
-                target="$(realpath --relative-to=. -- "$alias" 2> /dev/null)" || continue
-                printf 'A\t%s\t%s\n' "$alias" "$target"
-            done
-        find . -type l -xtype d ! -path "./$_silDateTag/*" -name "$_silSeeAlsoPrefix*" -printf '%P\n' \
-            | LC_ALL=C sort \
-            | while IFS= read -r alias; do
-                target="$(realpath --relative-to=. -- "$alias" 2> /dev/null)" || continue
-                printf 'S\t%s\t%s\n' "$alias" "$target"
-            done
-        find . -type l -xtype f -printf 'L\t%h\t%l\n' \
-            | awk -F'\t' -v OFS='\t' '{ sub(/.*\//, "", $3); print }' | LC_ALL=C sort
+        tagListSearch tags | ROOT="$root/" awk '{ print "D\t" substr($0, length(ENVIRON["ROOT"]) + 1) }' \
+            | LC_ALL=C sort
+        while IFS= read -r link; do
+            [[ -d "$link" ]] || continue
+            target="$(realpath --relative-to="$root" -- "$link")"
+            kind=A
+            [[ "${link##*/}" == "$_silSeeAlsoPrefix"* ]] && kind=S
+            printf '%s\t%s\t%s\n' "$kind" "${link#"$root"/}" "$target"
+        done < <(tagListSearch folders | cut -f1) | LC_ALL=C sort
+        ## The image's file name tells whether it is stored, as its record does
+        tagListSearch stored | ROOT="$root/" awk -F'\t' -v OFS='\t' '{
+            sub(/\/[^\/]*$/, "", $1)
+            sub(/.*\//, "", $2)
+            print "L", "./" substr($1, length(ENVIRON["ROOT"]) + 1), $2
+        }' | LC_ALL=C sort
         ## Problems in the remap file were warned about when it was used
         loadRemaps 2> /dev/null
         for key in "${!_silRemapSource[@]}"; do

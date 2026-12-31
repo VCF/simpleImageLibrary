@@ -3,6 +3,8 @@
 srcLib "index"
 ## Link names (REQ-16), and _silTagLatin1, the letters allowed in tags
 srcLib "names"
+## Finding links without reading them all (REQ-22)
+srcLib "tagList"
 ## Pairs of similar images (REQ-20), which follow an image's removal
 srcLib "pairs"
 ## Fields in tags (TAG-04) and automatic tags (TAG-07)
@@ -217,8 +219,8 @@ function tagPathOf {
 #######################################
 # The name a stored image's tag links are given: its user-set name
 # (REQ-16, nameLinkFor), or else its stored file name. A link is only ever
-# taken for an image's by its target; the name is where to look first
-# (imageLinks, imageLinkIn).
+# taken for an image's by its target; the name is where imageLinkIn looks
+# first.
 # Arguments:
 #   $1 - Stored image path, or file name
 # Outputs:
@@ -275,85 +277,21 @@ function imageLinkIn {
 }
 
 #######################################
-# Pattern matching the names of links to stored files, which end in a suffix
-# SIL stores files with, eg '.jpg'. No tag does, as tags can't hold a '.'
-# (parseTags).
-# Globals:
-#   _silImageSuffix, _silAudioSuffix
+# Find all of a stored image's links in a folder and those below it, whatever
+# they are named, by the tag link list (REQ-22). Broken links count, so an
+# image's links can be found after its file is gone.
 # Arguments:
-#   $1 - Name of the variable to receive the pattern, for [[ == ]]
-#######################################
-function fileLinkPattern {
-    local IFS='|'
-    local -a _suffixes=("${_silImageSuffix[@]}" "${_silAudioSuffix[@]}")
-    printf -v "$1" '*.@(%s)' "${_suffixes[*]}"
-}
-
-#######################################
-# List links in a folder and those below it, choosing by name alone: links
-# named like one of a given image's, and those not named like a stored file's,
-# which may point to tag folders. Links to folders aren't followed.
-# Not done with find, which asks what each entry is, to know which are
-# folders. NFS often can't tell without a request for each, so that takes many
-# seconds in a large library. Here the names tell, and only folders are asked
-# about.
-# Arguments:
-#   $1 - Folder
-#   $2 - Pattern of the names of links to stored files (fileLinkPattern)
-#   $3 - Name of the image's links (optional)
-#   $4 - Image hash, as its links may be named instead (optional)
-# Outputs:
-#   One link path per line to STDOUT
-#######################################
-function walkTagLinks {
-    ## Bytes match faster than characters, and whole paths faster than names
-    ## cut from them, which counts with thousands of links
-    local LC_ALL=C entry
-    for entry in "$1"/*; do
-        # shellcheck disable=SC2053 # $2 is a pattern
-        if [[ "$entry" == $2 ]]; then
-            [[ -n "${3:-}" && ( "$entry" == "$1/$3" || "$entry" == "$1/$4".* ) && -L "$entry" ]] \
-                && printf '%s\n' "$entry"
-        elif [[ -L "$entry" ]]; then
-            printf '%s\n' "$entry"
-        elif [[ -d "$entry" ]]; then
-            walkTagLinks "$entry" "$2" "${3:-}" "${4:-}"
-        fi
-    done
-    return 0
-}
-
-#######################################
-# Find all of a stored image's links in a folder and those below it, usually
-# the whole tag tree. Reading every link of a large library takes many seconds
-# over a network, so only links with the name the image's should have
-# (nameLinkFor), or its hash, are read. If it has none at all, every link is.
-# So if only some of an image's links have another name (eg after a git merge
-# of names), those are missed until REBUILD renames them; ask for 'all' where
-# that would lose a tag. Search the whole tree where possible: finding the date
-# tag shows that the names can be trusted.
-# Broken links count, so an image's links can be found after its file is gone.
-# Arguments:
-#   $1 - Folder (physical path)
+#   $1 - Folder in the tag tree (physical path)
 #   $2 - Stored image path, or file name
-#   $3 - 'all' to find links with any name, though others were found by name
-#        (optional)
 # Outputs:
-#   One link path per line to STDOUT
+#   One link path (physical) per line to STDOUT
 #######################################
 function imageLinks {
-    local file="${2##*/}" files name link links=""
-    if [[ "${3:-}" != all ]]; then
-        nameLinkFor "$file" name
-        fileLinkPattern files
-        links="$(walkTagLinks "$1" "$files" "$name" "${file%%.*}" | while IFS= read -r link; do
-            # shellcheck disable=SC2053 # $files is a pattern
-            [[ "${link##*/}" == $files && "$(readlink -- "$link")" == */"$file" ]] \
-                && printf '%s\n' "$link"
-        done)" || true
-    fi
-    [[ -n "$links" ]] || links="$(find "$1" -type l -lname "*/$file")"
-    [[ -z "$links" ]] || printf '%s\n' "$links"
+    local link
+    while IFS= read -r link; do
+        [[ "$link" == "$1"/* ]] && printf '%s\n' "${link%$'\t'*}"
+    done < <(tagListSearch files <<< "${2##*/}")
+    return 0
 }
 
 #######################################
@@ -828,24 +766,6 @@ function isTagFolderEmpty {
 }
 
 #######################################
-# List the links in the tag tree that may point to tag folders (LINK and
-# SEEALSO), outside the date tag, by name (walkTagLinks).
-# Globals:
-#   _silDateTag
-# Arguments:
-#   $1 - The library's tags folder (physical path)
-# Outputs:
-#   One link path per line to STDOUT
-#######################################
-function tagFolderLinks {
-    local files link
-    fileLinkPattern files
-    while IFS= read -r link; do
-        [[ "$link" == "$1/$_silDateTag"/* ]] || printf '%s\n' "$link"
-    done < <(walkTagLinks "$1" "$files")
-}
-
-#######################################
 # Remove tag folders left empty (eg by UNTAG or REMOVE), then any
 # parents left empty, up to the tags folder. A folder that a LINK points
 # to is kept, so the link isn't broken. "See also" links (SEEALSO) count
@@ -875,7 +795,7 @@ function pruneTagFolder {
                     else
                         aliases+=("$link")
                     fi
-                done < <(tagFolderLinks "$root")
+                done < <(tagListSearch folders | cut -f1)
                 ## Fails if any is broken, but still gives the rest
                 targets="$(printf '%s\0' "${aliases[@]}" | xargs -0 realpath -- 2> /dev/null)" || true
                 searched=1
@@ -1072,8 +992,10 @@ function cleanTagTree {
     local -a links
     local -A images=()
     root="$(realpath -- "$SIL_LIBRARY/tags")"
-    mapfile -t links < <(find "$root" \( -path "$root/$_silDateTag" -o -path "$root/$_silUntaggedTag" \) -prune \
-        -o -type l ! -xtype d -printf '%p\t%l\n' | redundantTagLinks)
+    mapfile -t links < <(tagListSearch stored \
+        | DATE="$root/$_silDateTag/" UNTAGGED="$root/$_silUntaggedTag/" LC_ALL=C awk '
+            index($0, ENVIRON["DATE"]) != 1 && index($0, ENVIRON["UNTAGGED"]) != 1' \
+        | redundantTagLinks)
     for link in "${links[@]}"; do
         target="$(readlink -- "$link")"
         rm -f -- "$link" || { rv=1; continue; }
@@ -1645,13 +1567,13 @@ function repointTagLinks {
 #   and the physical path it leads to
 #######################################
 function tagLinksInto {
-    local from="$1" root link dest
-    root="$(realpath -- "$SIL_LIBRARY/tags")"
+    local from="$1" link dest
     while IFS= read -r link; do
+        [[ -d "$link" ]] || continue
         dest="$(realpath -- "$link")"
         [[ "$dest" == "$from" || "$dest" == "$from"/* ]] || continue
         printf '%s\t%s\n' "$link" "$dest"
-    done < <(find "$root" -type l -xtype d ! -path "$root/$_silDateTag/*")
+    done < <(tagListSearch folders | cut -f1)
 }
 
 #######################################

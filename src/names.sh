@@ -6,6 +6,7 @@
 
 srcLib "params"
 srcLib "index"
+srcLib "tagList"
 
 ## Separates a shared name from its number in a link name, eg Duck~2.
 ## Names can't contain it, so a numbered link never clashes with a name
@@ -239,7 +240,7 @@ function namesWrite {
         for hash in "${!_silNames[@]}"; do
             printf '%s %s\n' "$hash" "${_silNames[$hash]}"
         done | LC_ALL=C sort
-    } > "$tmp" || { rm -f -- "$tmp"; return 1; }
+    } | writeWhole "$tmp" || { rm -f -- "$tmp"; return 1; }
     placeLibraryFile "$tmp" "$(namesFile)" || return 1
     _silNamesStamp=""
     namesLoad
@@ -350,8 +351,8 @@ function renameTagLinks {
 
 #######################################
 # Give the tag links of some images the names they should have
-# (renameTagLinks). Every link is read once, however many images there are,
-# as a media folder may name thousands.
+# (renameTagLinks). Their links are found in one search, however many images
+# there are, as a media folder may name thousands.
 # Globals:
 #   SIL_LIBRARY
 # Arguments:
@@ -371,12 +372,7 @@ function nameRelinkImages {
         done
     done
     (( ${#files[@]} )) || return 0
-    find "$SIL_LIBRARY/tags" -type l -printf '%p\t%l\n' \
-        | awk -F '\t' '
-            NR == FNR { want[$0]; next }
-            { file = $2; sub(/.*\//, "", file) }
-            file in want' <(printf '%s\n' "${files[@]}") - \
-        | renameTagLinks
+    printf '%s\n' "${files[@]}" | tagListSearch files | renameTagLinks
 }
 
 #######################################

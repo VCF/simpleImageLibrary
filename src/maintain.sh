@@ -604,6 +604,8 @@ function libraryRebuild {
     started="$(clockMark)"
     msgInfo "Rebuilding library: $SIL_LIBRARY"
     libraryEnsureFiles "$SIL_LIBRARY"
+    ## Made again from the links themselves, when first needed (REQ-22)
+    rm -f -- "$(tagListFile)"
     if [[ -e "$(localSourcesFile)" ]] && ! localSourcesIgnore; then
         msgWarn "[!] Could not add $_silLocalSourcesIgnore to $SIL_LIBRARY/.gitignore, so git may share the full paths in it"
         rv=1
@@ -927,6 +929,13 @@ function libraryCheck {
     if (( ${#undated[@]} )); then
         msgWarn "[!] ${#undated[@]} images have no date tag (TAG-02)
     Fix: sil REBUILD dates them by when they were stored"
+        problems=$(( problems + 1 ))
+    fi
+
+    if ! tagListCorrect; then
+        msgWarn "[!] The list of tag links differs from the links in tags/ (REQ-22), so earlier
+    changes may have missed some, leaving the problems above
+    Fix: sil REBUILD makes the list again"
         problems=$(( problems + 1 ))
     fi
 

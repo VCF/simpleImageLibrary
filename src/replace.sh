@@ -59,7 +59,7 @@ function moveTagLinks {
     local old="$1" new="$2" real link dir rv=0
     local -a links
     real="$(realpath -- "$old")"
-    mapfile -t links < <(imageLinks "$(realpath -- "$SIL_LIBRARY/tags")" "$old" all)
+    mapfile -t links < <(imageLinks "$(realpath -- "$SIL_LIBRARY/tags")" "$old")
     for link in "${links[@]}"; do
         [[ "$(realpath -m -- "$link")" == "$real" ]] || continue
         dir="$(dirname -- "$link")"

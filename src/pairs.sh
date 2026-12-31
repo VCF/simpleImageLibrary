@@ -90,7 +90,7 @@ function pairsWrite {
             "# Each line: <image hash> <image hash> <metric> <score>" \
             "# Lines, or the whole file, can be deleted to forget pairs" \
         && { pairsNormalize <<< "$lines"; pairsMalformed <<< "$lines"; } | LC_ALL=C sort -u
-    } > "$tmp"; then
+    } | writeWhole "$tmp"; then
         rm -f -- "$tmp"
         return 1
     fi

@@ -53,10 +53,14 @@ See these documents for more detail:
 
 ### Changed
 
-* Tagging, untagging and removing an image are much faster in large libraries on
-  a network drive, as SIL no longer reads the link of every image. It finds an
-  image's tag links by name, so run `REBUILD` if `CHECK` reports links not named
-  after their images, eg after a git merge ([REQ-11], [REQ-16])
+* Tagging, untagging, naming, moving and removing an image are much faster in
+  large libraries on a network drive, as SIL no longer reads the link of every
+  image. It keeps a list of them in `.tmp/tagLinks.list`, checked against the tags
+  folder each time, so changes made by hand are still noticed. It can be deleted,
+  and is made again when next needed, which takes a little longer. `BUILDWEB` and
+  runs in a library with a web page gain too ([REQ-22], [REQ-11])
+* Loading images into a large library on a network drive is faster, as SIL's text
+  files are written in one piece ([REQ-05])
 * Manifests that tag many images are several times faster, even on a local disk,
   if the library has many named images or tags: the names are read once, not
   several times for each image. `CHECK` and `REBUILD` gain too, and SIL starts
@@ -890,6 +894,7 @@ The initial release.
 [REQ-19]: docs/requirements.md#req-19
 [REQ-20]: docs/requirements.md#req-20
 [REQ-21]: docs/requirements.md#req-21
+[REQ-22]: docs/requirements.md#req-22
 [TECH-01]: docs/requirements.md#tech-01
 [TAG-02]: docs/requirements.md#tag-02
 [TAG-06]: docs/requirements.md#tag-06

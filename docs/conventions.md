@@ -151,6 +151,22 @@ Every new parameter needs all of the following, in the same change:
   locked file can release NFS locks; the holder's details have their own file
 * A halting `msgError` on lock refusal must not write logs. See `lockLibrary`
 
+## Network drives
+
+Every file asked about may cost a trip to a server, so a library of 20000 links
+turns a harmless looking `find` into half a minute. For an operation on one image:
+
+* Never walk the whole of `tags/` or `images/`. Even `find -type d` asks what each
+  entry is. Find links and tag folders with `tagListSearch` (REQ-22), and stored
+  files by their hash (`findStoredImage`)
+* Give `find` a `-maxdepth` that keeps it to the folder meant. The test "everyday
+  operations never walk the whole of tags or images" checks both; add new
+  operations to it
+* Write a file made of parts, eg a header then sorted lines, with
+  `{ ...; } | writeWhole "$tmp"`. Writing or appending the parts one by one makes
+  NFS wait for the server every few kilobytes
+* `CHECK` and `REBUILD` do read everything, as finding what is wrong is their job
+
 ## Concurrency
 
 Several runs, browser tabs and machines may use one library at once, each with
