@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1775 tests (1221 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1776 tests (1222 BATS, 554 browser), 0 without a requirement tag. Requirements 90/90 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -35,7 +35,7 @@ None.
 | REQ-08 | Handling issues and problems during image processing | 120 | album 1, audioFields 1, copy 9, fetch 4, fields 2, folder 5, ingest 24, manifest 30, preview 3, replace 39, sil 2 |
 | REQ-09 | Library maintenance | 62 | audioLoad 2, crop 1, dupes 1, maintain 52, pairs 6 |
 | REQ-10 | Git-friendly libraries | 44 | album 4, audio 6, audioLoad 6, copy 1, folder 1, gif 2, index 2, ingest 1, library 3, maintain 2, pairs 2, replace 2, sil 2, utils 3, web 5, webcache 2 |
-| REQ-11 | Changing and removing images | 125 | copy 2, ingest 13, manifest 9, pairs 1, preview 1, replace 4, sil 7, tags 84, utils 1, web/test_keepdupe 1, web/test_treemenu 2 |
+| REQ-11 | Changing and removing images | 126 | copy 2, ingest 13, manifest 9, pairs 1, preview 1, replace 4, sil 7, tags 85, utils 1, web/test_keepdupe 1, web/test_treemenu 2 |
 | REQ-12 | One run at a time | 24 | copy 1, crop 1, dupes 1, folder 1, index 2, library 12, preview 1, sil 5 |
 | REQ-13 | File permissions | 14 | crop 1, gif 1, index 2, maintain 2, pairs 1, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 46 | copy 42, fields 1, pairs 1, preview 1, tags 1 |
@@ -47,7 +47,7 @@ None.
 | REQ-20 | Finding duplicates | 78 | crop 23, dupes 30, pairs 25 |
 | REQ-21 | Matching crops | 23 | crop 23 |
 | TAG-01 | Tagging | 27 | sil 2, tags 25 |
-| TAG-02 | Date tags | 16 | dupes 1, ingest 3, maintain 2, replace 3, tags 7 |
+| TAG-02 | Date tags | 17 | dupes 1, ingest 3, maintain 2, replace 3, tags 8 |
 | TAG-03 | Untagged images and tag names | 24 | copy 1, dupes 1, fields 2, ingest 4, replace 2, tags 13, web/test_menu 1 |
 | TAG-04 | Extracted tags | 17 | audioFields 1, dupes 1, fields 14, folder 1 |
 | TAG-05 | Audio tag fields | 13 | audioFields 13 |

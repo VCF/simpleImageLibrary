@@ -442,6 +442,21 @@ storeOn() {
   dayLinksCorrect
 }
 
+# bats test_tags=TAG-02
+@test "an image named like a link between days keeps its date tag" {
+  local other day="lib/tags/Date/2026/2026-01-02"
+  storeImage "$PROJECT_ROOT/test/data/images/animated.gif" other
+  nameSet "$hash" "next-door cat"
+  _silToday=2026-01-02 dateTagImage "$hash" 2> /dev/null
+  _silToday=2026-01-03 dateTagImage "$other" 2> /dev/null
+  assert_link_exists "$day/next-door cat.png"
+  assert_link_exists "$day/next-2026-01-03"
+  dayLinksCorrect
+  relinkDays
+  pruneTagFolder "$(realpath "$day")"
+  assert_link_exists "$day/next-door cat.png"
+}
+
 # --- LINK ------------------------------------------------------------
 # bats file_tags=REQ-11
 

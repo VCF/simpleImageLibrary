@@ -59,6 +59,11 @@ See these documents for more detail:
 * WebSIL: Reset filters also returns the sort to Newest. Run `BUILDWEB` to update
   the page ([WEB-12])
 
+### Fixed
+
+* An image whose name starts with `next-` or `previous-`, eg `next-door cat`, no
+  longer loses its date tag when another day is added or removed ([TAG-02])
+
 ### Internal
 
 * Requirements for finding duplicates already in a library, matching crops, and
@@ -881,6 +886,7 @@ The initial release.
 [REQ-20]: docs/requirements.md#req-20
 [REQ-21]: docs/requirements.md#req-21
 [TECH-01]: docs/requirements.md#tech-01
+[TAG-02]: docs/requirements.md#tag-02
 [TAG-06]: docs/requirements.md#tag-06
 [TAG-07]: docs/requirements.md#tag-07
 [TECH-02]: docs/requirements.md#tech-02

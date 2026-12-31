@@ -40,6 +40,11 @@ declare -g _silTagsAdded=0 _silTagsRemoved=0
 ## folder from being pruned. Tag levels may not start with it (parseTags)
 declare -g _silSeeAlsoPrefix="See also - "
 
+## Name patterns (for find) of the links between neighbouring days (TAG-02).
+## The whole date is matched, as an image may be named eg 'next-door cat'
+declare -g _silNextDay='next-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+declare -g _silPreviousDay='previous-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+
 ## Marker in a library's .tmp folder that its tag tree has been cleaned
 ## (CLEANTREE) and kept clean since; see syncCleanTree
 declare -g _silCleanTreeFile="cleantree"
@@ -315,14 +320,16 @@ function dateDayFolders {
 #######################################
 # Link two day folders as neighbours: <earlier>/next-<later> and
 # <later>/previous-<earlier>, replacing any next/previous links they had.
+# Globals:
+#   _silNextDay, _silPreviousDay
 # Arguments:
 #   $1 - Earlier day folder
 #   $2 - Later day folder
 #######################################
 function linkDays {
     local a="$1" b="$2"
-    find "$a" -maxdepth 1 -type l -name 'next-*' -delete
-    find "$b" -maxdepth 1 -type l -name 'previous-*' -delete
+    find "$a" -maxdepth 1 -type l -name "$_silNextDay" -delete
+    find "$b" -maxdepth 1 -type l -name "$_silPreviousDay" -delete
     ln -s -- "$(relativePath "$a" "$b")" "$a/next-$(basename -- "$b")"
     ln -s -- "$(relativePath "$b" "$a")" "$b/previous-$(basename -- "$a")"
 }
@@ -428,13 +435,15 @@ function dateIfUndated {
 
 #######################################
 # The next/previous links the day folders actually have.
+# Globals:
+#   SIL_LIBRARY, _silDateTag, _silNextDay, _silPreviousDay
 # Outputs:
 #   One "<link path> <target>" line per link to STDOUT
 #######################################
 function actualDayLinks {
     [[ -d "$SIL_LIBRARY/tags/$_silDateTag" ]] || return 0
     find "$(realpath -- "$SIL_LIBRARY/tags/$_silDateTag")" -mindepth 3 -maxdepth 3 \
-        -type l \( -name 'next-*' -o -name 'previous-*' \) -printf '%p %l\n'
+        -type l \( -name "$_silNextDay" -o -name "$_silPreviousDay" \) -printf '%p %l\n'
 }
 
 #######################################
@@ -450,12 +459,12 @@ function dayLinksCorrect {
 #######################################
 # Remake every next/previous link between day folders.
 # Globals:
-#   SIL_LIBRARY, _silDateTag
+#   SIL_LIBRARY, _silDateTag, _silNextDay, _silPreviousDay
 #######################################
 function relinkDays {
     local prev="" d
     while IFS= read -r d; do
-        find "$d" -maxdepth 1 -type l \( -name 'next-*' -o -name 'previous-*' \) -delete
+        find "$d" -maxdepth 1 -type l \( -name "$_silNextDay" -o -name "$_silPreviousDay" \) -delete
     done < <(dateDayFolders)
     while IFS= read -r d; do
         [[ -n "$prev" ]] && linkDays "$prev" "$d"
@@ -727,7 +736,7 @@ function isDayFolder {
 # Test whether a tag folder is empty but for links that keep no folder:
 # "see also" links (SEEALSO) and, in a day folder, its next/previous links.
 # Globals:
-#   _silSeeAlsoPrefix
+#   _silSeeAlsoPrefix, _silNextDay, _silPreviousDay
 # Arguments:
 #   $1 - Tag folder (physical path)
 # Returns:
@@ -735,7 +744,7 @@ function isDayFolder {
 #######################################
 function isTagFolderEmpty {
     local -a ignore=(-name "$_silSeeAlsoPrefix*")
-    isDayFolder "$1" && ignore=(-name 'next-*' -o -name 'previous-*')
+    isDayFolder "$1" && ignore=(-name "$_silNextDay" -o -name "$_silPreviousDay")
     [[ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! \( -type l \( "${ignore[@]}" \) \) -print -quit)" ]]
 }
 
@@ -773,7 +782,7 @@ function tagFolderLinks {
 # The tree is only searched for links once a folder is found to be empty, and
 # once however many are: give all the folders of an operation in one call.
 # Globals:
-#   SIL_LIBRARY, _silSeeAlsoPrefix
+#   SIL_LIBRARY, _silSeeAlsoPrefix, _silNextDay, _silPreviousDay
 # Arguments:
 #   $@ - Tag folders (physical paths)
 #######################################
@@ -799,7 +808,7 @@ function pruneTagFolder {
             grep -qxF -- "$dir" <<< "$targets" && break
             isDayFolder "$dir" && relink=1
             find "$dir" -mindepth 1 -maxdepth 1 -type l \( -name "$_silSeeAlsoPrefix*" \
-                -o -name 'next-*' -o -name 'previous-*' \) -delete
+                -o -name "$_silNextDay" -o -name "$_silPreviousDay" \) -delete
             rmdir -- "$dir" 2> /dev/null || break
             removed=1
             dir="$(dirname -- "$dir")"
