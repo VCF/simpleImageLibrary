@@ -27,6 +27,28 @@ declare -gA _silManifestBlocked=(
 declare -gA _silManifestBase=()
 
 #######################################
+# Whether a manifest line only gives another name by hash, so that the names
+# waiting (namesBatchApply) can go on waiting: a NAME, or a hash with a NAME
+# before it. REFETCH of a hash may replace the image, so isn't one.
+# Globals:
+#   _silNameNextSet, SIL_REFETCH
+# Arguments:
+#   $1 - Manifest line, trimmed
+#   $2 - Folder that relative paths are relative to
+# Returns:
+#   0 if it does, 1 otherwise
+#######################################
+function nameLineFollows {
+    local _
+    quotedNameLine "$1" _ && return 0
+    if isParamToken "$1"; then
+        [[ "$(paramCanonical "$(trim "${1%%=*}")")" == NAME ]]
+        return
+    fi
+    (( _silNameNextSet )) && ! flagIsSet REFETCH && [[ "$(uriKind "$1" "$2")" == hash ]]
+}
+
+#######################################
 # Process a manifest (REQ-06). Parameter lines change settings for the
 # URIs after them; every other line is a URI. Relative paths are
 # relative to the manifest's folder. Unless the command line names a
@@ -43,7 +65,9 @@ declare -gA _silManifestBase=()
 # FILEFOLDER, IMAGEFOLDER and VIDEOFOLDER likewise load a folder tree
 # (folderLoad, REQ-18).
 # NAME, or a line in quotes ("Duck"), names the next image only (REQ-16),
-# or every file of the next folder tree (REQ-18).
+# or every file of the next folder tree (REQ-18). Names given by hash on
+# consecutive lines are recorded together, before any other line is carried
+# out (nameLineFollows, namesBatchApply).
 # STOPSIL ends the manifest at its line, leaving the remaining lines unread.
 # PREVIEW does too, writing them to <manifest>.preview (manifestPreview,
 # REQ-18). If nothing was carried out before it, earlier logs are kept.
@@ -63,7 +87,7 @@ declare -gA _silManifestBase=()
 # A manifest can't name another manifest: only the command line runs
 # them, so a .txt line here is a URI like any other (NOTIMAGE).
 # Globals:
-#   SIL_<NAME> (changed, then restored); sets _silHaltHook
+#   SIL_<NAME> (changed, then restored); sets _silHaltHook, _silNameBatching
 # Arguments:
 #   $1 - Manifest path
 # Outputs:
@@ -96,6 +120,7 @@ function parseManifest {
         syncCleanTree || rv=1
     fi
     saveParams _silManifestBase
+    _silNameBatching=1
 
     # shellcheck disable=SC2094  # PREVIEW writes <manifest>.preview instead
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -104,6 +129,10 @@ function parseManifest {
         ## containing '#' survive
         line="$(trim "$line")"
         [[ -z "$line" || "$line" == \#* ]] && continue
+
+        if (( ${#_silNamesBatch[@]} )) && ! nameLineFollows "$line" "$base"; then
+            namesBatchApply || rv=1
+        fi
 
         ## "Duck in a Tuxedo": shorthand for NAME (REQ-16)
         if quotedNameLine "$line" value; then
@@ -351,6 +380,8 @@ function parseManifest {
         fi
     done < "$path"
 
+    namesBatchApply || rv=1
+    _silNameBatching=0
     nameNextDrop "no image follows it" || rv=1
     if [[ -n "$artFrom" && -n "${SIL_ALBUMART:-}" ]]; then
         msgWarn "[!] ALBUMART '$SIL_ALBUMART' ($artFrom) ignored: no ALBUMFOLDER follows it"

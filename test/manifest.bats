@@ -943,7 +943,140 @@ LIST
   printf 'NAME=\n%s\n' "$PLASMA" > "my work/m.txt"
   run parseManifest "my work/m.txt"
   assert_success
-  assert_output --partial "Name removed: 'Rex'"
+  assert_output --partial "Name to be removed: 'Rex'"
+  run nameOf "$PLASMA"
+  assert_failure
+}
+
+## Store the two images and give each a tag and a name with spaces, then
+## count writes of the names file and renamings of links, in counts.txt
+namedPair() {
+  spacedWork
+  printf 'TAG=Big Pets\n"Old  dog"\nDog photo.png\n"Spin"\nSpinning  thing.gif\n' \
+    > "my work/first.txt"
+  parseManifest "my work/first.txt" 2> /dev/null
+  : > counts.txt
+  eval "realWrite() $(declare -f namesWrite | tail -n +2)"
+  eval "realRelink() $(declare -f nameRelinkImages | tail -n +2)"
+  # shellcheck disable=SC2317 # called by the code under test
+  namesWrite() { echo write >> counts.txt; realWrite; }
+  # shellcheck disable=SC2317
+  nameRelinkImages() { echo relink >> counts.txt; realRelink "$@"; }
+}
+
+@test "names given by hash on consecutive lines are recorded together" {
+  namedPair
+  cat > "my work/m.txt" <<LIST
+# Names
+NAME=Big Duck
+$PLASMA
+
+"big duck"
+# A comment or blank line doesn't part them
+${ANIM:0:8}
+LIST
+  run parseManifest "my work/m.txt"
+  assert_success
+  assert_output --partial "To be named: 'Big Duck' (was 'Old dog') (via line 2)"
+  assert_output --partial "Recorded 2 name changes"
+  assert_equal "$(< counts.txt)" $'write\nrelink'
+  assert_link_exists "lib/tags/Big Pets/big duck~1.gif"
+  assert_link_exists "lib/tags/Big Pets/Big Duck~2.png"
+  run misnamedTagLinks
+  assert_output ""
+}
+
+@test "an image named twice on consecutive lines takes the last name" {
+  namedPair
+  printf '"One"\n%s\n"Two"\n%s\n"Two"\n%s\nNAME=\n%s\n' \
+    "$PLASMA" "$PLASMA" "$PLASMA" "$ANIM" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_success
+  assert_output --partial "To be named: 'Two' (was 'One')"
+  assert_output --partial "Name: 'Two' (existing exact name)"
+  assert_output --partial "Name to be removed: 'Spin'"
+  assert_output --partial "Recorded 2 name changes"
+  assert_link_exists "lib/tags/Big Pets/Two.png"
+  assert_link_exists "lib/tags/Big Pets/$ANIM.gif"
+  ## Back to the name it has on disk
+  printf '"One"\n%s\n"Two"\n%s\n' "$PLASMA" "$PLASMA" > "my work/m.txt"
+  parseManifest "my work/m.txt" 2> /dev/null
+  assert_equal "$(nameOf "$PLASMA")" "Two"
+}
+
+@test "names waiting are recorded before a line that does something else" {
+  local line
+  namedPair
+  # shellcheck disable=SC2317
+  namesBatchApply() {
+    (( ! ${#_silNamesBatch[@]} )) || echo "recorded before line $lineNum" >> order.txt
+    _silNamesBatch=()
+  }
+  for line in "TAG=Other" "$ANIM" "Dog photo.png" "MAKEGIF=$ANIM" "STOPSIL" \
+    "COPY=$TEST_SANDBOX/no lib" "PREVIEW"; do
+    : > order.txt
+    printf '"New dog"\n%s\n%s\n' "$PLASMA" "$line" > "my work/m.txt"
+    parseManifest "my work/m.txt" 2> /dev/null || :
+    assert_equal "$line: $(< order.txt)" "$line: recorded before line 3"
+  done
+}
+
+@test "with REFETCH, a name given by hash isn't left waiting" {
+  namedPair
+  printf 'REFETCH=on\n"New dog"\n%s\n"New spin"\n%s\n' "$PLASMA" "$ANIM" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  refute_output --partial "To be named"
+  assert_output --partial "Named: 'New dog' (was 'Old dog')"
+}
+
+@test "a line that fails among the names doesn't part them, and is logged with its own" {
+  namedPair
+  printf '"New dog"\n%s\n"Nobody"\n0123456789\n"New spin"\n%s\n' "$PLASMA" "$ANIM" \
+    > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "Recorded 2 name changes"
+  assert_equal "$(< counts.txt)" $'write\nrelink'
+  run grep -A1 '^NAME=' "my work/m.txt.err"
+  assert_output $'NAME=Nobody\n0123456789'
+}
+
+@test "names waiting that can't be recorded are a failure" {
+  namedPair
+  # shellcheck disable=SC2317
+  namesWrite() { return 1; }
+  printf '"New dog"\n%s\n' "$PLASMA" > "my work/m.txt"
+  run parseManifest "my work/m.txt"
+  assert_failure
+  assert_output --partial "Could not record 1 name change in $SIL_LIBRARY/images/names.txt"
+  refute_output --partial "Recorded"
+  run nameOf "$PLASMA"
+  assert_output "Old dog"
+}
+
+@test "Ctrl-C while a manifest gives names records those it had reached" {
+  local i status=0
+  namedPair
+  printf '"New dog"\n%s\n' "$PLASMA" > "my work/m.txt"
+  for (( i = 0; i < 300; i++ )); do
+    printf '"Spin %s"\n%s\n' "$i" "$ANIM"
+  done >> "my work/m.txt"
+  ## Job control gives sil its own process group, to be interrupted as a
+  ## terminal would
+  # shellcheck disable=SC2016 # Expanded by the inner bash
+  timeout 60 bash -c '
+    set -m
+    "$1" "LIBRARY=$2" "$3" > screen.txt 2>&1 &
+    until grep -qF "(via line 5)" screen.txt; do sleep 0.05; done
+    kill -INT -- "-$!"
+    wait "$!"' - "$PROJECT_ROOT/sil" "$SIL_LIBRARY" "my work/m.txt" || status=$?
+  assert_equal "$status" 130
+  run cat screen.txt
+  assert_output --partial "Recorded 2 name changes"
+  refute_output --partial "Done:"
+  assert_link_exists "lib/tags/Big Pets/New dog.png"
+  run misnamedTagLinks
+  assert_output ""
 }
 
 @test "NAME isn't echoed or restored as a setting" {

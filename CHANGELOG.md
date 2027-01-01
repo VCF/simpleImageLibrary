@@ -31,6 +31,11 @@ Not released: a version tag only.
   `VIDEOFOLDER`) adds its name changes to the same review. A file already stored
   under another name used to keep it with only a note. With `HEADLESS`, each is
   now a `NEEDSANSWER` failure, as for a single file ([REQ-18], [REQ-23])
+* Names given by hash on consecutive lines of a manifest, as WebSIL writes them,
+  are recorded together, rather than renaming the links of every image sharing
+  the name at each line. Giving 200 images one name took 112 seconds in a test,
+  and now takes 13. They are recorded before any line that does something else,
+  and if the run halts or is interrupted ([REQ-16])
 * Messages are worded for the number in them, in SIL and WebSIL: `1 image`, not
   `1 images` or `1 image(s)`
 

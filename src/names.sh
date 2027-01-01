@@ -57,8 +57,20 @@ declare -ga _silTitleHashes=() _silTitleLibs=() _silTitles=() _silTitleOthers=()
 declare -gA _silTitleAt=()
 
 ## How processURI found the image, for applyName: 'set' (by hash, or newly
-## stored) or 'ask' (already stored, found by URL or file)
+## stored), 'batch' (by hash, in a manifest) or 'ask' (already stored, found
+## by URL or file)
 declare -g _silNameMode="ask"
+
+## While a manifest is read, _silNameBatching is 1, and names given by hash on
+## consecutive lines wait here, by hash, to be recorded together
+## (namesBatchApply, REQ-16); an empty one clears the image's name
+declare -g _silNameBatching=0
+declare -gA _silNamesBatch=()
+
+## The names that namesSetAll has changed, by '=<name>' in lower case, whose
+## sharers' links it has yet to rename. Kept until it finishes, as once the
+## names file is written, a repeat can't tell what the old names were
+declare -gA _silNamesTouched=()
 
 ## While a media folder is loaded with a NAME (REQ-18), _silNameHolding is 1
 ## and the name of each file is held here, by hash, to be given to all at
@@ -447,7 +459,7 @@ function nameSet {
 # numbering changes. With nameSet, each name added to a shared one would
 # rename the links of all those before it. Can be run again if interrupted.
 # Globals:
-#   _silNames
+#   _silNames; _silNamesTouched, cleared once done
 # Arguments:
 #   $1 - Name of an associative array of clean names (cleanName) by image
 #        hash; an empty one clears the image's name
@@ -458,17 +470,16 @@ function nameSet {
 function namesSetAll {
     local LC_ALL=C.UTF-8
     local -n _give="$1"
-    local _hash _name
+    local _hash _name _rv=0
     local -a _affected=()
-    ## Keyed by name, after a '=', as a name may be '@', which bash would take
-    ## as every key
-    local -A _touched=()
     namesLoad
     for _hash in "${!_give[@]}"; do
+        ## Keyed after a '=', as a name may be '@', which bash would take as
+        ## every key
         _name="${_silNames[$_hash]:-}"
-        _touched["=${_name,,}"]=1
+        _silNamesTouched["=${_name,,}"]=1
         _name="${_give[$_hash]}"
-        _touched["=${_name,,}"]=1
+        _silNamesTouched["=${_name,,}"]=1
         if [[ -n "$_name" ]]; then
             _silNames[$_hash]="$_name"
         else
@@ -478,13 +489,16 @@ function namesSetAll {
     if ! namesWrite; then
         ## Those in memory aren't in the file, so are read again when needed
         _silNamesStamp=""
+        _silNamesTouched=()
         return 1
     fi
     for _hash in "${!_silNames[@]}"; do
         _name="${_silNames[$_hash]}"
-        [[ -z "${_touched["=${_name,,}"]:-}" ]] || _affected+=("$_hash")
+        [[ -z "${_silNamesTouched["=${_name,,}"]:-}" ]] || _affected+=("$_hash")
     done
-    nameRelinkImages "${!_give[@]}" "${_affected[@]}" || return 2
+    nameRelinkImages "${!_give[@]}" "${_affected[@]}" || _rv=2
+    _silNamesTouched=()
+    return "$_rv"
 }
 
 #######################################
@@ -836,20 +850,52 @@ function namesHeldApply {
 }
 
 #######################################
+# Record the names waiting from consecutive manifest lines (applyName),
+# together (namesSetAll, REQ-16). Does nothing if none are. Also run by sil.sh
+# as it exits, so that a halted or interrupted manifest keeps the names it had
+# reached. They wait until it finishes, so it can be run again if interrupted
+# itself.
+# Globals:
+#   Clears _silNamesBatch
+# Outputs:
+#   How many were recorded, and problems, to STDERR
+# Returns:
+#   0 on success, 1 if the names file can't be written or a link can't be
+#   renamed
+#######################################
+function namesBatchApply {
+    local n="${#_silNamesBatch[@]}" failed=0
+    (( n )) || return 0
+    msgStatus "  Recording names: $n"
+    namesSetAll _silNamesBatch || failed=$?
+    if (( failed == 1 )); then
+        msgWarn "[!] Could not record $(countOf "$n" "name change") in $(namesFile)
+    Run the manifest's NAME lines again"
+    else
+        msgInfo "  Recorded $(countOf "$n" "name change")"
+    fi
+    _silNamesBatch=()
+    (( ! failed ))
+}
+
+#######################################
 # Apply the NAME taken by this image (nameTake), if any (REQ-16). A name
-# given with a hash, or for a newly stored image, is applied as it is.
+# given with a hash, or for a newly stored image, is applied as it is. One
+# given with a hash in a manifest waits to be recorded with those on the lines
+# after it (namesBatchApply).
 # An image already stored, but found by URL or file (eg a DUPE), keeps a
 # different name it already has, and the change is saved for review
 # (nameConflict).
 # Globals:
-#   _silNameUsed, _silNameUsedFrom; updates _silNameUsedSet, _silNameUnasked
+#   _silNameUsed, _silNameUsedFrom; updates _silNameUsedSet, _silNameUnasked,
+#   _silNamesBatch
 # Arguments:
 #   $1 - Image hash
-#   $2 - 'set' or 'ask', as described above
+#   $2 - 'set', 'batch' or 'ask' (_silNameMode), as described above
 # Outputs:
 #   What was done to STDERR
 # Returns:
-#   0 on success, or if saved for review; 1 if the name or the question
+#   0 on success, or if waiting or saved for review; 1 if the name or the question
 #   could not be recorded; 2 if it can't be asked (HEADLESS), with
 #   _silNameUnasked saying why
 #######################################
@@ -858,6 +904,8 @@ function applyName {
     (( _silNameUsedSet )) || return 0
     via="$(nameVia "$_silNameUsedFrom")"
     old="$(nameOf "$hash")" || old=""
+    ## An earlier line may have named it, with the name still waiting
+    [[ -z "${_silNamesBatch[$hash]+x}" ]] || old="${_silNamesBatch[$hash]}"
     if [[ "$old" == "$new" ]]; then
         if [[ -n "$new" ]]; then
             msgInfo "  Name: '$new' (existing exact name)$via"
@@ -869,6 +917,17 @@ function applyName {
     if [[ "$2" == ask && -n "$old" ]]; then
         nameConflict "$hash" "$old"
         return
+    fi
+    if [[ "$2" == batch ]]; then
+        _silNamesBatch[$hash]="$new"
+        if [[ -z "$new" ]]; then
+            msgInfo "  Name to be removed: '$old'$via"
+        elif [[ -n "$old" ]]; then
+            msgInfo "  To be named: '$new' (was '$old')$via"
+        else
+            msgInfo "  To be named: '$new'$via"
+        fi
+        return 0
     fi
     if ! nameSet "$hash" "$new"; then
         msgWarn "[!] Could not record the name in $(namesFile)"

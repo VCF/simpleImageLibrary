@@ -50,11 +50,11 @@ srcLib "preview"
 ## As the web page records it, without the folders of local paths (WEB-01)
 _silWebCommand="$(webCommandLine "$@")"
 
-## However the run ends, name the files a media folder had loaded (REQ-18),
-## and carry out the answers given in a review of name changes (REQ-23), then
+## However the run ends, record the names a manifest had given by hash
+## (REQ-16), name the files a media folder had loaded (REQ-18), and carry out the answers given in a review of name changes (REQ-23), then
 ## tell the open web page of any library this run changed that its data is out
 ## of date (BUILDWEB)
-trap 'namesHeldApply; nameReviewEnd; stampChangedLibraries' EXIT
+trap 'namesBatchApply; namesHeldApply; nameReviewEnd; stampChangedLibraries' EXIT
 ## Ctrl-C ends the run even if the tool then running handles it itself, which
 ## bash would otherwise take as a reason to go on
 trap 'trap - INT; kill -INT $$' INT

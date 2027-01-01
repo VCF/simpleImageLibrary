@@ -1460,6 +1460,11 @@ name rather than by hash
   one renaming of links. Giving many files one name would otherwise rename the
   links of all those before it each time. They are recorded before any line that
   does something else, and if the run halts or is interrupted
+  * Each line says what its image is to be named, and a line then gives how many
+    were recorded. An image named twice takes the last name
+  * Comments and blank lines don't part them, nor does a hash that isn't stored.
+    A hash with no name before it does, and with `REFETCH`, which may replace
+    the image, each name is recorded at its line
 * Git merges the file by union ([REQ-10](#req-10)). An image named on both sides
   then has two lines; the last counts, and `CHECK` reports it
 * [WEB-29](#web-29): WebSIL shows names, numbers in another color, and queues

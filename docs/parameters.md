@@ -247,6 +247,9 @@ https://example.com/duck.png
 * The image may be given any way a URI can be: a URL, a local file, or a hash,
   or the first 6 or more characters of one (`REQ-03`)
 * `NAME=` (empty), or `""`, removes the image's name
+* Names given by hash on consecutive lines of a manifest are recorded together,
+  before the next line that does something else, or when the run ends, even by
+  `Ctrl-C`. So to name many images quickly, keep their lines together
 * Names don't include a suffix; links add the stored file's, eg
   `tags/Animal/Duck in a Tuxedo.png`
 * Names may contain letters (as in tags), digits, space and `_ - . , + = @ % ^`.

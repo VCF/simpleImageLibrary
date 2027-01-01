@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1824 tests (1270 BATS, 554 browser), 0 without a requirement tag. Requirements 92/92 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1832 tests (1278 BATS, 554 browser), 0 without a requirement tag. Requirements 92/92 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -40,7 +40,7 @@ None.
 | REQ-13 | File permissions | 14 | crop 1, gif 1, index 2, maintain 2, pairs 1, params 3, sil 4 |
 | REQ-14 | Copying and moving images between libraries | 48 | copy 42, fields 1, nameReview 1, pairs 1, preview 1, tagList 1, tags 1 |
 | REQ-15 | Exporting as GIF | 29 | gif 21, index 5, tags 1, web/test_websil 2 |
-| REQ-16 | Image names | 124 | audioFields 3, copy 6, fields 2, folder 12, gif 3, manifest 15, nameReview 1, names 46, preview 5, replace 3, sil 7, tagList 1, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
+| REQ-16 | Image names | 132 | audioFields 3, copy 6, fields 2, folder 12, gif 3, manifest 22, nameReview 1, names 47, preview 5, replace 3, sil 7, tagList 1, web 2, web/test_audio 2, web/test_player 1, web/test_websil 15 |
 | REQ-17 | Automatic names | 27 | audioFields 8, fields 6, folder 1, manifest 1, params 1, replace 10 |
 | REQ-18 | Media folders | 79 | folder 45, nameReview 2, preview 32 |
 | REQ-19 | Auditing past duplicates | 17 | auditDupes 17 |
@@ -125,7 +125,7 @@ None.
 | CHECK | 61 |  |
 | CLEANTREE | 14 |  |
 | CLEANUNDERSCORE | 8 |  |
-| COPY | 51 | CP (2), SILCOPY (15) |
+| COPY | 52 | CP (2), SILCOPY (15) |
 | CROPSCORE | 5 |  |
 | DUPEBY | 10 |  |
 | DUPEPSNR | 14 |  |
@@ -140,16 +140,16 @@ None.
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 49 |  |
 | KEEPLARGER | 25 |  |
-| LIBRARY | 396 |  |
+| LIBRARY | 398 |  |
 | LINK | 68 |  |
-| MAKEGIF | 25 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
+| MAKEGIF | 26 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 30 | MV (1), SILMOVE (7) |
-| NAME | 112 | RENAME (3) |
-| PREVIEW | 42 |  |
+| NAME | 115 | RENAME (3) |
+| PREVIEW | 43 |  |
 | REBUILD | 60 |  |
-| REFETCH | 76 |  |
+| REFETCH | 77 |  |
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
 | REMOVE | 62 |  |
@@ -165,8 +165,8 @@ None.
 | SOURCESTO | 10 |  |
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
-| STOPSIL | 6 | SILSTOP (2) |
-| TAG | 282 | TAGS (8) |
+| STOPSIL | 7 | SILSTOP (2) |
+| TAG | 283 | TAGS (8) |
 | TAGRENAME | 40 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |

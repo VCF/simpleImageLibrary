@@ -653,7 +653,7 @@ $ALB/02  track.flac"
   sed 's/^NAME=.*/NAME=A  song/' "$mf.err" > "$TEST_SANDBOX/My  Rips/short.txt"
   run "$PROJECT_ROOT/sil" HEADLESS "$TEST_SANDBOX/My  Rips/short.txt"
   assert_success
-  assert_output --partial "Named: 'A song'"
+  assert_output --partial "To be named: 'A song'"
   # A failed track has no line of its own for its title, so is listed too
   printf 'LIBRARY=%s\nTAG=Rock/@Nope\nALBUMFOLDER=Get  Nervous\n' "$SIL_LIBRARY" > "$mf"
   "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" REMOVE "$id" 2> /dev/null

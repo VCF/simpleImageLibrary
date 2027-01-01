@@ -822,7 +822,8 @@ function requireImageTools {
 # With REMOVE or UNTAG, the URI must identify an image already stored
 # (knownImage), which is then removed or untagged; nothing is downloaded.
 # A NAME waiting for the next image (nameNextSet) is taken by this one,
-# and applied once it succeeds (applyName, REQ-16), or for a file of a media
+# and applied once it succeeds (applyName, REQ-16), with those on the lines
+# after it for a hash in a manifest (namesBatchApply), or for a file of a media
 # folder held until the folder's end (nameHold, REQ-18); without one, a newly
 # stored image, or a REFETCHED one that has no name, is given its
 # automatic name (applyAutoName, REQ-17). A title too long is listed for a
@@ -900,8 +901,8 @@ function processURI {
 # Process one URI for processURI, which then applies any NAME. A hash,
 # or its first 6 or more characters, selects a stored image.
 # Globals:
-#   As processURI; sets _silNameMode to 'set' for an image selected by
-#   hash or newly stored
+#   As processURI; _silNameBatching; sets _silNameMode to 'set' for an image
+#   selected by hash or newly stored, or 'batch' for a hash in a manifest
 # Arguments:
 #   As processURI
 # Returns:
@@ -939,6 +940,7 @@ function ingestURI {
         if flagIsSet REFETCH && ! flagIsSet REMOVE; then
             refetchStored "$hash"
         else
+            (( ! _silNameBatching )) || _silNameMode="batch"
             updateStored "$hash"
         fi
         return

@@ -375,6 +375,25 @@ $plasma Rex Two"
   assert_output ""
 }
 
+@test "namesSetAll interrupted once the file is written still renumbers the old sharers when repeated" {
+  local -A give
+  tagImage "$trans" "Big Pets"
+  tagImage "$anim" "Big Pets"
+  nameSet "$trans" "Big Duck"
+  nameSet "$anim" "Big Duck"
+  give=([$trans]="Rex")
+  ## Ends before any link is renamed, as Ctrl-C would
+  eval "realRelink() $(declare -f nameRelinkImages | tail -n +2)"
+  # shellcheck disable=SC2317 # called by the code under test
+  nameRelinkImages() { exit 130; }
+  ( trap 'nameRelinkImages() { realRelink "$@"; }; namesSetAll give' EXIT
+    namesSetAll give ) || :
+  run linkNames "$anim"
+  assert_line "Big Pets/Big Duck.gif"
+  run linkNames "$trans"
+  assert_line "Big Pets/Rex.png"
+}
+
 @test "namesRehash keeps a name the new hash already has" {
   nameSet "$plasma" "Old"
   nameSet "$anim" "Kept"
