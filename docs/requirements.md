@@ -160,6 +160,7 @@ unnoticed
 | A library in git, on several machines | Files that merge by line ([REQ-10](#req-10)) |
 | Pairs of similar images | The run's lock, and merging by line ([REQ-20](#req-20)) |
 | The tag link list | Checked against the tags folder at every use, and the run's lock ([REQ-22](#req-22)) |
+| Name changes to review | The run's lock, and applied against the names as they are when answered ([REQ-23](#req-23)) |
 | The crop index | The run's lock. Out of git, and made again when missing or out of date ([REQ-21](#req-21)) |
 | WebSIL's queue and display settings | Reread, change, save ([WEB-48](#web-48)) |
 | WebSIL's recent tags | Nothing: the last tab to add one wins ([WEB-25](#web-25)). Accepted, as only a convenience is lost |
@@ -1451,9 +1452,14 @@ name rather than by hash
   or to every file of a media folder, which has its own rules
   ([REQ-18](#req-18)). A name given with a hash, or for a new image, is applied
   as given; one brought by a URL or file that turns out to be an image already
-  stored, with a different name, is applied only if the user agrees. With
-  `HEADLESS`, it isn't asked: the image keeps its name, as a `NEEDSANSWER`
-  failure ([REQ-08](#req-08))
+  stored, with a different name, is applied only if the user agrees, in a review
+  at the end of the run ([REQ-23](#req-23)). With `HEADLESS`, it isn't asked:
+  the image keeps its name, as a `NEEDSANSWER` failure ([REQ-08](#req-08))
+* Names given by hash on consecutive lines of a manifest, as WebSIL writes them
+  ([WEB-29](#web-29)), are recorded together: one write of the names file, and
+  one renaming of links. Giving many files one name would otherwise rename the
+  links of all those before it each time. They are recorded before any line that
+  does something else, and if the run halts or is interrupted
 * Git merges the file by union ([REQ-10](#req-10)). An image named on both sides
   then has two lines; the last counts, and `CHECK` reports it
 * [WEB-29](#web-29): WebSIL shows names, numbers in another color, and queues
@@ -1597,8 +1603,11 @@ each as if its path had been given:
   that folder only
 * On the command line, `NAME` applies to the folders given, and not to any URI
   given with them, with a warning
-* SIL never asks about a name during a folder load. A file already stored keeps
-  the name it has, with a note, and is given the folder's if it has none
+* New files, and files already stored without a name, are given the folder's
+  name without a question. A file already stored under a different name is a
+  conflict: it keeps its name for now, and the change joins the review at the end
+  of the run ([REQ-23](#req-23)). With `HEADLESS` it is a `NEEDSANSWER` failure,
+  as for a single file ([REQ-16](#req-16))
 * An empty `NAME=` leaves new files without an automatic name
   ([REQ-17](#req-17)). It removes no names
 * With no `NAME`, files are given automatic names as usual
@@ -1678,9 +1687,9 @@ edited and run
 The preview holds, in order:
 
 * A comment header: the manifest, the date, how to run it, and that a title above
-  a file already stored under another name asks before replacing it, where the
-  folder itself would keep the old name. With `HEADLESS` the old name is kept
-  without asking, and the file listed in the error log
+  a file already stored under another name is asked about at the end of the run,
+  as it is for the folder ([REQ-23](#req-23)). With `HEADLESS` the old name is
+  kept without asking, and the file listed in the error log
 * The settings in effect at `PREVIEW`, so that running the preview gives what the
   rest of the manifest would have: `LIBRARY` first, if one is in use, then those
   set by the command line or the lines above. Values from configuration files
@@ -2001,6 +2010,92 @@ the links in it and where they point
   repairs the links as they are on disk ([REQ-09](#req-09))
 * `REMOVE`, `TAG`, `UNTAG`, `NAME`, `COPY`, `MOVE` and `REFETCH` never search the
   whole of `tags/` or `images/` by other means. A test checks this
+
+<a id="req-23"></a>
+# REQ-23 Reviewing name changes
+
+A name brought by a URL or file for an image already stored under a different
+name ([REQ-16](#req-16), [REQ-18](#req-18)) needs the user's agreement. Loads
+don't stop to ask: the questions are kept, and asked together at the end
+
+## Collecting
+
+* When a conflict is found, the image keeps its name, a message says that the
+  new one is to be reviewed, and the load goes on. The file's outcome, tags and
+  logs are as they would be without the `NAME`
+* No question is kept for a name given by hash, the name the image already has, or
+  an image with no name. An empty `NAME`, which asks to remove the name, is kept
+  for a single file, but not for a folder, where it removes none
+* The same name asked for twice for one image is one question. Different names for
+  one image are a question each, in the order they came
+* `LINK` still asks when it is reached ([REQ-11](#req-11)), as what follows may
+  depend on the answer
+
+## Surviving an interruption
+
+* Each question is saved in the library as it is found, before the load goes on,
+  in `.tmp/namesToReview.tsv`: a line with the image's full hash, the new name
+  (maybe empty) and where it was given, separated by tabs. It is flushed to disk,
+  so Ctrl-C, a halt or a power failure loses none already found
+* A line cut short by a power failure is ignored, with a warning
+* A run that ends with questions unasked says how many are saved, and that the
+  next run at a terminal will ask them
+* The next run to use the library at a terminal, whatever it does, says at its
+  start how many are waiting, and asks them in its own review, before its own
+* A question leaves the file only once answered, and if approved, once the new
+  name is recorded. So a power failure during the review can ask again, but
+  never loses an answer unnoticed
+* The file is out of git with the rest of `.tmp` ([REQ-10](#req-10)), so each
+  clone has its own. It is read and written under the run's lock
+  ([REQ-12](#req-12)), which the run keeps while it waits for answers. An older
+  SIL ignores the file and leaves it for a newer one
+
+## The review
+
+* It comes after everything given has been loaded, and before the web page is
+  built by a `BUILDWEB` on the command line ([WEB-01](#web-01)), so the page has
+  the new names. With several libraries in one run, each is reviewed in turn,
+  with its path shown
+* It starts with, where `13` is the number of questions:
+
+  ```
+  13 file name requests conflict with existing file names. Review each below to
+  approve (Y) or reject (N) each name update. (A) will approve all following updates.
+  ```
+
+* Then each is asked in turn, the answer being typed on the line below it:
+
+  ```
+    6f272217313d [Y/N/A]
+    From: Big Dog
+      To: Chonky Dog
+  ```
+
+* If the new name is empty, the last line is `To: (no name; remove existing name)`
+* `Y` approves the change and `N` rejects it, in either case of letter. `A`
+  approves this one and all those after it, without asking again. Anything else
+  asks the same question again
+* `From` is the name as it is then, including changes approved just before. A
+  question is settled without asking, with a note, if the image now has that name,
+  or is no longer in the library. If the image no longer has a name, it is given
+  the new one
+* An image replaced meanwhile (`KEEPLARGER`, `REFETCH`, `REBUILD`) takes its
+  questions with it, to its new hash. `REMOVE` and `MOVE` drop them
+* Approved names are recorded together, as one write of the names file and one
+  renaming of links, when the review ends, however it ends
+* Ctrl-C, or the end of input (Ctrl-D), stops the review: what was answered stands,
+  and the rest stay saved
+* A rejected change isn't a failure, and isn't asked again unless a later load
+  brings it
+
+## With no one to ask
+
+* With `HEADLESS`, a conflict is a `NEEDSANSWER` failure ([REQ-08](#req-08)), not
+  saved for review, as the error log has it. Questions saved by earlier runs are
+  left as they are, with a note of how many
+* With no terminal and no `HEADLESS`, the questions are saved for the next run at a
+  terminal, with a warning, rather than halting the load. That alone isn't a
+  failure
 
 <a id="tag-01"></a>
 # TAG-01 Tagging
@@ -3556,8 +3651,9 @@ The WEB requirements name the page's parts as follows
 * In the grid, right-clicking a selected image targets the whole selection,
   otherwise just that image
 * From top to bottom it holds:
-  * The menu bar ([WEB-43](#web-43)), with the name box ([WEB-26](#web-26))
-    to its right, taking the rest of the line
+  * The menu bar ([WEB-43](#web-43))
+  * The name box ([WEB-26](#web-26)), under a line saying how many images it
+    names, when the menu targets the selection
   * In the Similar sort, `Keep this duplicate version` ([WEB-50](#web-50)), for
     an image shown with others similar to it. Above it, `Not duplicates`
     ([WEB-51](#web-51)), if any of them is still to review
@@ -3610,10 +3706,24 @@ The WEB requirements name the page's parts as follows
 <a id="web-26"></a>
 # WEB-26 Context menu: name
 
-* The name box names the image clicked ([WEB-29](#web-29)), even when the menu
-  targets a selection, as its tooltip then says. It holds the image's name (or
+* The name box names every image the menu targets ([WEB-24](#web-24)): the image
+  clicked, or the selection if that image is in it. It holds the image's name (or
   the queued one) without its number, with the hint "Optional name"
 * It has a row of its own, under the menu bar, as wide as the menu
+* When the menu targets the selection:
+  * Above the box is `Update name for 12 selected images` (`1 selected image`)
+  * If every image has the same name, the box holds it, or is empty with the usual
+    hint if none has one. Changing it renames them all, and emptying it removes
+    the name from them all
+  * If names differ, the box is empty, with the hint `3 distinct titles in
+    selection`. No name counts as one of them, and case counts. Left empty, it
+    changes nothing, even on Enter: only text typed names the images, so closing
+    the menu can't wipe their names. The selection bar can clear them
+    ([WEB-31](#web-31))
+  * Queued names count as the images' names
+  * The selection is kept afterwards
+  * `Keep this duplicate version` ([WEB-50](#web-50)) gives a name typed there
+    only to the image kept
 * Enter queues the name and closes the menu; a name refused leaves it open
 * A name typed there is queued however the menu closes, except by Escape, which
   discards it
@@ -3772,6 +3882,8 @@ The WEB requirements name the page's parts as follows
   `REMAP=Animal/Bunny -> Animal/Rabbit`
 * Each tag is listed once however many of its names match, and a source typed in
   full is not offered as a new tag
+* In the selection bar, text starting with `"` or `'` is a title, not a tag: the
+  list then holds one entry, which sets or clears it ([WEB-31](#web-31))
 * In the tag boxes, an `@` at a field start lists the supported fields, and
   text holding `@` or `|` is offered as a field tag ([WEB-33](#web-33))
 
@@ -3781,6 +3893,11 @@ The WEB requirements name the page's parts as follows
 * An image's name ([REQ-16](#req-16)) is queued from the info line
   ([WEB-05](#web-05)) or the context menu ([WEB-26](#web-26)). Both edit the
   name without its number
+* One name is given to many images at once, or removed from them, with the context
+  menu or the selection bar ([WEB-31](#web-31)). It queues a name for each image,
+  as if each had been named alone, leaving out those that already have it, and the
+  toast gives the number changed. SIL numbers names that are shared
+  ([REQ-16](#req-16))
 * Name boxes hold only the characters SIL allows in names: letters, as in tags
   ([TAG-03](#tag-03)), digits, space and `_ - . , + = @ % ^`. Others typed are
   dropped; pasted text has each run of them replaced by a space, and runs of
@@ -3830,6 +3947,11 @@ The WEB requirements name the page's parts as follows
   actions here change it
 * The selection isn't kept: a reload clears it
 * The selection bar holds, from left to right:
+  * A `?` button, which shows or hides the selection bar's help, as the filter
+    box's does ([WEB-19](#web-19)): adding and removing tags, new tags, field tags
+    and operation tags; setting and clearing titles; what Add, Remove and the
+    other buttons do; and how to leave the mode. Escape or a click elsewhere
+    closes it. Only one of the two helps is open at a time
   * The number selected, with a tooltip saying what the bar does and how to
     leave the mode ([WEB-44](#web-44))
   * A tag box, with autocomplete ([WEB-28](#web-28)), new tags, and the
@@ -3840,14 +3962,29 @@ The WEB requirements name the page's parts as follows
   * Add and Remove
   * Select all shown, whose tooltip gives the number; Show only selected; and
     Clear selection
+* The tag box also sets titles, which are the images' names
+  ([WEB-29](#web-29)):
+  * Typing `"` or `'` first offers one entry, `Set title to "foo" for 12 images`,
+    where `foo` is what follows the quote. Characters names can't hold are left
+    out, so a closing quote is optional. With nothing after the quote it is `Clear
+    title for 12 images`
+  * A title SIL would refuse ([WEB-29](#web-29)) shows why in its entry, and can't
+    be picked
+  * Picking the entry adds a chip, `Title: foo` or `Clear title`, told apart from
+    the tags' chips. Nothing is queued until Add. There is one title chip at most:
+    picking another replaces it
+  * Add queues the title with the tags, for every selected image. Text typed but
+    not picked counts, as it does for a tag
+  * Remove, with a title chip or a title typed, queues nothing, and a toast says
+    that titles are set or cleared with Add
 * Add queues adding every tag in the box, and any text typed but not yet picked,
   to every selected image, as one queue entry; Remove queues removing them. Tags
   added join the recent tags ([WEB-25](#web-25))
   * An operation tag is queued after the tags added with it. It can't be
     removed, and only one can be given at once; each is refused with a toast
     saying why
-  * With no tags, or no images selected, a toast says what to do first
-  * Afterwards, a toast says what was queued, and the tags, the selection and
+  * With no tags or title, or no images selected, a toast says what to do first
+  * Afterwards, a toast says what was queued, and the tags, title, selection and
     Show only selected are cleared
 * Select all shown selects every image the filters show, each once
 * Show only selected shows just the selected images that the other filters show
@@ -3864,7 +4001,7 @@ The WEB requirements name the page's parts as follows
   naming it, and each tag tree change as one ([WEB-41](#web-41))
 * With nothing queued, the dialog says how to queue changes: tags with the
   selection bar, operations with the operation tags, names from the context
-  menu or the info line, and tag tree changes from the tree menu
+  menu, the info line or the selection bar, and tag tree changes from the tree menu
   ([WEB-40](#web-40))
 * Otherwise it explains that the page can't change the library, that the changes
   include any from other tabs, and that each tab is to be reloaded once the
@@ -4530,6 +4667,9 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
   them was found too
 * Where the text is in a name is highlighted. When nothing is found, the tree
   says "No tag matches"
+* While the box holds text, an `×` button at its right, tooltip `Clear`, empties it
+  and leaves the keyboard's focus in it, in the gallery and in the full window
+  view ([WEB-46](#web-46))
 * Escape in the box clears it, and a second Escape leaves it. Clearing the
   search puts the branches back as they were open or closed before it began;
   Collapse all and Expand all during a search set what is put back
@@ -4646,7 +4786,7 @@ and points at what ends the mode.
 * With the system's reduced motion setting on, only the colors flash: no dot,
   no spreading ring and no swelling
 * The count has a tooltip, wrapped: `3 images in selection. Specify tags to add
-  or remove on the right, exit select mode using the checkbox icon in the menu
+  or remove, or a title, on the right, exit select mode using the checkbox icon in the menu
   bar above` (`1 image`)
 
 <a id="web-45"></a>
