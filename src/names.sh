@@ -7,6 +7,7 @@
 srcLib "params"
 srcLib "index"
 srcLib "tagList"
+srcLib "nameReview"
 
 ## Separates a shared name from its number in a link name, eg Duck~2.
 ## Names can't contain it, so a numbered link never clashes with a name
@@ -65,7 +66,7 @@ declare -g _silNameMode="ask"
 declare -g _silNameHolding=0
 declare -gA _silNamesHeld=()
 
-## Why applyName left a name undone when it couldn't ask (HEADLESS)
+## Why applyName left a name undone, when it may not be asked (HEADLESS)
 declare -g _silNameUnasked=""
 
 #######################################
@@ -441,22 +442,70 @@ function nameSet {
 }
 
 #######################################
+# Set or clear the names of many stored images at once: one write of the
+# names file, then one renaming of links, including those of images whose
+# numbering changes. With nameSet, each name added to a shared one would
+# rename the links of all those before it. Can be run again if interrupted.
+# Globals:
+#   _silNames
+# Arguments:
+#   $1 - Name of an associative array of clean names (cleanName) by image
+#        hash; an empty one clears the image's name
+# Returns:
+#   0 on success, 1 if the names file can't be written, 2 if a link can't be
+#   renamed
+#######################################
+function namesSetAll {
+    local LC_ALL=C.UTF-8
+    local -n _give="$1"
+    local _hash _name
+    local -a _affected=()
+    ## Keyed by name, after a '=', as a name may be '@', which bash would take
+    ## as every key
+    local -A _touched=()
+    namesLoad
+    for _hash in "${!_give[@]}"; do
+        _name="${_silNames[$_hash]:-}"
+        _touched["=${_name,,}"]=1
+        _name="${_give[$_hash]}"
+        _touched["=${_name,,}"]=1
+        if [[ -n "$_name" ]]; then
+            _silNames[$_hash]="$_name"
+        else
+            unset '_silNames[$_hash]'
+        fi
+    done
+    if ! namesWrite; then
+        ## Those in memory aren't in the file, so are read again when needed
+        _silNamesStamp=""
+        return 1
+    fi
+    for _hash in "${!_silNames[@]}"; do
+        _name="${_silNames[$_hash]}"
+        [[ -z "${_touched["=${_name,,}"]:-}" ]] || _affected+=("$_hash")
+    done
+    nameRelinkImages "${!_give[@]}" "${_affected[@]}" || return 2
+}
+
+#######################################
 # Move names to new hashes, for images renamed by REBUILD or replaced
 # (KEEPLARGER, REFETCH). An image that already has a name keeps its own.
 # Links are renamed for any numbering that changes. A name held for an old
-# hash (nameHold) is held for the new one, and a too-long title listed for
-# it (logLongTitle) is listed for the new one.
+# hash (nameHold) is held for the new one, a too-long title listed for
+# it (logLongTitle) is listed for the new one, and name changes saved for
+# review (nameReviewAdd) are asked about the new one.
 # Globals:
 #   Updates _silNamesHeld, _silTitleHashes, _silTitleAt
 # Arguments:
 #   $1 - File of "<old hash> <new hash>" lines
 # Returns:
-#   0 on success, 1 if the names file can't be written or a link can't
-#   be renamed
+#   0 on success, 1 if the names file or the saved name changes can't be
+#   written, or a link can't be renamed
 #######################################
 function namesRehash {
-    local old new name at
+    local old new name at rv=0
     local -a moved=() names=() affected=()
+    nameReviewRehash "$1" || rv=1
     namesLoad
     while read -r old new; do
         at="${_silTitleAt[$old $SIL_LIBRARY]:-}"
@@ -475,12 +524,13 @@ function namesRehash {
         moved+=("$new")
         names+=("$name")
     done < "$1"
-    (( ${#moved[@]} )) || return 0
+    (( ${#moved[@]} )) || return "$rv"
     namesWrite || return 1
     for name in "${names[@]}"; do
         mapfile -t -O "${#affected[@]}" affected < <(nameSharers "$name")
     done
-    nameRelinkImages "${moved[@]}" "${affected[@]}"
+    nameRelinkImages "${moved[@]}" "${affected[@]}" || rv=1
+    return "$rv"
 }
 
 #######################################
@@ -702,14 +752,13 @@ function nameHold {
 }
 
 #######################################
-# Give the held names (nameHold) to their files: one write of the names
-# file, then one renaming of links, as each name added to a shared one
-# changes the numbers of others. Does nothing if none are held. Also run by
+# Give the held names (nameHold) to their files, together (namesSetAll),
+# except any that has a name by now. Does nothing if none are held. Also run by
 # sil.sh as it exits, so that a halted or interrupted folder load names the
 # files it stored. The names are held until it finishes, so it can be run
 # again if interrupted itself.
 # Globals:
-#   _silNames; clears _silNamesHeld, _silNameHolding
+#   Clears _silNamesHeld, _silNameHolding
 # Outputs:
 #   The names given, and problems, to STDERR
 # Returns:
@@ -717,59 +766,56 @@ function nameHold {
 #   renamed
 #######################################
 function namesHeldApply {
-    local LC_ALL=C.UTF-8
-    local hash name rv=0
-    local -a affected=()
+    local hash name failed=0
     local -A count=()
+    # shellcheck disable=SC2034  # Read by namesSetAll, through its name
+    local -A give=()
     _silNameHolding=0
     (( ${#_silNamesHeld[@]} )) || return 0
     msgStatus "  Naming the files loaded: ${#_silNamesHeld[@]}"
     namesLoad
     for hash in "${!_silNamesHeld[@]}"; do
         name="${_silNamesHeld[$hash]}"
-        [[ -n "${_silNames[$hash]:-}" ]] || _silNames[$hash]="$name"
+        # shellcheck disable=SC2034
+        give[$hash]="${_silNames[$hash]:-$name}"
         count[$name]=$(( ${count[$name]:-0} + 1 ))
     done
-    if namesWrite; then
-        for name in "${!count[@]}"; do
-            mapfile -t -O "${#affected[@]}" affected < <(nameSharers "$name")
-        done
-        nameRelinkImages "${!_silNamesHeld[@]}" "${affected[@]}" || rv=1
+    namesSetAll give || failed=$?
+    if (( failed != 1 )); then
         for name in "${!count[@]}"; do
             msgInfo "  Named: '$name' (files: ${count[$name]})"
         done
     else
         msgWarn "[!] Could not record the folder's names in $(namesFile)
     To name its files: load the folder again, with its NAME"
-        ## Those in memory aren't in the file, so are read again when needed
-        _silNamesStamp=""
-        rv=1
     fi
     _silNamesHeld=()
-    return "$rv"
+    (( ! failed ))
 }
 
 #######################################
 # Apply the NAME taken by this image (nameTake), if any (REQ-16). A name
 # given with a hash, or for a newly stored image, is applied as it is.
 # An image already stored, but found by URL or file (eg a DUPE), keeps a
-# different name it already has unless the user agrees to the change
-# (askYesNo).
+# different name it already has, and the change is saved for the user to
+# review at the end of the run (nameReviewAdd, REQ-23). Its NAME is then
+# dropped, so that a retry of the file doesn't bring it again. With
+# HEADLESS, nothing is saved, and it is left to the caller to report.
 # Globals:
-#   _silNameUsed, _silNameUsedSet, _silNameUsedFrom
+#   SIL_HEADLESS, _silNameUsed, _silNameUsedFrom; updates _silNameUsedSet,
+#   _silNameUnasked
 # Arguments:
 #   $1 - Image hash
 #   $2 - 'set' or 'ask', as described above
 # Outputs:
 #   What was done to STDERR
 # Returns:
-#   0 on success, or if the user keeps the old name; 1 if the name
-#   could not be recorded; 2 if it wasn't asked (HEADLESS), with
-#   _silNameUnasked saying why; halts (msgError) if it must ask and has
-#   no terminal, without HEADLESS
+#   0 on success, or if saved for review; 1 if the name or the question
+#   could not be recorded; 2 if it can't be asked (HEADLESS), with
+#   _silNameUnasked saying why
 #######################################
 function applyName {
-    local hash="$1" new="$_silNameUsed" old question answer=0 via
+    local hash="$1" new="$_silNameUsed" old via
     (( _silNameUsedSet )) || return 0
     via="$(nameVia "$_silNameUsedFrom")"
     old="$(nameOf "$hash")" || old=""
@@ -782,23 +828,22 @@ function applyName {
         return 0
     fi
     if [[ "$2" == ask && -n "$old" ]]; then
-        if [[ -n "$new" ]]; then
-            question="  ${hash:0:12} is already in the library, named '$old'.
-  This file brings the name '$new'. Rename it from '$old' to '$new'?"
-        else
-            question="  ${hash:0:12} is already in the library, named '$old'.
-  The NAME given for it is empty. Remove the name '$old'?"
-        fi
-        askYesNo "$question" || answer=$?
-        if (( answer == 2 )); then
+        if flagIsSet HEADLESS; then
             _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to rename it '$new'"
             [[ -n "$new" ]] || _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to remove it"
             return 2
         fi
-        if (( answer )); then
-            msgInfo "  Name kept: '$old'$via"
-            return 0
+        if ! nameReviewAdd "$hash" "$new" "$_silNameUsedFrom"; then
+            msgWarn "[!] Name kept: '$old'. Could not save the change to '$new' for review in $(nameReviewFile)"
+            return 1
         fi
+        if [[ -n "$new" ]]; then
+            msgNote "[i] Name kept: '$old'. To be reviewed: '$new'$via"
+        else
+            msgNote "[i] Name kept: '$old'. To be reviewed: removing it$via"
+        fi
+        _silNameUsedSet=0
+        return 0
     fi
     if ! nameSet "$hash" "$new"; then
         msgWarn "[!] Could not record the name in $(namesFile)"

@@ -1071,7 +1071,7 @@ function askYesNo {
 $1"
         return 2
     fi
-    if ! { : < /dev/tty; } 2> /dev/null; then
+    if ! hasTerminal; then
         msgError "[!] SIL needs an answer, but has no terminal to ask at:
     $1
     Run sil from a terminal, or set HEADLESS to leave such things undone
@@ -2094,7 +2094,8 @@ function remapAdd {
 
 #######################################
 # Remove a stored image from the library (REMOVE): the image file, every
-# tag link to it (including its date tag), its name, its pairs (REQ-20), and
+# tag link to it (including its date tag), its name, any changes to its name
+# waiting for review (REQ-23), its pairs (REQ-20), and
 # its lines in the fingerprint index, sources file and images/.gitignore
 # (REQ-10). Folders left empty are removed.
 # The file goes first, so if it can't be removed, nothing has changed. Any
@@ -2133,6 +2134,6 @@ function removeImage {
     ## Fails, as it should, while the folder holds other images
     rmdir -- "$(dirname -- "$image")" 2> /dev/null || true
     indexRemove "$hash" && { (( ! given )) || sourcesRemove "$hash"; } \
-        && nameSet "$hash" "" && pairsRemove "$hash" && audioIgnoreRemove "$hash" \
+        && nameSet "$hash" "" && nameReviewForget "$hash" && pairsRemove "$hash" && audioIgnoreRemove "$hash" \
         && (( given ))
 }

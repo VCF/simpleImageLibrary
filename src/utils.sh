@@ -278,6 +278,15 @@ function humanSize {
 }
 
 #######################################
+# Test whether there is a terminal to ask the user at, whatever STDIN is.
+# Returns:
+#   0 if there is, 1 otherwise
+#######################################
+function hasTerminal {
+    { : < /dev/tty; } 2> /dev/null
+}
+
+#######################################
 # Ask the person running SIL to choose one of several options, lettered
 # a), b) and so on, waiting for an answer. Asked at the terminal, not on
 # STDIN, which may be a manifest being read. Not asked with HEADLESS, as
@@ -297,7 +306,7 @@ function askChoice {
     local _answer _i
     shift 2
     [[ "${SIL_HEADLESS:-0}" == 1 ]] && return 1
-    { : < /dev/tty; } 2> /dev/null || return 1
+    hasTerminal || return 1
     while true; do
         printf '%s\n' "$_question" > /dev/tty
         for (( _i = 0; _i < $# && _i < 26; _i++ )); do

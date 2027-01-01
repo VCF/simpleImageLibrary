@@ -51,9 +51,10 @@ srcLib "preview"
 _silWebCommand="$(webCommandLine "$@")"
 
 ## However the run ends, name the files a media folder had loaded (REQ-18),
-## then tell the open web page of any library this run changed that its data
-## is out of date (BUILDWEB)
-trap 'namesHeldApply; stampChangedLibraries' EXIT
+## and carry out the answers given in a review of name changes (REQ-23), then
+## tell the open web page of any library this run changed that its data is out
+## of date (BUILDWEB)
+trap 'namesHeldApply; nameReviewEnd; stampChangedLibraries' EXIT
 ## Ctrl-C ends the run even if the tool then running handles it itself, which
 ## bash would otherwise take as a reason to go on
 trap 'trap - INT; kill -INT $$' INT
@@ -217,11 +218,14 @@ for param in FILEFOLDER IMAGEFOLDER VIDEOFOLDER; do
 done
 if [[ -n "${SIL_ALBUMFOLDER:-}$folders" ]] && (( ${#_silArgs[@]} == 0 )); then
     outcomeSummary "$started"
+    nameReviewRun || status=1
     flagIsSet BUILDWEB && { buildWeb || status=1; }
     exit "$status"
 fi
 SIL_ALBUMFOLDER=""
 if (( ${#_silArgs[@]} == 0 )); then
+    ## An earlier run may have left some to review
+    nameReviewRun || status=1
     if flagIsSet BUILDWEB; then
         buildWeb || status=1
     elif ! flagIsSet REBUILD && ! flagIsSet CHECK && [[ -z "${SIL_LINK:-}${SIL_SEEALSO:-}${SIL_REMAP:-}${SIL_TAGRENAME:-}${SIL_GITWEB:-}${SIL_MAKEGIF:-}${SIL_FINDDUPES:-}" ]]; then
@@ -244,6 +248,8 @@ for arg in "${_silArgs[@]}"; do
     fi
 done
 outcomeSummary "$started"
+## With everything loaded, and before the page is built, to show the new names
+nameReviewRun || status=1
 ## Last, so the page shows everything this run did. Manifests restore the
 ## library they started from, so this is the command line's library
 if flagIsSet BUILDWEB; then

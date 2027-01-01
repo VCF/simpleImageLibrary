@@ -557,8 +557,8 @@ silAtTerminal() {
   cp "my pics/Dog photo.png" "my pics/Same dog, again.png"
   run silAtTerminal 'n\n' "LIBRARY=my lib" "NAME=New name" "my pics/Same dog, again.png"
   assert_success
-  assert_output --partial "Rename it from 'Old name' to 'New name'? [Y/N]"
-  assert_output --partial "Name kept: 'Old name'"
+  assert_output --partial "[Y/N/A]"
+  assert_output --partial "    To: New name"
   assert_link_exists "my lib/tags/Big Dogs/Old name.png"
   run silAtTerminal 'what\ny\n' "LIBRARY=my lib" "NAME=New name" "my pics/Same dog, again.png"
   assert_success

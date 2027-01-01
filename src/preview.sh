@@ -185,8 +185,8 @@ function previewHeader {
 #   mv -- ${file@Q} review.txt && sil review.txt
 #
 # A title (NAME, or a line in quotes) above a file already stored under another
-# name asks before replacing it, where the folder itself would keep the old
-# name. With a HEADLESS line, the old name is kept without asking, and the file
+# name asks at the end of the run whether to replace it (REQ-23), where the
+# folder itself would keep the old name. With a HEADLESS line, the old name is kept without asking, and the file
 # is listed in the error log.
 
 EOF

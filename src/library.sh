@@ -71,7 +71,8 @@ function clearLeftoverTemp {
 # means nothing. Locks are kept until exit, even after moving to another
 # library, so a manifest can always return to the library it started from.
 # A library with a web page gets a start marker (_silLibraryStart), so its
-# stamp is updated at exit only if the run changed it.
+# stamp is updated at exit only if the run changed it. Any name changes
+# waiting for review in the library are noted (nameReviewUse, REQ-23).
 # Globals:
 #   _silCommandLine; updates _silLibraryLocks, _silLibraryStart; clears
 #   _silHaltHook on refusal
@@ -119,6 +120,8 @@ $(lockHolderText "$lib")"
             "${_silCommandLine:-sil}" > "$lib/.tmp/$_silLockOwnerFile"
     } 2> /dev/null || :
     clearLeftoverTemp "$lib"
+    srcLib "names"
+    nameReviewUse "$lib"
     [[ -d "$lib/web" ]] && markLibraryStart "$lib"
     return 0
 }

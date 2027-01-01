@@ -22,13 +22,6 @@ setup() {
   storeImage "$DATA/transparent.png" trans
   storeImage "$DATA/animated.gif" anim
   storeImage "$DATA/plasma.png" plasma
-  ## Stands in for asking at the terminal: records the question, and
-  ## answers $ANSWER. Called by the code under test, not directly
-  # shellcheck disable=SC2317
-  askYesNo() {
-    printf 'ASKED: %s\n' "$1" >&2
-    [[ "${ANSWER:-}" == y ]]
-  }
 }
 
 teardown() {
@@ -356,6 +349,32 @@ $plasma Rex Two"
   assert_success
 }
 
+@test "namesSetAll gives, changes and clears names together, renumbering those shared" {
+  local -A give
+  tagImage "$trans" Pets
+  tagImage "$anim" Pets
+  tagImage "$plasma" Pets
+  nameSet "$trans" "Duck"
+  nameSet "$anim" "Duck"
+  nameSet "$plasma" "Rex"
+  give=([$trans]="@" [$plasma]="duck")
+  namesSetAll give
+  run linkNames "$trans"
+  assert_line "Pets/@.png"
+  run linkNames "$anim"
+  assert_line "Pets/Duck~1.gif"
+  run linkNames "$plasma"
+  assert_line "Pets/duck~2.png"
+  give=([$plasma]="")
+  namesSetAll give
+  run linkNames "$plasma"
+  assert_line "Pets/$plasma.png"
+  run linkNames "$anim"
+  assert_line "Pets/Duck.gif"
+  run misnamedTagLinks
+  assert_output ""
+}
+
 @test "namesRehash keeps a name the new hash already has" {
   nameSet "$plasma" "Old"
   nameSet "$anim" "Kept"
@@ -403,7 +422,7 @@ spacedLibrary() {
   run processURI "my pics/Dog photo.png"
   assert_success
   assert_output --partial "Named: 'Rex the Dog'"
-  refute_output --partial "ASKED"
+  refute_output --partial "To be reviewed"
   run find "my lib/tags" -type l -name 'Rex the Dog.png'
   assert_equal "${#lines[@]}" 2
   assert_line "my lib/tags/Animal/Big Dog/Rex the Dog.png"
@@ -429,7 +448,7 @@ spacedLibrary() {
   assert_success
   assert_output --partial "[FOUND]"
   assert_output --partial "Named: 'New name' (was 'Old name')"
-  refute_output --partial "ASKED"
+  refute_output --partial "To be reviewed"
 }
 
 @test "a hash in capitals, or whole, selects the image" {
@@ -510,59 +529,48 @@ spacedLibrary() {
   nameNextSet "Rex" "test" 2> /dev/null
   run processURI "my pics/Dog photo.png"
   assert_output --partial "Named: 'Rex'"
-  refute_output --partial "ASKED"
+  refute_output --partial "To be reviewed"
 }
 
-@test "a DUPE bringing a different name asks; no keeps the old name" {
+# bats test_tags=REQ-23
+@test "a DUPE bringing a different name keeps its name, and saves the change for review" {
   spacedLibrary
   nameNextSet "Old name" "test" 2> /dev/null
   processURI "my pics/Dog photo.png" 2> /dev/null
-  nameNextSet "New name" "test" 2> /dev/null
-  ANSWER=n
+  nameNextSet "New name" "my list.txt line 4" 2> /dev/null
   run processURI "my pics/Dog photo.png"
   assert_success
-  assert_output --partial "ASKED:"
-  assert_output --partial "named 'Old name'"
-  assert_output --partial "Rename it from 'Old name' to 'New name'?"
-  assert_output --partial "Name kept: 'Old name'"
+  assert_output --partial "[DUPE]"
+  assert_output --partial "Name kept: 'Old name'. To be reviewed: 'New name' (via line 4)"
   run nameOf "$plasma"
   assert_output "Old name"
+  run cat "my lib/.tmp/namesToReview.tsv"
+  assert_output "$plasma"$'\tNew name\tmy list.txt line 4'
 }
 
-@test "a DUPE bringing a different name asks; yes renames it" {
-  spacedLibrary
-  SIL_TAG="Big Dogs"
-  nameNextSet "Old name" "test" 2> /dev/null
-  processURI "my pics/Dog photo.png" 2> /dev/null
-  nameNextSet "New name" "test" 2> /dev/null
-  ANSWER=y
-  run processURI "my pics/Dog photo.png"
-  assert_output --partial "Named: 'New name' (was 'Old name')"
-  assert_link_exists "my lib/tags/Big Dogs/New name.png"
-  assert_link_not_exists "my lib/tags/Big Dogs/Old name.png"
-}
-
-@test "a DUPE with the same name, whatever the spaces, asks nothing" {
+@test "a DUPE with the same name, whatever the spaces, has nothing to review" {
   spacedLibrary
   nameNextSet "Rex the Dog" "test" 2> /dev/null
   processURI "my pics/Dog photo.png" 2> /dev/null
   nameNextSet " Rex  the Dog" "test" 2> /dev/null
   run processURI "my pics/Dog photo.png"
-  refute_output --partial "ASKED"
+  refute_output --partial "To be reviewed"
   assert_output --partial "Name: 'Rex the Dog' (existing exact name)"
 }
 
-@test "a known source URL bringing an empty NAME asks before removing a name" {
+# bats test_tags=REQ-23
+@test "a known source URL bringing an empty NAME saves the removal of its name for review" {
   spacedLibrary
   processURI "my pics/Dog photo.png" 2> /dev/null
   sourceAdd "$plasma" "https://example.com/a b.png"
   nameSet "$plasma" "Rex"
   nameNextSet "" "test" 2> /dev/null
-  ANSWER=y
   run processURI "https://example.com/a b.png"
+  assert_success
   assert_output --partial "[DUPE]"
-  assert_output --partial "Remove the name 'Rex'?"
-  assert_output --partial "Name removed: 'Rex'"
+  assert_output --partial "Name kept: 'Rex'. To be reviewed: removing it"
+  run cat "my lib/.tmp/namesToReview.tsv"
+  assert_output "$plasma"$'\t\ttest'
 }
 
 @test "NAME is ignored for an image removed, and for one that fails" {
@@ -598,10 +606,9 @@ spacedLibrary() {
 
 # --- HEADLESS ---------------------------------------------------------
 
+# bats test_tags=REQ-23
 @test "with HEADLESS, a DUPE bringing a new name keeps its name, as NEEDSANSWER" {
   spacedLibrary
-  ## The real askYesNo, not the stand-in from setup
-  source "$PROJECT_ROOT/src/tags.sh"
   nameNextSet "Old name" "test" 2> /dev/null
   processURI "my pics/Dog photo.png" 2> /dev/null
   SIL_HEADLESS=1
@@ -611,7 +618,6 @@ spacedLibrary() {
   assert_equal "$status" 1
   run cat err.txt
   assert_output --partial "[DUPE]"
-  assert_output --partial "Not asked, as HEADLESS is set"
   assert_output --partial "[NEEDSANSWER] ${plasma:0:12} is named 'Old name'; not asked whether to rename it 'New name'"
   run nameOf "$plasma"
   assert_output "Old name"
@@ -619,4 +625,6 @@ spacedLibrary() {
   assert_equal "${_silOutcomes[DUPE]:-}" ""
   assert_equal "${_silOutcomes[NEEDSANSWER]}" 1
   assert_equal "${_silOutcomes[ADDED]}" 1
+  ## The error log has it, so it isn't saved for review too
+  assert_not_exists "my lib/.tmp/namesToReview.tsv"
 }

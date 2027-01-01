@@ -271,8 +271,24 @@ NAME=<the title that was too long>
   `Duck~1.png` and `Duck~2.png`
 * A name given with a hash, or for a newly added image, is applied as given.
   For an image already in the library found by URL or file, eg a `DUPE`, a
-  different name replaces the one it has only if you agree: SIL asks at the
-  terminal, as for `LINK`
+  different name replaces the one it has only if you agree. The load doesn't
+  stop to ask: all such changes are reviewed together at its end (`REQ-23`):
+
+```text
+2 file name requests conflict with existing file names. Review each below to
+approve (Y) or reject (N) each name update. (A) will approve all following updates.
+  6f272217313d [Y/N/A]
+  From: Big Dog
+    To: Chonky Dog
+```
+
+  * Type `Y`, `N` or `A`, then Enter, for each. `Ctrl-C` or `Ctrl-D` stops: what
+    you have answered stands, and the rest stay saved
+  * Changes not yet answered are saved in the library, in
+    `.tmp/namesToReview.tsv`, so an interrupted load, or one with no terminal,
+    loses none. The next `sil` to use the library at a terminal asks them,
+    whatever else it does; `sil` with only `LIBRARY` will do
+  * With `HEADLESS`, the change is a failure instead, not saved for review
 * Not applied to an image that is removed (`REMOVE`) or fails. A failed image's
   line in the retry file (`REQ-08`) has its `NAME` before it
 
@@ -1162,8 +1178,8 @@ mv foo.txt.preview review.txt && sil review.txt
 * `NAME`, or a line in quotes, for a folder is repeated above each of its files.
   When removing a file, remove its title too, or it names the next file. This
   includes a title too long to be given, so it can be shortened
-* For a file already stored under another name, running the preview asks before
-  replacing it, where the folder itself would keep the old name. With `HEADLESS`,
+* For a file already stored under another name, running the preview asks, at the
+  end, whether to replace it, where the folder itself would keep the old name. With `HEADLESS`,
   the old name is kept, and the file listed in the error log
 * A folder that can't be loaded keeps its line, after a comment saying why. So
   does every folder while `REMOVE` or `UNTAG` is set
@@ -1724,12 +1740,14 @@ Indicates that `torsocks` should be used to recover a remote URI
 
 Runs SIL without asking any question, eg from a script with no one to answer
 
-* Without `HEADLESS`, SIL asks at the terminal when it needs a yes or no, and
-  halts if there is no terminal. With it, nothing is asked: the question is
-  shown as a warning, and what needed the answer is left undone:
+* Without `HEADLESS`, SIL asks at the terminal when it needs a yes or no. If
+  there is no terminal, a `LINK` halts, and a `NAME` is saved for the next run at
+  one (`REQ-23`). With `HEADLESS`, nothing is asked: what needed the answer is
+  left undone, with a warning:
   * `LINK` of a source tag holding images: nothing is moved or linked
   * A `NAME` for an image already in the library with another name
-    (`REQ-16`): the image keeps its name
+    (`REQ-16`): the image keeps its name. Changes saved for review by earlier
+    runs are left as they are, with a note of how many
 * Each is a `NEEDSANSWER` failure (`REQ-08`). In a manifest, the error log
   lists it (the `LINK` line, or the image with its `NAME`), to retry at a
   terminal

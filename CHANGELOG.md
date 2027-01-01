@@ -14,6 +14,20 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.20.0 - 2027-01-01
+
+Not released: a version tag only.
+
+### Changed
+
+* A load no longer stops to ask each time a URL or file brings a different `NAME`
+  for an image already stored. The image keeps its name, and all such changes are
+  reviewed together at the end of the run: `Y` approves one, `N` rejects it and
+  `A` approves all that follow. They are saved in the library as they are found,
+  so if the run is interrupted, or has no terminal to ask at, the next `sil` at a
+  terminal asks them. With no terminal, the load used to halt. `HEADLESS` is as
+  before ([REQ-23], [REQ-16])
+
 ## 2.19.0 - 2026-12-31
 
 Not released: a version tag only.
@@ -897,6 +911,7 @@ The initial release.
 [REQ-20]: docs/requirements.md#req-20
 [REQ-21]: docs/requirements.md#req-21
 [REQ-22]: docs/requirements.md#req-22
+[REQ-23]: docs/requirements.md#req-23
 [TECH-01]: docs/requirements.md#tech-01
 [TAG-02]: docs/requirements.md#tag-02
 [TAG-06]: docs/requirements.md#tag-06
