@@ -278,10 +278,14 @@ def test_add_says_what_to_do_first(page):
     opened(page)
     page.el("#selectBtn").click()
     page.el("#addTagsBtn").click()
+    toast_says(page, "Type a tag or title first")
+    page.el("#untagBtn").click()
     toast_says(page, "Type a tag first")
     type_tags(page, typed="Some tag")
     page.el("#addTagsBtn").click()
     toast_says(page, "Select some images first")
+    # What was typed stays, as a chip
+    assert type_tags(page) == [["Some tag", "chip new"]]
     assert pending_manifest(page) == []
 
 

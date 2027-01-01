@@ -177,7 +177,27 @@
     </table>
   </div>
 
+  <div id="selHelp" class="keyhelp" role="dialog" aria-label="Selection bar help" hidden>
+    <table>
+      <tr><th>Selecting</th><td>Click files to select or unselect them, Shift+click for a range. Changing the filters keeps the selection, and files no longer shown are changed too</td></tr>
+      <tr><th>Tags</th><td>Type in the box and pick from the list. Each tag picked waits in the box, where its × drops it, until Add or Remove. Text typed but not picked counts too</td></tr>
+      <tr><th>New tag</th><td>Text matching no tag is offered as a new tag. A / starts a level below, eg Animal/Dog</td></tr>
+      <tr><th>@Field</th><td>A field tag, filled in by SIL from each file. Type @ to list the fields</td></tr>
+      <tr><th>SILCOPY etc</th><td>Operation tags: Add queues SIL copying, moving, removing, refetching or exporting the files, rather than a tag. Type sil to list them. One at a time</td></tr>
+      <tr><th>"My title</th><td>Start with " or ' to set the title (name) of every selected file. Pick it from the list, then Add. SIL numbers files sharing a title</td></tr>
+      <tr><th>"</th><td>A quote alone clears their titles</td></tr>
+      <tr><th>Add</th><td>Queue adding the tags, and setting or clearing the title. The box and the selection are then cleared</td></tr>
+      <tr><th>Remove</th><td>Queue removing the tags. Titles are cleared with Add instead</td></tr>
+      <tr><th><svg class="i sm"><use href="#i-all"/></svg></th><td>Select all shown: every file the filters show</td></tr>
+      <tr><th><svg class="i sm"><use href="#i-eye"/></svg></th><td>Show only selected, to check them first</td></tr>
+      <tr><th><svg class="i sm"><use href="#i-x"/></svg></th><td>Clear selection, and leave selection mode</td></tr>
+      <tr><th><svg class="i sm"><use href="#i-select"/></svg></th><td>In the toolbar above: leave selection mode, keeping the selection</td></tr>
+      <tr><th>Esc</th><td>Close this help. Otherwise, when not typing, unselect every file and stay in the mode</td></tr>
+    </table>
+  </div>
+
   <div class="selbar" id="selBar" hidden>
+    <button type="button" id="selHelpBtn" class="ib hb" aria-expanded="false" aria-controls="selHelp" data-tip="Selection bar help" aria-label="Selection bar help">?</button>
     <span class="n tipwrap" id="selN" data-tip="0 images in selection"><svg class="i sm"><use href="#i-select"/></svg><span id="selCount"><span id="selNum">0</span> selected</span></span>
     <div class="chipbox search" id="tagBox">
       <span id="tagChips"></span>

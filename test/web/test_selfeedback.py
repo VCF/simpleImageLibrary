@@ -171,8 +171,8 @@ def test_count_tooltip_says_what_the_bar_does(page):
     def tip():
         return page.el("#selN").get_attribute("data-tip")
 
-    rest = (" in selection. Specify tags to add or remove on the right, exit select"
-            " mode using the checkbox icon in the menu bar above")
+    rest = (" in selection. Specify tags to add or remove, or a title, on the right,"
+            " exit select mode using the checkbox icon in the menu bar above")
     assert tip() == "0 images" + rest
     tiles(page)[0].click()
     assert tip() == "1 image" + rest

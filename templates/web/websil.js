@@ -392,6 +392,8 @@
   let lastClicked = -1;
   /** Tags typed in the selection bar, waiting for Add or Remove. */
   let editTags = [];
+  /** @type {?string} Title picked there, waiting for Add: '' clears titles, null for none. */
+  let editTitle = null;
   /**
    * Queued changes, in order. Operations (OP_TAGS) have no tags, and note
    * when they were queued (epoch seconds), to compare with the data's
@@ -1860,6 +1862,9 @@
    *     text with '*' is offered as a pattern, with the images it matches
    * @param {function(TextFilter): void} [opts.onText] - Offer the text typed
    *     as a text filter too (WEB-47), before the tags; called when picked
+   * @param {function(string): void} [opts.onTitle] - Take text starting with
+   *     a quote as a title for the selection (WEB-31), offered alone; called
+   *     with it when picked, '' to clear titles
    * @param {function(): void} [opts.onBackspace] - Empty input and Backspace;
    *     none in tag boxes, so a stray Backspace can't drop a tag picked
    * @param {(Object[]|function(): Object[])} [opts.extra] - Entries offered
@@ -1909,6 +1914,9 @@
     function open() {
       if (opts.off && opts.off()) { close(); return; }
       const raw = input.value;
+      // Before fields, as a title may hold '@'
+      const title = opts.onTitle && typedTitle(raw);
+      if (title) { show([titleItem(title)]); return; }
       const asFields = opts.fields && fieldItems(raw);
       if (asFields) { show(asFields); return; }
       const prefix = raw.match(opts.filter ? /^\s*[!=]*/ : /^!?/)[0];
@@ -1989,13 +1997,14 @@
         name.textContent = (it.negate ? '!' : '') + (it.exact ? '=' : '') + it.label;
         if (it.filter) name.className = 'text';
         const note = document.createElement('span');
+        if (it.title !== undefined) name.className = 'title';
         if (it.isNew) { note.textContent = 'new tag'; note.className = 'alias'; }
         else if (it.fault) { note.textContent = it.fault; note.className = 'alias warn'; }
         else if (it.isField || it.field) { note.textContent = it.note; note.className = 'alias field'; }
         else if (it.note) { note.textContent = it.note; note.className = it.op ? 'alias op' : 'alias'; }
         else if (it.alias) { note.textContent = '→ ' + it.target; note.className = 'alias'; }
         else if (it.from) { note.textContent = '← ' + it.from; note.className = 'alias'; }
-        else { note.textContent = it.count.toLocaleString(); note.className = 'n'; }
+        else if (it.title === undefined) { note.textContent = it.count.toLocaleString(); note.className = 'n'; }
         row.append(name, note);
         row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(i); });
         return row;
@@ -2036,6 +2045,7 @@
       input.value = '';
       close();
       if (it.filter) { opts.onText(it.filter); return; }
+      if (it.title !== undefined) { opts.onTitle(it.title); return; }
       opts.onPick(it.target, !!it.negate, !!it.exact);
     }
 
@@ -2515,7 +2525,8 @@
     $('selBar').hidden = !selecting;
     const n = selected.size.toLocaleString();
     $('selNum').textContent = n;
-    $('selN').dataset.tip = `${n} image${selected.size === 1 ? '' : 's'} in selection. Specify tags to add or remove `
+    if (!selecting && !$('selHelp').hidden) showBarHelp(null);
+    $('selN').dataset.tip = `${countOf(selected.size, 'image')} in selection. Specify tags to add or remove, or a title, `
       + 'on the right, exit select mode using the checkbox icon in the menu bar above';
     $('selAllBtn').dataset.tip = `Select all shown (${matched.length.toLocaleString()})`;
     $('onlySelBtn').setAttribute('aria-pressed', state.onlySelected);
@@ -2987,6 +2998,38 @@
     const bytes = new TextEncoder().encode(name).length;
     if (bytes > NAME_MAX_BYTES) return { name, problem: `it is longer than ${NAME_MAX_BYTES} bytes (${bytes})` };
     return { name };
+  }
+
+  /**
+   * The title typed in the selection bar's tag box: text starting with a
+   * quote (WEB-31). Characters names can't hold are left out, a closing quote
+   * among them. Text of nothing else is refused, rather than taken as
+   * clearing the titles of the whole selection.
+   * @param {string} text - The box's text
+   * @returns {?{name: string, typed: string, problem: (string|undefined)}}
+   *     null when it is no title. name is '' to clear titles; typed is what
+   *     follows the quote
+   */
+  function typedTitle(text) {
+    const m = /^\s*["'](.*)$/s.exec(text);
+    if (!m) return null;
+    const typed = m[1];
+    const { name, problem } = cleanName(nameChars(typed, false));
+    if (!name && /[^\s"']/.test(typed)) return { name, typed, problem: 'nothing in it can be used in a name' };
+    return { name, typed, problem };
+  }
+
+  /**
+   * The autocomplete entry that sets or clears the selected images' titles.
+   * @param {{name: string, typed: string, problem: (string|undefined)}} title -
+   *     As typedTitle gives it
+   * @returns {Object} An entry for attachComplete; its 'fault' stops it
+   *     being picked
+   */
+  function titleItem({ name, typed, problem }) {
+    const words = countWords([...selected]);
+    const label = name || problem ? `Set title to "${name || typed}" for ${words}` : `Clear title for ${words}`;
+    return { label, title: name, fault: problem };
   }
 
   /** What queuedNames last indexed: the queue, and its names by image hash. */
@@ -6142,25 +6185,40 @@
 
   /**
    * Queue the selection bar's tags to be added to, or removed from, the
-   * selected images. Adding an operation tag (OP_TAGS) queues that SIL
+   * selected images, and with Add its title (WEB-31), all in one save. Adding an operation tag (OP_TAGS) queues that SIL
    * operation on them instead, after any tags added with it, for those
    * not already queued for it (WEB-27).
    * A field tag typed but not picked is checked first (WEB-33): one SIL
-   * would refuse queues nothing.
+   * would refuse queues nothing. Nor does a title SIL would refuse, or any
+   * title with Remove.
    * @param {('TAG'|'UNTAG')} op
    * @returns {void}
    */
   function queueChange(op) {
     const text = $('tagInput').value;
-    let typed = cleanTag(text);
-    if (isFieldTag(text)) {
+    const title = typedTitle(text);
+    if (op === 'UNTAG' && (title || editTitle !== null)) {
+      toast('Titles are set or cleared with Add');
+      $('tagInput').focus();
+      return;
+    }
+    if (title?.problem) { toast(`Title not queued: ${title.problem}`, 4000); $('tagInput').focus(); return; }
+    let typed = title ? '' : cleanTag(text);
+    if (title) editTitle = title.name;
+    else if (isFieldTag(text)) {
       const { rule, fault } = parseRule(text);
       if (fault) { toast('Not queued: ' + fault, 4000); $('tagInput').focus(); return; }
       typed = rule;
     }
     if (typed && !editTags.includes(typed)) editTags.push(typed);
     $('tagInput').value = '';
-    if (!editTags.length) { toast('Type a tag first'); $('tagInput').focus(); return; }
+    // Shown as chips at once, in case what follows refuses them
+    renderEditChips();
+    if (!editTags.length && editTitle === null) {
+      toast(op === 'TAG' ? 'Type a tag or title first' : 'Type a tag first');
+      $('tagInput').focus();
+      return;
+    }
     if (!selected.size) { toast('Select some images first'); return; }
     const ops = editTags.filter((t) => OP_TAGS[t]);
     const tags = editTags.filter((t) => !OP_TAGS[t]);
@@ -6177,20 +6235,26 @@
       if (op === 'TAG') noteRecent(tags);
       done.push(`${op === 'TAG' ? 'add' : 'remove'} ${tags.join(', ')}`);
     }
-    let already = '';
+    const titled = editTitle === null ? null : queueTitle(hashes, editTitle);
+    let partly = '';
+    const notes = titled && !titled.queued ? [titled.words] : [];
     if (ops.length) {
       const want = gif ? gif.hashes : hashes;
       const added = queueOp(OP_TAGS[ops[0]].op, want);
       if (added.length) done.push(OP_TAGS[ops[0]].verb.replace('{n} ', ''));
-      if (added.length < want.length) {
-        already = added.length ? ` (${(want.length - added.length).toLocaleString()} already queued for ${ops[0]})`
-          : `${done.length ? '; ' : ''}Already queued: ${ops[0]}`;
+      if (!added.length) notes.push(`Already queued: ${ops[0]}`);
+      else if (added.length < want.length) {
+        partly = ` (${(want.length - added.length).toLocaleString()} already queued for ${ops[0]})`;
       }
     }
     const left = leftOutNote(tags, hashes);
-    toast((done.length ? `Queued: ${done.join(', then ')} for ${countWords(hashes)}` + (gif ? gif.note : '') : '') +
-      already + left, left || already ? 4000 : undefined);
+    const queued = [];
+    if (done.length) queued.push(`${done.join(', then ')} for ${countWords(hashes)}${gif ? gif.note : ''}${partly}${left}`);
+    if (titled?.queued) queued.push(titled.words);
+    toast([...(queued.length ? ['Queued: ' + queued.join('; ')] : []), ...notes].join('; '),
+      left || partly || notes.length || queued.length > 1 ? 4000 : undefined);
     editTags = [];
+    editTitle = null;
     selected.clear();
     renderEditChips();
     savePending();
@@ -6199,11 +6263,28 @@
   }
 
   /**
-   * Show the tags typed in the selection bar.
+   * Queue the selection bar's title for the selected images. The caller has
+   * called syncQueue, and saves.
+   * @param {string[]} hashes
+   * @param {string} name - As cleanName gives it; '' clears titles
+   * @returns {{words: string, queued: boolean}} What the toast says, and
+   *     whether it is something queued. Only images changed are counted
+   */
+  function queueTitle(hashes, name) {
+    const changed = setNames(hashes.map((h) => imageByHash.get(h)).filter(Boolean), name);
+    if (!changed.length) return { words: name ? `Title already "${name}"` : 'No title to clear', queued: false };
+    const words = countWords(changed.map((im) => im.hash));
+    // Giving back the library's own names only takes changes off the queue
+    if (changed.every((im) => name === im.name)) return { words: `Title change unqueued for ${words}`, queued: false };
+    return { words: name ? `set title to "${name}" for ${words}` : `clear title for ${words}`, queued: true };
+  }
+
+  /**
+   * Show the tags picked in the selection bar, then the title.
    * @returns {void}
    */
   function renderEditChips() {
-    $('tagChips').replaceChildren(...editTags.map((t) => {
+    const chips = editTags.map((t) => {
       const c = chip(t,
         OP_TAGS[t] ? 'op' : isFieldTag(t) ? 'field' : tagSpelling.has(t.toLowerCase()) ? '' : 'new',
         () => { editTags = editTags.filter((x) => x !== t); renderEditChips(); });
@@ -6214,7 +6295,12 @@
         });
       }
       return c;
-    }));
+    });
+    if (editTitle !== null) {
+      chips.push(chip(editTitle ? `Title: ${editTitle}` : 'Clear title', 'title',
+        () => { editTitle = null; renderEditChips(); }));
+    }
+    $('tagChips').replaceChildren(...chips);
   }
 
   /**
@@ -7740,14 +7826,28 @@
     toast.timer = setTimeout(() => { t.hidden = true; }, ms);
   }
 
+  /** The toolbar's helps, the filter box's and the selection bar's. Each has a button, its id + 'Btn'. */
+  const BAR_HELPS = ['filterHelp', 'selHelp'];
+
   /**
-   * Show or hide the filter box's help.
-   * @param {boolean} open
+   * Show one of the toolbar's helps, closing the other, or close both.
+   * @param {?string} id - One of BAR_HELPS, or null to close
    * @returns {void}
    */
-  function setFilterHelp(open) {
-    $('filterHelp').hidden = !open;
-    $('filterHelpBtn').setAttribute('aria-expanded', open);
+  function showBarHelp(id) {
+    for (const help of BAR_HELPS) {
+      $(help).hidden = help !== id;
+      $(help + 'Btn').setAttribute('aria-expanded', help === id);
+    }
+  }
+
+  /**
+   * Show one of the toolbar's helps, or close it if it is open.
+   * @param {string} id - One of BAR_HELPS
+   * @returns {void}
+   */
+  function toggleBarHelp(id) {
+    showBarHelp($(id).hidden ? id : null);
   }
 
   /**
@@ -7768,6 +7868,7 @@
     });
     attachComplete($('tagInput'), {
       onPick: (tag) => { if (!editTags.includes(tag)) editTags.push(tag); renderEditChips(); },
+      onTitle: (name) => { editTitle = name; renderEditChips(); },
       allowNew: true,
       fields: () => [...selected],
       extra: Object.entries(OP_TAGS).map(([t, v]) => ({ label: t, target: t, note: v.note, op: true, count: 0 })),
@@ -7935,16 +8036,18 @@
     document.addEventListener('pointerdown', (e) => {
       if (!$('filterPop').hidden && !$('filterPop').contains(e.target) && !$('filterBtn').contains(e.target)) setPop(false);
     });
-    // The filter help closes from its button, ? or Escape, or a click
-    // outside it. Its button is inside the filter box, which would take the
-    // click to focus its input
-    $('filterHelpBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      setFilterHelp($('filterHelp').hidden);
-    });
-    document.addEventListener('pointerdown', (e) => {
-      if (!$('filterHelp').hidden && !$('filterHelp').contains(e.target) && !$('filterHelpBtn').contains(e.target)) setFilterHelp(false);
-    });
+    // Each help closes from its button or Escape (the filter box's from ?
+    // too), or a click outside it. The filter box's button is inside the
+    // box, which would take the click to focus its input
+    for (const id of BAR_HELPS) {
+      $(id + 'Btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleBarHelp(id);
+      });
+      document.addEventListener('pointerdown', (e) => {
+        if (!$(id).hidden && !$(id).contains(e.target) && !$(id + 'Btn').contains(e.target)) showBarHelp(null);
+      });
+    }
     // What scrolls under the toolbar starts below it, however tall it grows
     new ResizeObserver(() => {
       document.documentElement.style.setProperty('--barH', $('bar').offsetHeight + 'px');
@@ -8222,8 +8325,8 @@
         }
         return;
       }
-      // Escape in the filter box closes its help as well as its list
-      if (e.key === 'Escape' && !$('filterHelp').hidden) { setFilterHelp(false); return; }
+      // Escape in the filter or tag box closes its help as well as its list
+      if (e.key === 'Escape' && BAR_HELPS.some((id) => !$(id).hidden)) { showBarHelp(null); return; }
       if (e.key === 'Escape' && !$('treeHelp').hidden) { setTreeHelp(false); $('treeHelpBtn').focus(); return; }
       // Escape closes the calendar first, then the drawer it is in
       if (e.key === 'Escape' && !$('calendar').hidden) {
@@ -8244,7 +8347,7 @@
       if (e.key === ' ') e.preventDefault();
       else if (e.key === 's' || e.key === 'S') { $('slideBtn').click(); e.preventDefault(); }
       else if (e.key === '/') { $('filterInput').focus(); e.preventDefault(); }
-      else if (e.key === '?') { setFilterHelp($('filterHelp').hidden); e.preventDefault(); }
+      else if (e.key === '?') { toggleBarHelp('filterHelp'); e.preventDefault(); }
       else if (e.key === 'Escape' && selected.size) { selected.clear(); refreshTiles(); }
     });
 

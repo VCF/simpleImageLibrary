@@ -3979,7 +3979,8 @@ The WEB requirements name the page's parts as follows
   * Typing `"` or `'` first offers one entry, `Set title to "foo" for 12 images`,
     where `foo` is what follows the quote. Characters names can't hold are left
     out, so a closing quote is optional. With nothing after the quote it is `Clear
-    title for 12 images`
+    title for 12 images`. Text names can't hold any of is refused, rather than
+    taken as clearing
   * A title SIL would refuse ([WEB-29](#web-29)) shows why in its entry, and can't
     be picked
   * Picking the entry adds a chip, `Title: foo` or `Clear title`, told apart from

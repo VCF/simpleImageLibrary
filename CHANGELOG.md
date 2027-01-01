@@ -25,6 +25,11 @@ Not released: a version tag only.
   says how many it names. It holds the name they share, and emptying it removes
   that name from them all. If their names differ it is empty, saying how many
   there are, and changes nothing unless a name is typed ([WEB-26], [WEB-29])
+* WebSIL: the selection bar sets titles (names) too. Text starting with `"` or
+  `'` offers `Set title to "foo" for 12 images`, and a quote alone offers to
+  clear them. The title waits beside the tags, and Add queues them together
+  ([WEB-31], [WEB-28])
+* WebSIL: a `?` on the selection bar shows help for it ([WEB-31])
 * WebSIL: an `×` in the tag tree's Find tag box clears it ([WEB-42])
 
 ### Changed
@@ -45,6 +50,11 @@ Not released: a version tag only.
   the name at each line. Giving 200 images one name took 112 seconds in a test,
   and now takes 13. They are recorded before any line that does something else,
   and if the run halts or is interrupted ([REQ-16])
+* WebSIL: tags picked in the selection bar wrap inside its box, rather than push
+  the buttons beside it onto another row ([WEB-31])
+* WebSIL: text typed in the selection bar stays as a chip when Add or Remove
+  asks for a selection first; it used to vanish from view, though still counted
+  ([WEB-31])
 * Messages are worded for the number in them, in SIL and WebSIL: `1 image`, not
   `1 images` or `1 image(s)`
 
@@ -953,6 +963,8 @@ The initial release.
 [WEB-24]: docs/requirements.md#web-24
 [WEB-25]: docs/requirements.md#web-25
 [WEB-28]: docs/requirements.md#web-28
+[WEB-29]: docs/requirements.md#web-29
+[WEB-31]: docs/requirements.md#web-31
 [WEB-26]: docs/requirements.md#web-26
 [WEB-27]: docs/requirements.md#web-27
 [WEB-32]: docs/requirements.md#web-32

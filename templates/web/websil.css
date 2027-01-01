@@ -257,7 +257,8 @@ svg.i.f { fill: currentColor; stroke: none; }
   border-radius: 50%; background: var(--select); pointer-events: none;
   box-shadow: 0 0 0 2px rgb(0 0 0 / 0.4);
 }
-.selbar .search { flex: 1 1 260px; margin: 0; }
+/* A fixed basis, so chips wrap inside the box rather than push the buttons down */
+#bar .selbar .search { flex: 1 1 260px; margin: 0; }
 
 .badge {
   display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 8px;
@@ -290,6 +291,9 @@ svg.i.f { fill: currentColor; stroke: none; }
 .chip.text { --c: var(--match); }
 #complete .text { color: var(--match); }
 .chip.field { --c: var(--field); }
+/* A title (WEB-31) isn't a tag: squared, and in no tag's color */
+.chip.title { --c: var(--ink); border-radius: 4px; overflow-wrap: anywhere; }
+#complete .title { overflow-wrap: anywhere; }
 #complete .alias.field { color: var(--field); }
 #complete .alias.warn { color: var(--exclude); font-style: normal; }
 #complete div.dim { opacity: 0.5; }
@@ -726,7 +730,7 @@ body.fvtree #treeHelp .tvgal, body:not(.fvtree) #treeHelp .tvview { display: non
 #treeHelp .vhas { background: #2563eb; }
 #treeHelp .vadd { background: #1f8a50; }
 #treeHelp .vgone { background: #5a2320; color: #f3b5b1; text-decoration: line-through; }
-/* Key and syntax help: the full window view's, and the filter box's */
+/* Key and syntax help: the full window view's, the filter box's and the selection bar's */
 .keyhelp {
   background: rgb(20 21 24 / 0.92); color: #eee; border: 1px solid #444;
   border-radius: 8px; padding: 8px 12px; font-size: 13px;
@@ -737,14 +741,14 @@ body.fvtree #treeHelp .tvgal, body:not(.fvtree) #treeHelp .tvview { display: non
 .keyhelp .examples th { font: 12px/1.6 ui-monospace, monospace; font-weight: 600; }
 /* Over the player, which floats over the full window view */
 #lbHelp { position: fixed; z-index: 36; top: 52px; right: 12px; max-width: calc(100vw - 24px); }
-#filterHelp {
+#filterHelp, #selHelp {
   position: fixed; z-index: 30; top: calc(var(--barH) + 4px); left: 50%; transform: translateX(-50%);
   width: max-content; max-width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - var(--barH) - 16px); overflow: auto;
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
 }
-/* The filter box's help button: small, inside the box */
-.chipbox .hb { width: 22px; height: 22px; border-radius: 6px; font-weight: 700; font-size: 13px; }
+/* The filter box's and selection bar's help buttons: small, to fit their row */
+.chipbox .hb, .selbar .hb { width: 22px; height: 22px; border-radius: 6px; font-weight: 700; font-size: 13px; }
 /* Gather tags (WEB-22): the magnet dimmed while off, on the accent while on */
 #gatherBtn { font-size: 13px; font-weight: 400; }
 #gatherBtn[aria-pressed="false"] { filter: grayscale(1); opacity: 0.55; }
@@ -920,7 +924,7 @@ dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; us
   .brand { display: none; }
   .cal { left: auto; right: 0; }
   #bar .tools { flex-wrap: wrap; }
-  #bar .search { order: 1; flex-basis: 100%; margin: 2px 0 0; }
+  #bar .search, #bar .selbar .search { order: 1; flex-basis: 100%; margin: 2px 0 0; }
   #tree { position: fixed; inset: 0 30% 0 0; z-index: 10; width: auto; }
   body.fvtree #tree { position: fixed; }
   body.fvtree #lightbox { left: 70%; }

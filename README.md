@@ -328,7 +328,9 @@ not even a network connection.
   button switches between the system's light or dark setting, Dark and Light.
   Each library's page can have its own accent color, set with `WEBACCENT`
 * **Change tags**: select images (Select, or Ctrl+click, Shift+click for a
-  range), type tags, and Add or Remove them. The selection bar opens with the
+  range), type tags, and Add or Remove them. Text starting with `"` or `'` is a
+  title instead: Add then names every selected image, and a quote alone clears
+  their names. The bar's `?` shows help. The selection bar opens with the
   first image selected; Select hides or shows it again, keeping the selection. A new tag, once queued, is offered
   by autocomplete like the library's own. Show only selected narrows the
   grid to the selection to check it first. A web page can't change files, so
@@ -396,9 +398,10 @@ not even a network connection.
   Characters names can't hold are left out as you type or paste. A name shared
   by several images shows its number, eg `~2`, in another color. Names are
   queued as `NAME=` lines, after the tag changes. To give many images one name,
-  select them and right-click one of them: the box then names them all, or
-  removes their name if emptied. If their names differ it starts empty, saying how
-  many there are, and changes nothing unless a name is typed
+  select them and type it after a `"` in the selection bar, or right-click one of
+  them: the box then names them all, or removes their name if emptied. If their
+  names differ it starts empty, saying how many there are, and changes nothing
+  unless a name is typed
 
 * **Similar images**: the Similar sort shows the images recorded as pairs, by
   `FINDDUPES` or by a load that was in doubt, side by side: surest first, the
