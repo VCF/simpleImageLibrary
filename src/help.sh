@@ -53,7 +53,9 @@ Tags and images:
                        (alias UNTAGS)
   NAME=NAME            Name the image given, for its links in tags; NAME=
                        removes its name. One image only, or every file of
-                       a FILEFOLDER, numbered (alias RENAME)
+                       a FILEFOLDER, numbered (alias RENAME). A stored
+                       image's different name is changed only if you agree,
+                       when asked at the end, unless given by its hash
   REMOVE               Remove images from the library
   SOURCESTO=HASH       With REMOVE, give the sources of the images removed to
                        this stored image, so their URLs aren't loaded again
@@ -159,7 +161,8 @@ Permissions:
 
 Questions:
   HEADLESS             Ask nothing: leave undone what needs a yes or no, eg
-                       LINK moving images, listing it in the error log
+                       LINK moving images, or a new NAME for a stored
+                       image, listing it in the error log
 
 Maintenance:
   CHECK                Report problems in the library, changing nothing

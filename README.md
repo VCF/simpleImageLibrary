@@ -402,7 +402,6 @@ not even a network connection.
   them: the box then names them all, or removes their name if emptied. If their
   names differ it starts empty, saying how many there are, and changes nothing
   unless a name is typed
-
 * **Similar images**: the Similar sort shows the images recorded as pairs, by
   `FINDDUPES` or by a load that was in doubt, side by side: surest first, the
   largest file first in each group, and a colored bar under each group, which
