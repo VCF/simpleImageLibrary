@@ -57,7 +57,7 @@ upgrade() {
   run processURI big.png
   assert_success
   assert_output --partial "[UPGRADED] ${BIG:0:12} - replaced ${SMALL:0:12} (320x240 -> 640x480,"
-  assert_output --regexp "-> 640x480, PSNR [0-9.]+ dB, [0-9]+ of 256 bits differ\)"
+  assert_output --regexp "-> 640x480, PSNR [0-9.]+ dB, [0-9]+ of 256 bits differs?\)"
   assert_exists "$(storedImagePath "$BIG" png)"
   assert_not_exists "$(storedImagePath "$SMALL" png)"
   assert_files_equal "lib/replacedWithHigherRes/$SMALL.png" small.png
@@ -589,7 +589,7 @@ https://example.com/old.png
   SIL_REFETCH=1
   run processURI "$SMALL"
   assert_success
-  assert_output --regexp "\[REFETCHED\] ${BIG:0:12} - replaced ${SMALL:0:12} \(.*, 320x240 -> 640x480, PSNR [0-9.]+ dB, [0-9]+ of 256 bits differ\)"
+  assert_output --regexp "\[REFETCHED\] ${BIG:0:12} - replaced ${SMALL:0:12} \(.*, 320x240 -> 640x480, PSNR [0-9.]+ dB, [0-9]+ of 256 bits differs?\)"
 }
 
 @test "REFETCHPSNR sets how closely a refetch must match" {

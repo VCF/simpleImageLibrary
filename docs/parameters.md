@@ -363,7 +363,8 @@ effectively allow "alias tags" that will share a common folder of image symlinks
 * If a folder already exists at SOURCE:
   * If no files are in the folder, the folder is removed and the symlink is created
   * If files exist, the user is warned "Source tag '$SOURCE' has images present
-    - move images to '$TARGET' and replace with symlink? [Y/N]"
+    - move images to '$TARGET' and replace with symlink? [Y/N]", with the number
+    of images
     * The question is asked at the terminal, and SIL waits for an answer, even
       within a manifest. With no terminal, SIL halts and nothing is changed
     * If `N`, halt and inform user that no operation occurred. In a manifest,
@@ -1090,8 +1091,10 @@ the same name, so their links are numbered: `Sunset wallpaper~1.jpg`,
 * On the command line, `NAME` is for every folder given, and not for any URI
   given with them, with a warning. In a manifest, `NAME` or a line in quotes is
   for the next folder only
-* A file already in the library keeps the name it has, with a note; SIL never
-  asks. If it has none, it is given the folder's
+* A file already in the library without a name is given the folder's. One with a
+  different name keeps it for now, and the change is reviewed with any others at
+  the end of the run, as for a single file ([NAME](#name)). With `HEADLESS`, the
+  file is a `NEEDSANSWER` failure instead
 * If the name is too long, each file that would have had it is listed in a
   manifest's `.err` file ([NAME](#name))
 * The numbers follow the files' hashes, not their order in the folder. To keep
@@ -1178,9 +1181,9 @@ mv foo.txt.preview review.txt && sil review.txt
 * `NAME`, or a line in quotes, for a folder is repeated above each of its files.
   When removing a file, remove its title too, or it names the next file. This
   includes a title too long to be given, so it can be shortened
-* For a file already stored under another name, running the preview asks, at the
-  end, whether to replace it, where the folder itself would keep the old name. With `HEADLESS`,
-  the old name is kept, and the file listed in the error log
+* For a file already stored under another name, running the preview asks at the
+  end whether to replace it, as loading the folder does. With `HEADLESS`, the
+  old name is kept, and the file listed in the error log
 * A folder that can't be loaded keeps its line, after a comment saying why. So
   does every folder while `REMOVE` or `UNTAG` is set
 * Each run replaces `foo.txt.preview`, so rename one you have edited

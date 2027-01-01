@@ -326,6 +326,35 @@ function askChoice {
 }
 
 #######################################
+# Count things in words, for messages, so that one of them isn't '1 images'.
+# Arguments:
+#   $1 - How many
+#   $2 - What one is called, eg 'image'
+#   $3 - What any other number are called (default: $2 and an 's'). Both can
+#        hold a verb, eg 'image has' and 'images have'
+# Outputs:
+#   eg '1 image', '13 images' to STDOUT
+#######################################
+function countOf {
+    if (( $1 == 1 )); then
+        printf '%d %s\n' "$1" "$2"
+    else
+        printf '%d %s\n' "$1" "${3:-$2s}"
+    fi
+}
+
+#######################################
+# How far apart two fingerprints are, in words, for messages.
+# Arguments:
+#   $1 - Number of bits differing
+# Outputs:
+#   eg '1 of 256 bits differs', '8 of 256 bits differ' to STDOUT
+#######################################
+function bitsDiffer {
+    printf '%d of 256 bits differ%s\n' "$1" "$( (( $1 != 1 )) || echo s)"
+}
+
+#######################################
 # The current time in microseconds, as a start mark for elapsedText.
 # EPOCHREALTIME's decimal point follows the locale, so either is dropped.
 # Outputs:
@@ -348,7 +377,7 @@ function elapsedText {
     local us=$(( ${2:-$(clockMark)} - $1 )) secs tenths
     secs=$(( (us + 500000) / 1000000 ))
     if (( secs < 60 )); then
-        printf '%d second%s\n' "$secs" "$( (( secs == 1 )) || echo s)"
+        countOf "$secs" second
     else
         ## Tenths of a minute, rounded: us / 6,000,000
         tenths=$(( (us + 3000000) / 6000000 ))

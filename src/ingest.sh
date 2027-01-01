@@ -239,7 +239,7 @@ function ingestFile {
     elif match="$(indexMatch "$fp" "$SIL_THRESHOLD")" && [[ -n "$match" ]] \
         && confirmMatch "$file" "$kept" "$match" hash bits psnr; then
         _silOutcomeHash="$hash"
-        setOutcome DUPE "${hash:0:12} - already in library (${psnr:+$psnr, }$bits of 256 bits differ)"
+        setOutcome DUPE "${hash:0:12} - already in library (${psnr:+$psnr, }$(bitsDiffer "$bits"))"
         if flagIsSet KEEPLARGER; then
             keepLarger "$kept" "$fp" "$bits" "$source" "$psnr"
         fi
@@ -398,8 +398,8 @@ function confirmMatch {
                 printf -v "$6" '%s' "$_how"
                 return 0
                 ;;
-            1) _notes+=("  [i] Not a duplicate of ${_hash:0:12}: similar fingerprint ($_bits of 256 bits differ), but another picture ($_how)") ;;
-            *) msgWarn "  [!] Could not compare with ${_hash:0:12}, which has a similar fingerprint ($_bits of 256 bits differ); not treated as a duplicate of it" ;;
+            1) _notes+=("  [i] Not a duplicate of ${_hash:0:12}: similar fingerprint ($(bitsDiffer "$_bits")), but another picture ($_how)") ;;
+            *) msgWarn "  [!] Could not compare with ${_hash:0:12}, which has a similar fingerprint ($(bitsDiffer "$_bits")); not treated as a duplicate of it" ;;
         esac
         _rejected+=("$_hash")
         _rejectedBits+=("$_bits")
@@ -627,7 +627,7 @@ Correct it, or to remove the image and forget its sources, leave SOURCESTO out" 
             return 1
         fi
         count="$(sourcesOf "$hash" | wc -l)"
-        note=" - $count source$( (( count == 1 )) || echo s) given to ${keeper:0:12}"
+        note=" - $(countOf "$count" source) given to ${keeper:0:12}"
     fi
     if removeImage "$hash" "$keeper"; then
         reportOutcome REMOVED "${hash:0:12}$note" "$hash"
@@ -865,7 +865,7 @@ function processURI {
         elif [[ -n "$_silLastHash" ]] && isSuccessTag "$_silLastOutcome"; then
             named=0
             if (( _silNameHolding )); then
-                nameHold "$_silLastHash"
+                nameHold "$_silLastHash" || named=$?
             else
                 applyName "$_silLastHash" "$_silNameMode" || named=$?
             fi

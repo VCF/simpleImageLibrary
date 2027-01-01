@@ -300,8 +300,8 @@ function manifestFiles {
     while read -r hash i; do
         [[ "$hash" == "$last" ]] || manifestImage "$hash"
         last="$hash"
-        printf '# PSNR %s dB, %s of 256 fingerprint bits differ\n%s\n' \
-            "${suspectPsnr[i]}" "${suspectBits[i]}" "${suspectPath[i]}"
+        printf '# PSNR %s dB, fingerprint: %s\n%s\n' \
+            "${suspectPsnr[i]}" "$(bitsDiffer "${suspectBits[i]}")" "${suspectPath[i]}"
     done < <(
         for i in "${!suspectPath[@]}"; do
             printf '%s %s %s\n' "${suspectPsnr[i]}" "${suspectHash[i]}" "$i"

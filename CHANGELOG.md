@@ -27,6 +27,12 @@ Not released: a version tag only.
   so if the run is interrupted, or has no terminal to ask at, the next `sil` at a
   terminal asks them. With no terminal, the load used to halt. `HEADLESS` is as
   before ([REQ-23], [REQ-16])
+* A media folder loaded with a `NAME` (`FILEFOLDER`, `IMAGEFOLDER`,
+  `VIDEOFOLDER`) adds its name changes to the same review. A file already stored
+  under another name used to keep it with only a note. With `HEADLESS`, each is
+  now a `NEEDSANSWER` failure, as for a single file ([REQ-18], [REQ-23])
+* Messages are worded for the number in them, in SIL and WebSIL: `1 image`, not
+  `1 images` or `1 image(s)`
 
 ## 2.19.0 - 2026-12-31
 

@@ -217,7 +217,7 @@ function pairsTidy {
         fi
     done < <(pairsList)
     printf '%s\n' "${keep[@]}" | pairsWrite || return 1
-    (( dropped )) && msgInfo "  Removed $dropped pairs with an image no longer stored"
-    (( malformed )) && msgInfo "  Removed $malformed malformed lines from images/dupePairs.txt"
+    (( dropped )) && msgInfo "  Removed $(countOf "$dropped" pair) with an image no longer stored"
+    (( malformed )) && msgInfo "  Removed $(countOf "$malformed" "malformed line") from images/dupePairs.txt"
     return 0
 }

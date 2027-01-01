@@ -94,7 +94,7 @@ assert_no_temp_files() {
   assert_success
   assert_output --partial "Searching 3 images by CROP"
   assert_output --partial "Cluster 1 of 1: 2 images"
-  assert_output --regexp "Shared part 9[0-9.]+% alike, [0-9]+ of 256 bits differ: .* \(new\)"
+  assert_output --regexp "Shared part 9[0-9.]+% alike, [0-9]+ of 256 bits differs?: .* \(new\)"
   assert_output --partial "Pairs found: 1, new: 1, in clusters: 1. Images tagged: 2"
   refute_output --partial "${OTHER:0:12}"
   run grep -v '^#' "$PAIRS"

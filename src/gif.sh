@@ -128,9 +128,9 @@ function gifSimilarity {
     fi
     pct="$(awk -v b="$bits" 'BEGIN { printf "%.1f", 100 * (256 - b) / 256 }')"
     if fingerprintsMatch "$fpSrc" "$fpOut" "${SIL_THRESHOLD:-90}"; then
-        msgInfo "    Fingerprint: $pct% similar to its source ($bits of 256 bits differ)"
+        msgInfo "    Fingerprint: $pct% similar to its source ($(bitsDiffer "$bits"))"
     else
-        msgWarn "[!] Fingerprint: only $pct% similar to its source ($bits of 256 bits differ),
+        msgWarn "[!] Fingerprint: only $pct% similar to its source ($(bitsDiffer "$bits")),
     below THRESHOLD ${SIL_THRESHOLD:-90}%. Kept, but check the GIF looks right"
     fi
 }

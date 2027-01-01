@@ -101,7 +101,7 @@ def test_statistics_count_files_of_each_kind_and_the_playing_time(page):
         "files", "total file size", "average file size", "tags", "added"]
     assert [h.text for h in page.all("#infoBody th")] == [
         "Type", "Files", "Share", "Total file size", "Average file size"]
-    assert page.el("#infoKinds").text == "1 images, 0 video, 3 audio playing 0:08"
+    assert page.el("#infoKinds").text == "1 image, 0 video, 3 audio playing 0:08"
     assert "Shown with current filters: 4 files" in page.el("#infoBody").text
     kinds = page.driver.execute_script(
         "return Object.fromEntries([...document.querySelectorAll('#infoBody tbody tr')]"
@@ -114,7 +114,7 @@ def test_statistics_say_how_many_audio_files_have_no_known_length(page):
     # Data from an older SIL has no metadata, so no lengths
     open_audio(page, library="audio old")
     open_info(page)
-    assert page.el("#infoKinds").text == "1 images, 0 video, 3 audio (3 of unknown length)"
+    assert page.el("#infoKinds").text == "1 image, 0 video, 3 audio (3 of unknown length)"
 
 
 @pytest.mark.req("WEB-10")
@@ -133,9 +133,9 @@ def test_bars_stack_their_kinds_with_a_legend(page):
     assert legend == [["images", "k-images"], ["audio", "k-audio"]]
     # Each bar's tooltip gives its parts' counts
     tips = [hover_tip(page, hit) for hit in page.all("#infoDlg svg.hist rect.hit")]
-    plasma = [t for t in tips if "images" in t]
-    assert len(plasma) == 1 and ": 1 images" in plasma[0].split("%)")[1]
-    assert sum(int(t.split(" files")[0].split(": ")[-1]) for t in tips) == 4
+    plasma = [t for t in tips if "image" in t]
+    assert len(plasma) == 1 and ": 1 image" in plasma[0].split("%)")[1]
+    assert sum(int(t.split(" file")[0].split(": ")[-1]) for t in tips) == 4
     # Drawn over the dialog, not behind it: the topmost element at its middle
     on_top = page.driver.execute_script(
         "const t = document.getElementById('tooltip'); t.style.pointerEvents = 'auto';"
@@ -271,7 +271,7 @@ def test_other_operations_apply_to_audio(page):
     toast_says(page, "Queued: remove this audio file from the library")
     lines = pending_manifest(page)
     assert lines[lines.index("REMOVE") + 1].startswith(file_id(page, "ogg"))
-    assert "# Remove 1 file(s) from this library: each file, its tags, and its" in lines
+    assert "# Remove 1 file from this library: each file, its tags, and its" in lines
     # The full window view shows it queued, as for an image
     # By script, as the toast may cover the tile
     page.driver.execute_script("arguments[0].click()", tile(page, "Zed"))
@@ -286,5 +286,5 @@ def test_a_refetch_names_audio_as_files(page):
     offered(page, "silrefetch")
     page.el("#complete [role=option]").click()
     toast_says(page, "Queued: fetch this audio file again from source")
-    assert "# Fetch 1 file(s) again from the web addresses or local files they came" in \
+    assert "# Fetch 1 file again from the web addresses or local files they came" in \
         pending_manifest(page)

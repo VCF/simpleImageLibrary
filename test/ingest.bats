@@ -523,7 +523,7 @@ makeLookalikes() {
   run processURI "night  sky.png"
   assert_success
   assert_output --partial "[ADDED] ${NIGHT:0:12}"
-  assert_output --regexp "Not a duplicate of ${PALE:0:12}: .*\([0-9]+ of 256 bits differ\).*\(PSNR [0-9.]+ dB < DUPEPSNR 18\)"
+  assert_output --regexp "Not a duplicate of ${PALE:0:12}: .*\([0-9]+ of 256 bits differs?\).*\(PSNR [0-9.]+ dB < DUPEPSNR 18\)"
   assert_exists "$(storedImagePath "$PALE" png)"
   assert_exists "$(storedImagePath "$NIGHT" png)"
   assert_no_temp_files
@@ -546,7 +546,7 @@ makeLookalikes() {
   imagePsnr() { touch compared; return 1; }
   SIL_DUPEPSNR=0.0
   run processURI "night  sky.png"
-  assert_output --regexp "\[DUPE\] ${PALE:0:12} - already in library \([0-9]+ of 256 bits differ\)"
+  assert_output --regexp "\[DUPE\] ${PALE:0:12} - already in library \([0-9]+ of 256 bits differs?\)"
   assert_not_exists compared
 }
 
@@ -560,7 +560,7 @@ makeLookalikes() {
   convert "$DATA/plasma.png" -quality 50 another.jpg
   SIL_DUPEPSNR=18
   run processURI another.jpg
-  assert_output --regexp "\[DUPE\] .* \(PSNR [0-9.]+ dB, [0-9]+ of 256 bits differ\)"
+  assert_output --regexp "\[DUPE\] .* \(PSNR [0-9.]+ dB, [0-9]+ of 256 bits differs?\)"
   refute_output --partial "Not a duplicate"
 }
 

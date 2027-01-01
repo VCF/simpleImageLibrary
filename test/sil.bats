@@ -398,7 +398,7 @@ commitAll() {
   mv lib elsewhere/renamed
   run "$PROJECT_ROOT/sil" LIBRARY=elsewhere/renamed CHECK
   assert_success
-  assert_output --partial "No problems found in 1 stored images"
+  assert_output --partial "No problems found in 1 stored image"
 }
 
 # --- Image layout (REQ-05) ----------------------------------------------
@@ -431,7 +431,7 @@ assertUnchanged() {
   oldLibrary
   run "$PROJECT_ROOT/sil" LIBRARY=lib CHECK "$PROJECT_ROOT/test/data/images/animated.gif"
   assert_failure
-  assert_output --partial "1 images are stored in the older images/xx/yy/ layout"
+  assert_output --partial "1 image is stored in the older images/xx/yy/ layout"
   assert_output --partial "Nothing more was done"
   assertUnchanged
 }
@@ -479,7 +479,7 @@ assertUnchanged() {
   [[ -n "$(find lib/tags/Animal -maxdepth 1 -type l)" ]]
   run "$PROJECT_ROOT/sil" LIBRARY=lib CLEANTREE
   assert_success
-  assert_output --partial "CLEANTREE: removed 1 redundant parent tags from 1 images"
+  assert_output --partial "CLEANTREE: removed 1 redundant parent tag from 1 image"
   [[ -z "$(find lib/tags/Animal -maxdepth 1 -type l)" ]]
 }
 

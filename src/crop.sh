@@ -137,7 +137,7 @@ function cropPictures {
     if (( _silStatusTty )); then
         while [[ -n "$(jobs -pr)" ]]; do
             i="$(find "$dir" -name '*.png' -printf . | wc -c)"
-            msgStatus "  $text: $(( before + i )) of $total images"
+            msgStatus "  $text: $(( before + i )) of $(countOf "$total" image)"
             sleep 0.5
         done
     fi

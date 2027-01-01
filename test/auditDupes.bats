@@ -85,7 +85,7 @@ $TEST_SANDBOX/in  coming/night  sky.png"
   assert_line "# Stored image: $PALE"
   assert_line "#   Name: $name"
   assert_line "#   Path: $(findStoredImage "$PALE")"
-  assert_line --regexp '^# PSNR [0-9.]+ dB, [0-9]+ of 256 fingerprint bits differ$'
+  assert_line --regexp '^# PSNR [0-9.]+ dB, fingerprint: [0-9]+ of 256 bits differs?$'
   refute_output --partial "copy.jpg"
   refute_output --partial "REFETCH"
 }

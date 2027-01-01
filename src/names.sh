@@ -391,7 +391,7 @@ function nameRelinkAll {
     n="$(misnamedTagLinks | wc -l)"
     (( n )) || return 0
     find "$SIL_LIBRARY/tags" -type l -xtype f -printf '%p\t%l\n' | renameTagLinks || rv=1
-    msgInfo "  Renamed $n tag links after their images' names"
+    msgInfo "  Renamed $(countOf "$n" "tag link after its image's name" "tag links after their images' names")"
     return "$rv"
 }
 
@@ -584,7 +584,7 @@ function namesCheck {
     fi
     mapfile -t _misnamed < <(misnamedTagLinks)
     if (( ${#_misnamed[@]} )); then
-        msgWarn "[!] ${#_misnamed[@]} tag links aren't named after their images' names, eg:
+        msgWarn "[!] $(countOf "${#_misnamed[@]}" "tag link isn't named after its image's name" "tag links aren't named after their images' names"), eg:
 $(printf '    %s\n' "${_misnamed[@]#"$SIL_LIBRARY"/}" | head -n 5)
     Fix: sil REBUILD"
         _problems=$(( _problems + 1 ))
@@ -618,7 +618,7 @@ function namesTidy {
         fi
     done
     namesWrite || return 1
-    (( dropped )) && msgInfo "  Removed $dropped names of images no longer stored"
+    (( dropped )) && msgInfo "  Removed $(countOf "$dropped" "name of an image" "names of images") no longer stored"
     return 0
 }
 
@@ -723,17 +723,56 @@ function nameVia {
 }
 
 #######################################
+# Leave an image the name it has, though a URL, file or media folder brought
+# a different one: the change is saved for the user to review at the end of
+# the run (nameReviewAdd, REQ-23). Its NAME is then dropped, so that a retry
+# of the file doesn't bring it again. With HEADLESS, nothing is saved, and it
+# is left to the caller to report.
+# Globals:
+#   SIL_HEADLESS, _silNameUsed, _silNameUsedFrom; updates _silNameUsedSet,
+#   _silNameUnasked
+# Arguments:
+#   $1 - Image hash
+#   $2 - The name it has
+# Outputs:
+#   What was done to STDERR
+# Returns:
+#   0 if saved for review; 1 if the question could not be recorded; 2 if it
+#   can't be asked (HEADLESS), with _silNameUnasked saying why
+#######################################
+function nameConflict {
+    local hash="$1" old="$2" new="$_silNameUsed" via
+    if flagIsSet HEADLESS; then
+        _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to rename it '$new'"
+        [[ -n "$new" ]] || _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to remove it"
+        return 2
+    fi
+    if ! nameReviewAdd "$hash" "$new" "$_silNameUsedFrom"; then
+        msgWarn "[!] Name kept: '$old'. Could not save the change to '$new' for review in $(nameReviewFile)"
+        return 1
+    fi
+    via="$(nameVia "$_silNameUsedFrom")"
+    if [[ -n "$new" ]]; then
+        msgNote "[i] Name kept: '$old'. To be reviewed: '$new'$via"
+    else
+        msgNote "[i] Name kept: '$old'. To be reviewed: removing it$via"
+    fi
+    _silNameUsedSet=0
+}
+
+#######################################
 # Hold the NAME taken by a file of a media folder (nameTake), to be given
 # with the others at the end of the folder (namesHeldApply, REQ-18). A file
-# that has a name keeps it, with a note and without asking, and its NAME is
-# then dropped, so that a retry of the file doesn't bring it again. An empty
-# NAME removes nothing.
+# that has a different name keeps it, and the change is saved for review
+# (nameConflict). An empty NAME removes nothing, so asks nothing.
 # Globals:
 #   _silNameUsed, _silNameUsedFrom; updates _silNamesHeld, _silNameUsedSet
 # Arguments:
 #   $1 - Hash of the stored file
 # Outputs:
 #   Any name kept to STDERR
+# Returns:
+#   0 if held, or nothing is left to do; otherwise as nameConflict
 #######################################
 function nameHold {
     local hash="$1" new="$_silNameUsed" old
@@ -747,8 +786,11 @@ function nameHold {
         msgInfo "  Name: '$old' (existing exact name)$(nameVia "$_silNameUsedFrom")"
         return 0
     fi
-    [[ -z "$new" ]] || msgNote "[i] Name kept: '$old', not the folder's '$new'"
-    _silNameUsedSet=0
+    if [[ -z "$new" ]]; then
+        _silNameUsedSet=0
+        return 0
+    fi
+    nameConflict "$hash" "$old"
 }
 
 #######################################
@@ -797,13 +839,10 @@ function namesHeldApply {
 # Apply the NAME taken by this image (nameTake), if any (REQ-16). A name
 # given with a hash, or for a newly stored image, is applied as it is.
 # An image already stored, but found by URL or file (eg a DUPE), keeps a
-# different name it already has, and the change is saved for the user to
-# review at the end of the run (nameReviewAdd, REQ-23). Its NAME is then
-# dropped, so that a retry of the file doesn't bring it again. With
-# HEADLESS, nothing is saved, and it is left to the caller to report.
+# different name it already has, and the change is saved for review
+# (nameConflict).
 # Globals:
-#   SIL_HEADLESS, _silNameUsed, _silNameUsedFrom; updates _silNameUsedSet,
-#   _silNameUnasked
+#   _silNameUsed, _silNameUsedFrom; updates _silNameUsedSet, _silNameUnasked
 # Arguments:
 #   $1 - Image hash
 #   $2 - 'set' or 'ask', as described above
@@ -828,22 +867,8 @@ function applyName {
         return 0
     fi
     if [[ "$2" == ask && -n "$old" ]]; then
-        if flagIsSet HEADLESS; then
-            _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to rename it '$new'"
-            [[ -n "$new" ]] || _silNameUnasked="${hash:0:12} is named '$old'; not asked whether to remove it"
-            return 2
-        fi
-        if ! nameReviewAdd "$hash" "$new" "$_silNameUsedFrom"; then
-            msgWarn "[!] Name kept: '$old'. Could not save the change to '$new' for review in $(nameReviewFile)"
-            return 1
-        fi
-        if [[ -n "$new" ]]; then
-            msgNote "[i] Name kept: '$old'. To be reviewed: '$new'$via"
-        else
-            msgNote "[i] Name kept: '$old'. To be reviewed: removing it$via"
-        fi
-        _silNameUsedSet=0
-        return 0
+        nameConflict "$hash" "$old"
+        return
     fi
     if ! nameSet "$hash" "$new"; then
         msgWarn "[!] Could not record the name in $(namesFile)"

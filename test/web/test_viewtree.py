@@ -301,7 +301,7 @@ def queue_add(page, tag, file_tag, library="lib"):
     modifier_click(page, page.el(f"#grid .tile img[src*='{h}']"), Keys.CONTROL)
     type_tags(page, typed=tag)
     page.el("#addTagsBtn").click()
-    toast_says(page, "for 1 image(s)")
+    toast_says(page, "for 1 image")
 
 
 def open_tree(page, tag, library="lib", settings=""):

@@ -87,7 +87,7 @@ assert_no_temp_files() {
   run makeGif "${avifHash:0:8}"
   assert_success
   assert_output --regexp "\[MAKEGIF\] gifexport/$avifHash\.gif \([0-9.]+x the file size of AVIF\)"
-  assert_output --regexp "Fingerprint: [0-9.]+% similar to its source \([0-9]+ of 256 bits differ\)"
+  assert_output --regexp "Fingerprint: [0-9.]+% similar to its source \([0-9]+ of 256 bits differs?\)"
   assert_equal "$(imageFormat "lib/gifexport/$avifHash.gif")" GIF
   assert_equal "$(frameDurations "lib/gifexport/$avifHash.gif" GIF)" "$(frameDurations anim.gif GIF)"
   assert_no_temp_files

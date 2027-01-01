@@ -205,7 +205,7 @@ function dupesPsnrs {
     done
     if (( _silStatusTty )); then
         while [[ -n "$(jobs -pr)" ]]; do
-            msgStatus "  Comparing pictures: $(cat -- "${_outs[@]}" | wc -l) of $_count pairs"
+            msgStatus "  Comparing pictures: $(cat -- "${_outs[@]}" | wc -l) of $(countOf "$_count" pair)"
             sleep 0.5
         done
     fi
@@ -535,7 +535,7 @@ function dupesCluster {
             CROP) _text+=$'\n'"      Shared part $_score% alike" ;;
             *) _text+=$'\n'"      $_score% similar" ;;
         esac
-        _text+=", $_bits of 256 bits differ: $(dupesLabel "$_one") and $(dupesLabel "$_two")"
+        _text+=", $(bitsDiffer "$_bits"): $(dupesLabel "$_one") and $(dupesLabel "$_two")"
         [[ -z "$_silDupeOwnHash" ]] || continue
         if [[ -z "${_dcKnown["$_one $_two"]:-}" ]]; then
             _text+=" (new)"
@@ -547,7 +547,7 @@ function dupesCluster {
     done
     (( ! ${#_done[@]} )) || _text+=$'\n'"    Tagged ${#_done[@]}: $_tags"
     ## A file's path may hold a \, which msg would otherwise interpret
-    msgInfo "  $_heading: ${#_images[@]} images${_text//\\/\\\\}"
+    msgInfo "  $_heading: $(countOf "${#_images[@]}" image)${_text//\\/\\\\}"
 
     if (( ${#_images[@]} > _silClusterLarge )); then
         _setting=THRESHOLD
@@ -651,9 +651,9 @@ $text
 
     count="$(grep -c . <<< "$prints")"
     if [[ -n "$only" ]]; then
-        msgInfo "  Searching $(( count - 1 )) other images by $SIL_DUPEBY"
+        msgInfo "  Searching $(countOf "$(( count - 1 ))" "other image") by $SIL_DUPEBY"
     else
-        msgInfo "  Searching $count images by $SIL_DUPEBY"
+        msgInfo "  Searching $(countOf "$count" image) by $SIL_DUPEBY"
     fi
     if [[ "$SIL_DUPEBY" != CROP ]]; then
         msgStatus "  Comparing fingerprints"

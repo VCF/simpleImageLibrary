@@ -277,7 +277,7 @@ writeOwner() {
   touch lib/.tmp/sil.abc lib/.tmp/sil.frames/1.png lib/.tmp/keep.me
   run useLibrary lib
   assert_success
-  assert_output --partial "Removed 2 temporary file(s)"
+  assert_output --partial "Removed 2 temporary files"
   assert_file_not_exists lib/.tmp/sil.abc
   assert_dir_not_exists lib/.tmp/sil.frames
   assert_file_exists lib/.tmp/keep.me

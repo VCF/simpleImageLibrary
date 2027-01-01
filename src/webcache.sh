@@ -338,7 +338,7 @@ function webCacheUpdate {
     _silWebAudioCount="$(wc -l < "$work/files")"
     missing="$(wc -l < "$work/missing")"
     if (( missing >= _silWebCacheAnnounce )); then
-        msgInfo "[i] Reading the metadata of $missing audio files (about $(elapsedText 0 \
+        msgInfo "[i] Reading the metadata of $(countOf "$missing" "audio file") (about $(elapsedText 0 \
             $(( missing * _silWebCacheProbeMs * 1000 )) ))"
     fi
     if (( missing )); then

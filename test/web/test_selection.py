@@ -216,7 +216,7 @@ def test_filters_never_change_the_selection(page):
     # Add acts on the images the filter hides too
     type_tags(page, typed="Big  red  thing")
     page.el("#addTagsBtn").click()
-    toast_says(page, "for 3 image(s)")
+    toast_says(page, "for 3 images")
     lines = pending_manifest(page)
     # Runs of spaces in a tag become one, as in names
     i = lines.index("TAG=Big red thing")
@@ -245,7 +245,7 @@ def test_add_queues_chips_and_typed_text_as_one_entry(page):
     assert chips == [["Animal/Cat", "chip "], ["Pet rock", "chip new"]]
     page.el("#addTagsBtn").click()
     text = toast_says(page, "Queued:")
-    assert "Animal/Cat" in text and "Fun stuff" in text and "2 image(s)" in text
+    assert "Animal/Cat" in text and "Fun stuff" in text and "2 images" in text
     # Tags, selection and Show only selected are cleared
     assert type_tags(page) == []
     assert page.el("#tagInput").get_attribute("value") == ""
@@ -268,7 +268,7 @@ def test_remove_queues_untag_for_the_selection(page):
     tiles(page)[0].click()
     type_tags(page, typed="Meme")
     page.el("#untagBtn").click()
-    toast_says(page, "remove Meme for 1 image(s)")
+    toast_says(page, "remove Meme for 1 image")
     lines = pending_manifest(page)
     assert lines[lines.index("UNTAG=Meme") + 1] == image_hash(page, "Meme")
 

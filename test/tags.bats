@@ -1517,7 +1517,7 @@ LINKS
   assert_not_exists lib/.tmp/cleantree
   SIL_CLEANTREE=1
   run syncCleanTree
-  assert_output --partial "removed 1 redundant parent tags from 1 images"
+  assert_output --partial "removed 1 redundant parent tag from 1 image"
 }
 
 @test "syncCleanTree reports a tree with nothing to clean" {
@@ -1614,7 +1614,7 @@ renameLinks() {
   renameLinks "$hash" "Rex"
   SIL_CLEANTREE=1
   run syncCleanTree
-  assert_output --partial "removed 1 redundant parent tags from 1 images"
+  assert_output --partial "removed 1 redundant parent tag from 1 image"
   assert_not_exists lib/tags/Animal/Rex.png
   assert_link_exists lib/tags/Animal/Dog/Rex.png
 }

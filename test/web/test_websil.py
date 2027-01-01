@@ -392,7 +392,7 @@ def test_queued_gif_export_is_a_makegif_line(page):
     h = lines[lines.index("TAG=Fun") + 1]
     # After the tag changes end, and before a removal of the same image
     assert lines.index("TAG=") < lines.index("MAKEGIF=" + h) < lines.index("REMOVE")
-    assert any(ln.startswith("# Export 1 image(s) as animated GIF") for ln in lines)
+    assert any(ln.startswith("# Export 1 image as animated GIF") for ln in lines)
 
 
 @pytest.mark.req("REQ-15", "WEB-27")

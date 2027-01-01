@@ -61,7 +61,7 @@ function clearLeftoverTemp {
     count="$(find "$dir" -mindepth 1 -maxdepth 1 -name 'sil.*' -printf '.' | wc -c)"
     (( count )) || return 0
     find "$dir" -mindepth 1 -maxdepth 1 -name 'sil.*' -exec rm -rf -- {} +
-    msgInfo "  Removed $count temporary file(s) left by an interrupted run"
+    msgInfo "  Removed $(countOf "$count" "temporary file") left by an interrupted run"
 }
 
 #######################################

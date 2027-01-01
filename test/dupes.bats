@@ -151,7 +151,7 @@ assert_no_temp_files() {
   assert_output --partial "Cluster 1 of 1: 3 images"
   ## The most pixels first
   assert_output --regexp "Cluster 1 of 1: 3 images"$'\n'"    ${WIDE:0:12}, 200x160, [0-9.]+ KB"
-  assert_output --regexp "PSNR [0-9.]+ dB, [0-9]+ of 256 bits differ: .* \(new\)"
+  assert_output --regexp "PSNR [0-9.]+ dB, [0-9]+ of 256 bits differs?: .* \(new\)"
   assert_output --partial "Tagged 3: Check - Potential Duplicates"
   assert_output --partial "Pairs found: 3, new: 3, in clusters: 1. Images tagged: 3"
   refute_output --partial "${OTHER:0:12}"

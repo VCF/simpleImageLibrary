@@ -391,7 +391,7 @@ makeSold() {
   refute_output --partial "Unexpected file in images"
   run libraryRebuild
   assert_success
-  assert_output --partial "Commercial audio kept out of git: 1 files listed"
+  assert_output --partial "Commercial audio kept out of git: 1 file listed"
   run grep -v '^#' "$list"
   assert_output "/${ID:0:2}/$ID.mp3"
   run libraryCheck
@@ -418,7 +418,7 @@ makeSold() {
   rm "$STORED"
   run libraryCheck
   assert_success
-  assert_output --partial "1 commercial audio files aren't in this copy of the library"
+  assert_output --partial "1 commercial audio file isn't in this copy of the library"
   refute_output --partial "Broken tag link"
   run libraryRebuild
   assert_success

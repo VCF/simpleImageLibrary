@@ -373,20 +373,47 @@ linksIn() {
   assert_equal "$(linksIn Sky | tr '[:upper:]|' '[:lower:]\n' | sed 's/\..*//' | sort | paste -sd '|')" "duck~1|duck~2|duck~3"
 }
 
-@test "a stored file keeps its name without being asked, and takes the folder's if it has none" {
+# bats test_tags=REQ-23
+@test "a stored file takes the folder's name if it has none; another name is saved for review" {
   makeStill "$PICS/1 named.png" 1
   makeStill "$PICS/2 unnamed.png" 2
   makeStill "$PICS/3 same.png" 3
   silFolderRun TAG=Sky NAME=Goose "$PICS/1 named.png"
   silFolderRun TAG=Sky "$PICS/2 unnamed.png"
   silFolderRun TAG=Sky NAME=Duck "$PICS/3 same.png"
-  ## Not HEADLESS: a question would halt, as there is no terminal
-  run "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" NAME=Duck "IMAGEFOLDER=$PICS" < /dev/null
+  run setsid -w "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" NAME=Duck "IMAGEFOLDER=$PICS" < /dev/null
   assert_success
-  assert_output --partial "Name kept: 'Goose', not the folder's 'Duck'"
+  assert_output --partial "Name kept: 'Goose'. To be reviewed: 'Duck' (via command line)"
+  assert_output --partial "1 name change saved for review, as there is no terminal"
+  run cut -f 2- "$SIL_LIBRARY/.tmp/namesToReview.tsv"
+  assert_output $'Duck\tcommand line'
+  ## Loaded again, it is still one question
+  run setsid -w "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" NAME=Duck "IMAGEFOLDER=$PICS" < /dev/null
+  assert_success
+  assert_output --partial "1 name change saved for review"
   assert_output --partial "Name: 'Duck' (existing exact name)"
-  assert_output --partial "Named: 'Duck' (files: 1)"
   assert_equal "$(linksIn Sky)" "Duck~1.png|Duck~2.png|Goose.png"
+}
+
+# bats test_tags=REQ-23, REQ-08, REQ-06
+@test "with HEADLESS, a folder's file stored under another name is NEEDSANSWER, to retry with the NAME" {
+  makeStill "$PICS/1 named.png" 1
+  makeStill "$PICS/2 new.png" 2
+  silFolderRun TAG=Sky NAME=Goose "$PICS/1 named.png"
+  printf '"Big  Duck"\nIMAGEFOLDER=%s\n' "$PICS" > "my  list.txt"
+  silFolderRun TAG=Sky "my  list.txt"
+  assert_failure
+  assert_output --partial "[NEEDSANSWER]"
+  assert_output --partial "is named 'Goose'; not asked whether to rename it 'Big Duck'"
+  assert_output --partial "Named: 'Big Duck' (files: 1)"
+  assert_equal "$(linksIn Sky)" "Big Duck.png|Goose.png"
+  assert_not_exists "$SIL_LIBRARY/.tmp/namesToReview.tsv"
+  ## Only the file that failed, under the folder's NAME
+  run cat "my  list.txt.err"
+  assert_output --partial "NAME=Big Duck"$'\n'"$PICS/1 named.png"
+  refute_output --partial "2 new.png"
+  run cat "my  list.txt.md"
+  assert_output --partial "| NEEDSANSWER |"
 }
 
 # bats test_tags=REQ-17
@@ -397,7 +424,11 @@ linksIn() {
   silFolderRun TAG=Sky "AUTOTITLE=@BaseName" NAME= "IMAGEFOLDER=$PICS"
   assert_success
   refute_output --partial "Named:"
+  ## Nor asks to, as one for a single file does
   assert_equal "$(linksIn Sky)" "Goose.png|HASH.png"
+  run setsid -w "$PROJECT_ROOT/sil" "LIBRARY=$SIL_LIBRARY" NAME= "IMAGEFOLDER=$PICS" < /dev/null
+  assert_success
+  assert_not_exists "$SIL_LIBRARY/.tmp/namesToReview.tsv"
   ## With no NAME, automatic names are given
   makeStill "$PICS/3.png" 3
   silFolderRun TAG=Sky "AUTOTITLE=@BaseName" "IMAGEFOLDER=$PICS"
@@ -593,9 +624,11 @@ EOF
   makeStill "$PICS/1.png" 1
   silFolderRun NAME=Goose "$PICS/1.png"
   printf '%s\n' "LIBRARY=$SIL_LIBRARY" "TAG=@Nonsense" NAME=Duck "IMAGEFOLDER=$PICS" > "$mf"
-  run "$PROJECT_ROOT/sil" HEADLESS "$mf"
+  ## Without HEADLESS, which would make the name a failure of its own
+  run setsid -w "$PROJECT_ROOT/sil" "$mf" < /dev/null
   assert_failure
   assert_output --partial "[BADTAGFIELD]"
+  assert_output --partial "To be reviewed: 'Duck'"
   run cat "$mf.err"
   assert_line "$PICS/1.png"
   refute_output --partial "NAME=Duck"

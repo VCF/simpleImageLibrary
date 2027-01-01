@@ -1002,7 +1002,7 @@ function cleanTagTree {
         images[${target##*/}]=1
     done
     if (( ${#links[@]} )); then
-        msgInfo "CLEANTREE: removed ${#links[@]} redundant parent tags from ${#images[@]} images"
+        msgInfo "CLEANTREE: removed $(countOf "${#links[@]}" "redundant parent tag") from $(countOf "${#images[@]}" image)"
     else
         msgInfo "CLEANTREE: no redundant parent tags found"
     fi
@@ -1265,7 +1265,7 @@ function linkTag {
             count="$(find "$entry" -mindepth 1 ! -type d ! \( -type l -name "$_silSeeAlsoPrefix*" \) | wc -l)"
             if (( count )); then
                 answer=0
-                askYesNo "Source tag '$src' has $count images present - move images to '$target' and replace with symlink?" \
+                askYesNo "Source tag '$src' has $(countOf "$count" "image present - move it" "images present - move images") to '$target' and replace with symlink?" \
                     || answer=$?
                 if (( answer == 2 )); then
                     msgNote "[i] No changes made: LINK $value"
@@ -1276,7 +1276,7 @@ function linkTag {
                     msgWarn "[!] Some of $src could not be moved to $target; left in place, not linked"
                     return 1
                 fi
-                msgInfo "  Moved $count images from $src to $target"
+                msgInfo "  Moved $(countOf "$count" image) from $src to $target"
             fi
             ## "See also" links (SEEALSO) go with the tag, to its target
             if [[ -n "$(find "$entry" -mindepth 1 ! -type d -print -quit)" ]] \
@@ -1659,7 +1659,7 @@ function clearRemappedTag {
 #   0 on success, 1 if the source can't be moved, and is left in place
 #######################################
 function mergeTagFolder {
-    local param="$1" src="$2" entryDir="$3" target="$4" targetDir count files
+    local param="$1" src="$2" entryDir="$3" target="$4" targetDir count
     if ! targetDir="$(tagFolder "$target")"; then
         msgWarn "[!] Could not create tag folder for $target; $src left in place"
         return 1
@@ -1679,9 +1679,7 @@ function mergeTagFolder {
             msgWarn "[!] Some of $src could not be moved to $target; left in place"
             return 1
         fi
-        files="files"
-        (( count == 1 )) && files="file"
-        msgInfo "  Moved $count $files from $src to $target"
+        msgInfo "  Moved $(countOf "$count" file) from $src to $target"
     fi
     find "$entryDir" -mindepth 1 -depth -type d -empty -delete
     pruneTagFolder "$entryDir"

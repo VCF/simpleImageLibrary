@@ -654,7 +654,7 @@ def test_copy_and_move_blocks_say_what_they_do(page, op):
     menu_add(page, "SIL" + op)
     toast_says(page, "Queued")
     lines = pending_manifest(page)
-    start = lines.index(f"# {op.title()} 1 image(s) from this library to another one.")
+    start = lines.index(f"# {op.title()} 1 image from this library to another one.")
     block = lines[start:]
     stop = block.index(f"STOP{op}")
     assert block[stop - 1] == h

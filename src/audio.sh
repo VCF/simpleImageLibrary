@@ -738,6 +738,6 @@ function audioIgnoreRebuild {
         return 1
     fi
     [[ "$before" == "$after" ]] \
-        || msgInfo "  Commercial audio kept out of git: $(grep -c . <<< "$after") files listed in images/.gitignore"
+        || msgInfo "  Commercial audio kept out of git: $(countOf "$(grep -c . <<< "$after")" file) listed in images/.gitignore"
     return 0
 }

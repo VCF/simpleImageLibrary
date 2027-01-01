@@ -97,6 +97,12 @@ Messages start with a marker: `[!]` problem, `[?]` unclear input, `[i]` note
 want to fix, eg an ignored manifest line. When the user
 must act, show the command to run and what SIL can't do without it.
 
+Word a message for the number in it: "1 image was", "2 images were", never
+"1 images" or "image(s)". In bash use `countOf 3 image` (`src/utils.sh`), and in
+WebSIL `countOf(n, 'image')`; both take a plural that isn't just an added `s`,
+and the noun can bring its verb: `countOf "$n" "image is" "images are"`. Where the
+sentence allows, `files: 3` avoids the question.
+
 ## Wording: file size and pixels
 
 "Size" alone is ambiguous, so say which is meant, in documentation, help,

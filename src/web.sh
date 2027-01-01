@@ -541,10 +541,10 @@ function buildWeb {
     ## The build is the latest change: a clock read for the change time
     ## could tick past it, and make fresh data look out of date
     webStamp "$built" "$built" || return 1
-    files="$count images"
-    (( _silWebAudioCount )) && files+=" and $_silWebAudioCount audio files"
+    files="$(countOf "$count" image)"
+    (( _silWebAudioCount )) && files+=" and $(countOf "$_silWebAudioCount" "audio file")"
     msgInfo "  $files, $(humanSize "$bytes"), $(elapsedText "$started")"
-    (( _silWebAudioCount )) && msgInfo "  Audio metadata: read $_silWebAudioRead of $_silWebAudioCount files, the rest from web/cache/"
+    (( _silWebAudioCount )) && msgInfo "  Audio metadata: read $_silWebAudioRead of $(countOf "$_silWebAudioCount" file), the rest from web/cache/"
     msgInfo "  Open in a web browser: $lib/WebSIL.html"
     return 0
 }

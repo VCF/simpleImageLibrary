@@ -162,7 +162,7 @@ nameByHand() {
   nameByHand "$PLASMA" Animal Rex
   ## Matched by target, the renamed Untagged link is found
   run libraryCheck
-  assert_output --partial "1 images are tagged Untagged, but have other tags too"
+  assert_output --partial "1 image is tagged Untagged, but with other tags too"
   rm lib/tags/Untagged/Rex.png
   run libraryCheck
   assert_success
@@ -243,7 +243,7 @@ nameByHand() {
   assert_file_exists "lib/.tmp/rebuild.moves"
   run libraryRebuild
   assert_success
-  assert_output --partial "Finishing 1 file moves from an interrupted REBUILD"
+  assert_output --partial "Finishing 1 file move from an interrupted REBUILD"
   run readlink "lib/tags/Animal/Big  Dog/$new.png"
   assert_output "../../../images/${new:0:2}/$new.png"
   run sourcesOf "$new"
@@ -398,7 +398,7 @@ $anim /unplugged  drive/anim.gif"
   assert_output --partial "Full path recorded for an image that isn't stored: 0123456789abcdef0123456789abcdef01234567 /my  pics/gone.png"
   assert_output --regexp "Malformed local sources line [0-9]+: $plasma not/absolute.png"
   assert_output --partial "remove this line in images/localSources.txt"
-  assert_output --partial "2 problem(s) found"
+  assert_output --partial "2 problems found"
 }
 
 # bats test_tags=REQ-05,REQ-10
@@ -510,10 +510,10 @@ makeStoredFormat() {
   touch -d '2025-03-04 12:00' "lib/images/${anim:0:2}/$anim.gif"
   run libraryCheck
   assert_failure
-  assert_output --partial "1 images have no date tag"
+  assert_output --partial "1 image has no date tag"
   run libraryRebuild
   assert_success
-  assert_output --partial "Dated 1 images with no date tag, by when they were stored"
+  assert_output --partial "Dated 1 image with no date tag, by when it was stored"
   assert_link_exists "lib/tags/Date/2025/2025-03-04/$anim.gif"
   run libraryCheck
   assert_success
@@ -525,11 +525,11 @@ makeStoredFormat() {
   tagByHand "$PLASMA" Meme
   run libraryCheck
   assert_failure
-  assert_output --partial "1 images have no tags, but aren't tagged Untagged"
-  assert_output --partial "1 images are tagged Untagged, but have other tags too"
+  assert_output --partial "1 image has no tags, but isn't tagged Untagged"
+  assert_output --partial "1 image is tagged Untagged, but with other tags too"
   run libraryRebuild
-  assert_output --partial "Tagged Untagged: 1 images with no tags"
-  assert_output --partial "Removed Untagged from 1 images with other tags"
+  assert_output --partial "Tagged Untagged: 1 image with no tags"
+  assert_output --partial "Removed Untagged from 1 image with other tags"
   assert_link_exists "lib/tags/Untagged/$anim.gif"
   assert_not_exists "lib/tags/Untagged/$plasma.png"
   run libraryCheck
@@ -654,7 +654,7 @@ layoutSnapshot() {
   run libraryCheck
   assert_failure
   assert_output --partial "2 images are stored in the older images/xx/yy/ layout"
-  assert_output --partial "Fix: sil REBUILD moves them to images/xx/"
+  assert_output --partial "Fix: sil REBUILD moves such images to images/xx/"
   refute_output --partial "Stored in the wrong folder"
   refute_output --partial "Broken tag link"
   layoutSnapshot > after.txt
@@ -733,10 +733,10 @@ layoutSnapshot() {
   tagByHand "$old/$plasma.png" Merged
   run libraryCheck
   assert_failure
-  assert_output --partial "1 images are stored in the older images/xx/yy/ layout"
+  assert_output --partial "1 image is stored in the older images/xx/yy/ layout"
   run libraryRebuild
   assert_success
-  assert_output --partial "removed 1 copies identical to one already moved"
+  assert_output --partial "removed 1 copy identical to one already moved"
   assert_dir_not_exists "$old"
   run readlink -e "lib/tags/Merged/$plasma.png"
   assert_output "$(realpath "$PLASMA")"

@@ -123,6 +123,22 @@ EOF
 }
 
 # bats test_tags=UI-01
+@test "countOf and bitsDiffer are worded for the number" {
+  run countOf 1 image
+  assert_output "1 image"
+  run countOf 0 image
+  assert_output "0 images"
+  run countOf 12 copy copies
+  assert_output "12 copies"
+  run countOf 1 "image is" "images are"
+  assert_output "1 image is"
+  run bitsDiffer 1
+  assert_output "1 of 256 bits differs"
+  run bitsDiffer 8
+  assert_output "8 of 256 bits differ"
+}
+
+# bats test_tags=UI-01
 @test "elapsedText gives seconds under a minute, then minutes to a tenth" {
   run elapsedText 0 400000
   assert_output "0 seconds"

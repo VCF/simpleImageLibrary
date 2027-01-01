@@ -80,6 +80,9 @@ stored() {
   refute_output --partial "[ADDED]"
   assert_equal "$(stored)" 0
   assert_not_exists "$LIB/tags/A"
+  ## The header says what becomes of names, as for the folder (REQ-23)
+  run sed '/^$/q' "$MF.preview"
+  assert_output --partial "is asked about at the end of the run, as it is for the folder"
   run body
   assert_output "LIBRARY=$LIB
 ## IMAGEFOLDER=My  Pics (files: 2)

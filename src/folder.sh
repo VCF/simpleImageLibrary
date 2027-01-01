@@ -441,7 +441,8 @@ libraries are skipped"
 # VIDEOFOLDER; REQ-18), each as if its path had been given. REMOVE and UNTAG
 # refuse the folder, so that one line can't undo many files. A NAME waiting
 # is for every file, recorded once at the end (nameHold, namesHeldApply),
-# and an empty one leaves new files without an automatic name. In a manifest,
+# but for files stored under another name, left for the review (REQ-23);
+# an empty one leaves new files without an automatic name. In a manifest,
 # each file is a row of the load report, and each that failed is written to
 # the error log by its own path.
 # Globals:
@@ -497,7 +498,7 @@ function folderLoad {
         fi
     done
     namesHeldApply || rv=1
-    ## The last file may have dropped it (nameHold), or had an automatic
+    ## The last file may have dropped it (nameConflict), or had an automatic
     ## name too long
     _silNameUsedSet="$named"
     _silNameUsedLong="$nameLong"

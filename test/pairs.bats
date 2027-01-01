@@ -333,7 +333,7 @@ loadPale() {
   assert_line --partial "Malformed pairs line 6: $ONE $ONE"
   assert_line --partial "Malformed pairs line 7: $ONE $TWO GUESS"
   assert_line --partial "Pair recorded with an image that isn't stored: $ONE $C"
-  assert_output --partial "4 problem(s) found"
+  assert_output --partial "4 problems found"
   assert_files_equal before.txt "$PAIRS"
 }
 
@@ -343,8 +343,8 @@ loadPale() {
   printf '%s\n' "a slip" "$TWO $ONE PSNR 30" "$ONE $TWO PSNR 20.0" "$ONE $C PSNR 30.0" > "$PAIRS"
   run libraryRebuild
   assert_success
-  assert_output --partial "Removed 1 pairs with an image no longer stored"
-  assert_output --partial "Removed 1 malformed lines"
+  assert_output --partial "Removed 1 pair with an image no longer stored"
+  assert_output --partial "Removed 1 malformed line"
   run pairLines
   assert_output "$ONE $TWO PSNR 30.0"
   grep -qx "images/dupePairs.txt merge=union" "$SIL_LIBRARY/.gitattributes"

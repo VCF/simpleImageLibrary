@@ -270,7 +270,7 @@ def test_the_selection_bar_shows_a_field_tag_chip_with_its_previews(page):
         "Audio/@Artist, filled in by SIL from each file:\n"
         "Audio/Solo  (Zed)\nAudio/The Band  (Alpha)")
     page.el("#addTagsBtn").click()
-    toast_says(page, "Queued: add Audio/@Artist for 2 file(s)")
+    toast_says(page, "Queued: add Audio/@Artist for 2 files")
     entry = queued(page)[0]
     assert entry["tags"] == ["Audio/@Artist"] and len(entry["hashes"]) == 2 and entry["at"] > 0
 

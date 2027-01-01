@@ -2063,6 +2063,13 @@ don't stop to ask: the questions are kept, and asked together at the end
   approve (Y) or reject (N) each name update. (A) will approve all following updates.
   ```
 
+  With one question, it is:
+
+  ```
+  1 file name request conflicts with an existing file name. Review it below to
+  approve (Y) or reject (N) the name update. (A) will approve all following updates.
+  ```
+
 * Then each is asked in turn, the answer being typed on the line below it:
 
   ```
@@ -3776,7 +3783,7 @@ The WEB requirements name the page's parts as follows
   block's comments stress that it deletes the images from this library. Eg:
 
   ```
-  # Copy 1 image(s) from this library to another one.
+  # Copy 1 image from this library to another one.
   # TODO: Before running this file, replace the path after "->" below with the
   # folder of the library to send them to. It must already be a SIL library;
   # SIL refuses the placeholder. They keep their tags and sources there.
@@ -3805,7 +3812,7 @@ The WEB requirements name the page's parts as follows
   Eg:
 
   ```
-  # Fetch 1 image(s) again from the web addresses or local files they came
+  # Fetch 1 image again from the web addresses or local files they came
   # from. ...
   # TODO: The settings below are the library's import settings. You may wish
   # to uncomment and change some of them, eg SHRINK

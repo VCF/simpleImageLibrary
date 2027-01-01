@@ -422,7 +422,7 @@ just before ALBUMFOLDER; or load the tracks as ordinary files" "$entry"
     if (( ${#failed[@]} )); then
         why="$(printf '%s\n' "${failed[@]}" | cut -f 2-)"
         logFailure "$entry" "${failed[0]%%$'\t'*}" \
-            "${#failed[@]} of the album's ${#tracks[@]} tracks failed:"$'\n'"$why" "" 1
+            "${#failed[@]} of the album's $(countOf "${#tracks[@]}" track) failed:"$'\n'"$why" "" 1
     fi
     return "$rv"
 }

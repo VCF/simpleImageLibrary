@@ -39,17 +39,6 @@ function nameReviewFile {
 }
 
 #######################################
-# Count name changes in words, for messages.
-# Arguments:
-#   $1 - How many
-# Outputs:
-#   eg '1 name change', '13 name changes' to STDOUT
-#######################################
-function nameReviewCount {
-    printf '%d name change%s\n' "$1" "$( (( $1 == 1 )) || echo s)"
-}
-
-#######################################
 # Read the library's saved questions. A line that isn't whole, as a power
 # failure may leave, is warned about and removed from the file, so that the
 # next question saved isn't added to the end of it.
@@ -79,7 +68,7 @@ function nameReviewRead {
         fi
     done < "$file"
     (( bad )) || return 0
-    msgWarn "[!] Ignored $(nameReviewCount "$bad") saved for review, cut short or damaged: $file
+    msgWarn "[!] Ignored $(countOf "$bad" "name change") saved for review, cut short or damaged: $file
     Load the image again, with its NAME, to have it asked"
     nameReviewSave
 }
@@ -210,7 +199,7 @@ function nameReviewUse {
     _silReviewLibs+=("$1")
     nameReviewRead || :
     (( ${#_silReviewHashes[@]} )) || return 0
-    waiting="$(nameReviewCount "${#_silReviewHashes[@]}")"
+    waiting="$(countOf "${#_silReviewHashes[@]}" "name change")"
     if flagIsSet HEADLESS; then
         msgNote "[i] $waiting saved by an earlier run, to review: $1
     Left as they are, as HEADLESS is set. Run sil at a terminal without it to
@@ -256,6 +245,27 @@ function nameReviewNeeded {
         findStoredImage "${_silReviewHashes[i]}" > /dev/null && n=$(( n + 1 ))
     done
     printf '%s\n' "$n"
+}
+
+#######################################
+# What the review says before its first question.
+# Arguments:
+#   $1 - How many questions need an answer
+# Outputs:
+#   The text to STDOUT
+#######################################
+function nameReviewHeader {
+    if (( $1 == 1 )); then
+        cat << EOF
+1 file name request conflicts with an existing file name. Review it below to
+approve (Y) or reject (N) the name update. (A) will approve all following updates.
+EOF
+    else
+        cat << EOF
+$1 file name requests conflict with existing file names. Review each below to
+approve (Y) or reject (N) each name update. (A) will approve all following updates.
+EOF
+    fi
 }
 
 #######################################
@@ -310,8 +320,7 @@ function nameReviewAsk {
             reply=y
         else
             if [[ -z "$header" ]]; then
-                header="$(nameReviewNeeded "$i") file name requests conflict with existing file names. Review each below to
-approve (Y) or reject (N) each name update. (A) will approve all following updates."
+                header="$(nameReviewHeader "$(nameReviewNeeded "$i")")"
                 (( ${#_silReviewLibs[@]} < 2 )) || msgInfo "Library: $SIL_LIBRARY"
                 intro="$header"$'\n'
             fi
@@ -443,7 +452,7 @@ function nameReviewEnd {
     for SIL_LIBRARY in "${_silReviewLibs[@]}"; do
         nameReviewRead || :
         (( ${#_silReviewHashes[@]} )) || continue
-        waiting="$(nameReviewCount "${#_silReviewHashes[@]}")"
+        waiting="$(countOf "${#_silReviewHashes[@]}" "name change")"
         if hasTerminal; then
             msgNote "[i] $waiting saved for review: $SIL_LIBRARY
     The next sil to use this library at a terminal will ask"

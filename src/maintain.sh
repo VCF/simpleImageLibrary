@@ -99,7 +99,7 @@ function relinkBrokenTags {
         fixed=$(( fixed + 1 ))
         (( fixed % 100 )) || msgStatus "  Relinked $fixed tag links: ${link#"$SIL_LIBRARY"/}"
     done < <(find "$SIL_LIBRARY/tags" -xtype l | LC_ALL=C sort)
-    (( fixed )) && msgInfo "  Relinked $fixed tag links to their images"
+    (( fixed )) && msgInfo "  Relinked $(countOf "$fixed" "tag link to its image" "tag links to their images")"
     return 0
 }
 
@@ -122,7 +122,7 @@ function dropBrokenSeeAlso {
         rm -f -- "$link"
         pruneTagFolder "$(realpath -- "$(dirname -- "$link")")"
     done
-    (( ${#links[@]} )) && msgInfo "  Removed ${#links[@]} see also links to tags that are gone"
+    (( ${#links[@]} )) && msgInfo "  Removed $(countOf "${#links[@]}" "see also link to a tag that is gone" "see also links to tags that are gone")"
     return 0
 }
 
@@ -161,7 +161,7 @@ function migrateImageLayout {
         return 0
     fi
 
-    msgInfo "Moving ${#legacy[@]} images from images/xx/yy/ to images/xx/
+    msgInfo "Moving $(countOf "${#legacy[@]}" image) from images/xx/yy/ to images/xx/
     If this is interrupted, run sil REBUILD again to finish"
     if ! namesBefore="$(silMktemp)" || ! namesAfter="$(silMktemp)"; then
         msgError "[!] Could not write to the library's temp folder: $SIL_LIBRARY/.tmp"
@@ -191,7 +191,7 @@ function migrateImageLayout {
         fi
     done
     find "$SIL_LIBRARY/images" -mindepth 2 -type d -empty -delete
-    msgInfo "  Moved $moved images; removed $dropped copies identical to one already moved"
+    msgInfo "  Moved $(countOf "$moved" image); removed $(countOf "$dropped" copy copies) identical to one already moved"
     relinkBrokenTags
 
     listStoredNames > "$namesAfter"
@@ -205,7 +205,7 @@ $missing
     fi
     linksAfter="$(countImageLinks)"
     if (( linksAfter < linksBefore )); then
-        msgWarn "[!] $linksBefore tag links reached an image before the move, but only $linksAfter do now
+        msgWarn "[!] $(countOf "$linksBefore" "tag link") reached an image before the move, but only $(countOf "$linksAfter" "does" "do") now
     'sil CHECK' lists broken tag links"
         rv=1
     fi
@@ -218,7 +218,7 @@ $missing
         msgWarn "[!] Could not write $(layoutFile "$SIL_LIBRARY")"
         return 1
     fi
-    msgInfo "  All images moved, and $linksAfter tag links checked. Library now uses image layout $_silImageLayout"
+    msgInfo "  All images moved, and $(countOf "$linksAfter" "tag link") checked. Library now uses image layout $_silImageLayout"
 }
 
 ## Moves made by repairStoredImages: old absolute path -> new absolute
@@ -291,7 +291,7 @@ function loadMovesJournal {
         recordMove "$SIL_LIBRARY/$old" "$SIL_LIBRARY/$new" nojournal
         n=$(( n + 1 ))
     done < "$journal"
-    (( n )) && msgInfo "  Finishing $n file moves from an interrupted REBUILD"
+    (( n )) && msgInfo "  Finishing $(countOf "$n" "file move") from an interrupted REBUILD"
     return 0
 }
 
@@ -453,7 +453,7 @@ function repairDateTags {
             rv=1
         fi
     done < <(undatedImages)
-    (( dated )) && msgInfo "  Dated $dated images with no date tag, by when they were stored"
+    (( dated )) && msgInfo "  Dated $(countOf "$dated" "image with no date tag, by when it was" "images with no date tag, by when they were") stored"
     (( rv )) && msgWarn "[!] Some images could not be given a date tag"
     return "$rv"
 }
@@ -479,8 +479,8 @@ function repairUntagged {
             dropped=$(( dropped + 1 ))
         fi
     done < <(untaggedMismatches)
-    (( added )) && msgInfo "  Tagged $_silUntaggedTag: $added images with no tags"
-    (( dropped )) && msgInfo "  Removed $_silUntaggedTag from $dropped images with other tags"
+    (( added )) && msgInfo "  Tagged $_silUntaggedTag: $(countOf "$added" image) with no tags"
+    (( dropped )) && msgInfo "  Removed $_silUntaggedTag from $(countOf "$dropped" image) with other tags"
     (( rv )) && msgWarn "[!] Some images could not be tagged $_silUntaggedTag"
     return "$rv"
 }
@@ -525,7 +525,7 @@ function indexRebuild {
     indexWriteSorted "$new" < "$entries"
     rm -f -- "$entries"
     placeLibraryFile "$new" "$(indexFile)"
-    msgInfo "Fingerprint index rebuilt: $count images"
+    msgInfo "Fingerprint index rebuilt: $(countOf "$count" image)"
     (( failed == 0 ))
 }
 
@@ -708,8 +708,8 @@ function audioIgnoreCheck {
     Fix: sil REBUILD"
         _problems=$(( _problems + 1 ))
     fi
-    (( _absentCount )) && msgNote "[i] $_absentCount commercial audio files aren't in this copy of the library, as git leaves them out (REQ-10)
-    Their tags, names and sources are kept. To add them, load them again"
+    (( _absentCount )) && msgNote "[i] $(countOf "$_absentCount" "commercial audio file isn't" "commercial audio files aren't") in this copy of the library, as git leaves such files out (REQ-10)
+    Tags, names and sources are kept. To add a file, load it again"
     printf -v "$4" '%s' "$_problems"
 }
 
@@ -822,8 +822,8 @@ function libraryCheck {
     done < <(listImageFiles)
 
     if (( oldLayout )); then
-        msgWarn "[!] $oldLayout images are stored in the older images/xx/yy/ layout (REQ-05)
-    Fix: sil REBUILD moves them to images/xx/, keeping their tags. First back up
+        msgWarn "[!] $(countOf "$oldLayout" "image is" "images are") stored in the older images/xx/yy/ layout (REQ-05)
+    Fix: sil REBUILD moves such images to images/xx/, keeping their tags. First back up
     the library, and update sil on every computer sharing it"
         problems=$(( problems + 1 ))
     elif (( "$(libraryLayout "$SIL_LIBRARY")" != _silImageLayout )); then
@@ -915,20 +915,20 @@ function libraryCheck {
         fi
     done < <(untaggedMismatches)
     if (( added )); then
-        msgWarn "[!] $added images have no tags, but aren't tagged $_silUntaggedTag
+        msgWarn "[!] $(countOf "$added" "image has no tags, but isn't" "images have no tags, but aren't") tagged $_silUntaggedTag
     Fix: sil REBUILD"
         problems=$(( problems + 1 ))
     fi
     if (( dropped )); then
-        msgWarn "[!] $dropped images are tagged $_silUntaggedTag, but have other tags too
+        msgWarn "[!] $(countOf "$dropped" "image is" "images are") tagged $_silUntaggedTag, but with other tags too
     Fix: sil REBUILD"
         problems=$(( problems + 1 ))
     fi
 
     mapfile -t undated < <(undatedImages)
     if (( ${#undated[@]} )); then
-        msgWarn "[!] ${#undated[@]} images have no date tag (TAG-02)
-    Fix: sil REBUILD dates them by when they were stored"
+        msgWarn "[!] $(countOf "${#undated[@]}" "image has" "images have") no date tag (TAG-02)
+    Fix: sil REBUILD dates each by when it was stored"
         problems=$(( problems + 1 ))
     fi
 
@@ -946,8 +946,8 @@ function libraryCheck {
     fi
 
     if (( problems )); then
-        msgWarn "[!] $problems problem(s) found in ${#stored[@]} stored images"
+        msgWarn "[!] $(countOf "$problems" problem) found in $(countOf "${#stored[@]}" "stored image")"
         return 1
     fi
-    msgInfo "No problems found in ${#stored[@]} stored images"
+    msgInfo "No problems found in $(countOf "${#stored[@]}" "stored image")"
 }

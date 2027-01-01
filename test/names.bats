@@ -299,10 +299,10 @@ countNameReads() {
   mv lib/tags/Pets/Rex.png lib/tags/Pets/Wrong.png
   run libraryCheck
   assert_failure
-  assert_output --partial "1 tag links aren't named after their images' names"
+  assert_output --partial "1 tag link isn't named after its image's name"
   assert_output --partial "tags/Pets/Wrong.png"
   run libraryRebuild
-  assert_output --partial "Renamed 1 tag links"
+  assert_output --partial "Renamed 1 tag link"
   assert_link_exists lib/tags/Pets/Rex.png
 }
 

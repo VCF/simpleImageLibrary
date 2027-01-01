@@ -155,7 +155,7 @@ function keepLarger {
     fi
 
     replaceWith "$file" "$fp" "$bits" "$source" "$oldDims" "$newDims" UPGRADED \
-        "($oldDims -> $newDims, ${psnr:+$psnr, }$bits of 256 bits differ)"
+        "($oldDims -> $newDims, ${psnr:+$psnr, }$(bitsDiffer "$bits"))"
 }
 
 #######################################
@@ -188,7 +188,7 @@ function refetchReplace {
     newDims="$(imageDimensions "$file")" || newDims="?"
     sizes="$(humanSize "$(stat -c %s -- "$oldFile")") -> $(humanSize "$(stat -c %s -- "$file")")"
     replaceWith "$file" "$fp" "$bits" "$source" "$oldDims" "$newDims" REFETCHED \
-        "($sizes, $oldDims -> $newDims, $psnr, $bits of 256 bits differ)"
+        "($sizes, $oldDims -> $newDims, $psnr, $(bitsDiffer "$bits"))"
 }
 
 #######################################

@@ -771,6 +771,17 @@
   }
 
   /**
+   * A count with its noun, so that one of them isn't '1 images'.
+   * @param {number} n
+   * @param {string} one - What one is called, eg 'image'
+   * @param {string} [many] - What any other number are called
+   * @returns {string} eg '1 image', '1,300 images'
+   */
+  function countOf(n, one, many = one + 's') {
+    return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  }
+
+  /**
    * Human readable file size, 1024-based.
    * @param {number} bytes
    * @returns {string} eg "1.5 MB"
@@ -1445,13 +1456,13 @@
     $('count').textContent = matched.length === images.length
       ? images.length.toLocaleString()
       : `${matched.length.toLocaleString()} / ${images.length.toLocaleString()}`;
-    $('count').title = `${matched.length.toLocaleString()} of ${images.length.toLocaleString()} files shown`;
+    $('count').title = `${matched.length.toLocaleString()} of ${countOf(images.length, 'file')} shown`;
     $('shuffleBtn').hidden = s.sort !== 'random';
     updatePlayBtn();
     // The filter button shows a dot while any filter under it is set
     const set = [s.dateFrom || s.dateTo, s.sizeMin !== null || s.sizeMax !== null, s.type].filter(Boolean).length;
     $('filterDot').hidden = !set;
-    $('filterSummary').textContent = set ? `${set} filter${set > 1 ? 's' : ''} set` : 'No filters set';
+    $('filterSummary').textContent = set ? `${set} filter${set === 1 ? '' : 's'} set` : 'No filters set';
     renderChips();
     renderTreeMarks();
     resetGrid();
@@ -1916,7 +1927,7 @@
       if (opts.filter && q.includes('*')) {
         const match = termMatcher((exact ? '=' : '') + q);
         const n = images.reduce((c, im) => c + (match(im) ? 1 : 0), 0);
-        const note = `pattern, ${n.toLocaleString()} image${n === 1 ? '' : 's'}`;
+        const note = `pattern, ${countOf(n, 'image')}`;
         items = [{ label: typedText, target: q, note, count: n, negate, exact }];
       } else {
         // 0 the whole tag path as typed, 1 any other match, -1 none. Only
@@ -3289,7 +3300,7 @@
     const b = $('playBtn');
     b.disabled = !n;
     b.dataset.tip = n
-      ? `Play ${n.toLocaleString()} audio file${n === 1 ? '' : 's'} in the current view`
+      ? `Play ${countOf(n, 'audio file')} in the current view`
       : 'No audio files in the current view';
   }
 
@@ -4323,7 +4334,7 @@
     syncQueue();
     const added = queueOp(op, hashes);
     if (!added.length) { toast('Already queued: ' + tag); return; }
-    const n = gif ? `${added.length.toLocaleString()} ${added.length === 1 ? 'image' : 'images'}` : targetWords(added);
+    const n = gif ? countOf(added.length, 'image') : targetWords(added);
     toast('Queued: ' + verb.replace('{n}', n) + (gif ? gif.note : '') +
       (added.length < hashes.length ? ` (${(hashes.length - added.length).toLocaleString()} already queued)` : ''));
     queueShown();
@@ -4345,14 +4356,14 @@
   }
 
   /**
-   * A count of files for a toast or a manifest comment: eg '3 image(s)',
-   * or '3 file(s)' when any of them is audio.
+   * A count of files for a toast or a manifest comment: eg '1 image',
+   * '3 images', or '3 files' when any of them is audio.
    * @param {string[]} hashes
    * @returns {string}
    */
   function countWords(hashes) {
     const audio = hashes.some((h) => imageByHash.get(h)?.audio);
-    return `${hashes.length.toLocaleString()} ${audio ? 'file(s)' : 'image(s)'}`;
+    return countOf(hashes.length, audio ? 'file' : 'image');
   }
 
   /**
@@ -6174,7 +6185,7 @@
     const n = p.hashes.length;
     if (p.op === 'MAKEGIF') {
       return [
-        `# Export ${n} image(s) as animated GIF, for tools that can't show other`,
+        `# Export ${countOf(n, 'image')} as animated GIF, for tools that can't show other`,
         '# video formats. Written to the GIFFOLDER folder (gifexport/ in the',
         '# library unless set), named after the image, or by hash if it has no',
         '# name. The library is not changed.',
@@ -6554,14 +6565,14 @@
     const dates = images.map((im) => im.date).filter(Boolean).sort();
     body.innerHTML = `
       <div class="stats">
-        ${stat(images.length.toLocaleString(), 'files')}
+        ${stat(images.length.toLocaleString(), images.length === 1 ? 'file' : 'files')}
         ${stat(humanSize(total), 'total file size')}
         ${stat(images.length ? humanSize(total / images.length) : '-', 'average file size')}
-        ${stat(data.tags.length.toLocaleString(), 'tags')}
+        ${stat(data.tags.length.toLocaleString(), data.tags.length === 1 ? 'tag' : 'tags')}
         ${stat(dates.length ? `${dates[0]} – ${dates[dates.length - 1]}` : '-', 'added')}
       </div>
       <p id="infoKinds"></p>
-      <p class="muted">Shown with current filters: ${matched.length.toLocaleString()} files, ${humanSize(shown)}.
+      <p class="muted">Shown with current filters: ${countOf(matched.length, 'file')}, ${humanSize(shown)}.
       Data built ${data.builtText}<span id="infoSil"></span>.</p>
       <h3>By type</h3>
       <table><thead><tr><th>Type</th><th>Files</th><th>Share</th><th>Total file size</th><th>Average file size</th></tr></thead><tbody>
@@ -6604,7 +6615,7 @@
     let audio = `${n.audio.toLocaleString()} audio`;
     if (n.audio > unknown) audio += ' playing ' + playTime(Math.round(seconds));
     if (unknown) audio += ` (${unknown.toLocaleString()} of unknown length)`;
-    return `${n.images.toLocaleString()} images, ${n.video.toLocaleString()} video, ${audio}`;
+    return `${countOf(n.images, 'image')}, ${n.video.toLocaleString()} video, ${audio}`;
   }
 
   /**
@@ -6631,7 +6642,8 @@
       const label = i === 0 ? `< ${humanSize(to)}` : `${humanSize(from)}–${humanSize(to)}`;
       bins.push({ ...counts[i], from, to, label, tick: i === 0 ? '<' + humanSize(to) : humanSize(from) });
     }
-    const parts = (b) => STAT_KINDS.filter(([k]) => b[k]).map(([k, word]) => `${b[k].toLocaleString()} ${word}`).join(', ');
+    const parts = (b) => STAT_KINDS.filter(([k]) => b[k])
+      .map(([k, word]) => (k === 'images' ? countOf(b[k], 'image') : `${b[k].toLocaleString()} ${word}`)).join(', ');
     const W = 700, H = 220, padL = 8, padB = 34, padT = 18;
     const max = Math.max(1, ...bins.map((b) => b.n));
     const slot = (W - padL * 2) / bins.length, barW = Math.max(4, slot - 2);
@@ -6674,7 +6686,7 @@
       if (b.n === max) el('text', { x: x + barW / 2, y: y - 4, 'text-anchor': 'middle' }).textContent = b.n.toLocaleString();
       const hit = el('rect', { class: 'hit', x: x - 1, y: padT - 10, width: slot, height: base - padT + 10 }, bar);
       hit.addEventListener('mousemove', (e) => {
-        tip.textContent = `${b.label}: ${b.n.toLocaleString()} files (${(100 * b.n / Math.max(1, images.length)).toFixed(1)}%)` +
+        tip.textContent = `${b.label}: ${countOf(b.n, 'file')} (${(100 * b.n / Math.max(1, images.length)).toFixed(1)}%)` +
           (b.n ? ': ' + parts(b) : '');
         tip.style.left = e.clientX + 12 + 'px';
         tip.style.top = e.clientY + 12 + 'px';
@@ -7009,7 +7021,7 @@
       b.type = 'button';
       b.dataset.day = day;
       b.textContent = Number(day.slice(8));
-      b.title = `${n.toLocaleString()} image${n === 1 ? '' : 's'}`;
+      b.title = countOf(n, 'image');
       b.setAttribute('aria-label', `${format(day, { dateStyle: 'long' })}, ${b.title}`);
       b.tabIndex = -1;
       b.style.setProperty('--dot', dotSize(n) + 'px');

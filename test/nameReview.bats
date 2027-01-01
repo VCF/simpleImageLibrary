@@ -239,7 +239,7 @@ TEXT
   nameReviewAdd "$plasma" "Chonky Dog" "list.txt line 3"
   ANSWERS=(n)
   review
-  assert_output --partial "ASKED: 1 file name requests conflict"
+  assert_output --partial "ASKED: 1 file name request conflicts with an existing file name. Review it below to"
 }
 
 @test "names approved that can't be recorded stay saved; those rejected don't" {
@@ -369,7 +369,8 @@ releaseLibraries() {
   atTerminal '[Y/N/A]' 'y\n' -- "$SIL" "LIBRARY=$LIB" BUILDWEB
   run tr -d '\r' < screen.txt
   assert_output --partial "1 name change saved by an earlier run, to review at the end of this one: $LIB"
-  assert_output --partial "approve (Y) or reject (N) each name update. (A) will approve all following updates.
+  assert_output --partial "1 file name request conflicts with an existing file name. Review it below to
+approve (Y) or reject (N) the name update. (A) will approve all following updates.
   ${plasma:0:12} [Y/N/A]
   From: Big Dog
     To: Chonky Dog
@@ -389,6 +390,34 @@ y"
   assert_output --regexp "Done: 2 DUPE.*2 file name requests"
   run nameOf "$anim"
   assert_output "Spun"
+}
+
+# bats test_tags=REQ-18
+@test "a folder's name changes are asked with the others, after its new names" {
+  convert -size 96x96 -seed 7 plasma:fractal "my pics/new  one.png"
+  releaseLibraries
+  atTerminal '[Y/N/A]' 'n\n' 'To: Trip' 'y\n' -- \
+    "$SIL" "LIBRARY=$LIB" "NAME=Trip  snap" "FILEFOLDER=my pics"
+  run tr -d '\r' < screen.txt
+  assert_output --regexp "Named: 'Trip snap' \(files: 1\).*2 file name requests"
+  ## In the order loaded: Dog photo, then Spinning thing
+  run nameOf "$plasma"
+  assert_output "Big Dog"
+  run nameOf "$anim"
+  assert_output "Trip snap"
+  assert_not_exists "$SAVED"
+  assert_equal "$(grep -c ' Trip snap$' "$LIB/images/names.txt")" 2
+}
+
+# bats test_tags=REQ-18
+@test "a folder's name change that can't be saved is a failure, and the name is kept" {
+  mkdir "$SAVED"
+  nameNextSet "Trip" "test"
+  run folderLoad IMAGEFOLDER "$TEST_SANDBOX/my pics"
+  assert_failure
+  assert_output --partial "Could not save the change to 'Trip' for review"
+  run nameOf "$plasma"
+  assert_output "Big Dog"
 }
 
 @test "Ctrl-C in the review ends the run, keeping what was answered and the rest" {
