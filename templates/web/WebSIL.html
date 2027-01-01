@@ -213,6 +213,7 @@
         <svg class="i sm"><use href="#i-search"/></svg>
         <input id="treeFind" autocomplete="off" spellcheck="false" placeholder="Find tag"
                aria-label="Find tag in the tree; end with + to show the tags below it too">
+        <button type="button" id="treeFindClear" data-tip="Clear" aria-label="Clear" hidden>×</button>
       </label>
       <button type="button" id="treeHelpBtn" class="ib hb tipr" aria-expanded="false" aria-controls="treeHelp" data-tip="Tag tree help" aria-label="Tag tree help">?</button>
       <div id="treeHelp" class="keyhelp" role="dialog" aria-label="Tag tree help" hidden>
@@ -235,7 +236,7 @@
           <tr><th>an</th><td>Tags whose own name holds "an", in any case: Animal, but not Dog below it</td></tr>
           <tr><th>an+</th><td>Those tags, and every tag below them</td></tr>
           <tr><th>see also</th><td>Every See also link (↪)</td></tr>
-          <tr><th>Esc</th><td>Clear the search</td></tr>
+          <tr><th>Esc, ×</th><td>Clear the search</td></tr>
         </table>
       </div>
     </div>
@@ -346,6 +347,7 @@
       <button type="button" id="tmSelect" class="ib" aria-pressed="false" data-tip="Select" aria-label="Select"><svg class="i"><use href="#i-box"/><use class="tick" href="#i-boxtick"/></svg></button>
       <button type="button" id="tmBookmark" class="ib" data-tip="Update URL with SIL settings and this image" aria-label="Update URL with SIL settings and this image"><svg class="i"><use href="#i-bookmark"/></svg></button>
     </div>
+    <label id="tmNameHead" for="tmName" hidden></label>
     <input id="tmName" autocomplete="off" spellcheck="false" placeholder="Optional name">
   </div>
   <!-- In the Similar sort: mark a cluster as reviewed (WEB-51), or keep one

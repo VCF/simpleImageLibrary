@@ -483,7 +483,7 @@ def test_remap_source_is_not_offered_as_a_new_tag(page):
 def test_tag_tree_tools_are_icons_pinned_at_the_top(page):
     page.open("tree=open")
     page.wait_count("3")
-    tips = [b.get_attribute("data-tip") for b in page.all(".treetools button")]
+    tips = [b.get_attribute("data-tip") for b in page.all(".treetools > button")]
     assert tips == ["Collapse all", "Expand all", "Tag tree help"]
     page.el("#collapseBtn").click()
     assert not page.all("#treeBody li li")[0].is_displayed()

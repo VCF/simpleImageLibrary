@@ -8,6 +8,8 @@ in Meme and Animal/Dog (see SEEALSO there).
 import pytest
 from selenium.webdriver.common.keys import Keys
 
+from test_view import open_on
+
 pytestmark = pytest.mark.req("WEB-42")
 
 
@@ -146,3 +148,45 @@ def test_tree_help_opens_on_click_and_closes(page):
     btn.click()
     page.el("#grid").click()
     assert not page.visible("#treeHelp")
+
+
+def test_the_x_shows_while_the_box_holds_text_and_clears_it(page):
+    page.open("tree=open")
+    page.wait_count("3")
+    x = page.el("#treeFindClear")
+    before = shown(page)
+    assert not x.is_displayed()
+    find(page, "zzz")
+    assert page.visible("#treeNone")
+    assert x.get_attribute("data-tip") == "Clear"
+    # Inside the box, at its right, clear of its text
+    box, r = page.el("#treeFind").rect, x.rect
+    assert box["x"] + box["width"] / 2 < r["x"]
+    assert r["x"] + r["width"] <= box["x"] + box["width"]
+    x.click()
+    assert page.el("#treeFind").get_attribute("value") == ""
+    assert page.driver.execute_script("return document.activeElement.id") == "treeFind"
+    assert not x.is_displayed()
+    page.wait(lambda d: not page.visible("#hovertip"))
+    assert shown(page) == before
+    # Focused, so typing searches again
+    page.driver.switch_to.active_element.send_keys("do")
+    assert shown(page) == ["Animal", "Animal/Dog"]
+    assert x.is_displayed()
+    page.el("#treeFind").send_keys(Keys.ESCAPE)
+    assert not x.is_displayed()
+
+
+@pytest.mark.req("WEB-46")
+def test_the_x_clears_in_the_full_window_view_too(page):
+    open_on(page, "Animal/Dog")
+    page.el("body").send_keys("t")
+    page.wait(lambda d: page.el("#treeFind").is_displayed())
+    find(page, "cat")
+    page.el("#treeFindClear").click()
+    assert page.el("#treeFind").get_attribute("value") == ""
+    assert page.driver.execute_script("return document.activeElement.id") == "treeFind"
+    # Its keys are the box's, not the view's
+    page.driver.switch_to.active_element.send_keys("t")
+    assert page.el("#treeFind").is_displayed()
+    assert page.visible("#lightbox")

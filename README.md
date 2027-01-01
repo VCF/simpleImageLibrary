@@ -288,8 +288,8 @@ not even a network connection.
   tag's `SEEALSO` links come first in the tree, in a color of their own, and
   clicking one jumps to the tag it points to, without filtering. The tree's
   Find tag box shows only the tags whose names hold some text, and with a `+`
-  after it, the tags below them as well; its `?` lists the clicks. A click
-  in the tree replaces the required tags with the one clicked, unless the
+  after it, the tags below them as well; its `×` clears it, and the `?` beside
+  it lists the clicks. A click in the tree replaces the required tags with the one clicked, unless the
   magnet (🧲) in the filter box is on, when it adds to them; the eraser clears
   every tag and text filter. All tags given must match, and `!` excludes a tag, eg `SciFi` and `!Fantasy`. A
   tag also matches the tags below it: `Animal` includes `Animal/Dog`, and with
@@ -363,7 +363,7 @@ not even a network connection.
   A tag the image already has, or has queued, is ticked, and picking it removes
   it. With several images selected, a tag only some have isn't ticked, and
   picking it adds it to the rest.
-  Right-clicking a selected image in the grid tags every selected
+  Right-clicking a selected image in the grid tags, or names, every selected
   image. Shift+right-click gives the browser's own menu. In the full window
   view, `/` opens the menu at the pointer too
 * **Tag from the tree**: in the full window view, the tag tree icon (or `T`)
@@ -395,7 +395,10 @@ not even a network connection.
   (or its short hash, in the extended info line `I` gives), and press Enter.
   Characters names can't hold are left out as you type or paste. A name shared
   by several images shows its number, eg `~2`, in another color. Names are
-  queued as `NAME=` lines, after the tag changes
+  queued as `NAME=` lines, after the tag changes. To give many images one name,
+  select them and right-click one of them: the box then names them all, or
+  removes their name if emptied. If their names differ it starts empty, saying how
+  many there are, and changes nothing unless a name is typed
 
 * **Similar images**: the Similar sort shows the images recorded as pairs, by
   `FINDDUPES` or by a load that was in doubt, side by side: surest first, the

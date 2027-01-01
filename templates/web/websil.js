@@ -466,6 +466,8 @@
   let menuImage = null;
   /** What the tag menu's name box last showed of the queue: text still the same is not queued. */
   let menuName = '';
+  /** Whether the images the tag menu names had different names when the box last showed the queue. */
+  let menuMixed = false;
   /** The view position of the tile right-clicked, or of the full window view's image. */
   let menuIndex = -1;
   /** @type {?TreeEntry} The tag tree entry the tree menu acts on (WEB-40). */
@@ -2987,6 +2989,24 @@
     return { name };
   }
 
+  /** What queuedNames last indexed: the queue, and its names by image hash. */
+  let namesIndexed = { queue: null, names: new Map() };
+
+  /**
+   * The names queued, by image hash, indexed so that looking up thousands of
+   * images in a queue of thousands stays quick. Indexed again once `pending`
+   * is another array, so a name must never be queued by pushing onto it: see
+   * setNames.
+   * @returns {Map<string, string>} '' for a name whose removal is queued
+   */
+  function queuedNames() {
+    if (namesIndexed.queue !== pending) {
+      namesIndexed = { queue: pending, names: new Map() };
+      for (const p of pending) if (p.op === 'NAME') namesIndexed.names.set(p.hashes[0], p.name);
+    }
+    return namesIndexed.names;
+  }
+
   /**
    * The name queued for an image, if any.
    * @param {Img} im
@@ -2994,42 +3014,52 @@
    *     or undefined if nothing is queued
    */
   function queuedName(im) {
-    const p = pending.find((x) => x.op === 'NAME' && x.hashes[0] === im.hash);
-    return p ? p.name : undefined;
+    return queuedNames().get(im.hash);
   }
 
   /**
-   * Change the queue to give an image a name, in place of any queued for it.
-   * One it already has only takes that off the queue. The caller saves.
-   * @param {Img} im
-   * @param {string} name - As cleanName gives it; '' removes the image's name
-   * @returns {boolean} False if it has that name, or has it queued, already
+   * Change the queue to give images a name, in place of any queued for them:
+   * an entry for each, as older tabs expect (WEB-48), all in one pass over
+   * the queue. One an image already has only takes that off the queue. The
+   * caller saves.
+   * @param {Img[]} ims
+   * @param {string} name - As cleanName gives it; '' removes the images' names
+   * @returns {Img[]} Those changed, leaving out any that have that name, or
+   *     have it queued, already
    */
-  function setName(im, name) {
-    if (name === (queuedName(im) ?? im.name)) return false;
-    pending = pending.filter((p) => !(p.op === 'NAME' && p.hashes[0] === im.hash));
-    if (name !== im.name) pending.push({ op: 'NAME', tags: [], hashes: [im.hash], name });
-    return true;
+  function setNames(ims, name) {
+    const changed = ims.filter((im) => name !== (queuedName(im) ?? im.name));
+    if (!changed.length) return changed;
+    const redo = new Set(changed.map((im) => im.hash));
+    pending = [
+      ...pending.filter((p) => !(p.op === 'NAME' && redo.has(p.hashes[0]))),
+      ...changed.filter((im) => name !== im.name).map((im) => ({ op: 'NAME', tags: [], hashes: [im.hash], name })),
+    ];
+    return changed;
   }
 
   /**
-   * Queue naming an image, replacing any name queued for it before. A name
-   * the image already has takes it off the queue instead. Says what was
+   * Queue naming images, replacing any name queued for them before. A name
+   * an image already has takes it off the queue instead. Says what was
    * queued, or why a name was refused; says nothing if nothing changed.
-   * @param {Img} im
-   * @param {string} text - Name as typed; blank removes the image's name
+   * @param {Img[]} ims
+   * @param {string} text - Name as typed; blank removes the images' names
    * @param {string} shown - What the name box opened with. Text still the
    *     same queues nothing, as another tab may have queued a name since
    * @returns {boolean} False if the name was refused
    */
-  function queueName(im, text, shown) {
+  function queueName(ims, text, shown) {
     if (text === shown) return true;
     const { name, problem } = cleanName(text);
     if (problem) { toast(`Name not queued: ${problem}`); return false; }
     syncQueue();
-    if (!setName(im, name)) return true;
-    toast(name === im.name ? 'Name change unqueued'
-      : name ? `Queued: name this image ${name}` : 'Queued: remove this image\'s name');
+    const changed = setNames(ims, name);
+    if (!changed.length) return true;
+    const one = ims.length === 1;
+    const words = countWords(changed.map((im) => im.hash));
+    if (changed.every((im) => name === im.name)) toast('Name change unqueued' + (one ? '' : ` for ${words}`));
+    else if (name) toast(`Queued: name ${one ? 'this image' : words} ${name}`);
+    else toast(`Queued: remove ${one ? 'this image\'s name' : `the name of ${words}`}`);
     queueShown();
     return true;
   }
@@ -3114,7 +3144,7 @@
     const finish = (save) => {
       if (done) return;
       done = true;
-      if (save) queueName(im, input.value, shown);
+      if (save) queueName([im], input.value, shown);
       renderCaption();
     };
     // Its keys are its own, not the full window view's
@@ -3122,7 +3152,7 @@
       e.stopPropagation();
       if (e.key === 'Enter') {
         e.preventDefault();
-        if (queueName(im, input.value, shown)) { done = true; renderCaption(); }
+        if (queueName([im], input.value, shown)) { done = true; renderCaption(); }
       } else if (e.key === 'Escape') {
         e.preventDefault();
         finish(false);
@@ -3968,13 +3998,13 @@
 
   /**
    * Open the tag menu for some images: the menu bar (WEB-43), for the
-   * image clicked, and a box to name it (REQ-16), then a box to type a tag,
-   * over the recent tags. It is placed
-   * so the most recent tag is under the pointer, then moved as little as
-   * needed to fit in the window.
-   * @param {Img} im - Image clicked, which the menu bar and name box act on
+   * image clicked, and a box to name the images (WEB-26), then a box to type
+   * a tag, over the recent tags. It is placed so the most recent tag is under
+   * the pointer, then moved as little as needed to fit in the window.
+   * @param {Img} im - Image clicked, which the menu bar acts on
    * @param {number} i - Its position in the view, for the menu's Bookmark
-   * @param {string[]} hashes - Images a tag picked will be added to
+   * @param {string[]} hashes - Images to tag or name: the image, or the
+   *     selection holding it
    * @param {number} x - Pointer position, in CSS pixels from the window's left
    * @param {number} y - Pointer position, from the window's top
    * @param {boolean} [toName=false] - Focus the name box, its text selected,
@@ -4017,8 +4047,12 @@
     }
     $('tmRecent').replaceChildren(...recent);
     $('tmInput').value = '';
-    menuName = $('tmName').value = queuedName(im) ?? im.name;
-    $('tmName').title = hashes.length > 1 ? 'Names the image clicked, not the selection' : '';
+    // In the full window view it targets the image shown, selected or not
+    const selection = $('lightbox').hidden && selected.has(im.hash);
+    $('tmNameHead').hidden = !selection;
+    const noun = hashes.some((h) => imageByHash.get(h)?.audio) ? 'selected file' : 'selected image';
+    $('tmNameHead').textContent = selection ? `Update name for ${countOf(hashes.length, noun)}` : '';
+    showMenuName();
     menu.hidden = false;
     const first = $('tmRecent').querySelector('button') || $('tmInput');
     const r = menu.getBoundingClientRect();
@@ -4030,6 +4064,46 @@
     menu.style.left = fit(x - r.width / 2, r.width, window.innerWidth) + 'px';
     menu.style.top = fit(y - (f.top - r.top + f.height / 2), r.height, window.innerHeight) + 'px';
     if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
+  }
+
+  /**
+   * The images the tag menu's name box names (WEB-26).
+   * @returns {Img[]}
+   */
+  function menuTargets() {
+    return menuHashes.map((h) => imageByHash.get(h)).filter(Boolean);
+  }
+
+  /**
+   * Show in the tag menu's name box the name its images share, queued or
+   * their own; or nothing, with a hint saying how many they have, if their
+   * names differ. No name counts as one.
+   * @returns {void}
+   */
+  function showMenuName() {
+    const names = new Set(menuTargets().map((im) => queuedName(im) ?? im.name));
+    menuMixed = names.size > 1;
+    menuName = $('tmName').value = menuMixed ? '' : [...names][0] ?? '';
+    $('tmName').placeholder = menuMixed ? `${names.size.toLocaleString()} distinct titles in selection` : 'Optional name';
+  }
+
+  /**
+   * Whether the tag menu's name box was changed. Where names differed, one
+   * left without a name to give (eg only spaces) wasn't, as it must not
+   * remove them all.
+   * @returns {boolean}
+   */
+  function menuNameTyped() {
+    const text = $('tmName').value;
+    return text !== menuName && !(menuMixed && !cleanName(text).name);
+  }
+
+  /**
+   * Queue the name typed in the tag menu, if any, for the images it targets.
+   * @returns {boolean} False if the name was refused
+   */
+  function queueMenuName() {
+    return !menuNameTyped() || queueName(menuTargets(), $('tmName').value, menuName);
   }
 
   /**
@@ -4057,9 +4131,7 @@
     popRecentTag(null);
     for (const b of $('tmRecent').querySelectorAll('button')) tickRecent(b);
     const box = $('tmName');
-    if (box.value === menuName && document.activeElement !== box) {
-      menuName = box.value = queuedName(menuImage) ?? menuImage.name;
-    }
+    if (box.value === menuName && document.activeElement !== box) showMenuName();
     if (!$('tmGearMenu').hidden) openGearMenu(document.activeElement?.dataset.tag);
   }
 
@@ -4227,14 +4299,14 @@
 
   /**
    * Close the tag menu, if open. A name typed in its name box is queued
-   * (queueName) however the menu closes, unless discarded, as by Escape.
+   * (queueMenuName) however the menu closes, unless discarded, as by Escape.
    * @param {boolean} [keepName=true] - False discards a name typed
    * @returns {void}
    */
   function closeTagMenu(keepName = true) {
     if ($('tagMenu').hidden) return;
     closeGearMenu();
-    if (keepName !== false && menuImage) queueName(menuImage, $('tmName').value, menuName);
+    if (keepName !== false && menuImage) queueMenuName();
     $('tagMenu').hidden = true;
     popRecentTag(null);
     hideTreeTip();
@@ -4478,17 +4550,17 @@
   /**
    * Keep the image the tag menu was opened on in place of those similar to it
    * (WEB-50), asking for its name first if several are available. A name just
-   * typed in the menu is taken as it is; if refused, the menu stays open.
+   * typed in the menu is taken as it is, for the image kept alone, even if the
+   * menu targets a selection; if refused, the menu stays open.
    * @returns {void}
    */
   function menuKeep() {
     const im = menuImage;
     if (!im) return;
     const others = dupesShown(im);
-    const text = $('tmName').value;
     let typed;
-    if (text !== menuName) {
-      const { name, problem } = cleanName(text);
+    if (menuNameTyped()) {
+      const { name, problem } = cleanName($('tmName').value);
       if (problem) { toast(`Name not queued: ${problem}`); return; }
       typed = name;
     }
@@ -4600,7 +4672,7 @@
       pending.push({ op: 'TAG', tags, hashes: [im.hash] });
       said.push(`add ${tags.join(', ')} to this one`);
     }
-    if (name !== undefined && setName(im, name)) said.push(name ? `name it ${name}` : 'remove its name');
+    if (name !== undefined && setNames([im], name).length) said.push(name ? `name it ${name}` : 'remove its name');
     const left = cluster.filter((x) => !isLeaving(x)).length;
     const reviewed = left ? [] : im.tags.filter((t) => isDupeTag(t) && tagStanding(im.hash, t) === 'has');
     for (const t of reviewed) queueTag('UNTAG', [im.hash], t);
@@ -4894,6 +4966,7 @@
    * @returns {void}
    */
   function findInTree(text) {
+    $('treeFindClear').hidden = !text;
     const plus = /\+\s*$/.test(text);
     const want = text.replace(/\+\s*$/, '').trim().toLowerCase();
     const top = $('treeBody').firstElementChild;
@@ -7787,7 +7860,7 @@
     $('tmName').addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      if (menuImage && queueName(menuImage, $('tmName').value, menuName)) closeTagMenu();
+      if (menuImage && queueMenuName()) closeTagMenu(false);
     });
     attachComplete($('tmInput'), {
       onPick: menuPick,
@@ -7909,6 +7982,7 @@
       if ($('treeFind').value) setTreeFind(''); else $('treeFind').blur();
       e.stopPropagation();
     });
+    $('treeFindClear').addEventListener('click', () => { setTreeFind(''); $('treeFind').focus(); });
     $('treeHelpBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       setTreeHelp($('treeHelp').hidden);

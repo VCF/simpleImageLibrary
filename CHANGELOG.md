@@ -18,6 +18,15 @@ See these documents for more detail:
 
 Not released: a version tag only.
 
+### Added
+
+* WebSIL: the right-click menu's name box names every selected image, when the
+  one clicked is selected; it used to name only that one. A line above the box
+  says how many it names. It holds the name they share, and emptying it removes
+  that name from them all. If their names differ it is empty, saying how many
+  there are, and changes nothing unless a name is typed ([WEB-26], [WEB-29])
+* WebSIL: an `×` in the tag tree's Find tag box clears it ([WEB-42])
+
 ### Changed
 
 * A load no longer stops to ask each time a URL or file brings a different `NAME`

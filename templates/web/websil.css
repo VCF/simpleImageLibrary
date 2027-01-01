@@ -370,7 +370,7 @@ svg.i.f { fill: currentColor; stroke: none; }
   display: grid; place-items: center; width: 16px; height: 16px;
   border: 1px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 600;
 }
-#tmHead { color: var(--ink2); font-size: 12px; padding: 0 2px; }
+#tmHead, #tmNameHead { color: var(--ink2); font-size: 12px; padding: 0 2px; }
 #tmFoot {
   color: var(--ink2); font-size: 11px; padding: 4px 2px 0;
   border-top: 1px solid var(--line); margin-top: 2px;
@@ -450,11 +450,16 @@ svg.i.f { fill: currentColor; stroke: none; }
 }
 .treetools .ib { width: 28px; height: 28px; flex: none; }
 .treetools .hb { font-weight: 700; font-size: 14px; }
-/* Find tag (WEB-42): a lens inside the box, at its left */
+/* Find tag (WEB-42): a lens inside the box, at its left, and × at its right */
 .treefind { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; }
 .treefind svg.i { position: absolute; left: 7px; color: var(--ink2); pointer-events: none; }
-#treeFind { width: 100%; height: 28px; padding: 2px 6px 2px 27px; font-size: 13px; }
+#treeFind { width: 100%; height: 28px; padding: 2px 25px 2px 27px; font-size: 13px; }
 #treeFind:focus-visible { outline: none; border-color: var(--accent); }
+#treeFindClear {
+  position: absolute; right: 3px; width: 20px; height: 22px; padding: 0; line-height: 1;
+  background: none; border: 0; border-radius: 4px; color: var(--ink2); font-size: 16px; cursor: pointer;
+}
+#treeFindClear:hover { background: var(--raise); color: var(--ink); }
 #treeHelp {
   position: absolute; z-index: 6; top: calc(100% + 4px); left: 8px; right: 8px;
   font-size: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
