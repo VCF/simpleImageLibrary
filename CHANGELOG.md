@@ -14,6 +14,12 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Internal
+
+* Requirements for WebSIL's pinned tags, the menu on tag chips, pins in
+  bookmarks, and moving between images with the context menu open. Not built yet
+  ([WEB-52], [WEB-24])
+
 ## 2.20.0 - 2027-01-01
 
 Not released: a version tag only.
@@ -984,4 +990,5 @@ The initial release.
 [WEB-49]: docs/requirements.md#web-49
 [WEB-50]: docs/requirements.md#web-50
 [WEB-51]: docs/requirements.md#web-51
+[WEB-52]: docs/requirements.md#web-52
 [UI-03]: docs/requirements.md#ui-03

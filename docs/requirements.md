@@ -164,6 +164,7 @@ unnoticed
 | The crop index | The run's lock. Out of git, and made again when missing or out of date ([REQ-21](#req-21)) |
 | WebSIL's queue and display settings | Reread, change, save ([WEB-48](#web-48)) |
 | WebSIL's recent tags | Nothing: the last tab to add one wins ([WEB-25](#web-25)). Accepted, as only a convenience is lost |
+| WebSIL's pinned tags | Reread, change, save ([WEB-52](#web-52)) |
 | Manifest file names | Nothing: the name has the minute the queued changes dialog was opened, so two downloaded from one dialog, or from two opened in one minute, share it ([WEB-32](#web-32)). Accepted, as browsers keep both files, but the command shown may name the other one |
 
 <a id="ui-01"></a>
@@ -2968,7 +2969,8 @@ the WEB requirements use them
   to the user as a manifest to run with SIL ([WEB-23](#web-23))
 * What the browser keeps, in its local storage, so a reload keeps it:
   * For each library: the queue ([WEB-23](#web-23)), the changes lost from it
-    ([WEB-48](#web-48)) and the recent tags ([WEB-25](#web-25))
+    ([WEB-48](#web-48)), the recent tags ([WEB-25](#web-25)) and the pinned tags
+    ([WEB-52](#web-52))
   * For every library alike: Tiles ([WEB-17](#web-17)), Layout
     ([WEB-18](#web-18)), Gather tags ([WEB-22](#web-22)), the theme ([WEB-11](#web-11)), the pixel ratio
     chosen with `P` ([WEB-08](#web-08)), and whether the full window view's tag
@@ -3012,7 +3014,7 @@ The WEB requirements name the page's parts as follows
 * **Filter box** - the toolbar's box of tag filters ([WEB-19](#web-19)) and text
   filters ([WEB-47](#web-47))
 * **Chip** - one tag or text filter in the filter box, or one tag in the
-  selection bar, with a × that removes it
+  selection bar or the info line, with a × that removes it; or one pinned tag
 * **Settings drawer** - the panel the settings button opens under it, holding
   the date, file size and type filters, Sort, Tiles and Layout
   ([WEB-12](#web-12))
@@ -3026,6 +3028,10 @@ The WEB requirements name the page's parts as follows
 * **Key help** - the full window view's list of keys ([WEB-04](#web-04))
 * **Context menu** - the menu a right-click on an image opens
   ([WEB-24](#web-24))
+* **Pinned tags** - tags chosen to stay at hand, shown in a pane beside the context
+  menu ([WEB-52](#web-52))
+* **Chip menu** - the menu a right-click on a tag's chip opens
+  ([WEB-52](#web-52))
 * **Queue** - the changes made on the page, waiting to be run by SIL; a
   **manifest** is the queue written as a SIL manifest ([WEB-23](#web-23))
 * **Queued changes dialog** - where the manifest is downloaded or copied
@@ -3115,8 +3121,9 @@ The WEB requirements name the page's parts as follows
 * While the view is open it takes every character key, so the browser's find as
   you type can't take the ones it doesn't use. Keys with Ctrl, Alt or Cmd are
   left to the browser, and a dialog or the context menu takes the keys while
-  open. A box being typed in, eg the info line's name, takes every key but
-  Escape's leaving it ([WEB-39](#web-39))
+  open, though some still move between images with the context menu open
+  ([WEB-24](#web-24)). A box being typed in, eg the info line's name, takes every
+  key but Escape's leaving it ([WEB-39](#web-39))
 * Changing the page's address leaves the view first ([WEB-20](#web-20))
 
 <a id="web-05"></a>
@@ -3147,6 +3154,8 @@ The WEB requirements name the page's parts as follows
   Tags queued to be added follow them in green, with a × that unqueues them for
   this image only. Undoing one tag of a queue entry holding several leaves the
   others queued. An image with no tags says `no tags`
+* Right-clicking a tag or an operation opens the chip menu, to change it or pin it
+  ([WEB-52](#web-52))
 * Clicking these doesn't move the keyboard's focus, so Space still starts or
   pauses the slideshow
 
@@ -3434,6 +3443,7 @@ The WEB requirements name the page's parts as follows
 * Tags typed in the filter box, with autocomplete ([WEB-28](#web-28)), filter
   the images shown. Each is a chip. The tag tree adds them too
   ([WEB-22](#web-22)), as can the page's address ([WEB-20](#web-20))
+* Right-clicking a tag's chip offers to pin the tag ([WEB-52](#web-52))
 * Tag filters match a tag and every tag below it. All required tags must match,
   and no excluded one
   * Below it includes the tags reached through `LINK` aliases: with
@@ -3490,12 +3500,17 @@ The WEB requirements name the page's parts as follows
   * `gather` (`on`, or `off` if this browser keeps it on)
   * `layout` (`tags`, or `grid` if this browser keeps By Tag)
   * `tree=open`
+  * `pin` once per pinned tag ([WEB-52](#web-52)), by its full path, eg
+    `pin=Animal/Dog`
 * Values are percent-encoded, eg `tag=%3DAnimal` for `=Animal`, except `/ ! * ~`,
   which are legal in a fragment and have no meaning in its syntax
 * The page applies its address on loading, and whenever it changes (eg edited by
   hand, or Back), leaving the full window view first. Settings left out return
   to their defaults; `tiles`, `layout` and `gather` don't change the browser's
-  saved choices
+  saved choices. Pins differ in both: left out, the browser's stay, and given, they
+  become the browser's, after asking if it has others ([WEB-52](#web-52))
+* The address changes only when a bookmark is made, except that one holding pins is
+  kept up to date with them ([WEB-52](#web-52))
 * Names are any case, `+` is a space, and a `tag` value may hold several tags,
   one per line
 * Settings it can't use (unknown names, bad values, types no image has) are
@@ -3538,7 +3553,7 @@ The WEB requirements name the page's parts as follows
 * The counts are of the whole library, whatever the filters
 * Whether it is open is kept only in the page's address, as `tree=open`
   ([WEB-20](#web-20))
-* Right-clicking an entry opens the tree menu, to rename, map, link or remove
+* Right-clicking an entry opens the tree menu, to pin, rename, map, link or remove
   it ([WEB-40](#web-40)). An entry with a queued change is marked
   ([WEB-41](#web-41))
 * The full window view can show it too, to tag the file shown
@@ -3674,16 +3689,33 @@ The WEB requirements name the page's parts as follows
     audio)
   * The tag box and recent tags ([WEB-25](#web-25))
   * The note on Shift+right-click
-* It opens with the most recent tag under the pointer (or the tag box, with
+* At its right is the pinned tags pane, while any tag is pinned ([WEB-52](#web-52)).
+  It counts as part of the menu for what follows
+* It opens with the first recent tag listed under the pointer (or the tag box, with
   none), shifted as little as needed to keep it all in the window. The tag box
   has the keyboard's focus
-* It closes on picking a tag, Escape, a click outside it (which does nothing
-  else), scrolling the grid and resizing the window. While open it takes the
-  keys
+* It closes on picking a tag (but not a pinned one), Escape, a click outside it
+  (which does nothing else), scrolling the grid and resizing the window. While open
+  it takes the keys
 * In the full window view, opening it pauses the slideshow, and `/` opens it as
   a right-click at the pointer would (at the window's centre if the pointer
   hasn't moved since the page loaded). `'` and `"` open it the same way, with
   the name box focused and its text selected
+* In the full window view, images can be stepped through with the menu open, to tag
+  one after another:
+  * Page Up and Page Down go back and forward, even from a text box. So do the arrow
+    keys, as they do without the menu ([WEB-04](#web-04)), unless the focus is in a
+    text box. As the menu opens with the tag box focused, they step only once the
+    focus has left it, eg by clicking a pinned tag
+  * The menu stays open where it is, and targets the image now shown: its name box,
+    menu bar, recent tags, pinned tags and the Similar sort's entries all follow
+  * A name typed in the name box is queued for the image being left, as when the menu
+    closes ([WEB-26](#web-26)). If the name is refused, a toast says why, and the
+    image stays, so the text isn't lost. Text in the tag box stays for the next image
+  * It stops at either end, as without the menu. While the gear menu, the chip menu
+    or a dialog is open, these keys don't step
+  * With the player open, Up and Down step too, rather than set its volume
+    ([WEB-39](#web-39)), as the menu takes the keys
 * Later: a way to find images similar to the one clicked, by fingerprint
   ([REQ-05](#req-05)). The page holds no fingerprints yet, so it needs the
   build to add them
@@ -3696,6 +3728,14 @@ The WEB requirements name the page's parts as follows
 * Below it are the 15 tags most recently added in this browser to this library's
   images, from the context menu or the selection bar, most recent first.
   Operation tags aren't among them
+* Pinned tags ([WEB-52](#web-52)) are left out, as they are beside the list, so it
+  shows 15 that aren't pinned. This goes by the tag meant, so pinning an alias
+  leaves out the tag it stands for too. Unpinning one lets it appear again, in its
+  place by when it was last added, which includes adding it by its pinned chip. The
+  browser keeps the last 100 added, so that 15 are left to show. A tab opened with an
+  earlier WebSIL cuts them back to 15 when it adds one, which is accepted
+* Right-clicking one opens the chip menu, to change or pin it without closing the
+  context menu ([WEB-52](#web-52))
 * Recent tags every target image already has, or has queued, are shown ticked. A
   tag queued for removal from an image counts as one it doesn't have
 * Picking a ticked tag removes it from every target image: a queued addition is
@@ -3704,7 +3744,7 @@ The WEB requirements name the page's parts as follows
   their order
 * A tag only some of the target images have isn't ticked, and picking it adds it
   to the rest. Where its removal was queued, picking it takes that off the queue
-* Tags of the image that aren't among the recent tags can't be removed here: the
+* Tags of the image that are neither recent nor pinned can't be removed here: the
   full window view's info line and the selection bar do that
 * A recent tag too long for the menu is cut short. With the mouse over it, it is
   shown whole over the menu, as a cut row of the tag tree is
@@ -3759,6 +3799,8 @@ The WEB requirements name the page's parts as follows
   to that operation), but `SILREMOVE`, red with yellow text to alarm. Its `×`
   (eg "Don't copy to another library") takes the file out of that queued
   operation, leaving any other files in it
+* An operation can be pinned from its chip, there or in the selection bar, to queue
+  it from the pinned tags pane ([WEB-52](#web-52))
 * They apply to audio files as to images, but for `SILMAKEGIF`
   ([REQ-15](#req-15) refuses audio): it isn't offered in the context menu of an
   audio file or a selection of audio only, and typed there, or in the selection
@@ -3970,7 +4012,8 @@ The WEB requirements name the page's parts as follows
     operation tags ([WEB-27](#web-27)). Tags picked are chips: the library's
     tags plain, new tags marked as new, operation tags in purple. Unlike the
     filter box, Backspace in the empty box removes nothing, so a tag picked
-    isn't lost by accident; a chip's × removes it
+    isn't lost by accident; a chip's × removes it. Right-clicking a chip, but for
+    the title's, offers to pin its tag ([WEB-52](#web-52))
   * Add and Remove
   * Select all shown, whose tooltip gives the number; Show only selected; and
     Clear selection
@@ -4525,11 +4568,13 @@ grid's filter help (`?`) those of the grid
   * An alias: `Symbolic link:`, then `From: Science/Meme` and
     `To: Meme/Science`
   * A see-also link: `See also: Meme/Funny`, and where it is, `In: Meme/Silly`
-* Then the operations that apply, labelled with the parameter each queues,
-  each with an ⓘ to its left whose tooltip is the operation's info text:
+* Then `Pin tag`, or `Unpin tag` for one already pinned ([WEB-52](#web-52)), and
+  the operations that apply, labelled with the parameter each queues, each with
+  an ⓘ to its left whose tooltip is the operation's info text:
 
   | Operation | Tag | Alias | See also | Queues |
   | --------- | --- | ----- | -------- | ------ |
+  | Pin tag   | ✓   | ✓     | ✓        | Nothing: pins the tag in this browser |
   | MAP       | ✓   |       |          | `REMAP='SRC -> TGT'` |
   | LINK      | ✓   |       |          | `LINK='SRC -> TGT'` |
   | TAGRENAME | ✓   | ✓     | ✓        | `TAGRENAME='SRC -> TGT'` |
@@ -4537,7 +4582,9 @@ grid's filter help (`?`) those of the grid
   | Remove    |     | ✓     | ✓        | `LINK='SRC -> !TGT'` or `SEEALSO='SRC -> !TGT'` |
   | Unqueue   | ✓   | ✓     | ✓        | Takes the entry's queued tree changes off the queue |
 
-  * MAP is written as `REMAP=`, its canonical name. Remove is `Remove link` or
+  * MAP is written as `REMAP=`, its canonical name. Pin tag acts at once, with no
+    box, and closes the menu. On an alias it pins the alias, and on a see-also link
+    the link's target. Remove is `Remove link` or
     `Remove see also`, and queues at once, with no box. Unqueue is last, and
     shown only on an entry with a queued tree change ([WEB-41](#web-41))
 * Picking an operation opens, beneath it, its info text and a tag box with
@@ -4579,6 +4626,13 @@ grid's filter help (`?`) those of the grid
 * It closes as the context menu does: Escape, a click outside it, scrolling the
   tree and resizing the window
 * Info texts:
+  * **Pin tag**: Keep this tag in the Pinned tags pane, which is shown beside the
+    menu when you right-click an image. Clicking a tag there adds it to the image, or
+    removes it, and the menu stays open, which makes it quick to give many images a
+    similar set of tags. Pins are kept by this browser, and in bookmarks. Nothing in
+    the library is changed
+    * For a see-also link, added: This is a see-also link; the tag it points to
+      will be pinned
   * **MAP**: Move all the content currently in this tag to a different tag,
     which will be created if it does not already exist. After content is
     moved, this tag will be removed. SIL will remember this mapping, and will
@@ -4814,7 +4868,8 @@ long run of files.
   SIL settings and this image` (`this audio`)
 * Clicking it writes the page's address as the filter box's bookmark does, the
   same settings and the same toast, plus the file clicked (`file`), and in the
-  By Tag layout the section it was clicked in (`section`). From the full window
+  By Tag layout the section it was clicked in (`section`). Pinned tags are among the
+  settings ([WEB-52](#web-52)). From the full window
   view it adds `full=on`. The context menu stays open
 * Opening such an address (or changing to it) sets the page up as any other
   bookmark does, then goes to the file:
@@ -5022,6 +5077,11 @@ one: no tab loses, or brings back, another's changes ([TECH-03](#tech-03))
   `layout` where the tab differs from what another has saved, so that the
   address opens as the tab looks
 
+## Pinned tags
+
+* The pinned tags are shared as the queue is, but saved apart from it
+  ([WEB-52](#web-52))
+
 ## Kept to each tab
 
 * Filters, sort, the tag tree's open tags, scroll, selection and the player
@@ -5187,3 +5247,158 @@ choice takes the `DUPETAG` ([REQ-05](#req-05)) off all of them
 * Nothing else changes: pairs are kept, so the images stay together in the Similar
   sort, and a later search tags one again only if it is in a new pair
   ([REQ-20](#req-20))
+
+<a id="web-52"></a>
+# WEB-52 Pinned tags
+
+Tagging a large batch of images often takes the same few dozen tags, in different
+mixes. Those tags can be pinned, to be a click away on every image, without the
+menu closing after each
+
+* A pin is a tag, by its full path: one of the library's tags, a `LINK` alias, a
+  new tag, a field tag ([WEB-33](#web-33)) or an operation tag
+  ([WEB-27](#web-27)). Each is pinned once, whatever its case. Reserved tags other
+  than the operation tags ([TAG-03](#tag-03)) can't be pinned
+* An alias pinned stays an alias: it shows the alias's name, and toggles the tag it
+  stands for. A `SEEALSO` link pins its target. A tag an image has is pinned by its
+  own path, as SIL doesn't record which alias gave it
+* Pinning or unpinning says so in a toast, eg `Pinned: Animal/Dog`, as the pane
+  may not be open
+
+## The pane
+
+* While any tag is pinned, the context menu ([WEB-24](#web-24)) opens with the
+  pinned tags pane at its right: level with its top, and as tall. Its header is
+  `Pinned tags`. Pinning the first tag with the menu open adds the pane, and
+  unpinning the last removes it
+* It holds a chip for each pin, sorted alphabetically by the name shown, ignoring
+  case, and laid out as a word cloud: left to right, then down, in one text size
+* It is only as wide as it needs to be to show every chip. It widens up to the
+  window's edge, then scrolls. Where there isn't room for it at the menu's right,
+  the menu moves left
+* A chip shows only the tag's last level, eg `Dog` for `Animal/Dog`, and its
+  tooltip the full path. An alias's tooltip gives its own full path, then
+  `→ target`
+  * Where pins would show the same name, ignoring case, each of those shows its
+    parent too, or as many levels as tell them apart: `Animal/Dog` and `Toy/Dog`,
+    beside `Cat`
+* A pin whose tag the library doesn't have, nor the queue, is kept. It has a dashed
+  outline, and its tooltip says that the tag isn't in the library, and that a click
+  would create it
+
+## Colors and clicks
+
+* A chip is colored by the images the menu targets, as the tag tree is in the full
+  window view ([WEB-46](#web-46)):
+  * Blue: assigned
+  * Green: queued to be added
+  * Dark red: assigned, with its removal queued
+  * Uncolored: not assigned
+* With several images, it is colored only if all of them stand the same with the
+  tag. Otherwise it is uncolored, with the number that will have the tag once the
+  queue is run, eg `Dog 3/12`
+* Clicking a chip toggles its tag on every image the menu targets, by the rules of
+  the recent tags ([WEB-25](#web-25)), with their toasts:
+  * If all of them have it or have it queued, it is removed from all: a queued
+    addition is taken off the queue, and a tag an image has is queued for removal
+  * Otherwise it is added to those without it, and a queued removal is taken off
+    the queue. So `Dog 3/12` adds it to the other 9
+* A field tag is colored by each image's preview, or by the rule being queued
+  ([WEB-33](#web-33)), and its tooltip gives the previews
+* A pinned operation ([WEB-27](#web-27)) is uncolored until it is queued for every
+  image the menu targets, then has the color of its info line chip: purple, or for
+  `SILREMOVE` red with yellow text. Queued for only some, it has a count, as a tag
+  does. Clicking it queues it for those without it, or if all have it, takes them
+  all out of it. Audio files are left out of `SILMAKEGIF` and its count, and for
+  audio alone a toast refuses it
+* Nothing clicked in the pane closes the context menu. What does close it is as
+  before: Escape, picking a recent tag or a tag in the tag box, Enter in the name
+  box, and a click outside both the menu and the pane
+* Clicking a chip takes the keyboard's focus out of the menu's text boxes, so that
+  the arrow keys then move between images ([WEB-24](#web-24)). Text in them stays
+
+## Clearing
+
+* An `×` at the pane's upper right, tooltip `Clear all pinned tags`, opens a dialog
+  titled `Are you sure?`, saying `This will clear the pinned tags menu`, with the
+  buttons `Cancel` and `Clear Pinned Tags menu`
+* Cancel has the focus, and Escape cancels. Either way the context menu stays open
+* It unpins the tags that were pinned when it asked. One pinned meanwhile in another
+  tab stays
+
+## The chip menu
+
+* Right-clicking a tag's chip, or a recent tag ([WEB-25](#web-25)), opens the chip
+  menu at the pointer. Shift+right-click leaves the browser's own menu
+* It starts with a header giving the tag's full path, and for an alias `→ target`
+  under it
+* Then, where the chip stands for a tag on certain images, an entry that changes it,
+  worded by how it stands with them, as the info line's buttons are:
+
+  | The tag is | Entry |
+  | ---------- | ----- |
+  | Assigned | `Remove this tag` |
+  | Assigned, with its removal queued | `Keep this tag` |
+  | Queued to be added | `Don't add this tag` |
+  | Not assigned | `Add this tag` |
+
+  * With several images that differ, it is `Remove this tag` if all have the tag or
+    have it queued, else `Add this tag`. It does what a click on a pinned chip does
+  * For an operation it is the gear menu's name for it ([WEB-43](#web-43)), eg `Copy
+    to Other Library`, or once queued, the words of the info line's `×`, eg `Don't
+    copy to another library`
+* Last is `Pin this tag`, or `Unpin this tag` for one already pinned
+* It is offered on:
+
+  | Chip | Entries | Images |
+  | ---- | ------- | ------ |
+  | Info line ([WEB-05](#web-05)): tags and operations | Both | The file shown |
+  | Pinned tags | Both | Those the context menu targets |
+  | Recent tags | Both | Those the context menu targets |
+  | Filter box ([WEB-19](#web-19)): tags | Pin only | |
+  | Selection bar ([WEB-31](#web-31)): tags and operations | Pin only | |
+
+  * In the filter box, the tag is the filter's without its `!` or `=`. Patterns
+    (`*`), text filters and reserved tags have no chip menu, nor has the selection
+    bar's title chip
+  * A queued field tag on the info line is pinned as its rule, not its preview
+* Opened from the info line, it pauses the slideshow, as the context menu does
+* Picking an entry closes the chip menu only. The context menu stays open, even from
+  a recent tag, whose plain click would close it
+* Escape, or a click outside it, also closes only the chip menu. With several things
+  open, each Escape closes the one on top
+* Tags in the tag tree are pinned from the tree menu ([WEB-40](#web-40))
+
+## In the page's address
+
+* Bookmarks hold the pins: the bookmark button ([WEB-20](#web-20)) and the context
+  menu's Bookmark ([WEB-45](#web-45)) write each as a `pin` setting, by its full path
+* An address with no `pin` leaves the browser's pins alone, unlike other settings,
+  which return to their defaults
+* An address with pins, where the browser has none, pins them without asking. If
+  both have the same ones, in any order, nothing is asked either
+* If they differ, a dialog says `The SIL bookmark you just loaded includes pinned
+  tags, but your current browser session also has pins:`, with the buttons:
+  * `Combine pins from both bookmark and session`, which has the focus
+  * `Use the bookmark's pins only`
+  * `Use the browser's pins only`. Escape does this too, as it changes nothing saved
+* The pins chosen become the browser's, for every tab
+* Once a tab's address holds pins, it is kept up to date with them: after that
+  choice, and whenever the pins change, in that tab or another. So a reload doesn't
+  bring old pins back, nor ask again. Only its `pin` settings change; filters
+  changed since aren't written. It adds nothing to the browser's history, and shows
+  no toast. Once all are unpinned, the address holds none, and is left alone again
+
+## Keeping them
+
+* The browser keeps the pins for each library ([WEB-01](#web-01)), by themselves,
+  apart from the queue. Tor Browser loses them when it closes, but a bookmark brings
+  them back
+* Every tab of a library shares them ([WEB-48](#web-48)). Pinning and unpinning
+  reread the saved pins, change one and save, so tabs pinning different tags keep
+  both. For one tag, the last change wins. A control does what it showed: `Pin this
+  tag` never unpins one that another tab has pinned
+* A tab shows another's changes as it does the queue's: when saved, and on regaining
+  focus
+* If the browser refuses to save them, the tab keeps its own, until it is reloaded
+* A tab opened with an earlier WebSIL doesn't show pins, and doesn't harm them
