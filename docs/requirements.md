@@ -3692,6 +3692,7 @@ The WEB requirements name the page's parts as follows
   * The note on Shift+right-click
 * At its right is the pinned tags pane, while any tag is pinned ([WEB-52](#web-52)).
   It counts as part of the menu for what follows
+* It can be dragged elsewhere by its top row ([WEB-53](#web-53))
 * It opens with the first recent tag listed under the pointer (or the tag box, with
   none), shifted as little as needed to keep it all in the window. The tag box
   has the keyboard's focus
@@ -3708,8 +3709,9 @@ The WEB requirements name the page's parts as follows
     keys, as they do without the menu ([WEB-04](#web-04)), unless the focus is in a
     text box. As the menu opens with the tag box focused, they step only once the
     focus has left it, eg by clicking a pinned tag
-  * The menu stays open where it is, and targets the image now shown: its name box,
-    menu bar, recent tags, pinned tags and the Similar sort's entries all follow
+  * The menu stays open where it is, dragged there or not, and targets the image now
+    shown: its name box, menu bar, recent tags, pinned tags and the Similar sort's
+    entries all follow
   * A name typed in the name box is queued for the image being left, as when the menu
     closes ([WEB-26](#web-26)). If the name is refused, a toast says why, and the
     image stays, so the text isn't lost. Text in the tag box stays for the next image
@@ -4572,13 +4574,16 @@ grid's filter help (`?`) those of the grid
   * An alias: `Symbolic link:`, then `From: Science/Meme` and
     `To: Meme/Science`
   * A see-also link: `See also: Meme/Funny`, and where it is, `In: Meme/Silly`
-* Then `Pin tag`, or `Unpin tag` for one already pinned ([WEB-52](#web-52)), and
+* Then `Pin tag`, or `Unpin tag` for one already pinned ([WEB-52](#web-52)), the
+  entries that pin and unpin a tag's children, and
   the operations that apply, labelled with the parameter each queues, each with
   an ⓘ to its left whose tooltip is the operation's info text:
 
   | Operation | Tag | Alias | See also | Queues |
   | --------- | --- | ----- | -------- | ------ |
   | Pin tag   | ✓   | ✓     | ✓        | Nothing: pins the tag in this browser |
+  | Pin all # child tags | ✓ |   |          | Nothing: pins them in this browser |
+  | Unpin # child tags | ✓ |     |          | Nothing: unpins them in this browser |
   | MAP       | ✓   |       |          | `REMAP='SRC -> TGT'` |
   | LINK      | ✓   |       |          | `LINK='SRC -> TGT'` |
   | TAGRENAME | ✓   | ✓     | ✓        | `TAGRENAME='SRC -> TGT'` |
@@ -4588,7 +4593,8 @@ grid's filter help (`?`) those of the grid
 
   * MAP is written as `REMAP=`, its canonical name. Pin tag acts at once, with no
     box, and closes the menu. On an alias it pins the alias, and on a see-also link
-    the link's target. Remove is `Remove link` or
+    the link's target. The two for child tags are shown only where they would do
+    something ([WEB-52](#web-52)). Remove is `Remove link` or
     `Remove see also`, and queues at once, with no box. Unqueue is last, and
     shown only on an entry with a queued tree change ([WEB-41](#web-41))
 * Picking an operation opens, beneath it, its info text and a tag box with
@@ -4637,6 +4643,13 @@ grid's filter help (`?`) those of the grid
     the library is changed
     * For a see-also link, added: This is a see-also link; the tag it points to
       will be pinned
+  * **Pin all child tags**: Pin every tag below this one, at any depth, as Pin tag
+    would pin each. A symbolic link is pinned itself, and a see-also link pins the tag
+    it points to, but not the tags below either one's target. Child tags already
+    pinned stay pinned
+  * **Unpin child tags**: Unpin every pinned tag below this one, at any depth,
+    including the tags its see-also links point to. This tag itself, if pinned, stays
+    pinned. Nothing in the library is changed
   * **MAP**: Move all the content currently in this tag to a different tag,
     which will be created if it does not already exist. After content is
     moved, this tag will be removed. SIL will remember this mapping, and will
@@ -5271,6 +5284,32 @@ menu closing after each
 * Pinning or unpinning says so in a toast, eg `Pinned: Animal/Dog`, as the pane
   may not be open
 
+## Pinning child tags
+
+* A tag's tree menu ([WEB-40](#web-40)) can pin all the tags below it at once. Under
+  `Pin tag` it offers:
+  * `Pin all # child tags`, if at least one isn't pinned. # counts them all, pinned or
+    not. With only one, it is `Pin 1 child tag`
+  * `Unpin # child tags`, if at least one is pinned. # counts those pinned. With one,
+    it is `Unpin 1 child tag`
+  * So with 3 of 12 pinned, both show: `Pin all 12 child tags` and `Unpin 3 child
+    tags`. A tag with no children has neither, nor has a `LINK` alias or a `SEEALSO`
+    link
+* The child tags are all those below it in the tree, at any depth, including tags that
+  only hold others. Neither closed branches nor a search in the Find tag box
+  ([WEB-42](#web-42)) leave any out
+* Each is pinned as it would be by its own `Pin tag`: an alias as itself, and a
+  `SEEALSO` link as its target. What lies below the target of either isn't included
+* They are counted as the pins they make, so a tag that is a child, and is the target
+  of see-also links too, counts once. The tag clicked isn't among them, even if a
+  see-also link below it points back to it
+* Tags already pinned stay as they are. A toast says how many changed, eg `Pinned 9
+  tags` or `Unpinned 3 tags`, or for one, its name, as `Pin tag` does
+* If it would add more than 20 pins, a dialog asks first, titled `Are you sure?`,
+  saying eg `This will pin 35 more tags`, with the buttons `Cancel` and `Pin 35 tags`.
+  Cancel has the focus, and Escape cancels. Unpinning doesn't ask
+* If another tab changes the pins while the tree menu is open, the entries follow
+
 ## The pane
 
 * While any tag is pinned, the context menu ([WEB-24](#web-24)) opens with the
@@ -5282,7 +5321,7 @@ menu closing after each
 * It is only as wide as it needs to be to show every chip. It widens up to the
   window's edge, then scrolls. It doesn't narrow as chips are clicked, so they move
   as little as can be. Where there isn't room for it at the menu's right,
-  the menu moves left
+  the menu moves left, unless it has been dragged ([WEB-53](#web-53))
 * A chip shows only the tag's last level, eg `Dog` for `Animal/Dog`, and its
   tooltip the full path. An alias's tooltip gives its own full path, then
   `→ target`, as does that of a tag since remapped ([REQ-11](#req-11)). An
@@ -5423,3 +5462,30 @@ menu closing after each
   focus
 * If the browser refuses to save them, the tab keeps its own, until it is reloaded
 * A tab opened with an earlier WebSIL doesn't show pins, and doesn't harm them
+
+<a id="web-53"></a>
+# WEB-53 Moving the context menu
+
+With tags pinned ([WEB-52](#web-52)), the context menu ([WEB-24](#web-24)) can stay
+open over image after image. It can be dragged out of the way of what it covers
+
+* It is dragged, with the left button, by:
+  * Its top row, the menu bar ([WEB-43](#web-43)), anywhere but on an icon
+  * The pinned tags pane, anywhere but on a chip, the `×` or the scrollbar. This
+    includes its header and the gaps between and below the chips
+* Over these the mouse cursor is a four-way arrow, as it is during a drag
+* The menu and the pane move as one, the pane staying at the menu's right
+* They may be dragged partly out of the window, to uncover the image, but not so far
+  that they can't be dragged back: all of the top row's height, and at least 40 pixels
+  of the width of a part that drags it, stay in the window
+* Once dragged, the menu stays where it was put until it closes. Moving between images,
+  and pins that widen the pane, don't bring it back into the window. It moves only as
+  far as is needed to keep the part above in reach, eg when its pane goes with the last
+  pin
+* The next time it opens, it is at the pointer, wholly in the window, as ever
+* A drag closes the gear menu and an autocomplete list, if open. Otherwise it changes
+  nothing: text typed stays, and so does the keyboard's focus
+* While the chip menu is open, a press on a part that drags only closes the chip menu,
+  as any click outside it does
+* What closes the menu is as before, including scrolling the grid and resizing the
+  window. Escape during a drag closes it, ending the drag

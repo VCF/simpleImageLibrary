@@ -14,6 +14,11 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Internal
+
+* Requirements for WebSIL's context menu being dragged, and for pinning all the
+  child tags of a tag. Not built yet ([WEB-53], [WEB-52], [WEB-40])
+
 ## 2.21.0 - 2027-01-01
 
 Not released: a version tag only.
@@ -1031,4 +1036,5 @@ The initial release.
 [WEB-50]: docs/requirements.md#web-50
 [WEB-51]: docs/requirements.md#web-51
 [WEB-52]: docs/requirements.md#web-52
+[WEB-53]: docs/requirements.md#web-53
 [UI-03]: docs/requirements.md#ui-03

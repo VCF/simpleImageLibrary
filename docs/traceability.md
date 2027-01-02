@@ -8,11 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1988 tests (1278 BATS, 710 browser), 0 without a requirement tag. Requirements 93/93 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1988 tests (1278 BATS, 710 browser), 0 without a requirement tag. Requirements 93/94 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
-None.
+- Requirement WEB-53 (Moving the context menu): no test is tagged with it
 
 ## Requirements
 
@@ -111,6 +111,7 @@ None.
 | WEB-50 | Keep a duplicate | 27 | web 1, web/test_bulknames 1, web/test_keepdupe 24, web/test_stepmenu 1 |
 | WEB-51 | Not duplicates | 12 | web/test_notdupes 11, web/test_stepmenu 1 |
 | WEB-52 | Pinned tags | 103 | web/test_chipmenu 26, web/test_pinpane 28, web/test_pins 11, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 18 |
+| WEB-53 | Moving the context menu | 0 |  |
 
 ## Parameters
 
