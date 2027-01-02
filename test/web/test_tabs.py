@@ -967,6 +967,44 @@ def test_an_open_tree_menu_takes_up_pins(page, tabs):
     assert saved_pins(page) == []
 
 
+@pytest.mark.req("WEB-52", "WEB-40")
+def test_open_child_tag_entries_follow_another_tab(page, tabs):
+    active = "return document.activeElement.textContent"
+    open_tree_menu(page, tree_button(page, "Animal"))
+    assert ops(page)[:3] == ["Pin tag", "Pin all 2 child tags", "MAP"]
+    pick_op(page, "MAP")
+    page.el("#trInput").send_keys("Me")
+    for pins, kids in ((["Animal/Dog"], ["Pin all 2 child tags", "Unpin 1 child tag"]),
+                       (["Animal/Dog", "Animal/Cat"], ["Unpin 2 child tags"]),
+                       ([], ["Pin all 2 child tags"])):
+        shown = ["Pin tag", *kids, "MAP"]
+        tabs.to(1)
+        save_pins(page, json.dumps(pins))
+        tabs.to(0)
+        page.wait(lambda d: ops(page)[:len(shown)] == shown)
+        # The box open, and what was typed in it, stay
+        assert page.visible("#trBox")
+        assert page.el("#trInput").get_attribute("value") == "Me"
+    # The focus goes to the entry that takes the place of its own
+    page.driver.execute_script("document.querySelector('[data-op=PINKIDS]').focus()")
+    tabs.to(1)
+    save_pins(page, '["Animal/Dog", "Animal/Cat"]')
+    tabs.to(0)
+    page.wait(lambda d: page.driver.execute_script(active) == "Unpin 2 child tags")
+
+
+@pytest.mark.req("WEB-52", "WEB-40")
+def test_stale_child_tag_entries_undo_nothing(page, tabs):
+    deafen(page)
+    open_tree_menu(page, tree_button(page, "Animal"))
+    tabs.to(1)
+    save_pins(page, '["Animal/Dog", "Animal/Cat"]')
+    tabs.to(0)
+    pick_op(page, "Pin all 2 child tags")
+    assert toast_says(page, "inned") == "Already pinned"
+    assert saved_pins(page) == ["Animal/Dog", "Animal/Cat"]
+
+
 @pytest.mark.req("WEB-52")
 def test_regaining_focus_shows_pins_not_announced(page, tabs):
     open_tree_menu(page, tree_button(page, "Meme"))

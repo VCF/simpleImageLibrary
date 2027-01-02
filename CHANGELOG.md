@@ -19,16 +19,14 @@ See these documents for more detail:
 * WebSIL: the right-click menu can be dragged out of the way, with its pinned
   tags, by the blank part of its top row or of the pinned tags pane. It can go
   partly out of the window, and stays where it is put until it closes ([WEB-53])
+* WebSIL: a tag's menu in the tag tree can pin all the tags below it at once,
+  eg `Pin all 12 child tags`, and unpin those pinned, eg `Unpin 3 child tags`.
+  It asks first if it would add more than 20 pins ([WEB-52], [WEB-40])
 
 ### Changed
 
 * WebSIL: a tag box's autocomplete list moves left if it would run past the
   window's right edge ([WEB-53])
-
-### Internal
-
-* Requirements for pinning all the child tags of a tag. Not built yet
-  ([WEB-52], [WEB-40])
 
 ## 2.21.0 - 2027-01-01
 

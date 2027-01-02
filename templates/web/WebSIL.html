@@ -371,6 +371,18 @@
   </form>
 </dialog>
 
+<!-- Pin many child tags at once (WEB-52); worded by setChildPins -->
+<dialog id="pinKidsDlg" aria-labelledby="pinKidsAsk">
+  <form method="dialog">
+    <h2 id="pinKidsAsk">Are you sure?</h2>
+    <p id="pinKidsSay"></p>
+    <div class="buttons">
+      <button type="button" id="pinKidsCancel">Cancel</button>
+      <button class="primary" id="pinKidsGo"></button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Which pins to use, when an address's differ from the browser's (WEB-52) -->
 <dialog id="pinUrlDlg" aria-labelledby="pinUrlAsk">
   <form method="dialog">

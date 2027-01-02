@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-2005 tests (1278 BATS, 727 browser), 0 without a requirement tag. Requirements 94/94 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+2016 tests (1278 BATS, 738 browser), 0 without a requirement tag. Requirements 94/94 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -20,7 +20,7 @@ None.
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 4 | crop 1, utils 3 |
 | TECH-02 | Testing | 46 | coverage 6, jobs 10, quick 12, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
-| TECH-03 | Concurrency | 58 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 54 |
+| TECH-03 | Concurrency | 60 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 56 |
 | UI-01 | User transparency & messaging | 10 | crop 2, dupes 1, sil 1, utils 6 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 73 | help 13, params 60 |
@@ -98,19 +98,19 @@ None.
 | WEB-37 | The player | 25 | web/test_keys 1, web/test_player 24 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
 | WEB-39 | Player keys | 16 | web/test_keys 14, web/test_stepmenu 1, web/test_view 1 |
-| WEB-40 | Tag tree menu | 58 | web/test_pins 11, web/test_tabs 2, web/test_treemenu 45 |
+| WEB-40 | Tag tree menu | 69 | web/test_pins 18, web/test_tabs 4, web/test_treemenu 47 |
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
-| WEB-42 | Find tag | 11 | web/test_treefind 10, web/test_treerows 1 |
+| WEB-42 | Find tag | 12 | web/test_pins 1, web/test_treefind 10, web/test_treerows 1 |
 | WEB-43 | Context menu: menu bar | 29 | web/test_chipmenu 2, web/test_dragmenu 1, web/test_menu 1, web/test_menubar 21, web/test_pinpane 2, web/test_stepmenu 2 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
 | WEB-45 | Bookmark a file | 19 | web/test_bookmark 14, web/test_menubar 1, web/test_pinurl 3, web/test_stepmenu 1 |
 | WEB-46 | Tag tree in the full window view | 34 | web/test_treefind 1, web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 30 | web/test_chipmenu 1, web/test_textfilter 29 |
-| WEB-48 | Several tabs at once | 58 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 54 |
+| WEB-48 | Several tabs at once | 60 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 56 |
 | WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
 | WEB-50 | Keep a duplicate | 27 | web 1, web/test_bulknames 1, web/test_keepdupe 24, web/test_stepmenu 1 |
 | WEB-51 | Not duplicates | 12 | web/test_notdupes 11, web/test_stepmenu 1 |
-| WEB-52 | Pinned tags | 104 | web/test_chipmenu 26, web/test_dragmenu 1, web/test_pinpane 28, web/test_pins 11, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 18 |
+| WEB-52 | Pinned tags | 115 | web/test_chipmenu 26, web/test_dragmenu 1, web/test_pinpane 28, web/test_pins 18, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 20, web/test_treemenu 2 |
 | WEB-53 | Moving the context menu | 17 | web/test_dragmenu 17 |
 
 ## Parameters
@@ -142,8 +142,8 @@ None.
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 49 |  |
 | KEEPLARGER | 25 |  |
-| LIBRARY | 407 |  |
-| LINK | 70 |  |
+| LIBRARY | 416 |  |
+| LINK | 71 |  |
 | MAKEGIF | 26 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (16) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
@@ -153,9 +153,9 @@ None.
 | REBUILD | 60 |  |
 | REFETCH | 77 |  |
 | REFETCHPSNR | 9 |  |
-| REMAP | 28 | MAP (10), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 68 |  |
-| SEEALSO | 23 |  |
+| REMAP | 28 | MAP (12), MAPTAG (1), TAGMAP (1) |
+| REMOVE | 69 |  |
+| SEEALSO | 24 |  |
 | SHARED | 15 |  |
 | SHRINK | 95 |  |
 | SHRINKMINPSNR | 15 |  |
@@ -169,7 +169,7 @@ None.
 | STOPMOVE | 1 |  |
 | STOPSIL | 7 | SILSTOP (2) |
 | TAG | 297 | TAGS (9) |
-| TAGRENAME | 40 | RENAMETAG (17) |
+| TAGRENAME | 41 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |
 | UNTAG | 59 | UNTAGS (1) |

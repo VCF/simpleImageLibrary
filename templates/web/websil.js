@@ -124,6 +124,13 @@
       'menu stays open, which makes it quick to give many images a similar set of tags. Pins are ' +
       'kept by this browser, and in bookmarks. Nothing in the library is changed',
     PIN_SEE: 'This is a see-also link; the tag it points to will be pinned',
+    PIN_KIDS: 'Pin every tag below this one, at any depth, including those in closed branches or ' +
+      'hidden by Find tag. This tag itself is not pinned. A symbolic link is pinned as itself, and a ' +
+      'see-also link as the tag it points to. Tags already pinned stay pinned. Nothing in the ' +
+      'library is changed',
+    UNPIN_KIDS: 'Take every tag below this one, at any depth, out of the Pinned tags pane, ' +
+      'including the tags that see-also links below it point to. This tag itself stays as it is, ' +
+      'as do other pinned tags. Nothing in the library is changed',
     MAP: 'Move all the content currently in this tag to a different tag, which will be created ' +
       'if it does not already exist. After content is moved, this tag will be removed. SIL will ' +
       'remember this mapping, and will automatically map future tags against the old tag to the ' +
@@ -207,6 +214,10 @@
   const PANE_LEAST = 130;
   /** Between the context menu and that pane, in CSS pixels. */
   const PANE_GAP = 6;
+  /** Pinning a tag's children (WEB-52) asks first if it would add more pins than this. */
+  const PIN_ASK_OVER = 20;
+  /** The tree menu's entries that pin and unpin (pinOps), by operation. */
+  const PIN_OPS = new Set(['PIN', 'UNPIN', 'PINKIDS', 'UNPINKIDS']);
   /** The width of a part that drags the context menu kept in the window (WEB-53), in CSS pixels. */
   const REACH = 40;
   /** Recent tags kept, so that RECENT_MAX are left to list without the pinned ones. */
@@ -4163,6 +4174,33 @@
   }
 
   /**
+   * Pin or unpin a tag's children (WEB-52), and say how many changed, asking
+   * first if it would add more than PIN_ASK_OVER pins. Only those to change
+   * when it asks are pinned, not one another tab unpins meanwhile.
+   * @param {string[]} tags - Full paths (childPins)
+   * @param {boolean} on - Whether to pin them
+   * @returns {void}
+   */
+  function setChildPins(tags, on) {
+    const toChange = (list) => { syncPins(); return list.filter((t) => isPinned(t) !== on); };
+    const asked = toChange(tags);
+    const act = () => {
+      const changed = toChange(asked);
+      changePins(on ? changed : [], on ? [] : changed);
+      const did = on ? 'Pinned' : 'Unpinned';
+      if (!changed.length) toast(`Already ${did.toLowerCase()}`);
+      else toast(changed.length === 1 ? `${did}: ${changed[0]}` : `${did} ${countOf(changed.length, 'tag')}`);
+    };
+    if (!on || asked.length <= PIN_ASK_OVER) { act(); return; }
+    const dlg = $('pinKidsDlg');
+    $('pinKidsSay').textContent = `This will pin ${countOf(asked.length, 'more tag')}`;
+    $('pinKidsGo').textContent = `Pin ${countOf(asked.length, 'tag')}`;
+    dlg.querySelector('form').onsubmit = act;
+    dlg.showModal();
+    $('pinKidsCancel').focus();
+  }
+
+  /**
    * Ask whether to unpin every tag, and do so. Only those pinned when it asks
    * are unpinned, not one another tab pins meanwhile.
    * @returns {void}
@@ -4182,8 +4220,8 @@
 
   /**
    * Show the pins where they appear: an open context menu's pane, its recent
-   * tags, which leave them out, the Pin or Unpin of an open tree menu or
-   * chip menu, and an address that holds pins.
+   * tags, which leave them out, the entries that pin and unpin of an open
+   * tree menu or chip menu, and an address that holds pins.
    * @returns {void}
    */
   function showPins() {
@@ -4195,11 +4233,7 @@
       placeTagMenu(r.left, r.top);
     }
     showChipEntries();
-    const b = treeEntry && $('trOps').querySelector('[data-op="PIN"], [data-op="UNPIN"]');
-    if (!b) return;
-    const { op, label } = pinOp(treeEntry);
-    b.dataset.op = op;
-    b.textContent = label;
+    if (treeEntry) renderTreePins();
   }
 
   /**
@@ -5935,6 +5969,47 @@
   }
 
   /**
+   * The tags that pinning a tag's children pins (WEB-52): those of every tree
+   * entry below it, closed or hidden by a search too, each once whatever its
+   * case. Never the tag itself, though a SEEALSO link below may point to it.
+   * @param {TreeEntry} entry
+   * @returns {string[]} Full paths; none for an alias or SEEALSO link
+   */
+  function childPins(entry) {
+    if (entry.kind !== 'tag') return [];
+    const name = [...document.querySelectorAll('#treeBody button.tn[data-path]')]
+      .find((b) => b.dataset.path === entry.path);
+    const own = entry.path.toLowerCase(), found = new Map();
+    for (const b of name ? name.closest('li').querySelectorAll(':scope > ul button.tn') : []) {
+      const child = treeEntryOf(b);
+      if (!child) continue;
+      const tag = pinTagOf(child), l = tag.toLowerCase();
+      if (l !== own && !found.has(l)) found.set(l, tag);
+    }
+    return [...found.values()];
+  }
+
+  /**
+   * The tree menu's entries that pin and unpin (PIN_OPS): the entry's own
+   * tag (pinOp), then its children, each only where it would do something.
+   * @param {TreeEntry} entry
+   * @returns {{op: string, label: string, info: string}[]}
+   */
+  function pinOps(entry) {
+    const ops = [pinOp(entry)];
+    const kids = childPins(entry), have = new Set(pins.map((t) => t.toLowerCase()));
+    const on = kids.filter((t) => have.has(t.toLowerCase())).length;
+    if (on < kids.length) {
+      ops.push({
+        op: 'PINKIDS', info: TREE_INFO.PIN_KIDS,
+        label: `Pin ${kids.length === 1 ? '' : 'all '}${countOf(kids.length, 'child tag')}`,
+      });
+    }
+    if (on) ops.push({ op: 'UNPINKIDS', label: `Unpin ${countOf(on, 'child tag')}`, info: TREE_INFO.UNPIN_KIDS });
+    return ops;
+  }
+
+  /**
    * The operations the tree menu offers for an entry, in order, each with
    * its info text. Pinning comes first, and Unqueue last, for an entry with
    * a queued change.
@@ -5953,7 +6028,58 @@
         { op: 'REMOVE', label: alias ? 'Remove link' : 'Remove see also', info: alias ? TREE_INFO.REMOVE_ALIAS : TREE_INFO.REMOVE_SEE },
       ];
     if (treeChangesFor(entry).length) ops.push({ op: 'UNQUEUE', label: 'Unqueue', info: TREE_INFO.UNQUEUE });
-    return [pinOp(entry), ...ops];
+    return [...pinOps(entry), ...ops];
+  }
+
+  /**
+   * Make an operation's row in the tree menu: an ⓘ giving its info text, and
+   * its name.
+   * @param {{op: string, label: string, info: string}} entry - From treeOps
+   * @returns {HTMLElement}
+   */
+  function treeOpRow({ op, label, info }) {
+    const row = document.createElement('div');
+    row.className = 'trop';
+    const i = document.createElement('button');
+    i.type = 'button';
+    i.className = 'trinfo';
+    i.textContent = 'ⓘ';
+    i.setAttribute('aria-label', info);
+    i.addEventListener('mouseenter', () => showTreeTip(i, info));
+    i.addEventListener('focus', () => showTreeTip(i, info));
+    i.addEventListener('mouseleave', hideTreeTip);
+    i.addEventListener('blur', hideTreeTip);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'trname';
+    b.textContent = label;
+    b.dataset.op = op;
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => (treeOp === op ? backOutTreeOp() : pickTreeOp(op, row, info)));
+    row.append(i, b);
+    return row;
+  }
+
+  /**
+   * Bring the open tree menu's entries that pin and unpin up to date with the
+   * pins, leaving the rest, and any box open, as they are. The focus stays on
+   * the same entry, or goes to the one now in its place.
+   * @returns {void}
+   */
+  function renderTreePins() {
+    const ops = pinOps(treeEntry);
+    const old = [...$('trOps').querySelectorAll('.trname')].filter((b) => PIN_OPS.has(b.dataset.op));
+    if (old.map((b) => b.textContent).join('\n') === ops.map((o) => o.label).join('\n')) return;
+    const focused = document.activeElement;
+    const at = old.findIndex((b) => b.parentElement.contains(focused));
+    hideTreeTip();
+    const rows = ops.map(treeOpRow);
+    for (const b of old) b.parentElement.remove();
+    $('trOps').prepend(...rows);
+    placeTreeMenu();
+    if (at < 0) return;
+    const same = ops.findIndex((o) => o.op === old[at].dataset.op);
+    rows[same >= 0 ? same : Math.min(at, rows.length - 1)].querySelector('.' + focused.className).focus();
   }
 
   /**
@@ -5984,29 +6110,7 @@
     // Back from under the last operation picked, before those are replaced
     $('trFoot').before($('trBox'));
     $('trBox').hidden = true;
-    $('trOps').replaceChildren(...treeOps(entry).map(({ op, label, info }) => {
-      const row = document.createElement('div');
-      row.className = 'trop';
-      const i = document.createElement('button');
-      i.type = 'button';
-      i.className = 'trinfo';
-      i.textContent = 'ⓘ';
-      i.setAttribute('aria-label', info);
-      i.addEventListener('mouseenter', () => showTreeTip(i, info));
-      i.addEventListener('focus', () => showTreeTip(i, info));
-      i.addEventListener('mouseleave', hideTreeTip);
-      i.addEventListener('blur', hideTreeTip);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'trname';
-      b.textContent = label;
-      b.dataset.op = op;
-      b.setAttribute('aria-expanded', 'false');
-      // By its data, as Pin tag may have become Unpin tag since (showPins)
-      b.addEventListener('click', () => (treeOp === b.dataset.op ? backOutTreeOp() : pickTreeOp(b.dataset.op, row, info)));
-      row.append(i, b);
-      return row;
-    }));
+    $('trOps').replaceChildren(...treeOps(entry).map(treeOpRow));
     $('treeMenu').hidden = false;
     treeAt = { x, y };
     placeTreeMenu();
@@ -6052,9 +6156,9 @@
 
   /**
    * Act on an operation picked in the tree menu. Pinning, Remove and Unqueue
-   * are done at once; the others open their info text and tag box beneath it. TAGRENAME's
-   * box starts with the entry's path, selected, as fixing a spelling is
-   * its use.
+   * are done at once; the others open their info text and tag box beneath it.
+   * TAGRENAME's box starts with the entry's path, selected, as fixing a
+   * spelling is its use.
    * @param {string} op - eg 'PIN', 'MAP', 'REMOVE', 'UNQUEUE'
    * @param {HTMLElement} row - The operation's row, which the box goes after
    * @param {string} info - Its info text
@@ -6062,10 +6166,11 @@
    */
   function pickTreeOp(op, row, info) {
     hideTreeTip();
-    if (['PIN', 'UNPIN', 'REMOVE', 'UNQUEUE'].includes(op)) {
+    if (PIN_OPS.has(op) || op === 'REMOVE' || op === 'UNQUEUE') {
       const entry = treeEntry;
       closeTreeMenu();
       if (op === 'PIN' || op === 'UNPIN') setPinned(pinTagOf(entry), op === 'PIN');
+      else if (PIN_OPS.has(op)) setChildPins(childPins(entry), op === 'PINKIDS');
       else if (op === 'REMOVE') queueTree(treeChange(op, entry, ''));
       else unqueueTree(entry);
       return;
@@ -8784,6 +8889,7 @@
     wireMenuDrag();
     $('pinClear').addEventListener('click', askClearPins);
     $('pinCancel').addEventListener('click', () => $('pinDlg').close());
+    $('pinKidsCancel').addEventListener('click', () => $('pinKidsDlg').close());
     // Right-click on a tag's chip, or a recent tag: the chip menu (WEB-52)
     for (const [id, css, hashes] of [
       ['filterChips', '.chip', () => null], ['tagChips', '.chip', () => null],

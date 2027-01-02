@@ -3,8 +3,9 @@ changes it queues (WEB-41).
 
 The test library's tree is Animal/{Cat,Dog}, Meme and the LINK alias
 Funny -> Meme, with the REMAP Doge -> Animal/Dog; see MANIFEST in
-conftest.py. `seealso` adds SEEALSO links in Meme and Animal/Dog, and
-`linked` LINK aliases that chain (see SEEALSO and LINKED there).
+conftest.py. `seealso` adds SEEALSO links in Meme and Animal/Dog,
+`linked` LINK aliases that chain, and `kids` tags below others (see SEEALSO,
+LINKED and KIDS there).
 """
 
 import json
@@ -239,6 +240,37 @@ def test_an_alias_inside_a_tag_is_its_own_entry(page):
     page.open("tree=open", library="linked")
     open_tree_menu(page, tree_button(page, "Big Pet/Good Dog"))
     assert header(page) == ["Symbolic link:", "From: Big Pet/Good Dog", "To: Animal/Dog"]
+
+
+@pytest.mark.req("WEB-40", "WEB-52")
+def test_only_a_tag_with_child_tags_offers_to_pin_them(page):
+    page.open("tree=open", library="kids")
+    page.el("#expandBtn").click()
+    open_tree_menu(page, tree_button(page, "Pet"))
+    assert ops(page) == ["Pin tag", "Pin all 5 child tags", "MAP", "LINK", "TAGRENAME", "SEEALSO"]
+    info = page.all("#trOps .trinfo")[1].get_attribute("aria-label")
+    assert info.startswith("Pin every tag below this one, at any depth")
+    for button, last in ((tree_button(page, "Pet/Bird/Owl"), "SEEALSO"),
+                         (tree_button(page, "Pet/Pup"), "Remove link"),
+                         (tree_button(page, link="Pet/See also - Meme"), "Remove see also")):
+        ActionChains(page.driver).send_keys(Keys.ESCAPE).perform()
+        page.wait(lambda d: not page.visible("#treeMenu"))
+        open_tree_menu(page, button)
+        assert ops(page)[-1] == last
+        assert not [label for label in ops(page) if "child" in label]
+
+
+@pytest.mark.req("WEB-40", "WEB-52")
+def test_the_info_text_of_unpinning_child_tags(page):
+    page.open("tree=open", library="kids")
+    open_tree_menu(page, tree_button(page, "Pet"))
+    pick_op(page, "Pin all 5 child tags")
+    open_tree_menu(page, tree_button(page, "Pet"))
+    info = page.all("#trOps .trinfo")[1]
+    ActionChains(page.driver).move_to_element(info).perform()
+    page.wait(lambda d: page.visible("#tooltip"))
+    assert page.el("#tooltip").get_attribute("textContent").startswith(
+        "Take every tag below this one, at any depth, out of the Pinned tags pane")
 
 
 def test_shift_right_click_leaves_the_browser_menu(page):

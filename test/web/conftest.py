@@ -136,6 +136,18 @@ CROWDED = """\
 for (let i = 1; i <= 40; i++) window.SIL_DATA.tags.push('Crowd ' + String(i).padStart(2, '0'));
 """
 
+# Tags added to lib's data with others below them (WEB-52). Below Pet are five
+# to pin: Bird, which only holds Owl; Owl, also a SEEALSO link's target; Fish;
+# the LINK alias Pup; and Meme, a SEEALSO link's target. Fish's SEEALSO link
+# points back to Pet. Herd holds 21 tags
+KIDS = """\
+window.SIL_DATA.tags.push('Pet/Bird/Owl', 'Pet/Fish');
+window.SIL_DATA.aliases.push(['Pet/Pup', 'Animal/Dog']);
+window.SIL_DATA.seeAlso.push(['Pet/See also - Meme', 'Meme'],
+  ['Pet/See also - Owl', 'Pet/Bird/Owl'], ['Pet/Fish/See also - Pet', 'Pet']);
+for (let i = 1; i <= 21; i++) window.SIL_DATA.tags.push('Herd/Cow ' + String(i).padStart(2, '0'));
+"""
+
 # The audio library's data replaced, for the Album sort and its tiles (WEB-16,
 # WEB-35); the files don't exist. Rows are: name, title, artist, album artist,
 # album, disc, discs, track, day of January 2020, bytes. The images have a
@@ -317,7 +329,8 @@ def site(tmp_path_factory):
         with SEEALSO links, see SEEALSO), `longlinks` (lib with links too
         long for their tag tree rows, see LONGLINKS), `popular` (lib with Space tags
         added, see POPULAR), `crowded` (lib with 40 like-named tags added,
-        see CROWDED), `similar` (lib with its data replaced, see SIMILAR),
+        see CROWDED), `kids` (lib with tags below others added, see
+        KIDS), `similar` (lib with its data replaced, see SIMILAR),
         `keep` (similar with a DUPETAG and other changes, see KEEP),
         `old similar` (lib with data from before pairs were recorded),
         `albums similar` (albums with its images, Apple and Banana, a pair)
@@ -400,6 +413,7 @@ def site(tmp_path_factory):
     variant(root, "longlinks", (r"\Z", "\n" + LONGLINKS))
     variant(root, "popular", (r"\Z", "\n" + POPULAR))
     variant(root, "crowded", (r"\Z", "\n" + CROWDED))
+    variant(root, "kids", (r"\Z", "\n" + KIDS))
     variant(root, "similar", (r"\Z", "\n" + SIMILAR))
     variant(root, "keep", (r"\Z", "\n" + SIMILAR + KEEP))
     variant(root, "old similar", (r'"pairs":\[\],\n', ""))

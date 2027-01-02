@@ -2,7 +2,9 @@
 menu (WEB-40). Two tabs pinning at once are in test_tabs.py.
 
 The test library's tree is Animal/{Cat,Dog}, Meme and the LINK alias
-Funny -> Meme; `seealso` adds SEEALSO links in Meme and Animal/Dog.
+Funny -> Meme; `seealso` adds SEEALSO links in Meme and Animal/Dog, and
+`kids` the branches Pet, of five tags to pin, and Herd, of 21 (see KIDS in
+conftest.py).
 """
 
 import pytest
@@ -176,3 +178,120 @@ def test_pinning_queues_nothing(page):
     pin(page, tree_button(page, "Meme"))
     page.el("#pendingBtn").click()
     page.wait(lambda d: page.el("#pendingBody").text.startswith("Nothing queued."))
+
+
+# --- Child tags ---------------------------------------------------------
+
+PET = ["Meme", "Pet/Bird", "Pet/Bird/Owl", "Pet/Fish", "Pet/Pup"]
+HERD = [f"Herd/Cow {n:02}" for n in range(1, 22)]
+
+
+def pin_ops(page, path):
+    """Open a tag's menu, and give its entries that pin and unpin.
+
+    Args:
+        page: The WebSIL fixture, with the tag tree open.
+        path: The tag's path.
+
+    Returns:
+        list[str]: Their labels. The menu is left open.
+    """
+    open_tree_menu(page, tree_button(page, path))
+    return [label for label in ops(page) if "in" in label and "tag" in label]
+
+
+def asks(page):
+    """Wait for the question asked before many pins.
+
+    Args:
+        page: The WebSIL fixture.
+
+    Returns:
+        list[str]: Its title, its text and its buttons' labels.
+    """
+    page.wait(lambda d: page.el("#pinKidsDlg").is_displayed())
+    return [e.text for e in page.all("#pinKidsDlg h2, #pinKidsDlg p, #pinKidsDlg button")]
+
+
+def test_pinning_child_tags_takes_all_below_as_pin_tag_would(page):
+    page.open("tree=open", library="kids")
+    assert pin_ops(page, "Pet") == ["Pin tag", "Pin all 5 child tags"]
+    pick_op(page, "Pin all 5 child tags")
+    assert not page.visible("#treeMenu")
+    assert toast_says(page, "inned") == "Pinned 5 tags"
+    assert sorted(saved_pins(page)) == PET
+    assert pin_ops(page, "Pet") == ["Pin tag", "Unpin 5 child tags"]
+
+
+def test_child_tags_already_pinned_stay_and_others_are_left_alone(page):
+    page.open("tree=open", library="kids")
+    save_pins(page, '["Funny", "pet/fish", "Meme", "Pet"]')
+    assert pin_ops(page, "Pet") == ["Unpin tag", "Pin all 5 child tags", "Unpin 2 child tags"]
+    pick_op(page, "Pin all 5 child tags")
+    assert toast_says(page, "inned") == "Pinned 3 tags"
+    saved = saved_pins(page)
+    assert saved[:4] == ["Funny", "pet/fish", "Meme", "Pet"]
+    assert sorted(saved[4:]) == ["Pet/Bird", "Pet/Bird/Owl", "Pet/Pup"]
+    assert pin_ops(page, "Pet") == ["Unpin tag", "Unpin 5 child tags"]
+    pick_op(page, "Unpin 5 child tags")
+    assert toast_says(page, "Unpinned") == "Unpinned 5 tags"
+    assert saved_pins(page) == ["Funny", "Pet"]
+
+
+def test_one_child_tag_is_worded_as_one_and_named(page):
+    page.open("tree=open", library="kids")
+    assert pin_ops(page, "Pet/Bird") == ["Pin tag", "Pin 1 child tag"]
+    pick_op(page, "Pin 1 child tag")
+    assert toast_says(page, "inned") == "Pinned: Pet/Bird/Owl"
+    assert pin_ops(page, "Pet/Bird") == ["Pin tag", "Unpin 1 child tag"]
+    pick_op(page, "Unpin 1 child tag")
+    assert toast_says(page, "Unpinned") == "Unpinned: Pet/Bird/Owl"
+    assert saved_pins(page) == []
+
+
+@pytest.mark.req("WEB-52", "WEB-42")
+def test_a_search_or_closed_branch_leaves_no_child_tag_out(page):
+    page.open("tree=open", library="kids")
+    page.el("#treeFind").send_keys("fish")
+    page.wait(lambda d: not tree_button(page, "Pet/Pup").is_displayed())
+    assert pin_ops(page, "Pet") == ["Pin tag", "Pin all 5 child tags"]
+    pick_op(page, "Pin all 5 child tags")
+    assert sorted(saved_pins(page)) == PET
+
+
+def test_20_new_pins_are_made_without_asking(page):
+    page.open("tree=open", library="kids")
+    save_pins(page, '["Herd/Cow 01"]')
+    pin(page, tree_button(page, "Herd"), "Pin all 21 child tags")
+    assert toast_says(page, "inned") == "Pinned 20 tags"
+    assert saved_pins(page) == HERD
+
+
+def test_more_than_20_new_pins_ask_first(page):
+    page.open("tree=open", library="kids")
+    save_pins(page, '["Meme"]')
+    pin(page, tree_button(page, "Herd"), "Pin all 21 child tags")
+    assert asks(page) == ["Are you sure?", "This will pin 21 more tags", "Cancel", "Pin 21 tags"]
+    assert page.driver.switch_to.active_element.text == "Cancel"
+    assert saved_pins(page) == ["Meme"]
+    page.el("#pinKidsGo").click()
+    assert toast_says(page, "inned") == "Pinned 21 tags"
+    assert saved_pins(page) == ["Meme"] + HERD
+    # Unpinning as many doesn't ask
+    pin(page, tree_button(page, "Herd"), "Unpin 21 child tags")
+    assert toast_says(page, "Unpinned") == "Unpinned 21 tags"
+    assert saved_pins(page) == ["Meme"]
+
+
+@pytest.mark.parametrize("how", ["button", "escape", "enter"])
+def test_cancelling_pins_nothing(page, how):
+    page.open("tree=open", library="kids")
+    pin(page, tree_button(page, "Herd"), "Pin all 21 child tags")
+    asks(page)
+    if how == "button":
+        page.el("#pinKidsCancel").click()
+    else:
+        k = Keys.ESCAPE if how == "escape" else Keys.ENTER
+        ActionChains(page.driver).send_keys(k).perform()
+    page.wait(lambda d: not page.el("#pinKidsDlg").is_displayed())
+    assert not saved_pins(page)
