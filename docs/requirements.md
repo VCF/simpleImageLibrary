@@ -4693,6 +4693,8 @@ Extends the queue and manifest ([WEB-23](#web-23)) and the dialog
   see-also rename's target the name after the prefix. It also records when the
   data it was made from was built, as tags may change since
   ([WEB-48](#web-48))
+* As it names no images, it never changes how a file stands with a tag. With any
+  kind queued, every menu opens and works as it does without
 * A new change replaces one of the same operation queued for the same entry,
   as the latest is meant, except that `SEEALSO`s to different tags are all
   kept. A new child link ([WEB-40](#web-40)) is an entry of the tag it is made

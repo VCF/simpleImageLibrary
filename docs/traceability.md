@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-2016 tests (1278 BATS, 738 browser), 0 without a requirement tag. Requirements 94/94 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+2021 tests (1278 BATS, 743 browser), 0 without a requirement tag. Requirements 94/94 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -82,7 +82,7 @@ None.
 | WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 19 | web/test_gather 14, web/test_textfilter 1, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 19 | web 2, web/test_keepdupe 1, web/test_menu 9, web/test_pinpane 1, web/test_websil 6 |
-| WEB-24 | Context menu | 35 | web/test_audio_page 5, web/test_bulknames 1, web/test_chipmenu 1, web/test_dragmenu 2, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_notdupes 1, web/test_pinpane 2, web/test_stepmenu 15, web/test_websil 1 |
+| WEB-24 | Context menu | 37 | web/test_audio_page 5, web/test_bulknames 1, web/test_chipmenu 1, web/test_dragmenu 2, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_notdupes 1, web/test_pinpane 2, web/test_stepmenu 15, web/test_treequeued 2, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 27 | web/test_audio_page 1, web/test_chipmenu 2, web/test_menu 16, web/test_pinpane 5, web/test_selection 1, web/test_stepmenu 2 |
 | WEB-26 | Context menu: name | 25 | web/test_bulknames 18, web/test_menubar 1, web/test_stepmenu 3, web/test_websil 3 |
 | WEB-27 | Operation tags | 47 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_chipmenu 5, web/test_keepdupe 3, web/test_menu 8, web/test_menubar 8, web/test_pinpane 3, web/test_selection 3, web/test_seltitle 1, web/test_tabs 1, web/test_websil 2 |
@@ -98,8 +98,8 @@ None.
 | WEB-37 | The player | 25 | web/test_keys 1, web/test_player 24 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
 | WEB-39 | Player keys | 16 | web/test_keys 14, web/test_stepmenu 1, web/test_view 1 |
-| WEB-40 | Tag tree menu | 69 | web/test_pins 18, web/test_tabs 4, web/test_treemenu 47 |
-| WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
+| WEB-40 | Tag tree menu | 70 | web/test_pins 18, web/test_tabs 4, web/test_treemenu 47, web/test_treequeued 1 |
+| WEB-41 | Queued tag tree changes | 24 | web/test_treemenu 19, web/test_treequeued 5 |
 | WEB-42 | Find tag | 12 | web/test_pins 1, web/test_treefind 10, web/test_treerows 1 |
 | WEB-43 | Context menu: menu bar | 29 | web/test_chipmenu 2, web/test_dragmenu 1, web/test_menu 1, web/test_menubar 21, web/test_pinpane 2, web/test_stepmenu 2 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
@@ -108,9 +108,9 @@ None.
 | WEB-47 | Text filters | 30 | web/test_chipmenu 1, web/test_textfilter 29 |
 | WEB-48 | Several tabs at once | 60 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 56 |
 | WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
-| WEB-50 | Keep a duplicate | 27 | web 1, web/test_bulknames 1, web/test_keepdupe 24, web/test_stepmenu 1 |
-| WEB-51 | Not duplicates | 12 | web/test_notdupes 11, web/test_stepmenu 1 |
-| WEB-52 | Pinned tags | 116 | web/test_chipmenu 26, web/test_dragmenu 1, web/test_keys 1, web/test_pinpane 28, web/test_pins 18, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 20, web/test_treemenu 2 |
+| WEB-50 | Keep a duplicate | 28 | web 1, web/test_bulknames 1, web/test_keepdupe 24, web/test_stepmenu 1, web/test_treequeued 1 |
+| WEB-51 | Not duplicates | 13 | web/test_notdupes 11, web/test_stepmenu 1, web/test_treequeued 1 |
+| WEB-52 | Pinned tags | 118 | web/test_chipmenu 26, web/test_dragmenu 1, web/test_keys 1, web/test_pinpane 28, web/test_pins 18, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 20, web/test_treemenu 2, web/test_treequeued 2 |
 | WEB-53 | Moving the context menu | 18 | web/test_dragmenu 17, web/test_keys 1 |
 
 ## Parameters
@@ -143,7 +143,7 @@ None.
 | IMAGEFOLDER | 49 |  |
 | KEEPLARGER | 25 |  |
 | LIBRARY | 416 |  |
-| LINK | 71 |  |
+| LINK | 75 |  |
 | MAKEGIF | 26 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (16) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
@@ -154,7 +154,7 @@ None.
 | REFETCH | 77 |  |
 | REFETCHPSNR | 9 |  |
 | REMAP | 28 | MAP (12), MAPTAG (1), TAGMAP (1) |
-| REMOVE | 69 |  |
+| REMOVE | 71 |  |
 | SEEALSO | 24 |  |
 | SHARED | 15 |  |
 | SHRINK | 95 |  |
@@ -168,11 +168,11 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 7 | SILSTOP (2) |
-| TAG | 297 | TAGS (9) |
+| TAG | 299 | TAGS (9) |
 | TAGRENAME | 41 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |
-| UNTAG | 59 | UNTAGS (1) |
+| UNTAG | 60 | UNTAGS (1) |
 | VIDEOFOLDER | 13 |  |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |
@@ -185,7 +185,7 @@ None.
 | SHRINK | success | 95 |
 | UPGRADED | success | 10 |
 | REFETCHED | success | 42 |
-| DUPE | success | 72 |
+| DUPE | success | 73 |
 | FOUND | success | 20 |
 | REMOVED | success | 25 |
 | COPIED | success | 10 |

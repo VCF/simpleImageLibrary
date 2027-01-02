@@ -4246,7 +4246,7 @@
    * @returns {('has'|'removing'|'adding'|'')} 'removing' for a tag it has
    *     with its removal queued; '' for one it neither has nor has queued
    */
-  function tagStanding(hash, tag, entries = pending.filter((p) => p.hashes.includes(hash))) {
+  function tagStanding(hash, tag, entries = entriesOf([hash]).get(hash)) {
     const im = imageByHash.get(hash);
     const t = keyFor(im, tag);
     const queued = (op) => entries.some((p) => p.op === op && p.tags.some((x) => keyFor(im, x) === t));
@@ -4256,13 +4256,14 @@
 
   /**
    * The queue entries naming each of some files, found in one pass, as the
-   * context menu asks how a large selection stands with dozens of tags.
+   * context menu asks how a large selection stands with dozens of tags. Tag
+   * tree changes name no files (WEB-41), so are in none.
    * @param {string[]} hashes
    * @returns {Map<string, Object[]>} By hash, in queue order
    */
   function entriesOf(hashes) {
     const out = new Map(hashes.map((h) => [h, []]));
-    for (const p of pending) for (const h of p.hashes) out.get(h)?.push(p);
+    for (const p of pending) for (const h of p.hashes || []) out.get(h)?.push(p);
     return out;
   }
 

@@ -14,6 +14,19 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.22.1 - 2027-01-02
+
+Not released: a version tag only.
+
+### Fixed
+
+* WebSIL: with a tag tree change queued (eg `LINK` or `TAGRENAME`), the context
+  menu opens again. Since 2.21.0 it did not, in the gallery or the full window
+  view, until the queue was discarded; nor did the menu of a tag in the info
+  line ([WEB-24], [WEB-41], [WEB-52])
+* WebSIL: with one queued, `Keep this duplicate version` and `Not duplicates`
+  work again ([WEB-41], [WEB-50], [WEB-51])
+
 ## 2.22.0 - 2027-01-02
 
 Not released: a version tag only.
