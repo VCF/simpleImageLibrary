@@ -112,6 +112,11 @@
   const RESERVED_TAGS = ['Date', 'Untagged', ...Object.keys(OP_TAGS)];
   /** The tag tree menu's info texts (WEB-40), by operation and entry kind. */
   const TREE_INFO = {
+    PIN: 'Keep this tag in the Pinned tags pane, which is shown beside the menu when you ' +
+      'right-click an image. Clicking a tag there adds it to the image, or removes it, and the ' +
+      'menu stays open, which makes it quick to give many images a similar set of tags. Pins are ' +
+      'kept by this browser, and in bookmarks. Nothing in the library is changed',
+    PIN_SEE: 'This is a see-also link; the tag it points to will be pinned',
     MAP: 'Move all the content currently in this tag to a different tag, which will be created ' +
       'if it does not already exist. After content is moved, this tag will be removed. SIL will ' +
       'remember this mapping, and will automatically map future tags against the old tag to the ' +
@@ -187,6 +192,8 @@
   const storeKey = 'websil:' + libraryPath;
   /** Where the tags recently added are kept, for the right-click menu. */
   const recentKey = 'websil:recent:' + libraryPath;
+  /** Where the pinned tags are kept (WEB-52), apart from the queue. */
+  const pinKey = 'websil:pins:' + libraryPath;
   /** Recent tags the right-click menu lists. */
   const RECENT_MAX = 15;
   /**
@@ -462,6 +469,21 @@
   let infoMode = 0;
   /** Tags recently added from this browser, most recent first. */
   let recentTags = [];
+  /**
+   * Pinned tags (WEB-52), by full path, each once whatever its case. A copy
+   * of those saved in the browser, which every tab of the library shares:
+   * change them only with setPinned.
+   * @type {string[]}
+   */
+  let pins = [];
+  /** The saved pins' text as this tab last read or wrote it, null for none. */
+  let pinsSeen = null;
+  /**
+   * Pins changed here that the browser refused to save, by lowercased path,
+   * applied over the saved ones until a save succeeds.
+   * @type {Map<string, {tag: string, on: boolean}>}
+   */
+  const pinsUnsaved = new Map();
   /** @type {string[]} Hashes of the images the right-click menu would tag. */
   let menuHashes = [];
   /** @type {?Img} The image right-clicked, which the menu can open in a new tab. */
@@ -4001,6 +4023,81 @@
   }
 
   /**
+   * Whether a tag is pinned (WEB-52), as this tab last read the pins.
+   * @param {string} tag - Full path, any case
+   * @returns {boolean}
+   */
+  function isPinned(tag) {
+    const l = tag.toLowerCase();
+    return pins.some((t) => t.toLowerCase() === l);
+  }
+
+  /**
+   * Add a tag to this tab's copy of the pins, or take it out. One already
+   * as asked is left as it is.
+   * @param {string} tag - Full path, any case
+   * @param {boolean} on - Whether it is to be pinned
+   * @returns {void}
+   */
+  function applyPin(tag, on) {
+    if (isPinned(tag) === on) return;
+    const l = tag.toLowerCase();
+    pins = on ? [...pins, tag] : pins.filter((t) => t.toLowerCase() !== l);
+  }
+
+  /**
+   * Take up the pins other tabs saved, and show them. Changes the browser
+   * refused to save stay. Storage it won't read leaves the copy as it is.
+   * @returns {void}
+   */
+  function syncPins() {
+    let text;
+    try { text = localStorage.getItem(pinKey); } catch (e) { return; }
+    if (text === pinsSeen) return;
+    pinsSeen = text;
+    let saved = null;
+    try { saved = JSON.parse(text); } catch (e) { /* unreadable, so none */ }
+    pins = [];
+    for (const t of Array.isArray(saved) ? saved : []) if (t && typeof t === 'string') applyPin(t, true);
+    for (const { tag, on } of pinsUnsaved.values()) applyPin(tag, on);
+    showPins();
+  }
+
+  /**
+   * Pin or unpin a tag in every tab of the library, and say so: the saved
+   * pins are reread, that one changed, and saved. It sets what the control
+   * clicked said, rather than toggling, as another tab may have done it.
+   * @param {string} tag - Full path
+   * @param {boolean} on - Whether to pin it
+   * @returns {void}
+   */
+  function setPinned(tag, on) {
+    syncPins();
+    applyPin(tag, on);
+    pinsUnsaved.set(tag.toLowerCase(), { tag, on });
+    const text = JSON.stringify(pins);
+    try {
+      if (text !== pinsSeen) localStorage.setItem(pinKey, text);
+      pinsSeen = text;
+      pinsUnsaved.clear();
+    } catch (e) { /* storage off or full */ }
+    showPins();
+    toast(`${on ? 'Pinned' : 'Unpinned'}: ${tag}`);
+  }
+
+  /**
+   * Show the pins where they appear: an open tree menu's Pin tag or Unpin tag.
+   * @returns {void}
+   */
+  function showPins() {
+    const b = treeEntry && $('trOps').querySelector('[data-op="PIN"], [data-op="UNPIN"]');
+    if (!b) return;
+    const { op, label } = pinOp(treeEntry);
+    b.dataset.op = op;
+    b.textContent = label;
+  }
+
+  /**
    * How a file stands with a tag, the queue included: a field tag by its
    * preview, or as the rule.
    * @param {string} hash
@@ -5212,8 +5309,29 @@
   }
 
   /**
+   * The tag that pinning a tree entry pins (WEB-52): a SEEALSO link's
+   * target, or else the entry itself, an alias included.
+   * @param {TreeEntry} entry
+   * @returns {string} Full path
+   */
+  function pinTagOf(entry) {
+    return entry.kind === 'see' ? entry.target : entry.path;
+  }
+
+  /**
+   * The tree menu's Pin tag for an entry, or Unpin tag if it is pinned.
+   * @param {TreeEntry} entry
+   * @returns {{op: string, label: string, info: string}}
+   */
+  function pinOp(entry) {
+    const info = entry.kind === 'see' ? TREE_INFO.PIN + '\n\n' + TREE_INFO.PIN_SEE : TREE_INFO.PIN;
+    return isPinned(pinTagOf(entry)) ? { op: 'UNPIN', label: 'Unpin tag', info } : { op: 'PIN', label: 'Pin tag', info };
+  }
+
+  /**
    * The operations the tree menu offers for an entry, in order, each with
-   * its info text. Unqueue comes last, for an entry with a queued change.
+   * its info text. Pinning comes first, and Unqueue last, for an entry with
+   * a queued change.
    * @param {TreeEntry} entry
    * @returns {{op: string, label: string, info: string}[]}
    */
@@ -5229,7 +5347,7 @@
         { op: 'REMOVE', label: alias ? 'Remove link' : 'Remove see also', info: alias ? TREE_INFO.REMOVE_ALIAS : TREE_INFO.REMOVE_SEE },
       ];
     if (treeChangesFor(entry).length) ops.push({ op: 'UNQUEUE', label: 'Unqueue', info: TREE_INFO.UNQUEUE });
-    return ops;
+    return [pinOp(entry), ...ops];
   }
 
   /**
@@ -5242,6 +5360,7 @@
    */
   function openTreeMenu(entry, x, y) {
     closeTagMenu();
+    syncPins();
     treeEntry = entry;
     treeOp = '';
     const line = (label, text) => {
@@ -5276,7 +5395,8 @@
       b.textContent = label;
       b.dataset.op = op;
       b.setAttribute('aria-expanded', 'false');
-      b.addEventListener('click', () => (treeOp === op ? backOutTreeOp() : pickTreeOp(op, row, info)));
+      // By its data, as Pin tag may have become Unpin tag since (showPins)
+      b.addEventListener('click', () => (treeOp === b.dataset.op ? backOutTreeOp() : pickTreeOp(b.dataset.op, row, info)));
       row.append(i, b);
       return row;
     }));
@@ -5325,21 +5445,22 @@
   }
 
   /**
-   * Act on an operation picked in the tree menu. Remove and Unqueue are
-   * done at once; the others open their info text and tag box beneath it. TAGRENAME's
+   * Act on an operation picked in the tree menu. Pinning, Remove and Unqueue
+   * are done at once; the others open their info text and tag box beneath it. TAGRENAME's
    * box starts with the entry's path, selected, as fixing a spelling is
    * its use.
-   * @param {string} op - eg 'MAP', 'REMOVE', 'UNQUEUE'
+   * @param {string} op - eg 'PIN', 'MAP', 'REMOVE', 'UNQUEUE'
    * @param {HTMLElement} row - The operation's row, which the box goes after
    * @param {string} info - Its info text
    * @returns {void}
    */
   function pickTreeOp(op, row, info) {
     hideTreeTip();
-    if (op === 'REMOVE' || op === 'UNQUEUE') {
+    if (['PIN', 'UNPIN', 'REMOVE', 'UNQUEUE'].includes(op)) {
       const entry = treeEntry;
       closeTreeMenu();
-      if (op === 'REMOVE') queueTree(treeChange(op, entry, ''));
+      if (op === 'PIN' || op === 'UNPIN') setPinned(pinTagOf(entry), op === 'PIN');
+      else if (op === 'REMOVE') queueTree(treeChange(op, entry, ''));
       else unqueueTree(entry);
       return;
     }
@@ -8352,11 +8473,15 @@
     });
 
     window.addEventListener('focus', refreshStamp);
-    // Other tabs' queued changes (WEB-48): as saved, and on focus, as a
+    // Other tabs' queued changes (WEB-48) and pins (WEB-52): as saved, and on focus, as a
     // browser may not announce saves between file:// pages. A null key is
     // the storage being cleared
-    window.addEventListener('storage', (e) => { if (e.key === storeKey || e.key === null) syncQueue(); });
+    window.addEventListener('storage', (e) => {
+      if (e.key === storeKey || e.key === null) syncQueue();
+      if (e.key === pinKey || e.key === null) syncPins();
+    });
     window.addEventListener('focus', syncQueue);
+    window.addEventListener('focus', syncPins);
     $('lostDismiss').addEventListener('click', dismissLost);
   }
 
@@ -8418,6 +8543,7 @@
     wire();
     loadPending();
     loadRecent();
+    syncPins();
     updateSelBar();
     urlSeen = location.hash.replace(/^#/, '');
     const bad = readUrl(urlSeen);

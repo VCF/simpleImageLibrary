@@ -9,6 +9,7 @@ The test library (see conftest.py) shows animated.gif (Meme), plasma.png
 (Animal/Dog) and transparent.png (Animal/Cat, Meme).
 """
 
+import json
 import re
 import shutil
 
@@ -22,8 +23,9 @@ from test_gather import prefs
 from test_menu import (
     info_tag_button, info_tags, menu_add, open_menu, pick_recent, queued, recent,
     seed_recent, tile)
+from test_pins import pin, pin_label, save_pins, saved_pins
 from test_selection import hashes, modifier_click, opened, toast_says, type_tags
-from test_treemenu import open_tree_menu, queue_tree, tree_button
+from test_treemenu import open_tree_menu, ops, pick_op, queue_tree, tree_button
 from test_view import key, open_on
 from test_websil import image_hash, pending_manifest
 
@@ -909,3 +911,82 @@ def test_unreadable_display_settings_are_replaced(page, tabs, saved):
     assert look(page) == PLAIN
     page.el("#gatherBtn").click()
     assert prefs(page) == {"gather": True}
+
+
+# --- Pinned tags --------------------------------------------------------
+
+
+@pytest.mark.req("WEB-52")
+@pytest.mark.parametrize("deaf", [False, True])
+def test_pins_from_both_tabs_are_kept(page, tabs, deaf):
+    if deaf:
+        deafen(page)
+    tabs.to(1)
+    pin(page, tree_button(page, "Animal/Dog"))
+    pin(page, tree_button(page, "Meme"))
+    tabs.to(0)
+    pin(page, tree_button(page, "Animal/Cat"))
+    assert saved_pins(page) == ["Animal/Dog", "Meme", "Animal/Cat"]
+    pin(page, tree_button(page, "Meme"), "Unpin tag")
+    tabs.to(1)
+    pin(page, tree_button(page, "Animal/Cat"), "Unpin tag")
+    assert saved_pins(page) == ["Animal/Dog"]
+
+
+@pytest.mark.req("WEB-52", "WEB-40")
+@pytest.mark.parametrize("before,label,after", [
+    ([], "Pin tag", ["Meme"]),
+    (["Meme"], "Unpin tag", []),
+])
+def test_a_stale_pin_entry_does_what_it_said(page, tabs, before, label, after):
+    save_pins(page, json.dumps(before))
+    deafen(page)
+    open_tree_menu(page, tree_button(page, "Meme"))
+    assert ops(page)[0] == label
+    tabs.to(1)
+    pin(page, tree_button(page, "Meme"), label)
+    tabs.to(0)
+    # Done already in the other tab: done again, not undone
+    assert ops(page)[0] == label
+    pick_op(page, label)
+    assert saved_pins(page) == after
+
+
+@pytest.mark.req("WEB-52", "WEB-40")
+def test_an_open_tree_menu_takes_up_pins(page, tabs):
+    open_tree_menu(page, tree_button(page, "Meme"))
+    tabs.to(1)
+    save_pins(page, '["Meme"]')
+    tabs.to(0)
+    page.wait(lambda d: ops(page)[0] == "Unpin tag")
+    pick_op(page, "Unpin tag")
+    assert saved_pins(page) == []
+
+
+@pytest.mark.req("WEB-52")
+def test_regaining_focus_shows_pins_not_announced(page, tabs):
+    open_tree_menu(page, tree_button(page, "Meme"))
+    deafen(page, ["storage"])
+    tabs.to(1)
+    save_pins(page, '["Meme"]')
+    tabs.to(0)
+    page.driver.execute_script("window.dispatchEvent(new Event('focus'))")
+    assert ops(page)[0] == "Unpin tag"
+
+
+@pytest.mark.req("WEB-52")
+def test_pins_the_browser_will_not_save_stay_in_their_tab(page, tabs):
+    page.driver.execute_script(
+        "window.__set = Storage.prototype.setItem;"
+        "Storage.prototype.setItem = () => { throw new Error('full'); };")
+    pin(page, tree_button(page, "Meme"))
+    assert saved_pins(page) is None
+    tabs.to(1)
+    pin(page, tree_button(page, "Animal/Dog"))
+    tabs.to(0)
+    for path in ("Meme", "Animal/Dog"):
+        assert pin_label(page, tree_button(page, path)) == "Unpin tag"
+    # Once it can save, both tabs' pins are kept
+    page.driver.execute_script("Storage.prototype.setItem = window.__set;")
+    pin(page, tree_button(page, "Animal/Cat"))
+    assert saved_pins(page) == ["Animal/Dog", "Meme", "Animal/Cat"]

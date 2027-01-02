@@ -74,7 +74,7 @@ def ops(page):
         page: The WebSIL fixture, with the tree menu open.
 
     Returns:
-        list[str]: Their labels, eg ['MAP', 'LINK', 'TAGRENAME', 'SEEALSO'].
+        list[str]: Their labels, eg ['Pin tag', 'MAP', 'LINK', 'TAGRENAME', 'SEEALSO'].
     """
     return [b.text for b in page.all("#trOps .trname")]
 
@@ -212,11 +212,11 @@ def seed(page, pending):
 # -------------------------------------------------------------- the menu
 
 
-def test_a_tag_gets_its_header_and_four_operations(page):
+def test_a_tag_gets_its_header_and_operations(page):
     page.open("tree=open")
     open_tree_menu(page, tree_button(page, "Animal/Dog"))
     assert header(page) == ["Tag: Animal/Dog"]
-    assert ops(page) == ["MAP", "LINK", "TAGRENAME", "SEEALSO"]
+    assert ops(page) == ["Pin tag", "MAP", "LINK", "TAGRENAME", "SEEALSO"]
     assert not page.visible("#trBox")
     assert page.el("#trFoot").text == "Shift-Right-Click for browser menu"
 
@@ -225,14 +225,14 @@ def test_an_alias_names_both_ends_and_offers_rename_and_remove(page):
     page.open("tree=open")
     open_tree_menu(page, tree_button(page, "Funny"))
     assert header(page) == ["Symbolic link:", "From: Funny", "To: Meme"]
-    assert ops(page) == ["TAGRENAME", "Remove link"]
+    assert ops(page) == ["Pin tag", "TAGRENAME", "Remove link"]
 
 
 def test_a_see_also_link_names_its_target_and_tag(page):
     page.open("tree=open", library="seealso")
     open_tree_menu(page, tree_button(page, link="Meme/See also - Dog"))
     assert header(page) == ["See also: Animal/Dog", "In: Meme"]
-    assert ops(page) == ["TAGRENAME", "Remove see also"]
+    assert ops(page) == ["Pin tag", "TAGRENAME", "Remove see also"]
 
 
 def test_an_alias_inside_a_tag_is_its_own_entry(page):
@@ -261,15 +261,15 @@ def test_each_operation_has_its_info_text_as_a_tooltip(page):
     page.open("tree=open")
     open_tree_menu(page, tree_button(page, "Animal/Dog"))
     infos = page.all("#trOps .trinfo")
-    assert len(infos) == 4
-    ActionChains(page.driver).move_to_element(infos[0]).perform()
+    assert len(infos) == 5
+    ActionChains(page.driver).move_to_element(infos[1]).perform()
     page.wait(lambda d: page.visible("#tooltip"))
     tip = page.el("#tooltip")
     assert "wide" in tip.get_attribute("class")
     assert tip.get_attribute("textContent").startswith(
         "Move all the content currently in this tag to a different tag")
-    assert infos[0].get_attribute("aria-label") == tip.get_attribute("textContent")
-    ActionChains(page.driver).move_to_element(infos[3]).perform()
+    assert infos[1].get_attribute("aria-label") == tip.get_attribute("textContent")
+    ActionChains(page.driver).move_to_element(infos[4]).perform()
     page.wait(lambda d: page.el("#tooltip").get_attribute("textContent").startswith(
         "Add a symbolic link within this tag to a related tag"))
     ActionChains(page.driver).move_to_element(page.el("#trHead")).perform()
@@ -279,7 +279,7 @@ def test_each_operation_has_its_info_text_as_a_tooltip(page):
 def test_an_alias_rename_explains_it_renames_the_link(page):
     page.open("tree=open")
     open_tree_menu(page, tree_button(page, "Funny"))
-    label = page.all("#trOps .trinfo")[0].get_attribute("aria-label")
+    label = page.all("#trOps .trinfo")[1].get_attribute("aria-label")
     assert label.startswith("Rename this tag to a different one")
     assert "This is a symbolic link; this action will rename the link" in label
 
@@ -509,7 +509,7 @@ def test_unqueue_is_offered_only_when_queued_and_takes_all_off(page):
     queue_tree(page, tree_button(page, "Animal/Dog"), "SEEALSO", "Meme")
     queue_tree(page, tree_button(page, "Funny"), "Remove link")
     open_tree_menu(page, tree_button(page, "Animal/Dog"))
-    assert ops(page) == ["MAP", "LINK", "TAGRENAME", "SEEALSO", "Unqueue"]
+    assert ops(page) == ["Pin tag", "MAP", "LINK", "TAGRENAME", "SEEALSO", "Unqueue"]
     pick_op(page, "Unqueue")
     page.wait(lambda d: not page.visible("#treeMenu"))
     toast_says(page, "Unqueued: TAGRENAME='Animal/Dog -> Animal/Hound', "
@@ -924,6 +924,8 @@ def open_at_bottom(page, op):
 @pytest.mark.parametrize("op", ["MAP", "SEEALSO", "TAGRENAME"])
 @pytest.mark.req("WEB-28", "WEB-40")
 def test_a_menu_at_the_bottom_moves_up_for_15_entries(crowded, op):
+    # Tall enough for SEEALSO, the last operation, and the list beneath it
+    crowded.driver.set_window_size(1280, 960)
     before = open_at_bottom(crowded, op)
     opened = boxes(crowded)["menu"]["top"]
     assert 8 <= opened < before

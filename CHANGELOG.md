@@ -14,11 +14,17 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: right-clicking a tag in the tag tree offers `Pin tag`, or `Unpin tag`.
+  The browser keeps the pins for each library, and all of its open tabs share
+  them. The pane that will show them isn't built yet ([WEB-52], [WEB-40])
+
 ### Internal
 
 * Requirements for WebSIL's pinned tags, the menu on tag chips, pins in
-  bookmarks, and moving between images with the context menu open. Not built yet
-  ([WEB-52], [WEB-24])
+  bookmarks, and moving between images with the context menu open. Only pinning
+  from the tag tree is built so far ([WEB-52], [WEB-24])
 
 ## 2.20.0 - 2027-01-01
 
