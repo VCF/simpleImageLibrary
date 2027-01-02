@@ -30,6 +30,10 @@ See these documents for more detail:
   in the filter box and the selection bar can be pinned the same way, as can
   operations, eg `SILCOPY` ([WEB-52], [WEB-05], [WEB-19], [WEB-25], [WEB-27],
   [WEB-31])
+* WebSIL: bookmarks hold the pinned tags, as `pin`, eg `pin=Animal/Dog`. Opening
+  one pins them, first asking whether to combine them with the browser's own pins
+  or use only one set, if they differ. An address with pins is then kept up to
+  date with them, so reloading it loses none ([WEB-52], [WEB-20], [WEB-45])
 
 ### Changed
 
@@ -39,8 +43,8 @@ See these documents for more detail:
 ### Internal
 
 * Requirements for WebSIL's pinned tags, the menu on tag chips, pins in
-  bookmarks, and moving between images with the context menu open. Bookmarks and
-  moving between images are still to be built ([WEB-52], [WEB-24])
+  bookmarks, and moving between images with the context menu open. Moving between
+  images is still to be built ([WEB-52], [WEB-24])
 
 ## 2.20.0 - 2027-01-01
 

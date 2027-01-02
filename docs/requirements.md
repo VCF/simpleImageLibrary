@@ -4887,6 +4887,8 @@ long run of files.
 * Only the tiles up to the file are drawn, and the grid jumps there without
   passing the ones above it, so their images aren't loaded until scrolled to.
   With `sort=random` the file is wherever this shuffle put it
+* If the address's pins need a choice ([WEB-52](#web-52)), the ring and crosshair
+  wait for it
 * A file that isn't shown (removed from the library, or no longer matching the
   filters) is listed in the note of settings that couldn't be used: `not among
   the files shown`. A `section` the file isn't in is ignored
@@ -5389,6 +5391,13 @@ menu closing after each
   * `Combine pins from both bookmark and session`, which has the focus
   * `Use the bookmark's pins only`
   * `Use the browser's pins only`. Escape does this too, as it changes nothing saved
+* While it asks, the address is left as it is. A tag pinned meanwhile in another tab
+  stays pinned, whatever the answer. Another address loaded meanwhile replaces the
+  question with its own, if it has one
+* It shows over the page as the address set it up, or over the full window view. A
+  bookmarked file's ring ([WEB-45](#web-45)) waits for the answer
+* A `pin` that can't be pinned (not a tag, or a reserved one) is listed in the note of
+  settings that couldn't be used. One that the library doesn't have can be
 * The pins chosen become the browser's, for every tab
 * Once a tab's address holds pins, it is kept up to date with them: after that
   choice, and whenever the pins change, in that tab or another. So a reload doesn't

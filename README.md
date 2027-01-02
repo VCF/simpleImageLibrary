@@ -317,8 +317,10 @@ not even a network connection.
   `from` and `to` (YYYY-MM-DD), `min` and `max` file size (eg `200kb`), `type`,
   `sort` (`newest`, `oldest`, `name`, `album`, `similar`, `largest`,
   `smallest`, `random`; or `album` or `similar` over another, eg `album,name`), `tiles` (`fit`,
-  `fill`), `gather` (`on`, `off`), `layout` (`grid`, `tags`) and `tree`
-  (`open`)
+  `fill`), `gather` (`on`, `off`), `layout` (`grid`, `tags`), `tree`
+  (`open`) and `pin` (once per pinned tag). Pins differ from the rest: an
+  address without any leaves the browser's pins alone, and if it has others than
+  the browser, the page asks which to use
 * **Bookmark a file**: the bookmark icon in an image's right-click menu does
   the same, and adds the file (`file`, and in By Tag its `section`). Opening
   it scrolls straight to the file and rings it, or with `full=on` (added in

@@ -4101,17 +4101,19 @@
   }
 
   /**
-   * Pin or unpin tags in every tab of the library: the saved pins are
-   * reread, those changed, and saved.
-   * @param {string[]} tags - Full paths
-   * @param {boolean} on - Whether to pin them
+   * Pin and unpin tags in every tab of the library: the saved pins are
+   * reread, those changed, and saved, in one save.
+   * @param {string[]} add - Full paths to pin
+   * @param {string[]} [remove=[]] - Full paths to unpin
    * @returns {void}
    */
-  function changePins(tags, on) {
+  function changePins(add, remove = []) {
     syncPins();
-    for (const tag of tags) {
-      applyPin(tag, on);
-      pinsUnsaved.set(tag.toLowerCase(), { tag, on });
+    for (const [tags, on] of [[add, true], [remove, false]]) {
+      for (const tag of tags) {
+        applyPin(tag, on);
+        pinsUnsaved.set(tag.toLowerCase(), { tag, on });
+      }
     }
     const text = JSON.stringify(pins);
     try {
@@ -4130,7 +4132,7 @@
    * @returns {void}
    */
   function setPinned(tag, on) {
-    changePins([tag], on);
+    changePins(on ? [tag] : [], on ? [] : [tag]);
     toast(`${on ? 'Pinned' : 'Unpinned'}: ${tag}`);
   }
 
@@ -4145,7 +4147,7 @@
     if (!asked.length) return;
     const dlg = $('pinDlg');
     dlg.querySelector('form').onsubmit = () => {
-      changePins(asked, false);
+      changePins([], asked);
       toast(`Unpinned ${countOf(asked.length, 'tag')}`);
     };
     dlg.showModal();
@@ -4154,11 +4156,12 @@
 
   /**
    * Show the pins where they appear: an open context menu's pane, its recent
-   * tags, which leave them out, and the Pin or Unpin of an open tree menu or
-   * chip menu.
+   * tags, which leave them out, the Pin or Unpin of an open tree menu or
+   * chip menu, and an address that holds pins.
    * @returns {void}
    */
   function showPins() {
+    keepUrlPins();
     if (!$('tagMenu').hidden) {
       renderRecent();
       renderPins();
@@ -7960,6 +7963,14 @@
   let urlSeen = null;
   /** @type {?{file: string, section: string, full: boolean}} The file the address last read goes to (WEB-45). */
   let urlFile = null;
+  /** The tags the address last read pins (WEB-52), by full path. */
+  let urlPins = [];
+  /**
+   * The open question of which pins to use (usePins), null for none. `then` is
+   * run once it is answered.
+   * @type {?{then: ?function(): void}}
+   */
+  let pinQuestion = null;
 
   /**
    * Percent-encode a setting's value for the address, so = and & in it
@@ -7974,10 +7985,10 @@
   }
 
   /**
-   * The filters, sort and view that differ from their defaults, as an
-   * address fragment of name=value settings joined by &. Each tag filter is
-   * its own tag= setting, and each text filter its own text= setting,
-   * written as it would be typed in the filter box.
+   * The filters, sort and view that differ from their defaults, and the
+   * pins, as an address fragment of name=value settings joined by &. Each tag
+   * filter is its own tag= setting, and each text filter its own text=
+   * setting, written as it would be typed in the filter box.
    * @returns {string} eg 'tag=Animal&tag=!Animal/Dog&sort=random', or '' if
    *     all are defaults
    */
@@ -8009,7 +8020,15 @@
     const layout = $('layoutSeg').dataset.layout;
     if (layout === 'tags' || kept.some((p) => p.layout === 'tags')) add('layout', layout);
     if (!$('tree').hidden) add('tree', 'open');
-    return out.join('&');
+    return [...out, ...pinSettings()].join('&');
+  }
+
+  /**
+   * The pins (WEB-52) as address settings.
+   * @returns {string[]} eg ['pin=Animal/Dog', 'pin=Meme']
+   */
+  function pinSettings() {
+    return pins.map((t) => 'pin=' + urlEncode(t));
   }
 
   /**
@@ -8050,16 +8069,144 @@
    * @returns {void}
    */
   function writeUrl(more = '') {
-    const hash = [settingsHash(), more].filter(Boolean).join('&');
+    syncPins();
+    setUrl([settingsHash(), more].filter(Boolean).join('&'));
+    toast('URL updated, copy or bookmark');
+  }
+
+  /**
+   * Replace the page's address fragment, adding nothing to the browser's
+   * history.
+   * @param {string} hash - Without its '#'
+   * @returns {void}
+   */
+  function setUrl(hash) {
     urlSeen = hash;
     try {
       history.replaceState(history.state, '', location.href.replace(/#.*$/, '') + (hash ? '#' + hash : ''));
     } catch (e) {
-      // Some browsers refuse replaceState for file:// pages; this adds a
-      // history entry instead
-      location.hash = hash;
+      // Some browsers refuse replaceState for file:// pages
+      location.replace('#' + hash);
     }
-    toast('URL updated, copy or bookmark');
+  }
+
+  /**
+   * Split one setting of an address fragment into its name and value.
+   * @param {string} part - eg 'tag=%3DAnimal'
+   * @returns {?{key: string, value: string}} The name lowercased, eg
+   *     {key: 'tag', value: '=Animal'}; null if its % encoding is bad
+   */
+  function urlSetting(part) {
+    const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' ')).trim();
+    const eq = part.indexOf('=');
+    try {
+      return eq < 0 ? { key: dec(part).toLowerCase(), value: '' }
+        : { key: dec(part.slice(0, eq)).toLowerCase(), value: dec(part.slice(eq + 1)) };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Read the tag of a pin= setting (WEB-52).
+   * @param {string} value - As urlSetting gives it
+   * @returns {{tag: string, why: string}} The tag to pin, as the library
+   *     spells it; or '', and why it can't be pinned
+   */
+  function readPin(value) {
+    const no = (why) => ({ tag: '', why });
+    if (!value) return no('no tag given');
+    if (isFieldTag(value)) {
+      const { rule, fault } = parseRule(value);
+      return fault ? no(fault) : { tag: rule, why: '' };
+    }
+    const levels = value.split(/[/:]/).map((l) => l.trim());
+    // One the library has is taken whatever its characters, as the tag tree
+    // can pin it
+    const tag = tagSpelling.get(levels.join('/').toLowerCase())
+      || (levels.every((l) => TAG_LEVEL_RE.test(l)) && cleanTag(value));
+    if (!tag) return no('not a tag');
+    if (reservedTop(tag) && !OP_TAGS[tag]) return no('a reserved tag, which can\'t be pinned');
+    return { tag, why: '' };
+  }
+
+  /**
+   * Whether two lists pin the same tags, in any order and case.
+   * @param {string[]} a - Full paths, each once
+   * @param {string[]} b - Likewise
+   * @returns {boolean}
+   */
+  function samePins(a, b) {
+    const have = new Set(a.map((t) => t.toLowerCase()));
+    return a.length === b.length && b.every((t) => have.has(t.toLowerCase()));
+  }
+
+  /**
+   * Keep an address that holds pins up to date with them (WEB-52), so that a
+   * reload neither brings old ones back nor asks. Only its pin settings
+   * change. One without pins, one not yet read (followUrl) and one whose pins
+   * are being asked about are left alone.
+   * @returns {void}
+   */
+  function keepUrlPins() {
+    const hash = location.hash.replace(/^#/, '');
+    if (hash !== urlSeen || pinQuestion) return;
+    const parts = hash.split('&');
+    const isPin = (part) => urlSetting(part)?.key === 'pin';
+    const held = parts.filter(isPin).map((part) => readPin(urlSetting(part).value).tag).filter(Boolean);
+    if (!held.length || samePins(held, pins)) return;
+    const at = parts.findIndex(isPin);
+    setUrl([...parts.slice(0, at), ...pinSettings(), ...parts.slice(at).filter((part) => !isPin(part))].join('&'));
+  }
+
+  /**
+   * Take up the pins of the address just read (urlPins), for every tab. If
+   * the browser has others, ask which to use. Pins another tab adds while it
+   * asks are kept, whatever the answer.
+   * @returns {void}
+   */
+  function usePins() {
+    const given = urlPins;
+    syncPins();
+    if (!given.length || samePins(given, pins)) return;
+    if (!pins.length) { changePins(given); return; }
+    closeTagMenu();
+    closeTreeMenu();
+    closeChipMenu();
+    const had = [...pins];
+    const dlg = $('pinUrlDlg');
+    pinQuestion = { then: null };
+    dlg.returnValue = '';
+    dlg.onclose = () => {
+      // Closed by dropPinQuestion, and since opened for another address
+      if (dlg.open) return;
+      const { then } = pinQuestion;
+      pinQuestion = null;
+      if (dlg.returnValue === 'combine') changePins(given);
+      else if (dlg.returnValue === 'bookmark') {
+        const keep = new Set(given.map((t) => t.toLowerCase()));
+        changePins(given, had.filter((t) => !keep.has(t.toLowerCase())));
+      } else {
+        // The browser's only, or Escape
+        syncPins();
+        keepUrlPins();
+      }
+      if (then) then();
+    };
+    dlg.showModal();
+    $('pinCombine').focus();
+  }
+
+  /**
+   * Close the question of which pins to use unanswered, as the address it was
+   * about has changed.
+   * @returns {void}
+   */
+  function dropPinQuestion() {
+    if (!pinQuestion) return;
+    pinQuestion = null;
+    $('pinUrlDlg').onclose = null;
+    $('pinUrlDlg').close();
   }
 
   /**
@@ -8067,7 +8214,8 @@
    * settingsHash writes it. Settings it leaves out return to their
    * defaults. Names are any case; a tag= value may hold several tags, one
    * per line (%0A or %0D), and + is a space. A file to go to is kept in
-   * urlFile, for goToFile. The caller refilters.
+   * urlFile, for goToFile, and pins in urlPins, for usePins. The caller
+   * refilters.
    * @param {string} hash - eg location.hash, with or without its '#'
    * @returns {string[][]} [setting, why] for each setting that couldn't be used
    */
@@ -8077,18 +8225,15 @@
     let texts = [];
     const set = { from: '', to: '', min: '', max: '', type: '', sort: 'date-desc', under: 'date-desc', fit: prefs.fit, gather: prefs.gather, layout: prefs.layout, tree: false };
     const go = { file: '', section: '', full: false };
-    const dec = (s) => decodeURIComponent(s.replace(/\+/g, ' '));
+    urlPins = [];
     for (const part of hash.replace(/^#/, '').split('&')) {
       if (!part) continue;
-      const eq = part.indexOf('=');
-      let key, value;
-      try {
-        key = dec(eq < 0 ? part : part.slice(0, eq)).trim().toLowerCase();
-        value = eq < 0 ? '' : dec(part.slice(eq + 1)).trim();
-      } catch (e) {
+      const setting = urlSetting(part);
+      if (!setting) {
         bad.push([part, 'bad % encoding']);
         continue;
       }
+      const { key, value } = setting;
       const no = (why) => bad.push([part, why]);
       switch (key) {
         case 'tag':
@@ -8162,6 +8307,12 @@
           else if (/^(closed?|off|no|0)$/i.test(value)) set.tree = false;
           else no('tree is open or closed');
           break;
+        case 'pin': {
+          const { tag, why } = readPin(value);
+          if (!tag) no(why);
+          else if (!urlPins.some((t) => t.toLowerCase() === tag.toLowerCase())) urlPins.push(tag);
+          break;
+        }
         case 'file':
           if (value) go.file = value.toLowerCase();
           else no('no file given');
@@ -8210,9 +8361,11 @@
     const hash = location.hash.replace(/^#/, '');
     if (hash === urlSeen) return;
     urlSeen = hash;
+    dropPinQuestion();
     if (!$('lightbox').hidden) closeLightbox();
     const bad = readUrl(hash);
     applyFilters();
+    usePins();
     goToFile(bad);
     showUrlNote(bad);
   }
@@ -8221,7 +8374,8 @@
    * Go to the file the address names, if any (WEB-45): open it in the
    * full window view, or scroll its tile to the middle of the grid and
    * ring it. Only the tiles up to it are drawn, and the jump passes none
-   * of them on screen, so their images aren't loaded.
+   * of them on screen, so their images aren't loaded. The ring waits for the
+   * question of which pins to use, which would cover it.
    * @param {string[][]} bad - Settings that couldn't be used, to add to
    * @returns {void}
    */
@@ -8240,7 +8394,12 @@
     if (go.full) { openLightbox(i); return; }
     const tile = tileAt(i);
     centreTile(tile);
-    pulseTile(tile);
+    if (!pinQuestion) { pulseTile(tile); return; }
+    const im = view[i];
+    pinQuestion.then = () => {
+      // Another tab's changes may have redrawn the grid meanwhile
+      if (view[i] === im) pulseTile(tileAt(i));
+    };
   }
 
   /**
@@ -9050,6 +9209,7 @@
     urlSeen = location.hash.replace(/^#/, '');
     const bad = readUrl(urlSeen);
     applyFilters();
+    usePins();
     goToFile(bad);
     showUrlNote(bad);
     checkStale();

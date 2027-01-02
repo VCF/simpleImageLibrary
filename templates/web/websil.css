@@ -843,7 +843,9 @@ dialog .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; posit
 }
 @keyframes bubbleFade { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
 dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; user-select: all; word-break: break-all; }
-#nameDlg, #pinDlg { width: min(460px, calc(100vw - 32px)); }
+#nameDlg, #pinDlg, #pinUrlDlg { width: min(460px, calc(100vw - 32px)); }
+#pinUrlDlg p { margin: 0 0 12px; }
+#pinUrlDlg .buttons { flex-direction: column; }
 #nameDlg h2, #pinDlg h2 { margin: 0 0 8px; font-size: 16px; }
 #nameList { display: flex; flex-direction: column; }
 #nameList label { display: flex; align-items: baseline; gap: 8px; padding: 4px 6px; border-radius: 4px; overflow-wrap: anywhere; }

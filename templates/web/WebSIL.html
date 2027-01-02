@@ -367,6 +367,18 @@
   </form>
 </dialog>
 
+<!-- Which pins to use, when an address's differ from the browser's (WEB-52) -->
+<dialog id="pinUrlDlg" aria-labelledby="pinUrlAsk">
+  <form method="dialog">
+    <p id="pinUrlAsk">The SIL bookmark you just loaded includes pinned tags, but your current browser session also has pins:</p>
+    <div class="buttons">
+      <button class="primary" id="pinCombine" value="combine">Combine pins from both bookmark and session</button>
+      <button value="bookmark">Use the bookmark's pins only</button>
+      <button value="browser">Use the browser's pins only</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="tooltip" role="tooltip" hidden></div>
 <div id="hovertip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden></div>

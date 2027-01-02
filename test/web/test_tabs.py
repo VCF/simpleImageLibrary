@@ -26,7 +26,9 @@ from test_menu import (
     seed_recent, tile)
 from test_pinpane import chip, pane
 from test_pins import pin, pin_label, save_pins, saved_pins
+from test_pinurl import BOOKMARK, BROWSER, COMBINE, answer, asking, fragment
 from test_selection import hashes, modifier_click, opened, toast_says, type_tags
+from test_settings import address
 from test_treemenu import open_tree_menu, ops, pick_op, queue_tree, tree_button
 from test_view import key, open_on
 from test_websil import image_hash, pending_manifest
@@ -1139,3 +1141,83 @@ def test_an_open_chip_menu_follows_the_other_tab(page, tabs):
     pick(page, "Don't add this tag")
     assert queued(page) == []
     assert page.visible("#tagMenu")
+
+
+@pytest.mark.req("WEB-52", "WEB-20")
+def test_a_stale_tab_bookmarks_every_tabs_pins(page, tabs):
+    save_pins(page, '["Meme"]')
+    deafen(page)
+    tabs.to(1)
+    save_pins(page, '["Meme", "Animal/Dog"]')
+    tabs.to(0)
+    assert address(page) == "tree=open&pin=Meme&pin=Animal/Dog"
+
+
+@pytest.mark.req("WEB-52")
+def test_an_address_with_pins_follows_the_other_tab(page, tabs):
+    opened(page, "tree=open&pin=Meme")
+    tabs.to(1)
+    pin(page, tree_button(page, "Animal/Dog"))
+    assert fragment(page) == "tree=open"
+    tabs.to(0)
+    page.wait(lambda d: fragment(page) == "tree=open&pin=Meme&pin=Animal/Dog")
+
+
+@pytest.mark.req("WEB-52")
+def test_a_stale_tabs_address_catches_up_when_it_pins(page, tabs):
+    opened(page, "tree=open&pin=Meme")
+    deafen(page)
+    tabs.to(1)
+    pin(page, tree_button(page, "Animal/Dog"))
+    pin(page, tree_button(page, "Meme"), "Unpin tag")
+    tabs.to(0)
+    assert fragment(page) == "tree=open&pin=Meme"
+    pin(page, tree_button(page, "Animal/Cat"))
+    assert fragment(page) == "tree=open&pin=Animal/Dog&pin=Animal/Cat"
+
+
+@pytest.mark.req("WEB-52", "WEB-20")
+def test_a_stale_tab_asks_by_the_pins_saved_now(page, tabs):
+    deafen(page)
+    tabs.to(1)
+    save_pins(page, '["Meme"]')
+    tabs.to(0)
+    # Its own copy has no pins, so would take the address's unasked
+    page.driver.execute_script("location.hash = 'tree=open&pin=Animal/Dog'")
+    answer(page, COMBINE)
+    assert saved_pins(page) == ["Meme", "Animal/Dog"]
+
+
+@pytest.mark.req("WEB-52")
+@pytest.mark.parametrize("deaf", [False, True])
+@pytest.mark.parametrize("label,after", [
+    (COMBINE, ["Meme", "Animal/Cat", "Animal/Dog"]),
+    (BOOKMARK, ["Animal/Cat", "Animal/Dog"]),
+    (BROWSER, ["Meme", "Animal/Cat"]),
+])
+def test_a_tag_pinned_while_it_asks_is_kept(page, tabs, deaf, label, after):
+    save_pins(page, '["Meme"]')
+    opened(page, "pin=Animal/Dog")
+    if deaf:
+        deafen(page)
+    tabs.to(1)
+    pin(page, tree_button(page, "Animal/Cat"))
+    tabs.to(0)
+    # The address waits for the answer
+    assert asking(page)
+    assert fragment(page) == "pin=Animal/Dog"
+    answer(page, label)
+    assert saved_pins(page) == after
+    assert fragment(page) == "&".join("pin=" + t for t in after)
+
+
+@pytest.mark.req("WEB-52")
+def test_the_pins_chosen_reach_the_other_tabs_address(page, tabs):
+    tabs.to(1)
+    opened(page, "tree=open&pin=Meme")
+    tabs.to(0)
+    opened(page, "pin=Animal/Dog")
+    answer(page, BOOKMARK)
+    tabs.to(1)
+    page.wait(lambda d: fragment(page) == "tree=open&pin=Animal/Dog")
+    assert not asking(page)
