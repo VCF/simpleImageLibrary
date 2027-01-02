@@ -8,11 +8,11 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1988 tests (1278 BATS, 710 browser), 0 without a requirement tag. Requirements 93/94 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+2005 tests (1278 BATS, 727 browser), 0 without a requirement tag. Requirements 94/94 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
-- Requirement WEB-53 (Moving the context menu): no test is tagged with it
+None.
 
 ## Requirements
 
@@ -82,7 +82,7 @@ check it. Run one requirement's tests with eg
 | WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 19 | web/test_gather 14, web/test_textfilter 1, web/test_treefind 1, web/test_websil 3 |
 | WEB-23 | Queued changes and the manifest | 19 | web 2, web/test_keepdupe 1, web/test_menu 9, web/test_pinpane 1, web/test_websil 6 |
-| WEB-24 | Context menu | 33 | web/test_audio_page 5, web/test_bulknames 1, web/test_chipmenu 1, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_notdupes 1, web/test_pinpane 2, web/test_stepmenu 15, web/test_websil 1 |
+| WEB-24 | Context menu | 35 | web/test_audio_page 5, web/test_bulknames 1, web/test_chipmenu 1, web/test_dragmenu 2, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_notdupes 1, web/test_pinpane 2, web/test_stepmenu 15, web/test_websil 1 |
 | WEB-25 | Context menu: tags | 27 | web/test_audio_page 1, web/test_chipmenu 2, web/test_menu 16, web/test_pinpane 5, web/test_selection 1, web/test_stepmenu 2 |
 | WEB-26 | Context menu: name | 25 | web/test_bulknames 18, web/test_menubar 1, web/test_stepmenu 3, web/test_websil 3 |
 | WEB-27 | Operation tags | 47 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_chipmenu 5, web/test_keepdupe 3, web/test_menu 8, web/test_menubar 8, web/test_pinpane 3, web/test_selection 3, web/test_seltitle 1, web/test_tabs 1, web/test_websil 2 |
@@ -101,7 +101,7 @@ check it. Run one requirement's tests with eg
 | WEB-40 | Tag tree menu | 58 | web/test_pins 11, web/test_tabs 2, web/test_treemenu 45 |
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
 | WEB-42 | Find tag | 11 | web/test_treefind 10, web/test_treerows 1 |
-| WEB-43 | Context menu: menu bar | 28 | web/test_chipmenu 2, web/test_menu 1, web/test_menubar 21, web/test_pinpane 2, web/test_stepmenu 2 |
+| WEB-43 | Context menu: menu bar | 29 | web/test_chipmenu 2, web/test_dragmenu 1, web/test_menu 1, web/test_menubar 21, web/test_pinpane 2, web/test_stepmenu 2 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
 | WEB-45 | Bookmark a file | 19 | web/test_bookmark 14, web/test_menubar 1, web/test_pinurl 3, web/test_stepmenu 1 |
 | WEB-46 | Tag tree in the full window view | 34 | web/test_treefind 1, web/test_treerows 1, web/test_viewtree 32 |
@@ -110,8 +110,8 @@ check it. Run one requirement's tests with eg
 | WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
 | WEB-50 | Keep a duplicate | 27 | web 1, web/test_bulknames 1, web/test_keepdupe 24, web/test_stepmenu 1 |
 | WEB-51 | Not duplicates | 12 | web/test_notdupes 11, web/test_stepmenu 1 |
-| WEB-52 | Pinned tags | 103 | web/test_chipmenu 26, web/test_pinpane 28, web/test_pins 11, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 18 |
-| WEB-53 | Moving the context menu | 0 |  |
+| WEB-52 | Pinned tags | 104 | web/test_chipmenu 26, web/test_dragmenu 1, web/test_pinpane 28, web/test_pins 11, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 18 |
+| WEB-53 | Moving the context menu | 17 | web/test_dragmenu 17 |
 
 ## Parameters
 

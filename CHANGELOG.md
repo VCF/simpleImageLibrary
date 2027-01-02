@@ -14,10 +14,21 @@ See these documents for more detail:
 
 ## Unreleased
 
+### Added
+
+* WebSIL: the right-click menu can be dragged out of the way, with its pinned
+  tags, by the blank part of its top row or of the pinned tags pane. It can go
+  partly out of the window, and stays where it is put until it closes ([WEB-53])
+
+### Changed
+
+* WebSIL: a tag box's autocomplete list moves left if it would run past the
+  window's right edge ([WEB-53])
+
 ### Internal
 
-* Requirements for WebSIL's context menu being dragged, and for pinning all the
-  child tags of a tag. Not built yet ([WEB-53], [WEB-52], [WEB-40])
+* Requirements for pinning all the child tags of a tag. Not built yet
+  ([WEB-52], [WEB-40])
 
 ## 2.21.0 - 2027-01-01
 

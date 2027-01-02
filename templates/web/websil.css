@@ -336,6 +336,11 @@ svg.i.f { fill: currentColor; stroke: none; }
 }
 /* The menu bar (WEB-43): icons as tall as the name box */
 #tmBar { display: flex; gap: 2px; flex: none; }
+/* What drags the menu and the pinned tags pane (WEB-53); buttons have their own
+   cursor */
+#tmBar, #pinPane { cursor: move; }
+#tmBar, #pinTop { touch-action: none; }
+#tmBar a { cursor: pointer; }
 #tmBar .ib { width: 30px; height: auto; min-height: 30px; color: var(--ink); }
 #tmBar .ib:hover { background: var(--raise2); }
 #tmSelect .tick { display: none; }

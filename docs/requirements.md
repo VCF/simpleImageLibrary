@@ -5483,6 +5483,7 @@ open over image after image. It can be dragged out of the way of what it covers
   far as is needed to keep the part above in reach, eg when its pane goes with the last
   pin
 * The next time it opens, it is at the pointer, wholly in the window, as ever
+* An autocomplete list opened from a box partly out of the window is moved into it
 * A drag closes the gear menu and an autocomplete list, if open. Otherwise it changes
   nothing: text typed stays, and so does the keyboard's focus
 * While the chip menu is open, a press on a part that drags only closes the chip menu,

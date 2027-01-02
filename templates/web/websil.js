@@ -205,6 +205,10 @@
   const RECENT_MAX = 15;
   /** The pinned tags pane's least width, for its header, in CSS pixels. */
   const PANE_LEAST = 130;
+  /** Between the context menu and that pane, in CSS pixels. */
+  const PANE_GAP = 6;
+  /** The width of a part that drags the context menu kept in the window (WEB-53), in CSS pixels. */
+  const REACH = 40;
   /** Recent tags kept, so that RECENT_MAX are left to list without the pinned ones. */
   const RECENT_KEEP = 100;
   /**
@@ -510,6 +514,10 @@
   let menuMixed = false;
   /** The view position of the tile right-clicked, or of the full window view's image. */
   let menuIndex = -1;
+  /** Whether the tag menu has been dragged since it opened (WEB-53), so it stays where it was put. */
+  let menuDragged = false;
+  /** @type {?{x: number, y: number}} While the tag menu is dragged, the pointer's place from its corner. */
+  let menuGrab = null;
   /** Lists the tag menu's autocomplete anew, if open, as its images or place changed. */
   let refreshMenuComplete = () => {};
   /** @type {?TreeEntry} The tag tree entry the tree menu acts on (WEB-40). */
@@ -2075,10 +2083,12 @@
         return row;
       }));
       const r = input.getBoundingClientRect();
+      const m = 8;
       list.style.left = r.left + 'px';
       list.style.maxHeight = '';
       list.hidden = false;
-      const m = 8;
+      // In the window, where a dragged context menu's box may not be
+      list.style.left = Math.max(m, Math.min(r.left, window.innerWidth - list.offsetWidth - m)) + 'px';
       const over = r.top - COMPLETE_GAP - m, under = window.innerHeight - r.bottom - COMPLETE_GAP - m;
       const h = list.getBoundingClientRect().height;
       // 90 pixels: about three entries
@@ -4267,6 +4277,7 @@
     closeChipMenu();
     syncPins();
     closeGearMenu();
+    menuDragged = false;
     aimTagMenu(im, i, hashes);
     renderRecent();
     $('tmInput').value = '';
@@ -4388,7 +4399,8 @@
 
   /**
    * Place the tag menu and, beside it, the pinned tags pane (WEB-52), moved
-   * as little as needed to fit both in the window.
+   * as little as needed to fit both in the window; or, once dragged, to keep
+   * them in reach (reachTagMenu).
    * @param {number} left - Where the menu is wanted, in CSS pixels
    * @param {number} top
    * @param {number} [least=PANE_LEAST] - The pane's least width
@@ -4397,15 +4409,92 @@
   function placeTagMenu(left, top, least = PANE_LEAST) {
     const menu = $('tagMenu'), pane = $('pinPane');
     const r = menu.getBoundingClientRect();
-    const m = 8, gap = 6;
+    const m = 8, gap = PANE_GAP;
     let width = r.width;
     if (!pane.hidden) {
       pane.style.height = r.height + 'px';
       width += gap + sizePinPane(least, window.innerWidth - r.width - gap - 2 * m);
     }
-    const x = fitMenu(left, width, window.innerWidth), y = fitMenu(top, r.height, window.innerHeight);
+    if (menuDragged) reachTagMenu(left, top);
+    else putTagMenu(fitMenu(left, width, window.innerWidth), fitMenu(top, r.height, window.innerHeight));
+  }
+
+  /**
+   * Put the tag menu at a place, and the pinned tags pane at its right.
+   * @param {number} x - CSS pixels from the window's left
+   * @param {number} y - And from its top
+   * @returns {void}
+   */
+  function putTagMenu(x, y) {
+    const menu = $('tagMenu');
     Object.assign(menu.style, { left: x + 'px', top: y + 'px' });
-    Object.assign(pane.style, { left: x + r.width + gap + 'px', top: y + 'px' });
+    Object.assign($('pinPane').style, { left: x + menu.offsetWidth + PANE_GAP + 'px', top: y + 'px' });
+  }
+
+  /**
+   * Put a dragged tag menu (WEB-53) at a place, perhaps partly out of the
+   * window, but moved as little as needed for it to be dragged back: with its
+   * menu bar's whole height in the window, and REACH pixels of the width of the
+   * bar's blank end, or of the pinned tags pane's header.
+   * @param {number} left - Where the menu is wanted, in CSS pixels
+   * @param {number} top
+   * @returns {void}
+   */
+  function reachTagMenu(left, top) {
+    const menu = $('tagMenu'), pane = $('pinPane');
+    const at = menu.getBoundingClientRect(), bar = $('tmBar').getBoundingClientRect();
+    // From the menu's corner. In a low window the menu may be scrolled
+    const barTop = bar.top - at.top + menu.scrollTop;
+    const first = $('tmBar').lastElementChild.getBoundingClientRect().right - at.left;
+    // The pane may be yet to be put beside the menu, so only its own widths count
+    const last = pane.hidden ? bar.right - at.left
+      : at.width + PANE_GAP + $('pinClear').getBoundingClientRect().left - pane.getBoundingClientRect().left;
+    const within = (want, least, most) => Math.max(least, Math.min(want, most));
+    putTagMenu(within(left, REACH - last, window.innerWidth - REACH - first),
+      within(top, -barTop, window.innerHeight - barTop - bar.height));
+  }
+
+  /**
+   * Whether a press is on a part that drags the tag menu (WEB-53): its menu
+   * bar or the pinned tags pane, but for their buttons and the scrollbar.
+   * @param {MouseEvent} e - On #tmBar or #pinPane
+   * @returns {boolean}
+   */
+  function pressDrags(e) {
+    if (e.button !== 0 || e.target.closest('button, a')) return false;
+    const box = $('pinChips');
+    return e.target !== box || e.clientX < box.getBoundingClientRect().left + box.clientWidth;
+  }
+
+  /**
+   * Let the tag menu and its pinned tags pane be dragged, as one (WEB-53).
+   * @returns {void}
+   */
+  function wireMenuDrag() {
+    for (const part of [$('tmBar'), $('pinPane')]) {
+      // Keeps the focus where it is, and selects no text
+      part.addEventListener('mousedown', (e) => { if (pressDrags(e)) e.preventDefault(); });
+      part.addEventListener('pointerdown', (e) => {
+        if (!pressDrags(e)) return;
+        const r = $('tagMenu').getBoundingClientRect();
+        menuGrab = { x: e.clientX - r.left, y: e.clientY - r.top };
+        part.setPointerCapture(e.pointerId);
+      });
+      part.addEventListener('pointermove', (e) => {
+        if (!menuGrab) return;
+        const r = $('tagMenu').getBoundingClientRect();
+        const left = e.clientX - menuGrab.x, top = e.clientY - menuGrab.y;
+        // Browsers may report a move for a press at rest
+        if (!menuDragged && Math.hypot(left - r.left, top - r.top) < 1) return;
+        menuDragged = true;
+        // These are placed by where the menu was. The press closed the gear menu
+        $('complete').hidden = true;
+        hideTreeTip();
+        reachTagMenu(left, top);
+      });
+      // After the button's release too, and if the browser takes the pointer
+      part.addEventListener('lostpointercapture', () => { menuGrab = null; });
+    }
   }
 
   /**
@@ -4857,6 +4946,9 @@
     if (keepName !== false && menuImage) queueMenuName();
     $('tagMenu').hidden = true;
     $('pinPane').hidden = true;
+    // Ends a drag. The pointer stays captured until the button is released, so
+    // the release is no click on what was under the menu
+    menuGrab = null;
     popRecentTag(null);
     hideTreeTip();
     if ($('pinPane').contains(document.activeElement)) document.activeElement.blur();
@@ -8689,6 +8781,7 @@
       if (!e.target.closest('#tmGearMenu, #tmGear')) closeGearMenu();
     });
     $('pinPane').addEventListener('pointerdown', () => closeGearMenu());
+    wireMenuDrag();
     $('pinClear').addEventListener('click', askClearPins);
     $('pinCancel').addEventListener('click', () => $('pinDlg').close());
     // Right-click on a tag's chip, or a recent tag: the chip menu (WEB-52)
