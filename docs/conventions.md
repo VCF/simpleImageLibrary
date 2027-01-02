@@ -202,7 +202,7 @@ In code:
     `savePending()`. Only loading a page drops changes as done or lost
   * WebSIL's display settings: `savePref(key, value)` rereads, and saves that
     one setting. `prefs` is only this tab's copy, so never save it whole
-  * WebSIL's pinned tags: `setPinned(tag, on)` rereads, and saves that one pin.
+  * WebSIL's pinned tags: `changePins(tags, on)` rereads, and saves those pins.
     Call `syncPins()` before acting on what `pins` holds
 * A control does what it showed when clicked, not what the reread state implies
 * Make a change safe to run twice. Report one that can't be made, rather than

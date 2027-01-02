@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1888 tests (1278 BATS, 610 browser), 0 without a requirement tag. Requirements 93/93 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1920 tests (1278 BATS, 642 browser), 0 without a requirement tag. Requirements 93/93 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -20,7 +20,7 @@ None.
 | --- | --- | ---: | --- |
 | TECH-01 | Keep it simple | 4 | crop 1, utils 3 |
 | TECH-02 | Testing | 46 | coverage 6, jobs 10, quick 12, traceability 8, web/test_audio 1, web/test_jscoverage 9 |
-| TECH-03 | Concurrency | 45 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 41 |
+| TECH-03 | Concurrency | 49 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 45 |
 | UI-01 | User transparency & messaging | 10 | crop 2, dupes 1, sil 1, utils 6 |
 | UI-02 | User messaging | 4 | sil 1, utils 3 |
 | UI-03 | Parameters and command line usage | 73 | help 13, params 60 |
@@ -81,17 +81,17 @@ None.
 | WEB-20 | Settings in the page's address | 31 | web/test_audio 7, web/test_bookmark 2, web/test_gather 2, web/test_settings 5, web/test_similar 4, web/test_tabs 1, web/test_textfilter 4, web/test_websil 6 |
 | WEB-21 | Tag tree | 16 | web/test_treefind 2, web/test_treerows 9, web/test_websil 5 |
 | WEB-22 | Tag tree and tag filters | 19 | web/test_gather 14, web/test_textfilter 1, web/test_treefind 1, web/test_websil 3 |
-| WEB-23 | Queued changes and the manifest | 18 | web 2, web/test_keepdupe 1, web/test_menu 9, web/test_websil 6 |
-| WEB-24 | Context menu | 15 | web/test_audio_page 5, web/test_bulknames 1, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_notdupes 1, web/test_websil 1 |
-| WEB-25 | Context menu: tags | 18 | web/test_audio_page 1, web/test_menu 16, web/test_selection 1 |
+| WEB-23 | Queued changes and the manifest | 19 | web 2, web/test_keepdupe 1, web/test_menu 9, web/test_pinpane 1, web/test_websil 6 |
+| WEB-24 | Context menu | 17 | web/test_audio_page 5, web/test_bulknames 1, web/test_keepdupe 2, web/test_menu 3, web/test_menubar 2, web/test_notdupes 1, web/test_pinpane 2, web/test_websil 1 |
+| WEB-25 | Context menu: tags | 23 | web/test_audio_page 1, web/test_menu 16, web/test_pinpane 5, web/test_selection 1 |
 | WEB-26 | Context menu: name | 22 | web/test_bulknames 18, web/test_menubar 1, web/test_websil 3 |
-| WEB-27 | Operation tags | 38 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_keepdupe 3, web/test_menu 8, web/test_menubar 8, web/test_selection 3, web/test_seltitle 1, web/test_websil 2 |
+| WEB-27 | Operation tags | 42 | copy 1, manifest 1, tags 3, web 3, web/test_audio_page 5, web/test_keepdupe 3, web/test_menu 8, web/test_menubar 8, web/test_pinpane 3, web/test_selection 3, web/test_seltitle 1, web/test_tabs 1, web/test_websil 2 |
 | WEB-28 | Tag autocomplete | 13 | web/test_menu 1, web/test_seltitle 2, web/test_treemenu 3, web/test_websil 7 |
 | WEB-29 | Queueing names | 43 | web/test_bulknames 18, web/test_seltitle 20, web/test_websil 5 |
 | WEB-30 | Performance | 1 | web/test_websil 1 |
 | WEB-31 | Selecting images | 39 | web/test_audio_page 1, web/test_menubar 2, web/test_player 1, web/test_selection 15, web/test_seltitle 20 |
 | WEB-32 | Queued changes dialog | 8 | web/test_selection 8 |
-| WEB-33 | Queueing field tags | 21 | web/test_fields 20, webcache 1 |
+| WEB-33 | Queueing field tags | 22 | web/test_fields 20, web/test_pinpane 1, webcache 1 |
 | WEB-34 | Audio in the page's data | 27 | audio 1, web 1, web/test_audio 1, web/test_audio_page 1, webcache 23 |
 | WEB-35 | Audio tiles | 27 | web/test_audio 24, web/test_player 3 |
 | WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
@@ -101,16 +101,16 @@ None.
 | WEB-40 | Tag tree menu | 58 | web/test_pins 11, web/test_tabs 2, web/test_treemenu 45 |
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
 | WEB-42 | Find tag | 11 | web/test_treefind 10, web/test_treerows 1 |
-| WEB-43 | Context menu: menu bar | 22 | web/test_menu 1, web/test_menubar 21 |
+| WEB-43 | Context menu: menu bar | 24 | web/test_menu 1, web/test_menubar 21, web/test_pinpane 2 |
 | WEB-44 | Selection mode feedback | 8 | web/test_selfeedback 8 |
 | WEB-45 | Bookmark a file | 15 | web/test_bookmark 14, web/test_menubar 1 |
 | WEB-46 | Tag tree in the full window view | 34 | web/test_treefind 1, web/test_treerows 1, web/test_viewtree 32 |
 | WEB-47 | Text filters | 29 | web/test_textfilter 29 |
-| WEB-48 | Several tabs at once | 45 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 41 |
+| WEB-48 | Several tabs at once | 49 | web/test_bulknames 2, web/test_keepdupe 1, web/test_seltitle 1, web/test_tabs 45 |
 | WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
 | WEB-50 | Keep a duplicate | 26 | web 1, web/test_bulknames 1, web/test_keepdupe 24 |
 | WEB-51 | Not duplicates | 11 | web/test_notdupes 11 |
-| WEB-52 | Pinned tags | 16 | web/test_pins 11, web/test_tabs 5 |
+| WEB-52 | Pinned tags | 48 | web/test_pinpane 28, web/test_pins 11, web/test_tabs 9 |
 
 ## Parameters
 
@@ -126,7 +126,7 @@ None.
 | CHECK | 61 |  |
 | CLEANTREE | 14 |  |
 | CLEANUNDERSCORE | 8 |  |
-| COPY | 53 | CP (2), SILCOPY (17) |
+| COPY | 55 | CP (2), SILCOPY (22) |
 | CROPSCORE | 5 |  |
 | DUPEBY | 10 |  |
 | DUPEPSNR | 14 |  |
@@ -141,13 +141,13 @@ None.
 | IMAGEAUTOTITLE | 2 |  |
 | IMAGEFOLDER | 49 |  |
 | KEEPLARGER | 25 |  |
-| LIBRARY | 400 |  |
+| LIBRARY | 402 |  |
 | LINK | 70 |  |
-| MAKEGIF | 26 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (13) |
+| MAKEGIF | 26 | EXPORTGIF (2), GIFEXPORT (1), SILMAKEGIF (14) |
 | MAXEDGE | 29 |  |
 | MAXVIDEDGE | 19 |  |
 | MOVE | 30 | MV (1), SILMOVE (7) |
-| NAME | 121 | RENAME (3) |
+| NAME | 122 | RENAME (3) |
 | PREVIEW | 43 |  |
 | REBUILD | 60 |  |
 | REFETCH | 77 |  |
@@ -167,11 +167,11 @@ None.
 | STOPCOPY | 5 |  |
 | STOPMOVE | 1 |  |
 | STOPSIL | 7 | SILSTOP (2) |
-| TAG | 285 | TAGS (8) |
+| TAG | 289 | TAGS (9) |
 | TAGRENAME | 40 | RENAMETAG (17) |
 | THRESHOLD | 21 |  |
 | TOR | 17 | USETOR (3) |
-| UNTAG | 53 | UNTAGS (1) |
+| UNTAG | 56 | UNTAGS (1) |
 | VIDEOFOLDER | 13 |  |
 | WEBACCENT | 5 |  |
 | WEBPIXELRATIO | 3 |  |

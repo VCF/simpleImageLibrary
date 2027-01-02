@@ -23,6 +23,7 @@ from test_gather import prefs
 from test_menu import (
     info_tag_button, info_tags, menu_add, open_menu, pick_recent, queued, recent,
     seed_recent, tile)
+from test_pinpane import chip, pane
 from test_pins import pin, pin_label, save_pins, saved_pins
 from test_selection import hashes, modifier_click, opened, toast_says, type_tags
 from test_treemenu import open_tree_menu, ops, pick_op, queue_tree, tree_button
@@ -990,3 +991,86 @@ def test_pins_the_browser_will_not_save_stay_in_their_tab(page, tabs):
     page.driver.execute_script("Storage.prototype.setItem = window.__set;")
     pin(page, tree_button(page, "Animal/Cat"))
     assert saved_pins(page) == ["Animal/Dog", "Meme", "Animal/Cat"]
+
+
+@pytest.mark.req("WEB-52")
+def test_a_pinned_chip_does_what_it_showed(page, tabs):
+    save_pins(page, '["Animal/Dog", "Meme", "SILCOPY"]')
+    deafen(page)
+    h = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, h))
+    before = pane(page)
+    assert before == [("Dog", "has"), ("Meme", ""), ("SILCOPY", "")]
+    tabs.to(1)
+    changed = [tag(h, "Meme"), tag(h, "Animal/Dog", op="UNTAG"),
+               {"op": "COPY", "tags": [], "hashes": [h]}]
+    save_queue(page, changed)
+    tabs.to(0)
+    # All done already in the other tab: each is left so, not undone
+    assert pane(page) == before
+    chip(page, "Meme").click()
+    assert "Already done in another tab: add Meme to this image" in toast_says(page, "Already")
+    # The first click took up the queue, so the others now show it
+    assert pane(page) == [("Dog", "removing"), ("Meme", "adding"), ("SILCOPY", "op")]
+    assert queued(page) == changed
+
+
+@pytest.mark.req("WEB-52", "WEB-27")
+@pytest.mark.parametrize("before,after,says", [
+    ([], ["COPY"], "Already queued: SILCOPY"),
+    (["COPY"], [], "Already unqueued in another tab: copy this image to another library"),
+])
+def test_a_stale_pinned_operation_does_what_it_showed(page, tabs, before, after, says):
+    def copies(h, ops):
+        return [{"op": op, "tags": [], "hashes": [h]} for op in ops]
+
+    h = image_hash(page, "Animal/Dog")
+    save_pins(page, '["SILCOPY"]')
+    save_queue(page, copies(h, before))
+    opened(page, "tree=open")
+    deafen(page)
+    open_menu(page, tile(page, h))
+    tabs.to(1)
+    save_queue(page, copies(h, after))
+    tabs.to(0)
+    chip(page, "SILCOPY").click()
+    assert toast_says(page, "Already") == says
+    assert queued(page) == copies(h, after)
+
+
+@pytest.mark.req("WEB-52", "WEB-48")
+def test_an_open_pane_follows_the_other_tab(page, tabs):
+    h = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, h))
+    assert not page.visible("#pinPane")
+    tabs.to(1)
+    save_pins(page, '["Meme"]')
+    tabs.to(0)
+    page.wait(lambda d: page.visible("#pinPane"))
+    assert pane(page) == [("Meme", "")]
+    tabs.to(1)
+    save_queue(page, [tag(h, "Meme")])
+    tabs.to(0)
+    page.wait(lambda d: pane(page) == [("Meme", "adding")])
+    tabs.to(1)
+    save_pins(page, "[]")
+    tabs.to(0)
+    page.wait(lambda d: not page.visible("#pinPane"))
+    assert page.visible("#tagMenu")
+
+
+@pytest.mark.req("WEB-52")
+@pytest.mark.parametrize("deaf", [False, True])
+def test_clearing_keeps_a_tag_pinned_since_it_asked(page, tabs, deaf):
+    save_pins(page, '["Meme", "Animal/Cat"]')
+    if deaf:
+        deafen(page)
+    open_menu(page, tile(page, image_hash(page, "Animal/Dog")))
+    page.el("#pinClear").click()
+    tabs.to(1)
+    pin(page, tree_button(page, "Animal/Dog"))
+    tabs.to(0)
+    page.el("#pinDlg .primary").click()
+    assert toast_says(page, "Unpinned") == "Unpinned 2 tags"
+    assert saved_pins(page) == ["Animal/Dog"]
+    assert pane(page) == [("Dog", "has")]

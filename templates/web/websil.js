@@ -196,6 +196,10 @@
   const pinKey = 'websil:pins:' + libraryPath;
   /** Recent tags the right-click menu lists. */
   const RECENT_MAX = 15;
+  /** The pinned tags pane's least width, for its header, in CSS pixels. */
+  const PANE_LEAST = 130;
+  /** Recent tags kept, so that RECENT_MAX are left to list without the pinned ones. */
+  const RECENT_KEEP = 100;
   /**
    * Time zone for times the page writes. Browsers that resist
    * fingerprinting (eg Firefox's privacy.resistFingerprinting, Tor,
@@ -472,7 +476,7 @@
   /**
    * Pinned tags (WEB-52), by full path, each once whatever its case. A copy
    * of those saved in the browser, which every tab of the library shares:
-   * change them only with setPinned.
+   * change them only with changePins.
    * @type {string[]}
    */
   let pins = [];
@@ -4018,7 +4022,7 @@
     for (const t of tags) {
       recentTags = [t].concat(recentTags.filter((x) => x.toLowerCase() !== t.toLowerCase()));
     }
-    recentTags = recentTags.slice(0, RECENT_MAX);
+    recentTags = recentTags.slice(0, RECENT_KEEP);
     try { localStorage.setItem(recentKey, JSON.stringify(recentTags)); } catch (e) { /* private mode */ }
   }
 
@@ -4064,17 +4068,18 @@
   }
 
   /**
-   * Pin or unpin a tag in every tab of the library, and say so: the saved
-   * pins are reread, that one changed, and saved. It sets what the control
-   * clicked said, rather than toggling, as another tab may have done it.
-   * @param {string} tag - Full path
-   * @param {boolean} on - Whether to pin it
+   * Pin or unpin tags in every tab of the library: the saved pins are
+   * reread, those changed, and saved.
+   * @param {string[]} tags - Full paths
+   * @param {boolean} on - Whether to pin them
    * @returns {void}
    */
-  function setPinned(tag, on) {
+  function changePins(tags, on) {
     syncPins();
-    applyPin(tag, on);
-    pinsUnsaved.set(tag.toLowerCase(), { tag, on });
+    for (const tag of tags) {
+      applyPin(tag, on);
+      pinsUnsaved.set(tag.toLowerCase(), { tag, on });
+    }
     const text = JSON.stringify(pins);
     try {
       if (text !== pinsSeen) localStorage.setItem(pinKey, text);
@@ -4082,14 +4087,50 @@
       pinsUnsaved.clear();
     } catch (e) { /* storage off or full */ }
     showPins();
+  }
+
+  /**
+   * Pin or unpin a tag (changePins), and say so. It sets what the control
+   * clicked said, rather than toggling, as another tab may have done it.
+   * @param {string} tag - Full path
+   * @param {boolean} on - Whether to pin it
+   * @returns {void}
+   */
+  function setPinned(tag, on) {
+    changePins([tag], on);
     toast(`${on ? 'Pinned' : 'Unpinned'}: ${tag}`);
   }
 
   /**
-   * Show the pins where they appear: an open tree menu's Pin tag or Unpin tag.
+   * Ask whether to unpin every tag, and do so. Only those pinned when it asks
+   * are unpinned, not one another tab pins meanwhile.
+   * @returns {void}
+   */
+  function askClearPins() {
+    syncPins();
+    const asked = [...pins];
+    if (!asked.length) return;
+    const dlg = $('pinDlg');
+    dlg.querySelector('form').onsubmit = () => {
+      changePins(asked, false);
+      toast(`Unpinned ${countOf(asked.length, 'tag')}`);
+    };
+    dlg.showModal();
+    $('pinCancel').focus();
+  }
+
+  /**
+   * Show the pins where they appear: an open context menu's pane, its recent
+   * tags, which leave them out, and an open tree menu's Pin tag or Unpin tag.
    * @returns {void}
    */
   function showPins() {
+    if (!$('tagMenu').hidden) {
+      renderRecent();
+      renderPins();
+      const r = $('tagMenu').getBoundingClientRect();
+      placeTagMenu(r.left, r.top);
+    }
     const b = treeEntry && $('trOps').querySelector('[data-op="PIN"], [data-op="UNPIN"]');
     if (!b) return;
     const { op, label } = pinOp(treeEntry);
@@ -4102,25 +4143,40 @@
    * preview, or as the rule.
    * @param {string} hash
    * @param {string} tag
+   * @param {Object[]} [entries] - The queue entries naming the file, if the
+   *     caller has them (entriesOf)
    * @returns {('has'|'removing'|'adding'|'')} 'removing' for a tag it has
    *     with its removal queued; '' for one it neither has nor has queued
    */
-  function tagStanding(hash, tag) {
+  function tagStanding(hash, tag, entries = pending.filter((p) => p.hashes.includes(hash))) {
     const im = imageByHash.get(hash);
-    if (im && fileHasTag(im, tag) === true) return untagEntry(hash, tag) ? 'removing' : 'has';
     const t = keyFor(im, tag);
-    return pending.some((p) => p.op === 'TAG' && p.hashes.includes(hash) &&
-      p.tags.some((x) => keyFor(im, x) === t)) ? 'adding' : '';
+    const queued = (op) => entries.some((p) => p.op === op && p.tags.some((x) => keyFor(im, x) === t));
+    if (im && fileHasTag(im, tag) === true) return queued('UNTAG') ? 'removing' : 'has';
+    return queued('TAG') ? 'adding' : '';
+  }
+
+  /**
+   * The queue entries naming each of some files, found in one pass, as the
+   * context menu asks how a large selection stands with dozens of tags.
+   * @param {string[]} hashes
+   * @returns {Map<string, Object[]>} By hash, in queue order
+   */
+  function entriesOf(hashes) {
+    const out = new Map(hashes.map((h) => [h, []]));
+    for (const p of pending) for (const h of p.hashes) out.get(h)?.push(p);
+    return out;
   }
 
   /**
    * Whether a recent tag is ticked: every image the menu targets has it, or
    * has it queued to be added, and none has its removal queued.
    * @param {string} tag
+   * @param {Map<string, Object[]>} entries - The menu's images' (entriesOf)
    * @returns {boolean}
    */
-  function menuHasTag(tag) {
-    return menuHashes.every((h) => ['has', 'adding'].includes(tagStanding(h, tag)));
+  function menuHasTag(tag, entries) {
+    return menuHashes.every((h) => ['has', 'adding'].includes(tagStanding(h, tag, entries.get(h))));
   }
 
   /**
@@ -4139,8 +4195,9 @@
   /**
    * Open the tag menu for some images: the menu bar (WEB-43), for the
    * image clicked, and a box to name the images (WEB-26), then a box to type
-   * a tag, over the recent tags. It is placed so the most recent tag is under
-   * the pointer, then moved as little as needed to fit in the window.
+   * a tag, over the recent tags, with the pinned tags beside it (WEB-52). It
+   * is placed so the most recent tag is under the pointer, then moved as little
+   * as needed to fit in the window.
    * @param {Img} im - Image clicked, which the menu bar acts on
    * @param {number} i - Its position in the view, for the menu's Bookmark
    * @param {string[]} hashes - Images to tag or name: the image, or the
@@ -4153,6 +4210,7 @@
    */
   function openTagMenu(im, i, hashes, x, y, toName = false) {
     closeTreeMenu();
+    syncPins();
     menuImage = im;
     menuIndex = i;
     menuHashes = hashes;
@@ -4169,23 +4227,7 @@
     $('tmKeep').hidden = !dupesShown(im).length;
     $('tmNotDupes').hidden = !toReview(im).size;
     $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
-    const recent = recentTags.map((t) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.tag = t;
-      b.textContent = t;
-      b.classList.toggle('field', isFieldTag(t));
-      tickRecent(b);
-      b.addEventListener('click', () => menuToggle(t, b.classList.contains('has')));
-      return b;
-    });
-    if (!recent.length) {
-      const none = document.createElement('div');
-      none.className = 'none';
-      none.textContent = 'No recent tags yet';
-      recent.push(none);
-    }
-    $('tmRecent').replaceChildren(...recent);
+    renderRecent();
     $('tmInput').value = '';
     // In the full window view it targets the image shown, selected or not
     const selection = $('lightbox').hidden && selected.has(im.hash);
@@ -4194,16 +4236,221 @@
     $('tmNameHead').textContent = selection ? `Update name for ${countOf(hashes.length, noun)}` : '';
     showMenuName();
     menu.hidden = false;
+    renderPins();
     const first = $('tmRecent').querySelector('button') || $('tmInput');
     const r = menu.getBoundingClientRect();
     const f = first.getBoundingClientRect();
+    placeTagMenu(x - r.width / 2, y - (f.top - r.top + f.height / 2));
+    if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
+  }
+
+  /**
+   * List the recent tags in the tag menu (WEB-25), but for those pinned, by
+   * the tag meant, as the pane beside it has them.
+   * @returns {void}
+   */
+  function renderRecent() {
+    popRecentTag(null);
+    const pinned = new Set(pins.map((t) => keyFor(null, t)));
+    const listed = recentTags.filter((t) => !pinned.has(keyFor(null, t))).slice(0, RECENT_MAX);
+    const entries = entriesOf(menuHashes);
+    const recent = listed.map((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.tag = t;
+      b.textContent = t;
+      b.classList.toggle('field', isFieldTag(t));
+      tickRecent(b, entries);
+      b.addEventListener('click', () => menuToggle(t, b.classList.contains('has')));
+      return b;
+    });
+    if (!recent.length) {
+      const none = document.createElement('div');
+      none.className = 'none';
+      none.textContent = recentTags.length ? 'Your recent tags are all pinned' : 'No recent tags yet';
+      recent.push(none);
+    }
+    $('tmRecent').replaceChildren(...recent);
+  }
+
+  /**
+   * Place the tag menu and, beside it, the pinned tags pane (WEB-52), moved
+   * as little as needed to fit both in the window.
+   * @param {number} left - Where the menu is wanted, in CSS pixels
+   * @param {number} top
+   * @param {number} [least=PANE_LEAST] - The pane's least width
+   * @returns {void}
+   */
+  function placeTagMenu(left, top, least = PANE_LEAST) {
+    const menu = $('tagMenu'), pane = $('pinPane');
+    const r = menu.getBoundingClientRect();
     // Kept a margin from the edges; a menu taller than the window (CSS caps
     // its height) is held to the top
-    const m = 8;
+    const m = 8, gap = 6;
     const fit = (want, size, room) => Math.max(m, Math.min(want, room - size - m));
-    menu.style.left = fit(x - r.width / 2, r.width, window.innerWidth) + 'px';
-    menu.style.top = fit(y - (f.top - r.top + f.height / 2), r.height, window.innerHeight) + 'px';
-    if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
+    let width = r.width;
+    if (!pane.hidden) {
+      pane.style.height = r.height + 'px';
+      width += gap + sizePinPane(least, window.innerWidth - r.width - gap - 2 * m);
+    }
+    const x = fit(left, width, window.innerWidth), y = fit(top, r.height, window.innerHeight);
+    Object.assign(menu.style, { left: x + 'px', top: y + 'px' });
+    Object.assign(pane.style, { left: x + r.width + gap + 'px', top: y + 'px' });
+  }
+
+  /**
+   * Make the pinned tags pane as narrow as shows every chip whole at its
+   * height, or as wide as allowed, where it scrolls.
+   * @param {number} least - CSS pixels
+   * @param {number} most - The room there is, which wins over least
+   * @returns {number} The width given
+   */
+  function sizePinPane(least, most) {
+    const pane = $('pinPane'), box = $('pinChips');
+    const set = (w) => { pane.style.width = w + 'px'; return box.scrollHeight <= box.clientHeight; };
+    // Measured without a scrollbar, as one left from a narrower try takes room
+    box.style.overflowY = 'hidden';
+    let hi = Math.floor(most);
+    if (!set(hi)) { box.style.overflowY = ''; return hi; }
+    const edges = hi - box.clientWidth;
+    const widest = Math.max(...[...box.children].map((b) => b.getBoundingClientRect().width));
+    let lo = Math.min(hi, Math.ceil(Math.max(least, widest + edges)));
+    // Wider never needs more rows, so halve the range
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (set(mid)) hi = mid; else lo = mid + 1;
+    }
+    set(hi);
+    box.style.overflowY = '';
+    return hi;
+  }
+
+  /**
+   * The names the pinned tags pane shows: each tag's last level, or, where
+   * that is the same for several ignoring case, as many as tell them apart.
+   *   ['Animal/Dog', 'Toy/Dog', 'Animal/Cat'] -> 'Animal/Dog', 'Toy/Dog', 'Cat'
+   * @param {string[]} tags - Full paths, each once ignoring case
+   * @returns {Map<string, string>} By path
+   */
+  function pinNames(tags) {
+    const depth = new Map(tags.map((t) => [t, 1]));
+    const name = (t) => t.split('/').slice(-depth.get(t)).join('/');
+    for (let more = true; more;) {
+      more = false;
+      const same = new Map();
+      for (const t of tags) {
+        const k = name(t).toLowerCase();
+        same.set(k, [...(same.get(k) || []), t]);
+      }
+      for (const group of same.values()) {
+        if (group.length === 1) continue;
+        for (const t of group) {
+          if (name(t) === t) continue;
+          depth.set(t, depth.get(t) + 1);
+          more = true;
+        }
+      }
+    }
+    return new Map(tags.map((t) => [t, name(t)]));
+  }
+
+  /**
+   * Fill the pinned tags pane (WEB-52) with a chip for each pin, or hide it if
+   * there are none. The caller places it (placeTagMenu).
+   * @returns {void}
+   */
+  function renderPins() {
+    const box = $('pinChips');
+    $('pinPane').hidden = !pins.length;
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.tag : null;
+    const names = pinNames(pins);
+    const order = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+    box.replaceChildren(...[...pins].sort((a, b) => order(names.get(a), names.get(b)) || order(a, b)).map((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.tag = t;
+      const count = document.createElement('span');
+      count.className = 'n';
+      b.append(names.get(t), count);
+      b.addEventListener('click', () => pinToggle(b));
+      return b;
+    }));
+    markPins();
+    if (focused) [...box.children].find((b) => b.dataset.tag === focused)?.focus();
+  }
+
+  /**
+   * Color the pinned tags' chips by how the images the tag menu targets stand
+   * with them, the queue included; or count those that will have the tag, if
+   * they differ. aria-pressed holds whether a click removes it from them all.
+   * @returns {void}
+   */
+  function markPins() {
+    const entries = entriesOf(menuHashes);
+    for (const b of $('pinChips').children) {
+      const t = b.dataset.tag, op = OP_TAGS[t]?.op;
+      const hashes = (op && gifHashes(op, menuHashes)?.hashes) || menuHashes;
+      const standing = hashes.map((h) => (op
+        ? (entries.get(h).some((p) => p.op === op) ? (op === 'REMOVE' ? 'remove' : 'op') : '')
+        : tagStanding(h, t, entries.get(h))));
+      const n = standing.filter((s) => s && s !== 'removing').length;
+      const alike = standing.every((s) => s === standing[0]);
+      b.className = (alike && standing[0]) || '';
+      b.classList.toggle('missing', !op && !tagExpected(t));
+      b.querySelector('.n').textContent = alike ? '' : ` ${n.toLocaleString()}/${hashes.length.toLocaleString()}`;
+      b.setAttribute('aria-pressed', n && n === hashes.length ? 'true' : n ? 'mixed' : 'false');
+      b.title = pinTip(t, b.classList.contains('missing'));
+    }
+  }
+
+  /**
+   * Whether the library has the tag a path means, or will once the queue is
+   * run. A field tag always counts, as SIL names its tags.
+   * @param {string} tag - Full path
+   * @returns {boolean}
+   */
+  function tagExpected(tag) {
+    if (isFieldTag(tag)) return true;
+    const k = tagKey(tag);
+    if (tagSpelling.has(k) || tagCount.has(k)) return true;
+    const made = (p) => (p.op === 'TAG' ? p.tags : isTreeChange(p) && !p.target.startsWith('!') ? [p.target] : []);
+    return pending.some((p) => made(p).some((t) => `${keyFor(null, t)}/`.startsWith(k + '/')));
+  }
+
+  /**
+   * A pinned chip's tooltip: its full path, and the tag it stands for if
+   * another (a LINK alias, or a tag since remapped).
+   * @param {string} tag - Full path
+   * @param {boolean} missing - Neither the library nor the queue has it
+   * @returns {string}
+   */
+  function pinTip(tag, missing) {
+    if (OP_TAGS[tag]) return `${tag}\n${OP_TAGS[tag].note}`;
+    if (isFieldTag(tag)) return previewLines(tag, menuHashes);
+    const k = tagKey(tag);
+    return tag + (k === tag.toLowerCase() ? '' : ` → ${tagSpelling.get(k) || k}`) +
+      (missing ? "\nThis tag isn't in the library. A click would create it" : '');
+  }
+
+  /**
+   * Act on a pinned tag's chip clicked (WEB-52), for every image the tag menu
+   * targets, leaving the menu open. What the chip showed decides which way,
+   * whatever another tab has queued since.
+   * @param {HTMLElement} b - The chip
+   * @returns {void}
+   */
+  function pinToggle(b) {
+    const tag = b.dataset.tag, all = b.getAttribute('aria-pressed') === 'true';
+    if (!OP_TAGS[tag]) { toggleTag(tag, all, menuHashes); return; }
+    if (!all) { queueOpTag(tag, menuHashes); return; }
+    const { op, verb } = OP_TAGS[tag];
+    syncQueue();
+    const had = menuHashes.filter((h) => opQueued(op, h));
+    const words = (list) => verb.replace('{n}', op === 'MAKEGIF' ? countOf(list.length, 'image') : targetWords(list));
+    if (!had.length) { toast(`Already unqueued in another tab: ${words(menuHashes)}`); return; }
+    dropOp(op, had);
+    toast(`Unqueued: ${words(had)}`);
+    queueShown();
   }
 
   /**
@@ -4250,10 +4497,11 @@
    * Tick a recent tag of the tag menu, or not, by the queue as it is
    * (menuHasTag), with its tooltip.
    * @param {HTMLElement} b - The tag's button
+   * @param {Map<string, Object[]>} entries - The menu's images' (entriesOf)
    * @returns {void}
    */
-  function tickRecent(b) {
-    const t = b.dataset.tag, has = menuHasTag(t);
+  function tickRecent(b, entries) {
+    const t = b.dataset.tag, has = menuHasTag(t, entries);
     b.querySelector('.tick')?.remove();
     b.classList.toggle('has', has);
     if (has) b.prepend(glyph('tick', '✓ '));
@@ -4262,14 +4510,22 @@
   }
 
   /**
-   * Show another tab's queued changes in the tag menu, if open (WEB-48):
-   * its ticks, its name box unless in use, and the gear menu's arrows.
+   * Show changes to the queue in the tag menu, if open, made in its pinned
+   * tags pane or another tab (WEB-48): its ticks, the pane's colors, its name
+   * box unless in use, and the gear menu's arrows.
    * @returns {void}
    */
   function refreshTagMenu() {
     if ($('tagMenu').hidden || !menuImage) return;
     popRecentTag(null);
-    for (const b of $('tmRecent').querySelectorAll('button')) tickRecent(b);
+    const entries = entriesOf(menuHashes);
+    for (const b of $('tmRecent').querySelectorAll('button')) tickRecent(b, entries);
+    if (!$('pinPane').hidden) {
+      markPins();
+      // Never narrower, so the chips move as little as can be
+      const r = $('tagMenu').getBoundingClientRect();
+      placeTagMenu(r.left, r.top, $('pinPane').offsetWidth);
+    }
     const box = $('tmName');
     if (box.value === menuName && document.activeElement !== box) showMenuName();
     if (!$('tmGearMenu').hidden) openGearMenu(document.activeElement?.dataset.tag);
@@ -4448,8 +4704,10 @@
     closeGearMenu();
     if (keepName !== false && menuImage) queueMenuName();
     $('tagMenu').hidden = true;
+    $('pinPane').hidden = true;
     popRecentTag(null);
     hideTreeTip();
+    if ($('pinPane').contains(document.activeElement)) document.activeElement.blur();
     $('tmInput').blur();
     $('tmName').blur();
     menuHashes = [];
@@ -4466,11 +4724,8 @@
   }
 
   /**
-   * Act on a recent tag clicked (WEB-25), and close the tag menu. A ticked
-   * one is removed from every image the menu targets: a queued addition is
-   * unqueued, and a tag the image has is queued for removal. Any other is
-   * added to the images without it, a queued removal being unqueued. The
-   * tick shown decides which, whatever another tab has queued since.
+   * Act on a recent tag clicked (WEB-25), and close the tag menu. The tick
+   * shown decides which way, whatever another tab has queued since.
    * @param {string} tag
    * @param {boolean} ticked - Whether the menu showed it ticked
    * @returns {void}
@@ -4478,10 +4733,25 @@
   function menuToggle(tag, ticked) {
     const hashes = menuHashes;
     closeTagMenu();
+    toggleTag(tag, ticked, hashes);
+  }
+
+  /**
+   * Toggle a recent or pinned tag on some files (WEB-25, WEB-52), and say so
+   * in a toast. One shown as on is removed from every file: a queued addition
+   * is unqueued, and a tag the file has is queued for removal. Any other is
+   * added to the files without it, a queued removal being unqueued.
+   * @param {string} tag
+   * @param {boolean} ticked - Whether it was shown as on for all of them
+   * @param {string[]} hashes
+   * @returns {void}
+   */
+  function toggleTag(tag, ticked, hashes) {
     if (!hashes.length) return;
     syncQueue();
     // Sorted before any change, as each changes how files stand
-    const standing = (s) => hashes.filter((h) => tagStanding(h, tag) === s);
+    const entries = entriesOf(hashes);
+    const standing = (s) => hashes.filter((h) => tagStanding(h, tag, entries.get(h)) === s);
     const undo = standing(ticked ? 'adding' : 'removing');
     const change = standing(ticked ? 'has' : '');
     for (const h of undo) unqueueTag(ticked ? 'TAG' : 'UNTAG', h, tag);
@@ -4520,13 +4790,14 @@
   }
 
   /**
-   * Show a change just queued: save the queue, and redraw the tiles and
-   * the full window view.
+   * Show a change just queued: save the queue, and redraw the tiles, the
+   * context menu if still open, and the full window view.
    * @returns {void}
    */
   function queueShown() {
     savePending();
     refreshTiles();
+    refreshTagMenu();
     if (!$('lightbox').hidden) showLightbox();
   }
 
@@ -8017,6 +8288,9 @@
     $('tagMenu').addEventListener('pointerdown', (e) => {
       if (!e.target.closest('#tmGearMenu, #tmGear')) closeGearMenu();
     });
+    $('pinPane').addEventListener('pointerdown', () => closeGearMenu());
+    $('pinClear').addEventListener('click', askClearPins);
+    $('pinCancel').addEventListener('click', () => $('pinDlg').close());
     // A recent tag cut short is shown whole on hover, as a cut tree row is
     $('tmRecent').addEventListener('pointerover', (e) => {
       if (e.pointerType === 'mouse') popRecentTag(e.target.closest('#tmRecent button'));
@@ -8283,7 +8557,7 @@
     // A click outside a menu closes it, without also acting on what it hit
     document.addEventListener('pointerdown', (e) => {
       const menu = [$('tagMenu'), $('treeMenu')].find((m) => !m.hidden);
-      if (!menu || menu.contains(e.target) || $('complete').contains(e.target)) return;
+      if (!menu || [menu, $('pinPane'), $('pinDlg'), $('complete')].some((x) => x.contains(e.target))) return;
       closeTagMenu();
       closeTreeMenu();
       swallowClick = e.button === 0;

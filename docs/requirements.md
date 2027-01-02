@@ -3733,7 +3733,8 @@ The WEB requirements name the page's parts as follows
   leaves out the tag it stands for too. Unpinning one lets it appear again, in its
   place by when it was last added, which includes adding it by its pinned chip. The
   browser keeps the last 100 added, so that 15 are left to show. A tab opened with an
-  earlier WebSIL cuts them back to 15 when it adds one, which is accepted
+  earlier WebSIL cuts them back to 15 when it adds one, which is accepted. If every
+  recent tag is pinned, the list says so
 * Right-clicking one opens the chip menu, to change or pin it without closing the
   context menu ([WEB-52](#web-52))
 * Recent tags every target image already has, or has queued, are shown ticked. A
@@ -5274,17 +5275,19 @@ menu closing after each
 * It holds a chip for each pin, sorted alphabetically by the name shown, ignoring
   case, and laid out as a word cloud: left to right, then down, in one text size
 * It is only as wide as it needs to be to show every chip. It widens up to the
-  window's edge, then scrolls. Where there isn't room for it at the menu's right,
+  window's edge, then scrolls. It doesn't narrow as chips are clicked, so they move
+  as little as can be. Where there isn't room for it at the menu's right,
   the menu moves left
 * A chip shows only the tag's last level, eg `Dog` for `Animal/Dog`, and its
   tooltip the full path. An alias's tooltip gives its own full path, then
-  `→ target`
+  `→ target`, as does that of a tag since remapped ([REQ-11](#req-11)). An
+  operation's says what it does
   * Where pins would show the same name, ignoring case, each of those shows its
     parent too, or as many levels as tell them apart: `Animal/Dog` and `Toy/Dog`,
     beside `Cat`
 * A pin whose tag the library doesn't have, nor the queue, is kept. It has a dashed
   outline, and its tooltip says that the tag isn't in the library, and that a click
-  would create it
+  would create it. A tag queued under it counts, as it would create both
 
 ## Colors and clicks
 
@@ -5324,7 +5327,7 @@ menu closing after each
   buttons `Cancel` and `Clear Pinned Tags menu`
 * Cancel has the focus, and Escape cancels. Either way the context menu stays open
 * It unpins the tags that were pinned when it asked. One pinned meanwhile in another
-  tab stays
+  tab stays. A toast says how many, eg `Unpinned 5 tags`
 
 ## The chip menu
 

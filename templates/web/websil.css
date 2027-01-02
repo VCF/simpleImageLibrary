@@ -403,6 +403,38 @@ svg.i.f { fill: currentColor; stroke: none; }
 #tmPop.field { color: var(--field); }
 #tmPop.has { color: var(--ink2); }
 
+/* Pinned tags (WEB-52): beside the tag menu, which it is under, as the gear
+   menu opens over it. Placed and sized by placeTagMenu */
+#pinPane {
+  position: fixed; z-index: 44; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  display: flex; flex-direction: column; gap: 4px;
+}
+#pinTop { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: none; }
+#pinHead { color: var(--ink2); font-size: 12px; padding: 0 2px; }
+#pinClear { background: none; border: 0; padding: 0 5px; line-height: 1.2; color: var(--ink2); }
+#pinClear:hover { color: var(--ink); }
+#pinChips {
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px;
+  flex: 1; min-height: 0; overflow-y: auto;
+}
+#pinChips button {
+  background: var(--raise); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+  padding: 1px 9px; font-size: 12.5px; font-weight: 500;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+#pinChips button:hover { border-color: var(--ink2); }
+#pinChips .n { font-variant-numeric: tabular-nums; white-space: pre; }
+/* As the tag tree's in the full window view, and for operations as the info
+   line's chips, made opaque: the same in both themes */
+#pinChips .has { background: #2563eb; color: #fff; }
+#pinChips .adding { background: #1f8a50; color: #fff; }
+#pinChips .removing { background: #5a2320; color: #f3b5b1; text-decoration: line-through; }
+#pinChips .op { background: #582878; color: #e6c8ff; }
+#pinChips .remove { background: #b91c1c; color: #fde047; }
+#pinChips .missing { border-style: dashed; border-color: var(--ink2); }
+
 /* Tag tree menu (WEB-40): as the tag menu */
 #treeMenu {
   position: fixed; z-index: 45; width: 300px; padding: 6px;
@@ -795,8 +827,8 @@ dialog .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; posit
 }
 @keyframes bubbleFade { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
 dialog code { background: var(--raise); padding: 2px 6px; border-radius: 4px; user-select: all; word-break: break-all; }
-#nameDlg { width: min(460px, calc(100vw - 32px)); }
-#nameDlg h2 { margin: 0 0 8px; font-size: 16px; }
+#nameDlg, #pinDlg { width: min(460px, calc(100vw - 32px)); }
+#nameDlg h2, #pinDlg h2 { margin: 0 0 8px; font-size: 16px; }
 #nameList { display: flex; flex-direction: column; }
 #nameList label { display: flex; align-items: baseline; gap: 8px; padding: 4px 6px; border-radius: 4px; overflow-wrap: anywhere; }
 #nameList label:hover { background: var(--raise); }

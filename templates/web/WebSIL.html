@@ -355,6 +355,18 @@
   </form>
 </dialog>
 
+<!-- Unpin every tag (WEB-52) -->
+<dialog id="pinDlg" aria-labelledby="pinAsk">
+  <form method="dialog">
+    <h2 id="pinAsk">Are you sure?</h2>
+    <p>This will clear the pinned tags menu</p>
+    <div class="buttons">
+      <button type="button" id="pinCancel">Cancel</button>
+      <button class="primary">Clear Pinned Tags menu</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="tooltip" role="tooltip" hidden></div>
 <div id="hovertip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden></div>
@@ -385,6 +397,14 @@
   <div id="tmRecent"></div>
   <div id="tmFoot">Shift-Right-Click for browser menu</div>
   <div id="tmGearMenu" role="menu" aria-labelledby="tmGear" hidden></div>
+</div>
+<!-- The pinned tags (WEB-52), beside the menu rather than in it, as it scrolls -->
+<div id="pinPane" role="group" aria-labelledby="pinHead" hidden>
+  <div id="pinTop">
+    <span id="pinHead">Pinned tags</span>
+    <button type="button" id="pinClear" title="Clear all pinned tags" aria-label="Clear all pinned tags">×</button>
+  </div>
+  <div id="pinChips"></div>
 </div>
 <div id="tmPop" hidden aria-hidden="true"></div>
 <div id="treeMenu" role="dialog" aria-label="Tag tree menu" hidden>
