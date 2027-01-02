@@ -26,6 +26,8 @@ setup_sandbox() {
 
 teardown_sandbox() {
   if [[ -d "${TEST_SANDBOX:-}" && "${TEST_SANDBOX}" == *bats-sandbox* ]]; then
+    # Left first, as a shell started in a deleted folder prints an error
+    cd / || return
     rm -rf "$TEST_SANDBOX"
   fi
 }

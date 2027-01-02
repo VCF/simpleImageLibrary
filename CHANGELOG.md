@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.21.0 - 2027-01-01
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: right-clicking a tag in the tag tree offers `Pin tag`, or `Unpin tag`.
@@ -45,11 +49,15 @@ See these documents for more detail:
 * WebSIL: the right-click menu's 15 recent tags leave out those pinned, so more
   are in reach. The browser now remembers the last 100 ([WEB-25])
 
+### Fixed
+
+* WebSIL: the full window view's key help scrolls in a short window, rather than
+  being cut off ([WEB-04])
+
 ### Internal
 
-* Requirements for WebSIL's pinned tags, the menu on tag chips, pins in
-  bookmarks, and moving between images with the context menu open ([WEB-52],
-  [WEB-24])
+* Tests leave their sandbox before deleting it, so a shell started afterwards no
+  longer prints `getcwd() failed`
 
 ## 2.20.0 - 2027-01-01
 

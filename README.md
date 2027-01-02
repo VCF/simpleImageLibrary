@@ -370,6 +370,25 @@ not even a network connection.
   Right-clicking a selected image in the grid tags, or names, every selected
   image. Shift+right-click gives the browser's own menu. In the full window
   view, `/` opens the menu at the pointer too
+* **Pinned tags**: to give many images a similar set of tags, pin those tags.
+  Right-click one in the tag tree, or wherever its chip is shown, and choose Pin.
+  Pinned tags are then listed beside an image's right-click menu, and clicking
+  one adds it to the image, or removes it, leaving the menu open for the next.
+  They are blue if the image has the tag, green if it is queued to be added and
+  dark red if queued for removal. With several images selected that differ, a count
+  shows how many will have it, eg `Dog 3/12`, and a click adds it to the rest.
+  Only a tag's last level is shown, unless two would look the same; hover it for
+  the rest. Operations, eg `SILCOPY`, can be pinned too. The pane's `×` unpins
+  them all. Each browser keeps its pins for each library, and a bookmark holds
+  them, to use elsewhere or to switch between sets
+* **Tag one image after another**: in the full window view, Page Up and Page Down
+  move between images with the right-click menu left open, and the menu then
+  applies to the image shown. The arrow keys do too, once the focus is out of the
+  menu's text boxes, eg after clicking a pinned tag. A name typed is queued for
+  the image you leave
+* **Right-click a tag** on the full window view's info line, or a pinned or recent
+  tag, for a small menu that gives its full path, and adds, removes or keeps it, or
+  pins or unpins it. In the filter box and the selection bar, it only pins or unpins
 * **Tag from the tree**: in the full window view, the tag tree icon (or `T`)
   opens the tag tree beside the image. Its tags are colored by the file
   shown (blue if it has them, green if queued to be added, red if queued for

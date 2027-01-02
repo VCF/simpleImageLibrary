@@ -372,6 +372,25 @@ def test_the_key_help_lists_the_player_keys(page):
     key(page, "h")
     help_ = page.el("#lbHelp").text
     for text in ("While the player is open", "Volume up / down", "Mute", "Seek back",
-                 "Previous / next file", "Slideshow faster / slower"):
+                 "Previous / next file", "Slideshow faster / slower", "Pinned tags",
+                 "With the image menu open, PgUp and PgDn", "pin or unpin it"):
         assert text in help_
     assert page.el("#lbHelp").find_elements(By.XPATH, ".//th[text()='↑ ↓']")
+
+
+@pytest.mark.req("WEB-04")
+def test_the_key_help_scrolls_in_a_short_window(page):
+    page.open()
+    page.driver.set_window_size(1000, 600)
+    try:
+        page.all("#grid .tile")[0].click()
+        wait_view(page)
+        key(page, "h")
+        bottom, height, top = page.driver.execute_script(
+            "const e = document.querySelector('#lbHelp');"
+            "e.scrollTop = e.scrollHeight;"
+            "return [e.getBoundingClientRect().bottom, innerHeight, e.scrollTop]")
+        assert bottom <= height
+        assert top > 0
+    finally:
+        page.driver.set_window_size(1280, 900)

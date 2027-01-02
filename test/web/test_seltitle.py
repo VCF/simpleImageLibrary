@@ -309,7 +309,7 @@ def test_help_covers_what_the_bar_does(page):
     text = page.el("#selHelp").text
     for part in ("New tag", "@Field", "SILCOPY", "title", "clears their titles", "Add",
                  "Remove", "Select all shown", "Show only selected", "Clear selection",
-                 "leave selection mode"):
+                 "leave selection mode", "pin or unpin it", "Dog 3/12"):
         assert part in text
     # Inside the window, under the bar
     r, bar = page.el("#selHelp").rect, page.el("#selBar").rect

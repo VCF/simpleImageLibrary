@@ -578,6 +578,7 @@ def test_the_tree_help_lists_the_view_s_clicks(page):
     assert page.el("#treeHelp .tvview").is_displayed()
     assert not page.el("#treeHelp .tvgal").is_displayed()
     assert "Add the tag to the file shown" in page.el("#treeHelp .tvview").text
+    assert "Pin it" in page.el("#treeHelp .tvview").text
     key(page, Keys.ESCAPE)
     page.wait(lambda d: not page.visible("#treeHelp"))
     key(page, Keys.ESCAPE)
@@ -587,4 +588,5 @@ def test_the_tree_help_lists_the_view_s_clicks(page):
     page.el("#treeHelpBtn").click()
     page.wait(lambda d: page.visible("#treeHelp"))
     assert page.el("#treeHelp .tvgal").is_displayed()
+    assert "Pin it" in page.el("#treeHelp .tvgal").text
     assert not page.el("#treeHelp .tvview").is_displayed()

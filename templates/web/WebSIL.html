@@ -151,7 +151,8 @@
       <tr><th>Tag tree</th><td>Click to require a tag in place of the required tags, Shift+click to exclude, Alt or Ctrl+click to match exactly. Click again to remove</td></tr>
       <tr><th>🧲</th><td>Gather tags: a tag tree click adds to the required tags rather than replacing them. Excluded and typed tags are always added</td></tr>
       <tr><th>Eraser icon</th><td>Remove every tag and text filter, leaving dates, file size and type</td></tr>
-      <tr><th>Bookmark icon</th><td>Put the filters, sort and view in the page's address (URL), to bookmark or share. Settings left at their defaults are left out. The image menu's bookmark icon also opens the page on the file clicked</td></tr>
+      <tr><th>Bookmark icon</th><td>Put the filters, sort and view in the page's address (URL), to bookmark or share. Settings left at their defaults are left out. The image menu's bookmark icon also opens the page on the file clicked. Pinned tags are included: if the browser has others, opening the bookmark asks which to use</td></tr>
+      <tr><th>Right-click</th><td>On a tag's chip in the filter box: pin or unpin the tag. Pinned tags show beside the image menu (right-click an image)</td></tr>
       <tr><th>/</th><td>Type a filter</td></tr>
       <tr><th>Backspace</th><td>In an empty filter box, remove the last filter</td></tr>
       <tr><th>? Esc</th><td>Show / hide this help</td></tr>
@@ -181,6 +182,7 @@
     <table>
       <tr><th>Selecting</th><td>Click files to select or unselect them, Shift+click for a range. Changing the filters keeps the selection, and files no longer shown are changed too</td></tr>
       <tr><th>Tags</th><td>Type in the box and pick from the list. Each tag picked waits in the box, where its × drops it, until Add or Remove. Text typed but not picked counts too</td></tr>
+      <tr><th>Right-click</th><td>On a tag in the box: pin or unpin it. On a selected file: the image menu, where a click on a pinned tag adds it to every selected file, or removes it if all have it. Dog 3/12 means 3 of 12 have it</td></tr>
       <tr><th>New tag</th><td>Text matching no tag is offered as a new tag. A / starts a level below, eg Animal/Dog</td></tr>
       <tr><th>@Field</th><td>A field tag, filled in by SIL from each file. Type @ to list the fields</td></tr>
       <tr><th>SILCOPY etc</th><td>Operation tags: Add queues SIL copying, moving, removing, refetching or exporting the files, rather than a tag. Type sil to list them. One at a time</td></tr>
@@ -242,14 +244,14 @@
           <tr><th>Shift+click</th><td>Exclude it, keeping the other filters</td></tr>
           <tr><th>Alt or Ctrl+click</th><td>Match it exactly, not the tags below it</td></tr>
           <tr><th>Click again</th><td>Remove its filter</td></tr>
-          <tr><th>Right-click</th><td>Rename, map, link or remove it</td></tr>
+          <tr><th>Right-click</th><td>Pin it, to have it beside the image menu, or rename, map, link or remove it</td></tr>
         </table>
         <table class="tvview">
           <tr><th>Click</th><td>Add the tag to the file shown, or remove it; click again to undo. Changes no filter</td></tr>
           <tr><th>Alias (→)</th><td>Adds or removes the tag it stands for</td></tr>
           <tr><th>See also (↪)</th><td>Adds or removes its target</td></tr>
           <tr><th>Colors</th><td><span class="vhas">Blue</span>: the file has it; <span class="vadd">green</span>: queued to be added; <span class="vhas vgone">red, struck through</span>: removal queued</td></tr>
-          <tr><th>Right-click</th><td>Rename, map, link or remove it</td></tr>
+          <tr><th>Right-click</th><td>Pin it, to have it beside the image menu, or rename, map, link or remove it</td></tr>
         </table>
         <h3>Find tag</h3>
         <table class="examples">
@@ -280,7 +282,7 @@
 <!-- Outside the full window view, so the player can float between them -->
 <div id="lbHelp" class="keyhelp" hidden>
   <table>
-    <tr><th>← → PgUp PgDn</th><td>Previous / next image (or click either side)</td></tr>
+    <tr><th>← → PgUp PgDn</th><td>Previous / next image (or click either side). With the image menu open, PgUp and PgDn still work, as do the arrows once out of its text boxes, eg after clicking a pinned tag</td></tr>
     <tr><th>Home End</th><td>First / last image</td></tr>
     <tr><th>S</th><td>Start / pause the slideshow, also while music plays</td></tr>
     <tr><th>Space</th><td>Play / pause the player if open; else play an audio file, or start / pause the slideshow</td></tr>
@@ -289,6 +291,8 @@
     <tr><th>P</th><td>Screen pixels per page pixel for 1:1, if it's wrong (eg Tor Browser): browser's, 1, 1.25, 1.5, 2</td></tr>
     <tr><th>Wheel, drag</th><td>Pan a zoomed image; Shift+wheel pans sideways</td></tr>
     <tr><th>Right-click, /</th><td>Add a tag to the image, remove a ticked recent one, or name it, at the pointer (Shift+right-click: the browser's menu)</td></tr>
+    <tr><th>Pinned tags</th><td>Beside that menu, once any are pinned. A click adds the tag, or removes it, and the menu stays open. <span class="vhas">Blue</span>: the image has it; <span class="vadd">green</span>: queued to be added; <span class="vhas vgone">red, struck through</span>: removal queued</td></tr>
+    <tr><th>Right-click a tag</th><td>On the info line, or a pinned or recent tag: add, remove or keep it, or pin or unpin it. In the tag tree: pin it, among others</td></tr>
     <tr><th>' or "</th><td>Name or rename the image: opens the right-click menu with its name box ready</td></tr>
     <tr><th>Click name</th><td>Name or rename the image (its short hash, with the extended info line, if it has no name). Enter or leaving the box queues it, Esc cancels</td></tr>
     <tr><th>X</th><td>Select / unselect the image</td></tr>

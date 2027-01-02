@@ -8,7 +8,7 @@ number of tests that tag or name an item: where tests are, not how well they
 check it. Run one requirement's tests with eg
 `test/libs/bats-core/bin/bats --filter-tags REQ-05 test/`.
 
-1987 tests (1278 BATS, 709 browser), 0 without a requirement tag. Requirements 93/93 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
+1988 tests (1278 BATS, 710 browser), 0 without a requirement tag. Requirements 93/93 tagged, parameters and aliases 78/78 named, outcomes 33/33 named.
 
 ## Gaps
 
@@ -62,7 +62,7 @@ None.
 | WEB-01 | WebSIL web page | 36 | copy 1, maintain 1, nameReview 1, web 29, web/test_generated 1, web/test_websil 2, webcache 1 |
 | WEB-02 | WebSIL in git | 8 | web 8 |
 | WEB-03 | Page layout and terms | 17 | web/test_audio 1, web/test_hovertip 5, web/test_player 3, web/test_selection 1, web/test_similar 1, web/test_video 5, web/test_websil 1 |
-| WEB-04 | Full window view | 22 | web/test_audio 1, web/test_keepdupe 1, web/test_keys 4, web/test_menubar 2, web/test_notdupes 1, web/test_selection 1, web/test_similar 1, web/test_stepmenu 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
+| WEB-04 | Full window view | 23 | web/test_audio 1, web/test_keepdupe 1, web/test_keys 5, web/test_menubar 2, web/test_notdupes 1, web/test_selection 1, web/test_similar 1, web/test_stepmenu 1, web/test_video 5, web/test_view 3, web/test_websil 2 |
 | WEB-05 | Full window view: info line | 26 | web/test_audio 1, web/test_chipmenu 6, web/test_menu 5, web/test_menubar 1, web/test_selection 1, web/test_similar 1, web/test_tabs 1, web/test_video 1, web/test_view 4, web/test_websil 5 |
 | WEB-06 | Full window view: zoom and pan | 9 | web/test_audio 1, web/test_video 1, web/test_view 7 |
 | WEB-07 | Slideshow | 12 | web/test_audio 2, web/test_chipmenu 1, web/test_keys 2, web/test_view 7 |
@@ -97,7 +97,7 @@ None.
 | WEB-36 | Full window view of audio | 7 | web/test_audio 5, web/test_audio_page 1, web/test_player 1 |
 | WEB-37 | The player | 25 | web/test_keys 1, web/test_player 24 |
 | WEB-38 | Playlists from the view | 7 | web/test_keys 1, web/test_player 6 |
-| WEB-39 | Player keys | 15 | web/test_keys 13, web/test_stepmenu 1, web/test_view 1 |
+| WEB-39 | Player keys | 16 | web/test_keys 14, web/test_stepmenu 1, web/test_view 1 |
 | WEB-40 | Tag tree menu | 58 | web/test_pins 11, web/test_tabs 2, web/test_treemenu 45 |
 | WEB-41 | Queued tag tree changes | 19 | web/test_treemenu 19 |
 | WEB-42 | Find tag | 11 | web/test_treefind 10, web/test_treerows 1 |

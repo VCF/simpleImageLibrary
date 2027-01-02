@@ -772,12 +772,12 @@ body.fvtree :is(#tree, #treePop) .tn.vadd { background: #1f8a50; }
 /* Removal queued: the info line chip's red (.lbtag.gone), made opaque */
 body.fvtree :is(#tree, #treePop) .tn.vgone { background: #5a2320; color: #f3b5b1; text-decoration: line-through; }
 body.fvtree :is(#tree, #treePop) .tn.vgone.queued { text-decoration-line: underline line-through; }
-/* The tree help's clicks table for where the tree is */
+/* The tree help's clicks table for where the tree is, and the colors the helps explain */
 body.fvtree #treeHelp .tvgal, body:not(.fvtree) #treeHelp .tvview { display: none; }
-#treeHelp :is(.vhas, .vadd) { color: #fff; border-radius: 3px; padding: 0 3px; }
-#treeHelp .vhas { background: #2563eb; }
-#treeHelp .vadd { background: #1f8a50; }
-#treeHelp .vgone { background: #5a2320; color: #f3b5b1; text-decoration: line-through; }
+.keyhelp :is(.vhas, .vadd) { color: #fff; border-radius: 3px; padding: 0 3px; }
+.keyhelp .vhas { background: #2563eb; }
+.keyhelp .vadd { background: #1f8a50; }
+.keyhelp .vgone { background: #5a2320; color: #f3b5b1; text-decoration: line-through; }
 /* Key and syntax help: the full window view's, the filter box's and the selection bar's */
 .keyhelp {
   background: rgb(20 21 24 / 0.92); color: #eee; border: 1px solid #444;
@@ -788,7 +788,10 @@ body.fvtree #treeHelp .tvgal, body:not(.fvtree) #treeHelp .tvview { display: non
 .keyhelp h3 { margin: 10px 0 4px; font-size: 13px; color: #cfe0ff; }
 .keyhelp .examples th { font: 12px/1.6 ui-monospace, monospace; font-weight: 600; }
 /* Over the player, which floats over the full window view */
-#lbHelp { position: fixed; z-index: 36; top: 52px; right: 12px; max-width: calc(100vw - 24px); }
+#lbHelp {
+  position: fixed; z-index: 36; top: 52px; right: 12px; max-width: min(820px, calc(100vw - 24px));
+  max-height: calc(100vh - 64px); overflow: auto; overscroll-behavior: contain;
+}
 #filterHelp, #selHelp {
   position: fixed; z-index: 30; top: calc(var(--barH) + 4px); left: 50%; transform: translateX(-50%);
   width: max-content; max-width: min(720px, calc(100vw - 32px));

@@ -3113,8 +3113,9 @@ The WEB requirements name the page's parts as follows
   ahead. Audio files are shown as [WEB-36](#web-36) says
 * `X` selects or unselects the image ([WEB-31](#web-31))
 * `T` opens or closes the tag tree beside the view ([WEB-46](#web-46))
-* `H` or `?` shows or hides the key help, which lists the view's keys and what a
-  click does
+* `H` or `?` shows or hides the key help, which lists the view's keys, what a
+  click does, and the pinned tags' colors. It scrolls if the window is too short
+  for it
 * Escape closes the key help, if open, else leaves the view, as does the ✕ at
   the top right. Leaving ends the slideshow, resets its delay and the zoom, and
   scrolls the grid to the image last shown
@@ -3470,8 +3471,8 @@ The WEB requirements name the page's parts as follows
   removes the last chip: the last text filter, or with none, the last excluded
   tag, or with none, the last required one
 * A `?` button in the filter box (or `?` when not typing) shows the filter help:
-  this syntax, the tag tree's clicks, the bookmark button, the keys, and
-  examples. It closes from its button, `?`, Escape, or a click outside it
+  this syntax, the tag tree's clicks, pinning tags, the bookmark button, the keys,
+  and examples. It closes from its button, `?`, Escape, or a click outside it
 
 <a id="web-20"></a>
 # WEB-20 Settings in the page's address
@@ -4006,9 +4007,9 @@ The WEB requirements name the page's parts as follows
 * The selection bar holds, from left to right:
   * A `?` button, which shows or hides the selection bar's help, as the filter
     box's does ([WEB-19](#web-19)): adding and removing tags, new tags, field tags
-    and operation tags; setting and clearing titles; what Add, Remove and the
-    other buttons do; and how to leave the mode. Escape or a click elsewhere
-    closes it. Only one of the two helps is open at a time
+    and operation tags; pinned tags; setting and clearing titles; what Add, Remove
+    and the other buttons do; and how to leave the mode. Escape or a click
+    elsewhere closes it. Only one of the two helps is open at a time
   * The number selected, with a tooltip saying what the bar does and how to
     leave the mode ([WEB-44](#web-44))
   * A tag box, with autocomplete ([WEB-28](#web-28)), new tags, and the
@@ -5379,6 +5380,8 @@ menu closing after each
 * Its first entry has the focus, and Up and Down move between the entries. Once it
   closes, the focus goes back to where it was
 * Tags in the tag tree are pinned from the tree menu ([WEB-40](#web-40))
+* The filter, selection bar, tag tree and key helps each say what a right-click on
+  a tag does there
 
 ## In the page's address
 

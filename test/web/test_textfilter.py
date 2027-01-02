@@ -402,5 +402,6 @@ def test_the_filter_help_covers_text_matches(page):
     page.el("#filterHelpBtn").click()
     text = page.el("#filterHelp").text
     for part in ("Text Match", "~dog", "!~dog", "album artist", "file IDs",
-                 "every tag and text filter", '"big dog"', '~"al/do"'):
+                 "every tag and text filter", "Pinned tags are included",
+                 "pin or unpin the tag", '"big dog"', '~"al/do"'):
         assert part in text
