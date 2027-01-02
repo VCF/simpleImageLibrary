@@ -14,6 +14,10 @@ See these documents for more detail:
 
 ## Unreleased
 
+## 2.22.0 - 2027-01-02
+
+Not released: a version tag only.
+
 ### Added
 
 * WebSIL: the right-click menu can be dragged out of the way, with its pinned

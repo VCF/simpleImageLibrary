@@ -372,6 +372,8 @@ not even a network connection.
   view, `/` opens the menu at the pointer too
 * **Pinned tags**: to give many images a similar set of tags, pin those tags.
   Right-click one in the tag tree, or wherever its chip is shown, and choose Pin.
+  In the tree, `Pin all 12 child tags` pins every tag below one, asking first if
+  that adds more than 20 pins, and `Unpin 3 child tags` unpins them.
   Pinned tags are then listed beside an image's right-click menu, and clicking
   one adds it to the image, or removes it, leaving the menu open for the next.
   They are blue if the image has the tag, green if it is queued to be added and
@@ -381,6 +383,10 @@ not even a network connection.
   the rest. Operations, eg `SILCOPY`, can be pinned too. The pane's `×` unpins
   them all. Each browser keeps its pins for each library, and a bookmark holds
   them, to use elsewhere or to switch between sets
+* **Move the menu**: if the right-click menu covers what you want to see, drag it by
+  the blank part of its top row, or of the pinned tags pane, which moves with it. It
+  can go partly out of the window, and stays put until it closes, even as you move
+  between images
 * **Tag one image after another**: in the full window view, Page Up and Page Down
   move between images with the right-click menu left open, and the menu then
   applies to the image shown. The arrow keys do too, once the focus is out of the

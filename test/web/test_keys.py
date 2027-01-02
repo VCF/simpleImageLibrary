@@ -358,7 +358,7 @@ def test_no_player_key_acts_with_the_player_closed(page):
     assert not page.visible("#lightbox")
 
 
-@pytest.mark.req("WEB-39", "WEB-04")
+@pytest.mark.req("WEB-39", "WEB-04", "WEB-52", "WEB-53")
 def test_the_key_help_lists_the_player_keys(page):
     open_audio(page)
     key(page, "?")
@@ -373,7 +373,8 @@ def test_the_key_help_lists_the_player_keys(page):
     help_ = page.el("#lbHelp").text
     for text in ("While the player is open", "Volume up / down", "Mute", "Seek back",
                  "Previous / next file", "Slideshow faster / slower", "Pinned tags",
-                 "With the image menu open, PgUp and PgDn", "pin or unpin it"):
+                 "With the image menu open, PgUp and PgDn", "pin or unpin it",
+                 "all the tags below it", "Drag the menu"):
         assert text in help_
     assert page.el("#lbHelp").find_elements(By.XPATH, ".//th[text()='↑ ↓']")
 

@@ -110,8 +110,8 @@ None.
 | WEB-49 | Similar sort | 20 | web 3, web/test_similar 17 |
 | WEB-50 | Keep a duplicate | 27 | web 1, web/test_bulknames 1, web/test_keepdupe 24, web/test_stepmenu 1 |
 | WEB-51 | Not duplicates | 12 | web/test_notdupes 11, web/test_stepmenu 1 |
-| WEB-52 | Pinned tags | 115 | web/test_chipmenu 26, web/test_dragmenu 1, web/test_pinpane 28, web/test_pins 18, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 20, web/test_treemenu 2 |
-| WEB-53 | Moving the context menu | 17 | web/test_dragmenu 17 |
+| WEB-52 | Pinned tags | 116 | web/test_chipmenu 26, web/test_dragmenu 1, web/test_keys 1, web/test_pinpane 28, web/test_pins 18, web/test_pinurl 17, web/test_stepmenu 3, web/test_tabs 20, web/test_treemenu 2 |
+| WEB-53 | Moving the context menu | 18 | web/test_dragmenu 17, web/test_keys 1 |
 
 ## Parameters
 

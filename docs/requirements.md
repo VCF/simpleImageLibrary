@@ -5420,7 +5420,7 @@ menu closing after each
   closes, the focus goes back to where it was
 * Tags in the tag tree are pinned from the tree menu ([WEB-40](#web-40))
 * The filter, selection bar, tag tree and key helps each say what a right-click on
-  a tag does there
+  a tag does there. The tag tree and key helps mention pinning a tag's children
 
 ## In the page's address
 
@@ -5490,3 +5490,4 @@ open over image after image. It can be dragged out of the way of what it covers
   as any click outside it does
 * What closes the menu is as before, including scrolling the grid and resizing the
   window. Escape during a drag closes it, ending the drag
+* The key help ([WEB-04](#web-04)) says what it can be dragged by
