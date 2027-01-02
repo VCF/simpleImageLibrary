@@ -19,6 +19,7 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support import expected_conditions
 
 from conftest import collect
+from test_chipmenu import chip_menu, entries, pick
 from test_gather import prefs
 from test_menu import (
     info_tag_button, info_tags, menu_add, open_menu, pick_recent, queued, recent,
@@ -1074,3 +1075,67 @@ def test_clearing_keeps_a_tag_pinned_since_it_asked(page, tabs, deaf):
     assert toast_says(page, "Unpinned") == "Unpinned 2 tags"
     assert saved_pins(page) == ["Animal/Dog"]
     assert pane(page) == [("Dog", "has")]
+
+
+@pytest.mark.req("WEB-52", "WEB-05")
+@pytest.mark.parametrize("before,label,after,says", [
+    ([], "Remove this tag", ["UNTAG"], "remove Animal/Dog from this image"),
+    (["UNTAG"], "Keep this tag", [], "add Animal/Dog to this image"),
+])
+def test_a_stale_chip_menu_does_what_it_said(page, tabs, before, label, after, says):
+    def changes(ops):
+        return [tag(h, "Animal/Dog", op=op) for op in ops]
+
+    h = open_on(page, "Animal/Dog")
+    save_queue(page, changes(before))
+    open_on(page, "Animal/Dog")
+    deafen(page)
+    chip_menu(page, page.el("#lbCaption .lbtag"))
+    tabs.to(1)
+    # The other tab does the same, and queues another change
+    other = tag(h, "Meme")
+    save_queue(page, [*changes(after), other])
+    tabs.to(0)
+    assert entries(page)[0] == label
+    pick(page, label)
+    assert toast_says(page, "Already") == "Already done in another tab: " + says
+    assert queued(page) == [*changes(after), other]
+
+
+@pytest.mark.req("WEB-52")
+@pytest.mark.parametrize("before,label,after", [
+    ([], "Pin this tag", ["Animal/Dog"]),
+    (["Animal/Dog"], "Unpin this tag", []),
+])
+def test_a_stale_chip_menu_pin_does_what_it_said(page, tabs, before, label, after):
+    save_pins(page, json.dumps(before))
+    open_on(page, "Animal/Dog")
+    deafen(page)
+    chip_menu(page, page.el("#lbCaption .lbtag"))
+    tabs.to(1)
+    save_pins(page, json.dumps([*after, "Meme"]))
+    tabs.to(0)
+    assert entries(page)[1] == label
+    pick(page, label)
+    assert saved_pins(page) == [*after, "Meme"]
+
+
+@pytest.mark.req("WEB-52", "WEB-48")
+def test_an_open_chip_menu_follows_the_other_tab(page, tabs):
+    save_pins(page, '["Meme"]')
+    h = image_hash(page, "Animal/Dog")
+    open_menu(page, tile(page, h))
+    assert chip_menu(page, chip(page, "Meme"))[1] == ["Add this tag", "Unpin this tag"]
+    tabs.to(1)
+    save_queue(page, [tag(h, "Meme")])
+    tabs.to(0)
+    page.wait(lambda d: entries(page) == ["Don't add this tag", "Unpin this tag"])
+    tabs.to(1)
+    save_pins(page, "[]")
+    tabs.to(0)
+    # The chip it was opened on has gone, but the menu still acts on its tag
+    page.wait(lambda d: entries(page) == ["Don't add this tag", "Pin this tag"])
+    assert not page.visible("#pinPane")
+    pick(page, "Don't add this tag")
+    assert queued(page) == []
+    assert page.visible("#tagMenu")

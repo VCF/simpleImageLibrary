@@ -24,6 +24,12 @@ See these documents for more detail:
   menu open. Colors show whether the images have the tag or a queued change to
   it, and a count eg `Dog 3/12` if they differ. Its `×` unpins them all, after
   asking ([WEB-52], [WEB-24])
+* WebSIL: right-clicking a tag in the full window view's info line, a pinned tag
+  or a recent tag opens a small menu to add, remove or keep the tag there, and to
+  pin or unpin it. It leaves the menu under it open, even from a recent tag. Tags
+  in the filter box and the selection bar can be pinned the same way, as can
+  operations, eg `SILCOPY` ([WEB-52], [WEB-05], [WEB-19], [WEB-25], [WEB-27],
+  [WEB-31])
 
 ### Changed
 
@@ -33,8 +39,8 @@ See these documents for more detail:
 ### Internal
 
 * Requirements for WebSIL's pinned tags, the menu on tag chips, pins in
-  bookmarks, and moving between images with the context menu open. Pinning from
-  the tag tree and the pane are built so far ([WEB-52], [WEB-24])
+  bookmarks, and moving between images with the context menu open. Bookmarks and
+  moving between images are still to be built ([WEB-52], [WEB-24])
 
 ## 2.20.0 - 2027-01-01
 
@@ -977,6 +983,7 @@ The initial release.
 [WEB-12]: docs/requirements.md#web-12
 [WEB-14]: docs/requirements.md#web-14
 [WEB-16]: docs/requirements.md#web-16
+[WEB-05]: docs/requirements.md#web-05
 [WEB-19]: docs/requirements.md#web-19
 [WEB-20]: docs/requirements.md#web-20
 [WEB-21]: docs/requirements.md#web-21

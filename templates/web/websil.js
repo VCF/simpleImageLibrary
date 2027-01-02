@@ -103,6 +103,13 @@
       tip: 'Queues a SILMAKEGIF manifest operation to export this image as a GIF file',
     },
   };
+  /**
+   * What changes a tag, in the info line (WEB-05) and the chip menu (WEB-52),
+   * by how the files stand with it (tagStanding).
+   */
+  const TAG_CHANGES = {
+    has: 'Remove this tag', removing: 'Keep this tag', adding: 'Don\'t add this tag', '': 'Add this tag',
+  };
   /** The operation tag (OP_TAGS) of each queue operation, eg COPY -> SILCOPY. */
   const OP_TAG_OF = Object.fromEntries(Object.entries(OP_TAGS).map(([t, v]) => [v.op, t]));
   /**
@@ -513,7 +520,15 @@
   let treeNameTyped = false;
   /** Where the tree menu was opened, to place it again as it grows. */
   let treeAt = { x: 0, y: 0 };
-  /** A left click closed the tag menu; the click it ends shouldn't act too. */
+  /**
+   * What the chip menu (WEB-52) acts on, null while it is closed: the tag; the
+   * files its first entry changes, or null for Pin alone; what its entries
+   * last showed, whether the tag is on for all of those (chipChange) and
+   * whether it is pinned; and the element that had the focus before.
+   * @type {?{tag: string, hashes: ?string[], on: boolean, pinned: boolean, back: ?Element}}
+   */
+  let chipMenu = null;
+  /** A left click closed a menu; the click it ends shouldn't act too. */
   let swallowClick = false;
   /** Last pointer position, where / opens the tag menu in the lightbox. Null until it moves. */
   let pointer = null;
@@ -1625,6 +1640,18 @@
   }
 
   /**
+   * The tag a filter term names, spelled as the library or the queue spells
+   * it, a LINK alias included.
+   * @param {string} term
+   * @returns {string} eg 'Animal'; '' for a pattern
+   */
+  function termTag(term) {
+    const { path } = termParts(term);
+    if (path.includes('*')) return '';
+    return tagSpelling.get(path) || vocab.find((v) => v.label.toLowerCase() === path)?.label || path;
+  }
+
+  /**
    * The filter term naming a tag, in a list of terms, in either form.
    * @param {string[]} list - state.include or state.exclude
    * @param {string} path - Lowercased tag path
@@ -1807,10 +1834,10 @@
     box.replaceChildren(
       ...state.include.map((t) => chip(termLabel(t), '', () => {
         state.include = state.include.filter((x) => x !== t); applyFilters();
-      })),
+      }, termTag(t))),
       ...state.exclude.map((t) => chip('!' + termLabel(t), 'not', () => {
         state.exclude = state.exclude.filter((x) => x !== t); applyFilters();
-      })),
+      }, termTag(t))),
       ...state.texts.map((t) => chip(textLabel(t, true), t.not ? 'not' : 'text', () => {
         state.texts = state.texts.filter((x) => x !== t); applyFilters();
       })));
@@ -1822,11 +1849,14 @@
    * @param {string} text
    * @param {string} cls - Extra class: '', 'not', 'text' or 'new'
    * @param {function(): void} onRemove
+   * @param {string} [tag=''] - The tag it stands for, which its chip menu pins
+   *     (WEB-52); none for text, a pattern or a title
    * @returns {HTMLElement}
    */
-  function chip(text, cls, onRemove) {
+  function chip(text, cls, onRemove, tag = '') {
     const el = document.createElement('span');
     el.className = 'chip ' + cls;
+    if (tag) el.dataset.tag = tag;
     el.textContent = text;
     const x = document.createElement('button');
     x.type = 'button';
@@ -2842,6 +2872,7 @@
     const queued = !adding && untagEntry(im.hash, tag);
     const el = document.createElement('span');
     el.className = 'lbtag' + (queued ? ' gone' : '') + (adding ? ' adding' : '');
+    el.dataset.tag = tag;
     el.textContent = tag;
     if (adding) el.title = 'Queued to be added';
     if (adding && isFieldTag(tag)) {
@@ -2859,7 +2890,7 @@
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = queued ? '↺' : '×';
-    b.title = adding ? 'Don\'t add this tag' : queued ? 'Keep this tag' : 'Remove this tag';
+    b.title = TAG_CHANGES[adding ? 'adding' : queued ? 'removing' : 'has'];
     // Keep focus off the button, so Space still starts or pauses the slideshow
     b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', () => {
@@ -2886,6 +2917,7 @@
     const el = document.createElement('span');
     el.className = 'lbtag ' + (op === 'REMOVE' ? 'remove' : 'op');
     el.dataset.op = op;
+    el.dataset.tag = tag;
     el.textContent = tag;
     el.title = 'Queued: ' + OP_TAGS[tag].verb.replace('{n}', targetWords([im.hash]));
     const b = document.createElement('button');
@@ -3238,6 +3270,7 @@
    * @returns {void}
    */
   function closeLightbox() {
+    closeChipMenu();
     stopSlideshow();
     slideDelay = SLIDE_DEFAULT;
     zoom = 0;
@@ -4121,7 +4154,8 @@
 
   /**
    * Show the pins where they appear: an open context menu's pane, its recent
-   * tags, which leave them out, and an open tree menu's Pin tag or Unpin tag.
+   * tags, which leave them out, and the Pin or Unpin of an open tree menu or
+   * chip menu.
    * @returns {void}
    */
   function showPins() {
@@ -4131,6 +4165,7 @@
       const r = $('tagMenu').getBoundingClientRect();
       placeTagMenu(r.left, r.top);
     }
+    showChipEntries();
     const b = treeEntry && $('trOps').querySelector('[data-op="PIN"], [data-op="UNPIN"]');
     if (!b) return;
     const { op, label } = pinOp(treeEntry);
@@ -4210,6 +4245,7 @@
    */
   function openTagMenu(im, i, hashes, x, y, toName = false) {
     closeTreeMenu();
+    closeChipMenu();
     syncPins();
     menuImage = im;
     menuIndex = i;
@@ -4274,6 +4310,19 @@
   }
 
   /**
+   * Where a menu goes along one side of the window: as wanted, or moved as
+   * little as needed to keep a margin of 8 pixels from the edges. One with no
+   * room (CSS caps menus' heights) is held to the top or left.
+   * @param {number} want - CSS pixels from the window's left or top
+   * @param {number} size - The menu's width or height
+   * @param {number} room - The window's
+   * @returns {number}
+   */
+  function fitMenu(want, size, room) {
+    return Math.max(8, Math.min(want, room - size - 8));
+  }
+
+  /**
    * Place the tag menu and, beside it, the pinned tags pane (WEB-52), moved
    * as little as needed to fit both in the window.
    * @param {number} left - Where the menu is wanted, in CSS pixels
@@ -4284,16 +4333,13 @@
   function placeTagMenu(left, top, least = PANE_LEAST) {
     const menu = $('tagMenu'), pane = $('pinPane');
     const r = menu.getBoundingClientRect();
-    // Kept a margin from the edges; a menu taller than the window (CSS caps
-    // its height) is held to the top
     const m = 8, gap = 6;
-    const fit = (want, size, room) => Math.max(m, Math.min(want, room - size - m));
     let width = r.width;
     if (!pane.hidden) {
       pane.style.height = r.height + 'px';
       width += gap + sizePinPane(least, window.innerWidth - r.width - gap - 2 * m);
     }
-    const x = fit(left, width, window.innerWidth), y = fit(top, r.height, window.innerHeight);
+    const x = fitMenu(left, width, window.innerWidth), y = fitMenu(top, r.height, window.innerHeight);
     Object.assign(menu.style, { left: x + 'px', top: y + 'px' });
     Object.assign(pane.style, { left: x + r.width + gap + 'px', top: y + 'px' });
   }
@@ -4380,6 +4426,30 @@
   }
 
   /**
+   * How several files stand with a tag, or with an operation tag's operation,
+   * the queue included.
+   * @param {string} tag
+   * @param {string[]} hashes
+   * @param {Map<string, Object[]>} entries - Theirs (entriesOf)
+   * @returns {{alike: ?string, n: number, of: number}} How they all stand, as
+   *     tagStanding gives it, or 'op' or 'remove' (SILREMOVE) if queued for the
+   *     operation; null if they differ. How many will have the tag, or are
+   *     queued for it, of how many it can go to
+   */
+  function standings(tag, hashes, entries) {
+    const op = OP_TAGS[tag]?.op;
+    const counted = (op && gifHashes(op, hashes)?.hashes) || hashes;
+    const all = counted.map((h) => (op
+      ? (entries.get(h).some((p) => p.op === op) ? (op === 'REMOVE' ? 'remove' : 'op') : '')
+      : tagStanding(h, tag, entries.get(h))));
+    return {
+      alike: all.every((s) => s === all[0]) ? all[0] || '' : null,
+      n: all.filter((s) => s && s !== 'removing').length,
+      of: counted.length,
+    };
+  }
+
+  /**
    * Color the pinned tags' chips by how the images the tag menu targets stand
    * with them, the queue included; or count those that will have the tag, if
    * they differ. aria-pressed holds whether a click removes it from them all.
@@ -4388,17 +4458,12 @@
   function markPins() {
     const entries = entriesOf(menuHashes);
     for (const b of $('pinChips').children) {
-      const t = b.dataset.tag, op = OP_TAGS[t]?.op;
-      const hashes = (op && gifHashes(op, menuHashes)?.hashes) || menuHashes;
-      const standing = hashes.map((h) => (op
-        ? (entries.get(h).some((p) => p.op === op) ? (op === 'REMOVE' ? 'remove' : 'op') : '')
-        : tagStanding(h, t, entries.get(h))));
-      const n = standing.filter((s) => s && s !== 'removing').length;
-      const alike = standing.every((s) => s === standing[0]);
-      b.className = (alike && standing[0]) || '';
-      b.classList.toggle('missing', !op && !tagExpected(t));
-      b.querySelector('.n').textContent = alike ? '' : ` ${n.toLocaleString()}/${hashes.length.toLocaleString()}`;
-      b.setAttribute('aria-pressed', n && n === hashes.length ? 'true' : n ? 'mixed' : 'false');
+      const t = b.dataset.tag;
+      const { alike, n, of } = standings(t, menuHashes, entries);
+      b.className = alike || '';
+      b.classList.toggle('missing', !OP_TAGS[t] && !tagExpected(t));
+      b.querySelector('.n').textContent = alike === null ? ` ${n.toLocaleString()}/${of.toLocaleString()}` : '';
+      b.setAttribute('aria-pressed', n && n === of ? 'true' : n ? 'mixed' : 'false');
       b.title = pinTip(t, b.classList.contains('missing'));
     }
   }
@@ -4418,6 +4483,18 @@
   }
 
   /**
+   * The tag another stands for: a LINK alias's target, or what a remapped tag
+   * became.
+   * @param {string} tag - Full path
+   * @returns {string} As the library spells it; '' for a tag that is itself
+   */
+  function standsFor(tag) {
+    if (OP_TAGS[tag] || isFieldTag(tag)) return '';
+    const k = tagKey(tag);
+    return k === tag.toLowerCase() ? '' : tagSpelling.get(k) || k;
+  }
+
+  /**
    * A pinned chip's tooltip: its full path, and the tag it stands for if
    * another (a LINK alias, or a tag since remapped).
    * @param {string} tag - Full path
@@ -4427,8 +4504,8 @@
   function pinTip(tag, missing) {
     if (OP_TAGS[tag]) return `${tag}\n${OP_TAGS[tag].note}`;
     if (isFieldTag(tag)) return previewLines(tag, menuHashes);
-    const k = tagKey(tag);
-    return tag + (k === tag.toLowerCase() ? '' : ` → ${tagSpelling.get(k) || k}`) +
+    const target = standsFor(tag);
+    return tag + (target ? ` → ${target}` : '') +
       (missing ? "\nThis tag isn't in the library. A click would create it" : '');
   }
 
@@ -4440,14 +4517,26 @@
    * @returns {void}
    */
   function pinToggle(b) {
-    const tag = b.dataset.tag, all = b.getAttribute('aria-pressed') === 'true';
-    if (!OP_TAGS[tag]) { toggleTag(tag, all, menuHashes); return; }
-    if (!all) { queueOpTag(tag, menuHashes); return; }
+    toggleAny(b.dataset.tag, b.getAttribute('aria-pressed') === 'true', menuHashes);
+  }
+
+  /**
+   * Toggle a tag (toggleTag), or an operation tag's operation, on some files,
+   * and say so in a toast. An operation shown as on is taken off them all;
+   * any other is queued for those without it.
+   * @param {string} tag
+   * @param {boolean} on - Whether it was shown as on for all of them
+   * @param {string[]} hashes
+   * @returns {void}
+   */
+  function toggleAny(tag, on, hashes) {
+    if (!OP_TAGS[tag]) { toggleTag(tag, on, hashes); return; }
+    if (!on) { queueOpTag(tag, hashes); return; }
     const { op, verb } = OP_TAGS[tag];
     syncQueue();
-    const had = menuHashes.filter((h) => opQueued(op, h));
+    const had = hashes.filter((h) => opQueued(op, h));
     const words = (list) => verb.replace('{n}', op === 'MAKEGIF' ? countOf(list.length, 'image') : targetWords(list));
-    if (!had.length) { toast(`Already unqueued in another tab: ${words(menuHashes)}`); return; }
+    if (!had.length) { toast(`Already unqueued in another tab: ${words(hashes)}`); return; }
     dropOp(op, had);
     toast(`Unqueued: ${words(had)}`);
     queueShown();
@@ -4635,7 +4724,7 @@
     const op = (tag, cls) => {
       const video = tag === 'SILMAKEGIF' && im.video;
       const t = OP_TAGS[tag];
-      return item(tag, video ? t.name.replace('Image', 'Video') : t.name, video ? t.tip.replace('image', 'video') : t.tip, cls,
+      return item(tag, opName(tag, [im.hash]), video ? t.tip.replace('image', 'video') : t.tip, cls,
         () => { closeGearMenu(true); queueOpTag(tag, [im.hash]); }, opQueued(t.op, im.hash));
     };
     const ops = ['SILMAKEGIF', 'SILCOPY', 'SILMOVE', 'SILREFETCH'].filter((t) => t !== 'SILMAKEGIF' || !im.audio);
@@ -4701,6 +4790,7 @@
    */
   function closeTagMenu(keepName = true) {
     if ($('tagMenu').hidden) return;
+    closeChipMenu();
     closeGearMenu();
     if (keepName !== false && menuImage) queueMenuName();
     $('tagMenu').hidden = true;
@@ -4791,13 +4881,14 @@
 
   /**
    * Show a change just queued: save the queue, and redraw the tiles, the
-   * context menu if still open, and the full window view.
+   * context menu and chip menu if still open, and the full window view.
    * @returns {void}
    */
   function queueShown() {
     savePending();
     refreshTiles();
     refreshTagMenu();
+    showChipEntries();
     if (!$('lightbox').hidden) showLightbox();
   }
 
@@ -4923,6 +5014,96 @@
   function dropOp(op, hashes) {
     for (const p of pending) if (p.op === op) p.hashes = p.hashes.filter((h) => !hashes.includes(h));
     pending = pending.filter(hasWork);
+  }
+
+  // ------------------------------------------------------------ chip menu
+
+  /**
+   * Open the chip menu (WEB-52) for a tag's chip or a recent tag: a header
+   * giving its full path, and the tag it stands for if another; an entry that
+   * changes it on certain files, if any; and Pin or Unpin.
+   * @param {MouseEvent} e - The right-click, which then opens no browser menu.
+   *     With Shift, or on a reserved tag, it is left to the browser
+   * @param {?HTMLElement} el - The chip, its tag in data-tag; null for none
+   * @param {?string[]} hashes - The files the chip is about, or null for a tag
+   *     on its own, as in the filter box
+   * @returns {void}
+   */
+  function openChipMenu(e, el, hashes) {
+    const tag = el?.dataset.tag;
+    if (!tag || e.shiftKey || (reservedTop(tag) && !OP_TAGS[tag])) return;
+    e.preventDefault();
+    closeChipMenu();
+    closeTreeMenu();
+    closeGearMenu();
+    if (!$('tagMenu').contains(el) && !$('pinPane').contains(el)) closeTagMenu();
+    popRecentTag(null);
+    // Before syncPins, which may replace the chip
+    const back = document.activeElement;
+    syncPins();
+    const name = document.createElement('b');
+    name.textContent = tag;
+    const lines = [name];
+    if (standsFor(tag)) {
+      const to = document.createElement('div');
+      to.textContent = '→ ' + standsFor(tag);
+      lines.push(to);
+    }
+    $('chipHead').replaceChildren(...lines);
+    $('chipChange').hidden = !hashes;
+    chipMenu = { tag, hashes: hashes && [...hashes], on: false, pinned: false, back };
+    showChipEntries();
+    const menu = $('chipMenu');
+    menu.hidden = false;
+    const r = menu.getBoundingClientRect();
+    menu.style.left = fitMenu(e.clientX, r.width, window.innerWidth) + 'px';
+    menu.style.top = fitMenu(e.clientY, r.height, window.innerHeight) + 'px';
+    menu.querySelector('button:not([hidden])').focus();
+  }
+
+  /**
+   * Word the chip menu's entries, if it is open, by the queue and pins as this
+   * tab has them, noting what they then say, which is what a click does.
+   * @returns {void}
+   */
+  function showChipEntries() {
+    if (!chipMenu) return;
+    const { tag, hashes } = chipMenu;
+    if (hashes) {
+      const { alike, n, of } = standings(tag, hashes, entriesOf(hashes));
+      chipMenu.on = n > 0 && n === of;
+      $('chipChange').textContent = OP_TAGS[tag]
+        ? (chipMenu.on ? OP_TAGS[tag].undo : opName(tag, hashes))
+        : TAG_CHANGES[alike ?? (chipMenu.on ? 'has' : '')];
+    }
+    chipMenu.pinned = isPinned(tag);
+    $('chipPin').textContent = chipMenu.pinned ? 'Unpin this tag' : 'Pin this tag';
+  }
+
+  /**
+   * Close the chip menu, if open, and nothing under it. The focus goes back to
+   * where it was, if that is still there.
+   * @returns {void}
+   */
+  function closeChipMenu() {
+    if (!chipMenu) return;
+    const { back } = chipMenu;
+    chipMenu = null;
+    if ($('chipMenu').contains(document.activeElement)) document.activeElement.blur();
+    $('chipMenu').hidden = true;
+    if (back?.isConnected) back.focus({ preventScroll: true });
+  }
+
+  /**
+   * An operation's friendly name (WEB-43) for some files: for one video,
+   * SILMAKEGIF's says so.
+   * @param {string} tag - eg 'SILCOPY'
+   * @param {string[]} hashes
+   * @returns {string} eg 'Copy to Other Library'
+   */
+  function opName(tag, hashes) {
+    const video = tag === 'SILMAKEGIF' && hashes.length === 1 && imageByHash.get(hashes[0])?.video;
+    return video ? OP_TAGS[tag].name.replace('Image', 'Video') : OP_TAGS[tag].name;
   }
 
   // ----------------------------------------------------- keep a duplicate
@@ -5631,6 +5812,7 @@
    */
   function openTreeMenu(entry, x, y) {
     closeTagMenu();
+    closeChipMenu();
     syncPins();
     treeEntry = entry;
     treeOp = '';
@@ -5688,16 +5870,15 @@
     const menu = $('treeMenu');
     const r = menu.getBoundingClientRect();
     const m = 8;
-    const fit = (want, size, room) => Math.max(m, Math.min(want, room - size - m));
-    menu.style.left = fit(treeAt.x, r.width, window.innerWidth) + 'px';
-    let top = fit(treeAt.y, r.height, window.innerHeight);
+    menu.style.left = fitMenu(treeAt.x, r.width, window.innerWidth) + 'px';
+    let top = fitMenu(treeAt.y, r.height, window.innerHeight);
     // A see-also link's box takes a name, so has no list
     if (!$('trBox').hidden && treeEntry.kind !== 'see') {
       const box = $('trInput').getBoundingClientRect();
       const room = completeRoom();
       const start = box.top - r.top + menu.scrollTop;
       const fitsAbove = !$('trChildRow').hidden && top + start - room >= m;
-      if (!fitsAbove) top = Math.min(top, fit(top, start + box.height + room, window.innerHeight));
+      if (!fitsAbove) top = Math.min(top, fitMenu(top, start + box.height + room, window.innerHeight));
     }
     menu.style.top = top + 'px';
   }
@@ -6397,6 +6578,7 @@
     showQueueMarks();
     refreshTiles();
     refreshTagMenu();
+    showChipEntries();
     if (!$('lightbox').hidden) {
       // Redrawing the info line would end a name being typed in it
       if (!$('lbCaption').querySelector('.lbnameedit')) showLightbox();
@@ -6679,7 +6861,7 @@
     const chips = editTags.map((t) => {
       const c = chip(t,
         OP_TAGS[t] ? 'op' : isFieldTag(t) ? 'field' : tagSpelling.has(t.toLowerCase()) ? '' : 'new',
-        () => { editTags = editTags.filter((x) => x !== t); renderEditChips(); });
+        () => { editTags = editTags.filter((x) => x !== t); renderEditChips(); }, t);
       // Made on hover, as the selection may change meanwhile
       if (isFieldTag(t)) {
         c.addEventListener('mouseenter', () => {
@@ -8291,6 +8473,36 @@
     $('pinPane').addEventListener('pointerdown', () => closeGearMenu());
     $('pinClear').addEventListener('click', askClearPins);
     $('pinCancel').addEventListener('click', () => $('pinDlg').close());
+    // Right-click on a tag's chip, or a recent tag: the chip menu (WEB-52)
+    for (const [id, css, hashes] of [
+      ['filterChips', '.chip', () => null], ['tagChips', '.chip', () => null],
+      ['pinChips', 'button', () => menuHashes], ['tmRecent', 'button', () => menuHashes],
+    ]) $(id).addEventListener('contextmenu', (e) => openChipMenu(e, e.target.closest(css), hashes()));
+    $('lbCaption').addEventListener('contextmenu', (e) => {
+      const el = e.target.closest('.lbtag');
+      const im = view[lbIndex];
+      openChipMenu(e, el, im && [im.hash]);
+      // Last, as it redraws the chip
+      if (chipMenu && slideTimer) { stopSlideshow(); showLightbox(); }
+    });
+    $('chipChange').addEventListener('click', () => {
+      const { tag, on, hashes } = chipMenu;
+      closeChipMenu();
+      toggleAny(tag, on, hashes);
+    });
+    $('chipPin').addEventListener('click', () => {
+      const { tag, pinned } = chipMenu;
+      closeChipMenu();
+      setPinned(tag, !pinned);
+    });
+    $('chipMenu').addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      // Two entries at most, so both keys move to the other
+      const to = document.activeElement === $('chipPin') && chipMenu.hashes ? 'chipChange' : 'chipPin';
+      $(to).focus();
+    });
+    window.addEventListener('resize', closeChipMenu);
     // A recent tag cut short is shown whole on hover, as a cut tree row is
     $('tmRecent').addEventListener('pointerover', (e) => {
       if (e.pointerType === 'mouse') popRecentTag(e.target.closest('#tmRecent button'));
@@ -8554,8 +8766,19 @@
     for (const ev of ['pointerdown', 'contextmenu']) $('treeBody').addEventListener(ev, () => popTreeRow(null));
     $('tree').addEventListener('scroll', () => popTreeRow(null));
     window.addEventListener('resize', closeTreeMenu);
-    // A click outside a menu closes it, without also acting on what it hit
+    // A click outside a menu closes it, without also acting on what it hit.
+    // Outside the chip menu it closes that alone, whatever is open under it;
+    // but a right-click goes on to what it hit, as it may open another menu
     document.addEventListener('pointerdown', (e) => {
+      if (chipMenu) {
+        if ($('chipMenu').contains(e.target)) return;
+        closeChipMenu();
+        if (e.button === 0) {
+          swallowClick = true;
+          e.stopPropagation();
+          return;
+        }
+      }
       const menu = [$('tagMenu'), $('treeMenu')].find((m) => !m.hidden);
       if (!menu || [menu, $('pinPane'), $('pinDlg'), $('complete')].some((x) => x.contains(e.target))) return;
       closeTagMenu();
@@ -8650,6 +8873,11 @@
       if (document.querySelector('dialog[open]')) return;
       // The native player's own controls take theirs, eg Space
       if (e.target.tagName === 'AUDIO') return;
+      // The chip menu is over every other, so takes the keys first
+      if (chipMenu) {
+        if (e.key === 'Escape') { closeChipMenu(); e.preventDefault(); }
+        return;
+      }
       // The tree menu takes the keys too; Escape backs out of its box, then
       // closes it
       if (!$('treeMenu').hidden) {

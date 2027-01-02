@@ -5370,6 +5370,10 @@ menu closing after each
   a recent tag, whose plain click would close it
 * Escape, or a click outside it, also closes only the chip menu. With several things
   open, each Escape closes the one on top
+  * A right-click outside it goes on to what it hits, so another chip's menu opens in
+    its place, and one outside the context menu closes that too
+* Its first entry has the focus, and Up and Down move between the entries. Once it
+  closes, the focus goes back to where it was
 * Tags in the tag tree are pinned from the tree menu ([WEB-40](#web-40))
 
 ## In the page's address

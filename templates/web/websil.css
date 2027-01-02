@@ -470,6 +470,22 @@ svg.i.f { fill: currentColor; stroke: none; }
   border-top: 1px solid var(--line); margin-top: 2px;
 }
 
+/* A chip's menu (WEB-52): over the tag menu, its gear menu and a recent tag
+   shown whole */
+#chipMenu {
+  position: fixed; z-index: 47; width: max-content; min-width: 170px; max-width: min(340px, calc(100vw - 16px));
+  padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: calc(100vh - 16px); overflow-y: auto;
+}
+#chipHead {
+  font-size: 12px; color: var(--ink2); padding: 0 2px 6px; margin-bottom: 2px;
+  border-bottom: 1px solid var(--line); overflow-wrap: anywhere;
+}
+#chipHead b { color: var(--ink); font-weight: 600; }
+#chipMenu .trname { flex: none; }
+
 #layout { flex: 1; display: flex; min-height: 0; position: relative; }
 #tree {
   width: 280px; flex: none; overflow: auto; padding: calc(var(--barH) + 18px) 10px 8px;
