@@ -449,6 +449,11 @@
   /** Slideshow delays offered, in seconds; `,` and `.` move along these. */
   const SLIDE_DELAYS = [1, 3, 5, 10, 15, 30, 60];
   const SLIDE_DEFAULT = SLIDE_DELAYS.indexOf(5);
+  /** Keys that move through the full window view (WEB-04), and which way. */
+  const STEP_KEYS = {
+    ArrowRight: 1, ArrowDown: 1, PageDown: 1,
+    ArrowLeft: -1, ArrowUp: -1, PageUp: -1,
+  };
   let slideDelay = SLIDE_DEFAULT;
   /** Timer for the next slide, or null when the lightbox is manual. */
   let slideTimer = null;
@@ -505,6 +510,8 @@
   let menuMixed = false;
   /** The view position of the tile right-clicked, or of the full window view's image. */
   let menuIndex = -1;
+  /** Lists the tag menu's autocomplete anew, if open, as its images or place changed. */
+  let refreshMenuComplete = () => {};
   /** @type {?TreeEntry} The tag tree entry the tree menu acts on (WEB-40). */
   let treeEntry = null;
   /** The tree menu's operation whose box is open, eg 'MAP'; '' for none. */
@@ -1930,7 +1937,9 @@
    * @param {function(): string[]} [opts.fields] - Take field tags
    *     (WEB-33): gives the files a tag would go to, for the fields' values
    *     and previews
-   * @returns {void}
+   * @returns {function(): void} Lists the entries anew, if any are shown,
+   *     keeping the one marked, as what they depend on or the input's place
+   *     has changed
    */
   function attachComplete(input, opts) {
     const list = $('complete');
@@ -2114,6 +2123,13 @@
       else if (e.key === 'Escape') { close(); input.blur(); }
       else if (e.key === 'Backspace' && !input.value && opts.onBackspace) opts.onBackspace();
     });
+    return () => {
+      if (list.hidden || !items.length) return;
+      const was = items[active].label;
+      open();
+      const i = items.findIndex((it) => it.label === was);
+      if (i >= 0) { active = i; mark(); }
+    };
   }
 
   // ------------------------------------------------------------------ grid
@@ -4250,11 +4266,32 @@
     closeTreeMenu();
     closeChipMenu();
     syncPins();
+    closeGearMenu();
+    aimTagMenu(im, i, hashes);
+    renderRecent();
+    $('tmInput').value = '';
+    const menu = $('tagMenu');
+    menu.hidden = false;
+    renderPins();
+    const first = $('tmRecent').querySelector('button') || $('tmInput');
+    const r = menu.getBoundingClientRect();
+    const f = first.getBoundingClientRect();
+    placeTagMenu(x - r.width / 2, y - (f.top - r.top + f.height / 2));
+    if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
+  }
+
+  /**
+   * Point the tag menu at some images: its menu bar, name box, headings and
+   * the Similar sort's entries. The caller sees to its recent and pinned tags.
+   * @param {Img} im - As openTagMenu has them
+   * @param {number} i
+   * @param {string[]} hashes
+   * @returns {void}
+   */
+  function aimTagMenu(im, i, hashes) {
     menuImage = im;
     menuIndex = i;
     menuHashes = hashes;
-    const menu = $('tagMenu');
-    closeGearMenu();
     const open = im.audio ? 'Open audio in new tab' : 'Open image in new tab';
     $('tmOpen').href = openPath(im);
     $('tmOpen').dataset.tip = open;
@@ -4266,21 +4303,45 @@
     $('tmKeep').hidden = !dupesShown(im).length;
     $('tmNotDupes').hidden = !toReview(im).size;
     $('tmHead').textContent = 'Add a tag to ' + targetWords(hashes, true);
-    renderRecent();
-    $('tmInput').value = '';
     // In the full window view it targets the image shown, selected or not
     const selection = $('lightbox').hidden && selected.has(im.hash);
     $('tmNameHead').hidden = !selection;
     const noun = hashes.some((h) => imageByHash.get(h)?.audio) ? 'selected file' : 'selected image';
     $('tmNameHead').textContent = selection ? `Update name for ${countOf(hashes.length, noun)}` : '';
     showMenuName();
-    menu.hidden = false;
-    renderPins();
-    const first = $('tmRecent').querySelector('button') || $('tmInput');
-    const r = menu.getBoundingClientRect();
-    const f = first.getBoundingClientRect();
-    placeTagMenu(x - r.width / 2, y - (f.top - r.top + f.height / 2));
-    if (toName) { $('tmName').focus(); $('tmName').select(); } else $('tmInput').focus();
+  }
+
+  /**
+   * Whether a key moves between images with the tag menu open (WEB-24): only
+   * in the full window view, and not under the gear menu. Page Up and Page
+   * Down do from its text boxes too, where the arrow keys move the cursor.
+   * @param {KeyboardEvent} e - One of STEP_KEYS
+   * @returns {boolean}
+   */
+  function menuSteps(e) {
+    if ($('lightbox').hidden || !$('tmGearMenu').hidden) return false;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
+    return e.key.startsWith('Page') || !isTyping(e);
+  }
+
+  /**
+   * Move through the full window view with the tag menu open, which stays
+   * where it is and targets the image then shown. A name typed is queued for
+   * the image being left; if refused, or at either end, nothing moves.
+   * @param {number} step - +1 forward, -1 back
+   * @returns {void}
+   */
+  function stepTagMenu(step) {
+    if (!view[lbIndex + step] || !queueMenuName()) return;
+    lightboxStep(step);
+    hideTreeTip();
+    const im = view[lbIndex];
+    aimTagMenu(im, lbIndex, [im.hash]);
+    // The same recent tags and pins, so none moves, nor loses the focus
+    refreshTagMenu();
+    // Ready to type the next name over this one
+    if (document.activeElement === $('tmName')) $('tmName').select();
+    refreshMenuComplete();
   }
 
   /**
@@ -4602,9 +4663,9 @@
   }
 
   /**
-   * Show changes to the queue in the tag menu, if open, made in its pinned
-   * tags pane or another tab (WEB-48): its ticks, the pane's colors, its name
-   * box unless in use, and the gear menu's arrows.
+   * Show changes in the tag menu, if open: to the queue, made in its pinned
+   * tags pane or another tab (WEB-48), or to its target. That is, its ticks,
+   * the pane's colors, its name box unless in use, and the gear menu's arrows.
    * @returns {void}
    */
   function refreshTagMenu() {
@@ -4612,12 +4673,10 @@
     popRecentTag(null);
     const entries = entriesOf(menuHashes);
     for (const b of $('tmRecent').querySelectorAll('button')) tickRecent(b, entries);
-    if (!$('pinPane').hidden) {
-      markPins();
-      // Never narrower, so the chips move as little as can be
-      const r = $('tagMenu').getBoundingClientRect();
-      placeTagMenu(r.left, r.top, $('pinPane').offsetWidth);
-    }
+    if (!$('pinPane').hidden) markPins();
+    // The pane never narrower, so the chips move as little as can be
+    const r = $('tagMenu').getBoundingClientRect();
+    placeTagMenu(r.left, r.top, $('pinPane').offsetWidth);
     const box = $('tmName');
     if (box.value === menuName && document.activeElement !== box) showMenuName();
     if (!$('tmGearMenu').hidden) openGearMenu(document.activeElement?.dataset.tag);
@@ -8729,7 +8788,7 @@
       e.preventDefault();
       if (menuImage && queueMenuName()) closeTagMenu(false);
     });
-    attachComplete($('tmInput'), {
+    refreshMenuComplete = attachComplete($('tmInput'), {
       onPick: menuPick,
       allowNew: true,
       fields: () => menuHashes,
@@ -9048,6 +9107,7 @@
       if (!$('tagMenu').hidden) {
         if (e.key === 'Escape' && !$('tmGearMenu').hidden) { closeGearMenu(true); e.preventDefault(); }
         else if (e.key === 'Escape') { closeTagMenu(false); e.preventDefault(); }
+        else if (e.key in STEP_KEYS && menuSteps(e)) { stepTagMenu(STEP_KEYS[e.key]); e.preventDefault(); }
         return;
       }
       // Typing comes first (WEB-39): the text box takes every key, and
@@ -9059,10 +9119,6 @@
         // the ones the lightbox doesn't use, and X and I with them
         if (e.key.length === 1) e.preventDefault();
         if (playerKey(e)) { e.preventDefault(); return; }
-        const keys = {
-          ArrowRight: 1, ArrowDown: 1, PageDown: 1,
-          ArrowLeft: -1, ArrowUp: -1, PageUp: -1,
-        };
         // By the character, so Shift and the keyboard's layout don't matter
         const delayKeys = { ',': -1, '<': -1, '.': 1, '>': 1 };
         if (e.key === ' ') {
@@ -9072,11 +9128,11 @@
           e.preventDefault();
         }
         else if (e.key in delayKeys) slideDelayStep(delayKeys[e.key]);
-        else if (e.key in keys) {
+        else if (e.key in STEP_KEYS) {
           // Moving by hand returns the slideshow to manual mode first
           const wasRunning = slideTimer;
           stopSlideshow();
-          lightboxStep(keys[e.key]);
+          lightboxStep(STEP_KEYS[e.key]);
           // lightboxStep doesn't redraw at either end; the caption still must
           if (wasRunning) showLightbox();
           e.preventDefault();

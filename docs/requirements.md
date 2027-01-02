@@ -3712,6 +3712,8 @@ The WEB requirements name the page's parts as follows
   * A name typed in the name box is queued for the image being left, as when the menu
     closes ([WEB-26](#web-26)). If the name is refused, a toast says why, and the
     image stays, so the text isn't lost. Text in the tag box stays for the next image
+  * The focus stays where it was. In the name box, the next image's name is selected,
+    so typing replaces it
   * It stops at either end, as without the menu. While the gear menu, the chip menu
     or a dialog is open, these keys don't step
   * With the player open, Up and Down step too, rather than set its volume

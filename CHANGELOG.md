@@ -34,6 +34,11 @@ See these documents for more detail:
   one pins them, first asking whether to combine them with the browser's own pins
   or use only one set, if they differ. An address with pins is then kept up to
   date with them, so reloading it loses none ([WEB-52], [WEB-20], [WEB-45])
+* WebSIL: in the full window view, Page Up and Page Down move between images with
+  the right-click menu open, to tag or name one after another. So do the arrow
+  keys, once the focus is out of the menu's text boxes, eg after clicking a pinned
+  tag. The menu stays where it is and follows the image shown. A name typed is
+  queued for the image left ([WEB-24], [WEB-26])
 
 ### Changed
 
@@ -43,8 +48,8 @@ See these documents for more detail:
 ### Internal
 
 * Requirements for WebSIL's pinned tags, the menu on tag chips, pins in
-  bookmarks, and moving between images with the context menu open. Moving between
-  images is still to be built ([WEB-52], [WEB-24])
+  bookmarks, and moving between images with the context menu open ([WEB-52],
+  [WEB-24])
 
 ## 2.20.0 - 2027-01-01
 
